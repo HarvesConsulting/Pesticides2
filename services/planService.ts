@@ -18,6 +18,7 @@ const SPECIAL_SYSTEMIC_FUNGICIDES = ['Ридоміл Голд Р', 'Ридомі
 const getCanonicalName = (productName: string): string => {
     if (productName === 'Ридоміл Голд Р') return 'Ридоміл Голд';
     if (['Квадріс', 'Кустодія', 'Квадріс Топ'].includes(productName)) return 'Квадріс';
+    if (['Лірум', 'Ексірель'].includes(productName)) return 'Ексірель';
     return productName;
 };
 
@@ -142,6 +143,9 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                             isRuleViolated = true;
                         }
                     }
+                    if (['Ексірель', 'Лірум'].includes(product.productName) && i >= numTreatments - 1) {
+                        isRuleViolated = true;
+                    }
                 }
                 
                 if (isRuleViolated) continue;
@@ -158,6 +162,11 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                 
                 if (cropType === CropType.Cabbage && product.type === 'insecticide' && product.controls.whiteflies) {
                     score += 2; // Special priority bonus for whitefly control on cabbage
+                }
+
+                const isMidSeason = i > numTreatments / 3 && i < numTreatments - 1;
+                if (['Ексірель', 'Лірум'].includes(product.productName) && isMidSeason) {
+                    score += 2; // Priority bonus for Exirel/Lirum in mid-season
                 }
 
                 if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) {

@@ -8,9 +8,11 @@ const GardenIcon = () => (
 );
 
 const FieldIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 mb-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 18a4 4 0 00-4-4H9a4 4 0 000 8h4a4 4 0 004-4zM21 12a9 9 0 11-18 0 9 9 0 0118 0z" clipRule="evenodd"/>
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 10V6a3 3 0 013-3v0a3 3 0 013 3v4" />
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 mb-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 18.5h18" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.5v-6" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 12.5a3 3 0 01-3-3V9" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 12.5a3 3 0 003-3V9" />
     </svg>
 );
 
