@@ -90,22 +90,6 @@ const App: React.FC = () => {
   const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [builderInitialState, setBuilderInitialState] = useState<{ crop: CropType; problem: ProblemType } | undefined>(undefined);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
-  
-  const [isApiReady, setIsApiReady] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const apiKey = process.env.API_KEY;
-    if (apiKey) {
-      setIsApiReady(true);
-      setApiError(null);
-    } else {
-      setIsApiReady(false);
-      const errorMessage = "API ключ не знайдено. Перевірте конфігурацію середовища.";
-      setApiError(errorMessage);
-      console.error(errorMessage);
-    }
-  }, []);
 
   const [helpChat, setHelpChat] = useState<Chat | null>(null);
   const [helpConversation, setHelpConversation] = useState<HelpMessage[]>([]);
@@ -128,12 +112,12 @@ const App: React.FC = () => {
   };
 
   const handleStartAnalysis = async (blob: Blob): Promise<IdentificationResult | null> => {
-    if (!isApiReady) {
-      console.error('Помилка аналізу: API недоступний.', apiError);
-      return null;
-    }
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+      const apiKey = process.env.API_KEY;
+      if (!apiKey) {
+        throw new Error("API ключ не знайдено.");
+      }
+      const ai = new GoogleGenAI({ apiKey });
       const base64Data = await blobToBase64(blob);
 
       const imagePart = {
@@ -190,13 +174,12 @@ const App: React.FC = () => {
   };
 
   const handleHelpModalOpen = () => {
-    if (!isApiReady) {
-       setHelpError(apiError);
-       setIsHelpModalOpen(true);
-       return;
-    }
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+      const apiKey = process.env.API_KEY;
+       if (!apiKey) {
+        throw new Error("API ключ не знайдено.");
+      }
+      const ai = new GoogleGenAI({ apiKey });
       const newChat = ai.chats.create({
         model: 'gemini-2.5-flash',
         config: {
@@ -284,8 +267,6 @@ const App: React.FC = () => {
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onNavigateToBuilder={handleNavigateToBuilder}
                   onStartAnalysis={handleStartAnalysis}
-                  isReady={isApiReady}
-                  initError={apiError}
                 />;
       case 'landing':
       default:
