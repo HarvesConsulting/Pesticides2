@@ -91,20 +91,19 @@ const App: React.FC = () => {
   const [builderInitialState, setBuilderInitialState] = useState<{ crop: CropType; problem: ProblemType } | undefined>(undefined);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
   
-  const [ai, setAi] = useState<GoogleGenAI | null>(null);
-  const [initError, setInitError] = useState<string | null>(null);
+  const [isApiReady, setIsApiReady] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const apiKey = process.env.API_KEY;
-      if (!apiKey) {
-        throw new Error("API ключ не знайдено. Перевірте конфігурацію середовища.");
-      }
-      const genAI = new GoogleGenAI({ apiKey });
-      setAi(genAI);
-    } catch (e: any) {
-      console.error("Помилка ініціалізації Gemini: ", e);
-      setInitError(e.message || "Не вдалося ініціалізувати ШІ-сервіс.");
+    const apiKey = process.env.API_KEY;
+    if (apiKey) {
+      setIsApiReady(true);
+      setApiError(null);
+    } else {
+      setIsApiReady(false);
+      const errorMessage = "API ключ не знайдено. Перевірте конфігурацію середовища.";
+      setApiError(errorMessage);
+      console.error(errorMessage);
     }
   }, []);
 
@@ -129,11 +128,12 @@ const App: React.FC = () => {
   };
 
   const handleStartAnalysis = async (blob: Blob): Promise<IdentificationResult | null> => {
-    if (!ai) {
-      console.error('Помилка аналізу: екземпляр ШІ не ініціалізовано.', initError);
+    if (!isApiReady) {
+      console.error('Помилка аналізу: API недоступний.', apiError);
       return null;
     }
     try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
       const base64Data = await blobToBase64(blob);
 
       const imagePart = {
@@ -190,18 +190,13 @@ const App: React.FC = () => {
   };
 
   const handleHelpModalOpen = () => {
-    if (initError) {
-      setHelpError(initError);
-      setIsHelpModalOpen(true);
-      return;
-    }
-    if (!ai) {
-       setHelpError("ШІ-сервіс ще не готовий. Будь ласка, зачекайте.");
+    if (!isApiReady) {
+       setHelpError(apiError);
        setIsHelpModalOpen(true);
        return;
     }
-
     try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
       const newChat = ai.chats.create({
         model: 'gemini-2.5-flash',
         config: {
@@ -289,8 +284,8 @@ const App: React.FC = () => {
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onNavigateToBuilder={handleNavigateToBuilder}
                   onStartAnalysis={handleStartAnalysis}
-                  isReady={!!ai && !initError}
-                  initError={initError}
+                  isReady={isApiReady}
+                  initError={apiError}
                 />;
       case 'landing':
       default:
