@@ -1,7 +1,11 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { IdentificationResult, CropType, ProblemType } from '../types';
+import { IdentificationResult, CropType, ProblemType, PlotType } from '../types';
 import { CameraIcon, UploadIcon } from './icons';
 import BackButton from './BackButton';
+import { cropData } from '../data/cropData';
+import FungicideCard from './FungicideCard';
+import InsecticideCard from './InsecticideCard';
+
 
 const ConfidenceMeter: React.FC<{ confidence: number }> = ({ confidence }) => {
     const percentage = Math.round(confidence * 100);
@@ -34,20 +38,30 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
   const [result, setResult] = useState<IdentificationResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showSolutions, setShowSolutions] = useState(false);
+  const [plotType, setPlotType] = useState<PlotType>('home');
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const resetState = useCallback(() => {
     setImage(null);
     setResult(null);
     setIsLoading(false);
     setError(null);
-    if(fileInputRef.current) {
-        fileInputRef.current.value = '';
+    setShowSolutions(false);
+    setPlotType('home');
+    if(cameraInputRef.current) {
+        cameraInputRef.current.value = '';
+    }
+    if(galleryInputRef.current) {
+        galleryInputRef.current.value = '';
     }
   }, []);
   
   const handleBack = () => {
-    if (result || image) {
+    if (showSolutions) {
+        setShowSolutions(false);
+    } else if (result || image) {
         resetState();
     } else {
         onBackToLanding();
@@ -56,10 +70,9 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
 
   const processFile = (file: File) => {
     if (file) {
+      resetState();
       const url = URL.createObjectURL(file);
       setImage({ url, blob: file });
-      setResult(null);
-      setError(null);
       handleAnalysis(file);
     }
   };
@@ -86,12 +99,57 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
   
   const handleFindSolution = () => {
     if (result && result.crop !== 'unknown' && result.type !== 'unknown') {
-        const problemType = result.type === 'disease' ? ProblemType.Diseases : ProblemType.Pests;
-        onNavigateToBuilder(result.crop as CropType, problemType);
+        setShowSolutions(true);
     }
   }
   
-  const triggerFileSelect = () => fileInputRef.current?.click();
+  const triggerCamera = () => cameraInputRef.current?.click();
+  const triggerGallery = () => galleryInputRef.current?.click();
+
+  const renderSolutions = () => {
+    if (!result || result.crop === 'unknown' || result.type === 'unknown') return null;
+    
+    const data = cropData[result.crop as CropType];
+    let products: any[] = [];
+    
+    if (result.type === 'disease') {
+        products = data.fungicides.filter(f => plotType === 'home' ? f.rateHome : f.rateField);
+    } else if (result.type === 'pest') {
+        products = data.insecticides.filter(i => plotType === 'home' ? i.rateHome : i.rateField);
+    }
+    
+    return (
+      <div className="animate-fade-in">
+        <div className="mb-4">
+          <p className="font-semibold text-gray-700 mb-2">Оберіть тип ділянки для перегляду норм:</p>
+          <div className="flex rounded-md shadow-sm">
+            <button
+              onClick={() => setPlotType('home')}
+              className={`flex-1 px-4 py-2 text-sm font-semibold rounded-l-md transition-colors ${
+                plotType === 'home' ? 'bg-green-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              Присадибна
+            </button>
+            <button
+              onClick={() => setPlotType('field')}
+              className={`flex-1 px-4 py-2 text-sm font-semibold rounded-r-md transition-colors border-l border-gray-200 ${
+                plotType === 'field' ? 'bg-green-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              Поле
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4 max-h-[22rem] overflow-y-auto pr-2 -mr-2">
+          {products.length === 0 && <p className="text-center text-gray-500 py-4">Немає рекомендованих препаратів для цієї культури.</p>}
+          {result.type === 'disease' && products.map((f, i) => <FungicideCard key={i} fungicide={f} plotType={plotType} />)}
+          {result.type === 'pest' && products.map((i, idx) => <InsecticideCard key={idx} insecticide={i} plotType={plotType} />)}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -101,32 +159,48 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
              <div className="text-center p-8 animate-fade-in">
                  <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-4">Визначити проблему за фото</h2>
                  <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Зробіть фото або завантажте зображення ураженої рослини, і наш ШІ-агроном спробує визначити проблему.</p>
-                 <div 
-                     onClick={triggerFileSelect}
-                     className="relative group w-full max-w-lg mx-auto border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition-all duration-300"
-                 >
-                     <input
-                         type="file"
-                         accept="image/*"
-                         capture="environment"
-                         className="hidden"
-                         ref={fileInputRef}
-                         onChange={handleFileChange}
-                     />
-                     <div className="flex flex-col items-center justify-center text-gray-500">
-                         <div className="mb-4 transition-transform duration-300 group-hover:scale-110">
-                            <CameraIcon className="h-16 w-16 text-gray-400 group-hover:text-green-600" />
-                         </div>
-                         <p className="font-bold text-lg text-gray-700 group-hover:text-green-800">Зробити фото або обрати з галереї</p>
-                         <p className="text-sm mt-1">Для найкращих результатів робіть чіткі знімки</p>
-                     </div>
+                 
+                 <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-lg mx-auto">
+                    <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        ref={cameraInputRef}
+                        onChange={handleFileChange}
+                    />
+                    <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        ref={galleryInputRef}
+                        onChange={handleFileChange}
+                    />
+                    
+                    <button
+                        onClick={triggerCamera}
+                        className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-transform transform hover:scale-105 shadow-lg"
+                    >
+                        <CameraIcon className="h-6 w-6" />
+                        <span>Зробити фото</span>
+                    </button>
+                    <button
+                        onClick={triggerGallery}
+                        className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+                    >
+                        <UploadIcon className="h-6 w-6" />
+                        <span>Обрати з галереї</span>
+                    </button>
                  </div>
+                 <p className="text-xs text-gray-500 mt-4">Для найкращих результатів робіть чіткі знімки при денному світлі.</p>
              </div>
         )}
 
         {image && (
             <div className="mt-6 animate-fade-in">
-                <h2 className="text-2xl font-bold text-gray-800 mb-4 text-center">Результати аналізу</h2>
+                 <h2 className="text-2xl font-bold text-gray-800 mb-4 text-center">
+                    {showSolutions && result ? `Рекомендовані препарати для: ${result.name}` : 'Результати аналізу'}
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="flex flex-col items-center">
                         <img src={image.url} alt="Uploaded for analysis" className="rounded-lg shadow-lg max-h-96 w-auto object-contain" />
@@ -140,7 +214,8 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
                             </div>
                         )}
                         {error && <p className="text-red-500 text-center">{error}</p>}
-                        {result && (
+                        
+                        {result && !showSolutions && (
                             <div className="space-y-4 animate-fade-in">
                                 <div>
                                     <p className="text-sm font-semibold text-gray-500">Культура</p>
@@ -167,6 +242,8 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
                                 )}
                             </div>
                         )}
+
+                        {result && showSolutions && renderSolutions()}
                     </div>
                 </div>
             </div>
