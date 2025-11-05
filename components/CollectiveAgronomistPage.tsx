@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product } from '../types';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide } from '../types';
 import { generateLocalProtectionPlan } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
@@ -28,6 +28,11 @@ interface CollectiveAgronomistPageProps {
   savedPlansCount: number;
   onShowConsolidated: () => void;
 }
+
+const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
+const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
+const ALL_POSSIBLE_FOLIAR_TARGETS = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICIDE_TARGETS].filter(t => t !== 'rootRots');
+
 
 const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({ 
   onBackToLanding, 
@@ -123,15 +128,31 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     if (!integratedPlan || !replacementContext) return;
 
     const { treatmentIndex, productIndexToReplace } = replacementContext;
-    const newPlan = JSON.parse(JSON.stringify(integratedPlan));
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     const treatment = newPlan[treatmentIndex];
     
+    // 1. Update the products array
     if (productIndexToReplace !== null) { // Replace
       treatment.products[productIndexToReplace] = newProduct;
     } else { // Add
       treatment.products.push(newProduct);
     }
 
+    // 2. Recalculate covered targets for the updated mix
+    const coveredTargets = new Set<string>();
+    treatment.products.forEach((product: Product) => {
+        const controls = product.controls as Record<string, boolean>;
+        Object.keys(controls).forEach(target => {
+            if (controls[target]) {
+                coveredTargets.add(target);
+            }
+        });
+    });
+
+    // 3. Recalculate uncovered targets
+    treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
+
+    // 4. Update state
     setIntegratedPlan(newPlan);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
