@@ -1,5 +1,4 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GoogleGenAI, Type, Chat } from "@google/genai";
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
@@ -92,7 +91,23 @@ const App: React.FC = () => {
   const [builderInitialState, setBuilderInitialState] = useState<{ crop: CropType; problem: ProblemType } | undefined>(undefined);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
   
-  // State for HelpModal
+  const [ai, setAi] = useState<GoogleGenAI | null>(null);
+  const [initError, setInitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const apiKey = process.env.API_KEY;
+      if (!apiKey) {
+        throw new Error("API ключ не знайдено. Перевірте конфігурацію середовища.");
+      }
+      const genAI = new GoogleGenAI({ apiKey });
+      setAi(genAI);
+    } catch (e: any) {
+      console.error("Помилка ініціалізації Gemini: ", e);
+      setInitError(e.message || "Не вдалося ініціалізувати ШІ-сервіс.");
+    }
+  }, []);
+
   const [helpChat, setHelpChat] = useState<Chat | null>(null);
   const [helpConversation, setHelpConversation] = useState<HelpMessage[]>([]);
   const [isHelpLoading, setIsHelpLoading] = useState(false);
@@ -114,8 +129,11 @@ const App: React.FC = () => {
   };
 
   const handleStartAnalysis = async (blob: Blob): Promise<IdentificationResult | null> => {
+    if (!ai) {
+      console.error('Помилка аналізу: екземпляр ШІ не ініціалізовано.', initError);
+      return null;
+    }
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
       const base64Data = await blobToBase64(blob);
 
       const imagePart = {
@@ -172,8 +190,18 @@ const App: React.FC = () => {
   };
 
   const handleHelpModalOpen = () => {
+    if (initError) {
+      setHelpError(initError);
+      setIsHelpModalOpen(true);
+      return;
+    }
+    if (!ai) {
+       setHelpError("ШІ-сервіс ще не готовий. Будь ласка, зачекайте.");
+       setIsHelpModalOpen(true);
+       return;
+    }
+
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
       const newChat = ai.chats.create({
         model: 'gemini-2.5-flash',
         config: {
@@ -185,8 +213,8 @@ const App: React.FC = () => {
       setHelpError(null);
       setIsHelpModalOpen(true);
     } catch (e) {
-      console.error("Failed to initialize Gemini:", e);
-      setHelpError("Не вдалося ініціалізувати ШІ. Перевірте API ключ та з'єднання.");
+      console.error("Failed to create Gemini chat:", e);
+      setHelpError("Не вдалося створити чат. Перевірте API ключ та з'єднання.");
       setIsHelpModalOpen(true);
     }
   };
@@ -261,6 +289,8 @@ const App: React.FC = () => {
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onNavigateToBuilder={handleNavigateToBuilder}
                   onStartAnalysis={handleStartAnalysis}
+                  isReady={!!ai && !initError}
+                  initError={initError}
                 />;
       case 'landing':
       default:

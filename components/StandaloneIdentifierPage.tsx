@@ -31,9 +31,11 @@ interface StandaloneIdentifierPageProps {
   onBackToLanding: () => void;
   onNavigateToBuilder: (crop: CropType, problem: ProblemType) => void;
   onStartAnalysis: (blob: Blob) => Promise<IdentificationResult | null>;
+  isReady: boolean;
+  initError: string | null;
 }
 
-const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onBackToLanding, onNavigateToBuilder, onStartAnalysis }) => {
+const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onBackToLanding, onNavigateToBuilder, onStartAnalysis, isReady, initError }) => {
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [result, setResult] = useState<IdentificationResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -160,39 +162,46 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
                  <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-4">Визначити проблему за фото</h2>
                  <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Зробіть фото або завантажте зображення ураженої рослини, і наш ШІ-агроном спробує визначити проблему.</p>
                  
-                 <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-lg mx-auto">
-                    <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        ref={cameraInputRef}
-                        onChange={handleFileChange}
-                    />
-                    <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        ref={galleryInputRef}
-                        onChange={handleFileChange}
-                    />
-                    
-                    <button
-                        onClick={triggerCamera}
-                        className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-transform transform hover:scale-105 shadow-lg"
-                    >
-                        <CameraIcon className="h-6 w-6" />
-                        <span>Зробити фото</span>
-                    </button>
-                    <button
-                        onClick={triggerGallery}
-                        className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
-                    >
-                        <UploadIcon className="h-6 w-6" />
-                        <span>Обрати з галереї</span>
-                    </button>
-                 </div>
-                 <p className="text-xs text-gray-500 mt-4">Для найкращих результатів робіть чіткі знімки при денному світлі.</p>
+                 {isReady ? (
+                    <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-lg mx-auto">
+                        <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            ref={cameraInputRef}
+                            onChange={handleFileChange}
+                        />
+                        <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            ref={galleryInputRef}
+                            onChange={handleFileChange}
+                        />
+                        
+                        <button
+                            onClick={triggerCamera}
+                            className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-transform transform hover:scale-105 shadow-lg"
+                        >
+                            <CameraIcon className="h-6 w-6" />
+                            <span>Зробити фото</span>
+                        </button>
+                        <button
+                            onClick={triggerGallery}
+                            className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-4 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+                        >
+                            <UploadIcon className="h-6 w-6" />
+                            <span>Обрати з галереї</span>
+                        </button>
+                    </div>
+                 ) : (
+                    <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 max-w-lg mx-auto" role="alert">
+                      <p className="font-bold">Сервіс розпізнавання недоступний</p>
+                      <p>{initError || 'Не вдалося завантажити ШІ-модель. Перевірте з\'єднання або спробуйте пізніше.'}</p>
+                    </div>
+                 )}
+                 {isReady && <p className="text-xs text-gray-500 mt-4">Для найкращих результатів робіть чіткі знімки при денному світлі.</p>}
              </div>
         )}
 
