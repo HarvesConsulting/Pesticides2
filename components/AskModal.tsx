@@ -1,146 +1,42 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { GoogleGenAI, Chat } from '@google/genai';
 import { QuestionIcon } from './icons/QuestionIcon';
-
-interface HelpModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
 
 interface Message {
   role: 'user' | 'model';
   text: string;
 }
 
-const manualText = `
-### 1. Основні можливості
+interface HelpModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  conversation: Message[];
+  isLoading: boolean;
+  error: string | null;
+  onAsk: (question: string) => void;
+}
 
-Застосунок має три основні функції:
-- **Побудувати систему:** Створення індивідуальних або комплексних планів захисту рослин.
-- **Визначити по фото:** Розпізнавання хвороб та шкідників за допомогою фотографії.
-- **Головна сторінка:** Огляд популярних та нових препаратів на ринку.
-
----
-
-### 2. Побудувати систему захисту
-
-Ця функція дозволяє вам отримати рекомендації щодо конкретних препаратів або згенерувати повний план обробок на весь сезон.
-
-**Крок 1: Оберіть тип ділянки**
-- **Присадибні ділянки:** Ви отримаєте рекомендації з нормами для невеликих городів (зазвичай в мл/г на 10 л води або на сотку).
-- **Поля:** Рекомендації будуть надані з нормами для великих площ (зазвичай в л/кг на гектар).
-
-**Крок 2: Оберіть культуру**
-Виберіть зі списку овочеву культуру, для якої потрібен захист.
-
-**Крок 3: Оберіть проблему**
-- **Бур'яни (Гербіциди):** Отримаєте список рекомендованих гербіцидів. Ви можете натиснути "Деталі" на картці препарату, щоб побачити спектр його дії та рекомендації по внесенню.
-- **Хвороби (Фунгіциди):** Отримаєте список фунгіцидів. Ви можете використовувати фільтри, щоб відсортувати препарати за типом хвороб, які вони контролюють (наприклад, "Фітофтора", "Гнилі").
-- **Шкідники (Інсектициди):** Отримаєте список інсектицидів. Також доступні фільтри за типом шкідників (наприклад, "Тлі", "Кліщі").
-- **Інтегрована система:** Це найпотужніша функція. Вона створює комплексний план обробок проти хвороб та шкідників на весь сезон.
-  - У спливаючому вікні вкажіть **вегетаційний період** у днях (від висадки розсади/сходів до останнього збору).
-  - Програма згенерує таблицю з послідовними обробками, підбираючи сумісні препарати та чергуючи діючі речовини.
-
-**Розрахунок та збереження плану**
-Після генерації інтегрованої системи:
-1. Введіть площу вашої ділянки у відповідне поле (в сотках або гектарах).
-2. У таблиці з'явиться нова колонка "Кг(л) на площу" з розрахованою кількістю кожного препарату для вашої обробки.
-3. Натисніть **"Зберегти (.txt)"**, щоб завантажити текстовий файл з цим розрахунком на ваш пристрій.
-4. Всі збережені плани можна переглянути, натиснувши кнопку **"Збережені (N)"**. У цьому вікні можна завантажити всі плани одним файлом.
-
----
-
-### 3. Визначити по фото
-
-Якщо ви не знаєте, що саме турбує вашу рослину, скористайтесь цією функцією.
-
-1. Натисніть на область завантаження, щоб зробити фото або вибрати його з галереї.
-2. Для кращого результату робіть чіткі знімки ураженої частини рослини при денному світлі.
-3. Штучний інтелект проаналізує зображення і надасть результат: назву культури, ймовірну проблему (хворобу чи шкідника), її опис та рівень впевненості у відсотках.
-4. Якщо проблема успішно визначена, ви можете натиснути кнопку **"Знайти рішення"**, і застосунок автоматично перенаправить вас до розділу "Побудувати систему" з уже вибраною культурою та типом проблеми.
-
----
-
-### 4. Інші функції
-
-- **Бічне меню:** Натисніть на іконку меню у правому верхньому куті, щоб отримати доступ до всіх розділів, а також до цього довідкового вікна та інформації про програму.
-- **Кнопка "Новий розрахунок":** З'являється під час створення системи захисту і дозволяє швидко скинути всі вибори та почати заново.
-`;
-
-const systemInstruction = `Ти — помічник-консультант для застосунку "Система Захисту Овочів". Твоя задача — відповідати на питання користувачів, базуючись виключно на тексті наданої інструкції. Якщо питання виходить за межі інструкції (наприклад, агрономічні поради, ціни на препарати, наявність у магазинах, поради для культур, яких немає в застосунку), ти повинен ввічливо відмовити у відповіді та запропонувати звернутися до Telegram-каналу експертів: https://t.me/+8aNKlycGgJhjZTI6. Не вигадуй інформацію. Відповідай чітко та українською мовою.
-
-Ось інструкція для застосунку:
----
-${manualText}
----
-`;
-
-const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
-  const [chat, setChat] = useState<Chat | null>(null);
-  const [conversation, setConversation] = useState<Message[]>([]);
+const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, conversation, isLoading, error, onAsk }) => {
   const [question, setQuestion] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [conversation]);
+  
+  useEffect(() => {
     if (isOpen) {
-      try {
-        const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
-        const newChat = ai.chats.create({
-          model: 'gemini-2.5-flash',
-          config: {
-            systemInstruction: systemInstruction,
-          },
-        });
-        setChat(newChat);
-        setConversation([]);
-        setQuestion('');
-        setError(null);
-        contentRef.current?.scrollTo(0, 0); // Scroll to top on open
-      } catch (e) {
-        console.error("Failed to initialize Gemini:", e);
-        setError("Не вдалося ініціалізувати ШІ. Перевірте API ключ та з'єднання.");
-      }
+      contentRef.current?.scrollTo(0, 0); // Scroll to top on open
+      setQuestion('');
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [conversation]);
-
-  const handleAsk = async (e: React.FormEvent) => {
+  const handleAsk = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || isLoading || !chat) return;
-
-    const userMessage: Message = { role: 'user', text: question };
-    setConversation(prev => [...prev, userMessage, { role: 'model', text: '' }]);
+    if (!question.trim() || isLoading) return;
+    onAsk(question);
     setQuestion('');
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const responseStream = await chat.sendMessageStream({ message: question });
-
-      for await (const chunk of responseStream) {
-        setConversation(prev => {
-          const newConversation = [...prev];
-          const lastMessage = newConversation[newConversation.length - 1];
-          if (lastMessage) {
-              lastMessage.text += chunk.text;
-          }
-          return newConversation;
-        });
-      }
-    } catch (e: any) {
-      console.error("Gemini API error:", e);
-      const errorMessage = 'Виникла помилка. Можливо, ваше питання виходить за межі моєї компетенції. Для агрономічних консультацій зверніться до Telegram-каналу: https://t.me/+8aNKlycGgJhjZTI6';
-      setConversation(prev => [...prev.slice(0, -1), { role: 'model', text: errorMessage }]);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const renderFormattedText = (text: string) => {
