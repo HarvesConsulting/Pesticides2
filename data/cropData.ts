@@ -245,7 +245,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'флуопіколід+пропамокарб', productName: 'Інфініто', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '6 мл/10л', rateField: '1,6 л/га' },
         { activeIngredient: 'Streptomyces kasugaensis', productName: 'Казумін 2Л', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: false, rots: false, rootRots: false }, rateHome: '10 мл/10л', rateField: '3 л/га' },
         { activeIngredient: 'хлорокис міді', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
-        { activeIngredient: 'bacillus subtilis', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
         { activeIngredient: 'мефеноксам + азоксистробін', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
     ],
     insecticides: [
@@ -410,7 +410,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'диметоморф + манкоцеб', productName: 'Акробат МЦ', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 г/10л', rateField: '2 кг/га' },
         { activeIngredient: 'флуопіколід + пропамокарб гідрохлорид', productName: 'Інфініто', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '6 мл/10л', rateField: '1,6 л/га' },
         { activeIngredient: 'мандіпропамід+дифеноконазол', productName: 'Ревус Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '1,2 мл/10л', rateField: '0,6 л/га' },
-        { activeIngredient: 'bacillus subtilis', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
         { activeIngredient: 'Streptomyces kasugaensis', productName: 'Казумін 2Л', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: false, rots: false, rootRots: false }, rateHome: '10 мл/10л', rateField: '3 л/га' },
     ],
     insecticides: [
@@ -429,6 +429,8 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'спіротетрамат', productName: 'Мовенто', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
         { activeIngredient: 'циантраніліпрол', productName: 'Ексірель', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '1 мл/10л', rateField: '0,5 л/га' },
         { activeIngredient: 'циантраніліпрол+абамектин', productName: 'Лірум', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1,5 л/га' },
+        { productName: 'Теппекі', activeIngredient: 'флонікамід', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,3 г/10л', rateField: '0,14 кг/га' },
+        { productName: 'Трансформ', activeIngredient: 'сульфоксафлор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,2 г/10л', rateField: '0,06 кг/га' },
     ],
   },
   [CropType.Onion]: {
@@ -583,7 +585,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'іпродіон+хлороталоніл', productName: 'Ровраль+Фезан плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '1 кг/га' },
         { activeIngredient: 'пентіопірад', productName: 'Абруста', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: null, rateField: '1,3 л/га' },
         { activeIngredient: 'тебуконазол', productName: 'Ікарус Турбо', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,6 л/га' },
-        { activeIngredient: 'bacillus subtilis', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
         { activeIngredient: 'азоксистробін+дифеноконазол', productName: 'Квадріс Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: true }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
         { activeIngredient: 'флуазинам', productName: 'Банджо КС', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '1,2 мл/10л', rateField: '0,4 л/га' },
         { activeIngredient: 'флуазинам+диметоморф', productName: 'Банджо Форте', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
@@ -757,7 +759,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'боскалід+піраклостробін', productName: 'Сігнум', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '5 г/10л', rateField: '1,5 кг/га' },
         { activeIngredient: 'азоксистробін+дифеноконазол', productName: 'Квадріс Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: true }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
         { activeIngredient: 'азоксистробін+металаксил-м', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
-        { activeIngredient: 'Bacillus subtilis', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
         { activeIngredient: 'пентіопірад+ципроконазол', productName: 'Абруста', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: null, rateField: '1,3 л/га' },
         { activeIngredient: 'флуопірам+тебуконазол', productName: 'Луна Експірієнс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 мл/10л', rateField: '0,75 л/га' },
         { activeIngredient: 'піраклостробін+боскалід', productName: 'Белліс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '2,5 г/10л', rateField: '0,8 кг/га' },
@@ -933,6 +935,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'боскалід+піраклостробін', productName: 'Сігнум', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '5 г/10л', rateField: '1,5 кг/га' },
         { activeIngredient: 'тебуконазол+трифлоксістробін', productName: 'Натіво', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,4 кг/га' },
         { activeIngredient: 'сірка', productName: 'Тіовіт Джет', applicationType: 'foliar', category: 1, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 г/10л', rateField: '5 кг/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
     ],
     insecticides: [
         { activeIngredient: 'імідаклоприд', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/10л', rateField: '0,2 л/га' },
@@ -1082,6 +1085,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'флутріафол', productName: 'Імпакт 25 SC', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,25 л/га' },
         { activeIngredient: 'фенпропіморф + епоксиконазол', productName: 'Танго', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,8-1,0 л/га' },
         { activeIngredient: 'тіофанат-метил', productName: 'Топсін М', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: null, rateField: '0,8-1,0 кг/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
     ],
     insecticides: [
         { activeIngredient: 'тіаметоксам', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
@@ -1164,6 +1168,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'флуопірам+тебуконазол', productName: 'Луна Експірієнс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 мл/10л', rateField: '0,75 л/га' },
         { activeIngredient: 'ципродиніл+флудіоксоніл', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
         { activeIngredient: 'хлорокис міді', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
     ],
     insecticides: [
         { activeIngredient: 'тіаметоксам', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
@@ -1174,17 +1179,23 @@ export const cropData: Record<CropType, CropData> = {
   },
   [CropType.Leek]: {
     herbicides: [],
-    fungicides: [],
+    fungicides: [
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+    ],
     insecticides: [],
   },
   [CropType.Daikon]: {
     herbicides: [],
-    fungicides: [],
+    fungicides: [
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+    ],
     insecticides: [],
   },
   [CropType.Garlic]: {
     herbicides: [],
-    fungicides: [],
+    fungicides: [
+        { activeIngredient: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+    ],
     insecticides: [],
   },
 };
