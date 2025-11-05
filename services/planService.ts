@@ -1,63 +1,57 @@
-import { CropType, PlotType, Fungicide, Insecticide } from '../types';
+import { CropType, PlotType, Fungicide, Insecticide, Herbicide } from '../types';
 import { cropData } from '../data/cropData';
 
 export interface Plan {
     treatmentNumber: number;
-    products: (Fungicide | Insecticide)[];
+    products: ((Fungicide | Insecticide) & { type: 'fungicide' | 'insecticide' })[];
     uncoveredTargets: string[];
 }
 
-// Define a discriminated union type for products to enable proper type narrowing.
 type Product = (Fungicide & { type: 'fungicide' }) | (Insecticide & { type: 'insecticide' });
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
 const TOP_5_FUNGICIDES = ['Зорвек Інкантія', 'Ридоміл Голд Р', 'Сігнум', 'Квадріс', 'Медян Екстра'];
+
 const SPECIAL_SYSTEMIC_FUNGICIDES = ['Ридоміл Голд Р', 'Ридоміл Голд', 'Акробат МЦ'];
 
-// Helper function to get a canonical name for product rotation equivalence.
 const getCanonicalName = (productName: string): string => {
-    if (productName === 'Ридоміл Голд Р') {
-        return 'Ридоміл Голд';
-    }
-    if (productName === 'Кустодія') {
-        return 'Квадріс Топ';
-    }
+    if (productName === 'Ридоміл Голд Р') return 'Ридоміл Голд';
+    if (['Квадріс', 'Кустодія', 'Квадріс Топ'].includes(productName)) return 'Квадріс';
     return productName;
 };
 
-
-// Helper function to check for copper-based active ingredients
 const isCopperBased = (product: Fungicide): boolean => {
     const copperIngredients = ['міді гідроксид', 'міді хлорокис', 'міді сульфат', 'міді оксид', 'фосфат міді'];
     return copperIngredients.some(ci => product.activeIngredient.toLowerCase().includes(ci));
 };
 
-
 export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number): Plan[] => {
     const crop = cropData[cropType];
     if (!crop) return [];
 
-    const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи'];
+    const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Юніформ'];
+    const soilInsecticides = ['Верімарк', 'Регент', 'Форс'];
 
     const availableFungicides: (Fungicide & {type: 'fungicide'})[] = crop.fungicides
         .filter(f =>
             (plotType === 'home' ? f.rateHome : f.rateField) &&
             f.applicationType === 'foliar' &&
             !soilFungicides.includes(f.productName)
-        ).map(f => ({...f, type: 'fungicide'}));
+        ).map(f => ({ ...f, type: 'fungicide' }));
 
     const availableInsecticides: (Insecticide & {type: 'insecticide'})[] = crop.insecticides
         .filter(i =>
             (plotType === 'home' ? i.rateHome : i.rateField) &&
+            !soilInsecticides.includes(i.productName) &&
             i.applicationType === 'foliar'
-        ).map(i => ({...i, type: 'insecticide'}));
-    
+        ).map(i => ({ ...i, type: 'insecticide' }));
+
     const numTreatments = Math.max(0, Math.floor((period - 20) / 7));
     if (numTreatments === 0) return [];
-    
+
     const plan: Plan[] = [];
-    const productUsage: { [productName: string]: number } = {};
+    const productUsage: { [key: string]: number } = {};
     let lastTreatmentProducts: string[] = [];
     let lastTreatmentUsedCopper = false;
 
@@ -70,10 +64,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
         const addProductToMix = (product: Product) => {
             currentMix.push(product);
             product.activeIngredient.split('+').forEach(ai => currentActiveIngredients.add(ai.trim().toLowerCase()));
-
-            const controls = product.controls;
+            const controls = product.controls as Record<string, boolean>;
             Object.keys(controls).forEach(target => {
-                // @ts-ignore
                 if (controls[target]) {
                     coveredTargets.add(target);
                     if (product.type === 'fungicide' && product.category === 2) {
@@ -83,116 +75,106 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             });
         };
 
-        let potentialProducts = [
-            ...availableFungicides,
-            ...availableInsecticides
-        ].filter(p => {
-            const canonicalName = getCanonicalName(p.productName);
-            return !lastTreatmentProducts.includes(canonicalName) && (productUsage[canonicalName] || 0) < 2;
-        });
+        const getFilteredCandidates = () => {
+             return [...availableFungicides, ...availableInsecticides].filter(p => {
+                const canonicalName = getCanonicalName(p.productName);
+                return !lastTreatmentProducts.includes(canonicalName) && (productUsage[canonicalName] || 0) < 2;
+            });
+        }
+       
 
         if (i > 3) {
-            const broadSpectrumSystemic = potentialProducts
-                .find(p => p.type === 'fungicide' && p.category === 2 && p.controls.phytophthora && p.controls.rots) as Product | undefined;
-            
-            if (broadSpectrumSystemic) {
-                addProductToMix(broadSpectrumSystemic);
+            let candidates = getFilteredCandidates();
+            const broadSpectrum = candidates.find(p => p.type === 'fungicide' && p.category === 2 && p.controls.phytophthora && p.controls.rots);
+            if (broadSpectrum) {
+                addProductToMix(broadSpectrum);
             } else {
-                const phytoSystemic = potentialProducts.find(p => p.type === 'fungicide' && p.category === 2 && p.controls.phytophthora) as Product | undefined;
-                if (phytoSystemic) {
-                    addProductToMix(phytoSystemic);
-                }
+                const phyto = candidates.find(p => p.type === 'fungicide' && p.category === 2 && p.controls.phytophthora);
+                if (phyto) addProductToMix(phyto);
 
                 if (!systemicCoveredTargets.has('rots')) {
-                    const rotsSystemic = potentialProducts.find(p =>
-                        p.type === 'fungicide' &&
-                        p.category === 2 && 
-                        p.controls.rots &&
-                        !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))
-                    ) as Product | undefined;
-                    if (rotsSystemic) {
-                        addProductToMix(rotsSystemic);
-                    }
+                     candidates = getFilteredCandidates().filter(p => !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase())));
+                     const rots = candidates.find(p => p.type === 'fungicide' && p.category === 2 && p.controls.rots);
+                     if (rots) addProductToMix(rots);
                 }
             }
         }
 
         while (currentMix.length < 4) {
             let bestProduct: Product | null = null;
-            let bestScore = -1;
+            let bestScore = -Infinity;
 
-            const candidates = potentialProducts.filter(p => 
+            const candidates = getFilteredCandidates().filter(p =>
                 !currentMix.some(m => m.productName === p.productName) &&
                 !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))
             );
 
             for (const product of candidates) {
                 let isRuleViolated = false;
-                let penalty = 0;
                 
-                if (product.type === 'insecticide' && currentMix.filter(p => p.type === 'insecticide').length >= 2) {
-                    isRuleViolated = true;
-                }
-
-                const mixHasSpecialSystemic = currentMix.some(p => p.type === 'fungicide' && SPECIAL_SYSTEMIC_FUNGICIDES.includes(p.productName));
+                if (product.type === 'insecticide' && currentMix.filter(p => p.type === 'insecticide').length >= 2) isRuleViolated = true;
+                
                 const mixHasContact = currentMix.some(p => p.type === 'fungicide' && p.category === 1);
+                const mixHasSpecialSystemic = currentMix.some(p => p.type === 'fungicide' && SPECIAL_SYSTEMIC_FUNGICIDES.includes(p.productName));
 
                 if (product.type === 'fungicide') {
-                    if (product.category === 1 && mixHasContact) {
-                        isRuleViolated = true;
-                    }
+                    if (product.category === 1 && mixHasContact) isRuleViolated = true;
+                    if (mixHasSpecialSystemic && product.category === 1) isRuleViolated = true;
+                    if (SPECIAL_SYSTEMIC_FUNGICIDES.includes(product.productName) && mixHasContact) isRuleViolated = true;
                     
-                    if (mixHasSpecialSystemic && product.category === 1) {
-                        isRuleViolated = true;
-                    }
-                    if (SPECIAL_SYSTEMIC_FUNGICIDES.includes(product.productName) && mixHasContact) {
-                        isRuleViolated = true;
-                    }
-
                     if (i <= 3) {
                         if (TOP_5_FUNGICIDES.includes(product.productName) || product.category !== 1) {
-                             isRuleViolated = true;
+                             if (product.category === 2) isRuleViolated = true;
                         }
+
                     } else {
-                         if (product.category === 1 && !currentMix.some(p => p.type === 'fungicide' && p.category === 2)) {
-                             isRuleViolated = true;
-                         }
+                        if (product.category === 1 && !currentMix.some(p => p.type === 'fungicide' && p.category === 2)) isRuleViolated = true;
                     }
-                    if (isCopperBased(product) && lastTreatmentUsedCopper) {
-                        isRuleViolated = true;
-                    }
+
+                    if (isCopperBased(product) && lastTreatmentUsedCopper) isRuleViolated = true;
+
                 } else { // Insecticide
-                    if (cropType === CropType.Tomato && i < 6 && product.controls.mites && !(product.controls.aphids || product.controls.thrips || product.controls.whiteflies)) {
+                     if (cropType === CropType.Tomato && i < 6 && product.controls.mites && !product.controls.aphids && !product.controls.thrips && !product.controls.whiteflies) {
                         isRuleViolated = true;
+                     }
+                      if (product.systemicType === 'контактний') {
+                        if (currentMix.some(p => p.type === 'insecticide' && p.systemicType === 'контактний')) {
+                            isRuleViolated = true;
+                        }
                     }
                 }
-
-                if(isRuleViolated) continue;
                 
-                let newTargets = 0;
-                const productControls = product.controls;
+                if (isRuleViolated) continue;
+
+                let score = 0;
+                let penalty = 0;
+                const productControls = product.controls as Record<string, boolean>;
 
                 for (const target of Object.keys(productControls)) {
-                    // @ts-ignore
-                    if (productControls[target]) {
-                        if (!coveredTargets.has(target)) {
-                            newTargets++;
-                        } else {
-                            if (product.type === 'fungicide' && product.category === 2 && systemicCoveredTargets.has(target)) {
-                                if (target === 'phytophthora' || target === 'rots') {
-                                    penalty += 10;
-                                }
-                            }
-                            if (product.type === 'insecticide' && target === 'lepidoptera' && currentMix.some(p => p.type === 'insecticide' && p.controls.lepidoptera)) {
-                                penalty += 10;
-                            }
-                        }
+                    if (productControls[target] && !coveredTargets.has(target)) {
+                        score++;
                     }
                 }
                 
-                const score = newTargets - penalty;
-                if (score > bestScore) {
-                    bestScore = score;
+                if (cropType === CropType.Cabbage && product.type === 'insecticide' && product.controls.whiteflies) {
+                    score += 2; // Special priority bonus for whitefly control on cabbage
+                }
+
+                if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) {
+                    score += 2; // Priority bonus for TOP 5 products
+                }
+
+                if (product.type === 'fungicide' && product.category === 2) {
+                    if (product.controls.phytophthora && systemicCoveredTargets.has('phytophthora')) penalty += 10;
+                    if (product.controls.rots && systemicCoveredTargets.has('rots')) penalty += 10;
+                }
+
+                if (product.type === 'insecticide' && product.controls.lepidoptera && currentMix.some(p => p.type === 'insecticide' && p.controls.lepidoptera)) {
+                    penalty += 10;
+                }
+
+                if (score - penalty > bestScore) {
+                    bestScore = score - penalty;
                     bestProduct = product;
                 }
             }
@@ -204,25 +186,54 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             }
         }
         
-        if (!coveredTargets.has('bacteriosis') && currentMix.length < 4) {
-            const bacteriosisProducts = ['Серенада', 'Казумін 2Л'];
-            const bacteriosisCandidate = availableFungicides.find(p => {
-                const canonicalName = getCanonicalName(p.productName);
-                return bacteriosisProducts.includes(p.productName) &&
-                    !currentMix.some(m => m.productName === p.productName) &&
-                    !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase())) &&
-                    (productUsage[canonicalName] || 0) < 2 &&
-                    !lastTreatmentProducts.includes(canonicalName);
-            }) as Product | undefined;
+        if (i > 3) {
+            const hasSystemicInsecticide = currentMix.some(p =>
+                p.type === 'insecticide' &&
+                (p.systemicType === 'системний' || p.systemicType === 'системно-контактний')
+            );
 
-            if (bacteriosisCandidate) {
-                addProductToMix(bacteriosisCandidate);
+            if (!hasSystemicInsecticide && currentMix.length < 4) {
+                let bestSystemicInsecticide: Product | null = null;
+                let bestScore = -1;
+
+                const systemicCandidates = getFilteredCandidates().filter(p =>
+                    p.type === 'insecticide' &&
+                    (p.systemicType === 'системний' || p.systemicType === 'системно-контактний') &&
+                    !currentMix.some(m => m.productName === p.productName) &&
+                    !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))
+                );
+
+                for (const candidate of systemicCandidates) {
+                    let score = 0;
+                    const candidateControls = candidate.controls as Record<string, boolean>;
+                    for (const target of Object.keys(candidateControls)) {
+                        if (candidateControls[target] && !coveredTargets.has(target)) {
+                            score++;
+                        }
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestSystemicInsecticide = candidate;
+                    }
+                }
+
+                if (bestSystemicInsecticide) {
+                    addProductToMix(bestSystemicInsecticide);
+                }
+            }
+        }
+
+
+        if (!coveredTargets.has('bacteriosis') && currentMix.length < 4) {
+            const candidate = getFilteredCandidates().find(p => p.productName === 'Серенада' && !currentMix.some(m => m.productName === p.productName));
+            if (candidate) {
+              addProductToMix(candidate);
             }
         }
 
         const allPossibleTargets = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICIDE_TARGETS].filter(t => t !== 'rootRots');
         const uncoveredTargets = allPossibleTargets.filter(t => !coveredTargets.has(t));
-        
+
         currentMix.forEach(p => {
             const canonicalName = getCanonicalName(p.productName);
             productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;

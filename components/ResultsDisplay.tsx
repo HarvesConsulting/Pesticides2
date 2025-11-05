@@ -98,7 +98,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ problemType, cropType, 
           case ProblemType.Weeds: return "Рекомендовані Гербіциди";
           case ProblemType.Diseases: return "Рекомендовані Фунгіциди";
           case ProblemType.Pests: return "Рекомендовані Інсектициди";
-          case ProblemType.Integrated: return "Інтегрована Система Захисту";
+          case ProblemType.Integrated: return `Інтегрована Система Захисту: ${cropType}`;
           default: return "Результати";
       }
   }
@@ -157,7 +157,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ problemType, cropType, 
 
   return (
     <div className="mt-8 animate-fade-in">
-        <h3 className="text-2xl font-bold text-center text-gray-700 mb-6 pb-2 border-b-2 border-green-200">{getTitle()}</h3>
+        <h3 className="text-2xl font-bold text-left text-gray-700 mb-6 pb-2 border-b-2 border-green-200">{getTitle()}</h3>
         {renderContent()}
     </div>
   );

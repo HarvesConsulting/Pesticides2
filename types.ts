@@ -1,4 +1,3 @@
-
 export enum CropType {
   Tomato = 'Томат',
   Pepper = 'Перець',
@@ -34,7 +33,6 @@ export interface IdentificationResult {
 export interface Herbicide {
   productName: string;
   activeIngredient: string;
-  // FIX: Updated `applicationTime` to include `до/після` to match data.
   applicationTime: 'до' | 'після' | 'до/після';
   registrationUA: '+' | '-';
   registrationWorld?: '+' | '-';
@@ -50,10 +48,10 @@ export interface Herbicide {
 export interface Fungicide {
   productName: string;
   activeIngredient: string;
-  rateHome?: string;
-  rateField: string;
   category: 1 | 2 | 3; // 1: contact, 2: systemic, 3: biological
-  applicationType: 'foliar' | 'soil';
+  applicationType: 'soil' | 'foliar';
+  rateHome?: string;
+  rateField?: string;
   controls: {
     bacteriosis: boolean;
     phytophthora: boolean;
@@ -62,19 +60,22 @@ export interface Fungicide {
   };
 }
 
+export type SystemicType = 'системний' | 'контактний' | 'системно-контактний' | 'шлунковий' | 'гормональний' | 'грунтовий';
+
 export interface Insecticide {
   productName: string;
   activeIngredient: string;
+  applicationType: 'soil' | 'foliar';
+  systemicType?: SystemicType;
   rateHome?: string;
-  rateField: string;
-  applicationType: 'foliar' | 'soil';
+  rateField?: string;
   controls: {
-    aphids: boolean; // тлі
-    thrips: boolean; // трипси
-    whiteflies: boolean; // білокрилка
-    mites: boolean; // кліщі
-    lepidoptera: boolean; // лускокрилі
-    coleoptera: boolean; // твердокрилі
+    aphids: boolean;
+    thrips: boolean;
+    whiteflies: boolean;
+    mites: boolean;
+    lepidoptera: boolean;
+    coleoptera: boolean;
   };
 }
 

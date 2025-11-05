@@ -1,5 +1,5 @@
 import React from 'react';
-import { Insecticide, PlotType } from '../types';
+import { Insecticide, PlotType, SystemicType } from '../types';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -29,6 +29,16 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
   ];
 
   const rate = plotType === 'home' ? insecticide.rateHome : insecticide.rateField;
+  
+  const systemicTypeInfo: { [key in SystemicType]: { className: string } } = {
+    'системний': { className: 'bg-amber-100 text-amber-800' },
+    'контактний': { className: 'bg-sky-100 text-sky-800' },
+    'системно-контактний': { className: 'bg-indigo-100 text-indigo-800' },
+    'шлунковий': { className: 'bg-rose-100 text-rose-800' },
+    'гормональний': { className: 'bg-fuchsia-100 text-fuchsia-800' },
+    'грунтовий': { className: 'bg-orange-100 text-orange-800' },
+  };
+
 
   return (
     <div className="bg-white p-4 rounded-lg shadow-md border border-gray-200 transition-shadow hover:shadow-lg">
@@ -44,6 +54,11 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
                     <span className="font-semibold text-gray-600">Норма:</span>
                     <span className="text-gray-800 font-bold">{rate}</span>
                 </div>
+            )}
+             {insecticide.systemicType && systemicTypeInfo[insecticide.systemicType] && (
+                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${systemicTypeInfo[insecticide.systemicType].className}`}>
+                    {insecticide.systemicType}
+                </span>
             )}
             {insecticide.applicationType === 'soil' && (
                 <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
