@@ -1,15 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan } from '../types';
-import { generateLocalProtectionPlan, Plan } from '../services/planService';
+import React, { useState, useEffect, useMemo } from 'react';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product } from '../types';
+import { generateLocalProtectionPlan } from '../services/planService';
+import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
 import ProblemSelector from './ProblemSelector';
 import PlotTypeSelector from './PlotTypeSelector';
 import ResultsDisplay from './ResultsDisplay';
 import BackButton from './BackButton';
 import IntegratedSystemModal from './IntegratedSystemModal';
+import ProductReplacementModal from './ProductReplacementModal';
 import { SparklesIcon } from './icons';
 
 type Step = 'plot' | 'crop' | 'problem' | 'results';
+
+interface ReplacementContext {
+  treatmentIndex: number;
+  productIndexToReplace: number | null; // null for adding new
+}
 
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
@@ -38,6 +45,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isIntegratedModalOpen, setIsIntegratedModalOpen] = useState(false);
+  
+  const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
+  const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
 
   useEffect(() => {
     if (initialState?.crop && initialState?.problem) {
@@ -47,6 +57,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   }, [initialState]);
 
+  const availableProducts = useMemo((): Product[] => {
+    if (!selectedCrop || !selectedPlotType) return [];
+    const crop = cropData[selectedCrop];
+    const fungicides: Product[] = crop.fungicides
+      .filter(f => (selectedPlotType === 'home' ? f.rateHome : f.rateField))
+      .map(f => ({ ...f, type: 'fungicide' }));
+    const insecticides: Product[] = crop.insecticides
+      .filter(i => (selectedPlotType === 'home' ? i.rateHome : i.rateField))
+      .map(i => ({ ...i, type: 'insecticide' }));
+    return [...fungicides, ...insecticides];
+  }, [selectedCrop, selectedPlotType]);
+
   const handleGenerateIntegratedPlan = (period: number) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
@@ -54,7 +76,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setError(null);
       setIntegratedPlan(null);
       
-      // Artificial delay to show loading spinner
       setTimeout(() => {
         const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period);
         if (result.length === 0) {
@@ -64,7 +85,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         }
         setIsLoading(false);
         setStep('results');
-      }, 500); // 0.5 second delay
+      }, 500);
     }
   };
   
@@ -92,6 +113,30 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedCrop(crop);
     setStep('problem');
   };
+  
+  const handleOpenReplacementModal = (treatmentIndex: number, productIndexToReplace: number | null) => {
+    setReplacementContext({ treatmentIndex, productIndexToReplace });
+    setIsReplacementModalOpen(true);
+  };
+
+  const handleUpdatePlan = (newProduct: Product) => {
+    if (!integratedPlan || !replacementContext) return;
+
+    const { treatmentIndex, productIndexToReplace } = replacementContext;
+    const newPlan = JSON.parse(JSON.stringify(integratedPlan));
+    const treatment = newPlan[treatmentIndex];
+    
+    if (productIndexToReplace !== null) { // Replace
+      treatment.products[productIndexToReplace] = newProduct;
+    } else { // Add
+      treatment.products.push(newProduct);
+    }
+
+    setIntegratedPlan(newPlan);
+    setIsReplacementModalOpen(false);
+    setReplacementContext(null);
+  };
+
 
   const handleBack = () => {
     setError(null);
@@ -160,6 +205,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onSavePlan={onSavePlan}
               savedPlansCount={savedPlansCount}
               onShowConsolidated={onShowConsolidated}
+              onOpenReplacementModal={handleOpenReplacementModal}
             />
           );
         }
@@ -205,6 +251,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         onClose={() => setIsIntegratedModalOpen(false)}
         onSubmit={handleGenerateIntegratedPlan}
       />
+      {replacementContext && integratedPlan && (
+        <ProductReplacementModal
+          isOpen={isReplacementModalOpen}
+          onClose={() => setIsReplacementModalOpen(false)}
+          onSave={handleUpdatePlan}
+          allAvailableProducts={availableProducts}
+          currentProductsInMix={integratedPlan[replacementContext.treatmentIndex].products}
+          isAdding={replacementContext.productIndexToReplace === null}
+        />
+      )}
     </div>
   );
 };

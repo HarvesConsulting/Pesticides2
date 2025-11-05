@@ -1,5 +1,4 @@
-import { Plan } from './services/planService';
-
+// FIX: Removed circular import from './types' which caused name conflicts.
 export enum CropType {
   Tomato = 'Томат',
   Pepper = 'Перець',
@@ -85,6 +84,14 @@ export interface CropData {
   herbicides: Herbicide[];
   fungicides: Fungicide[];
   insecticides: Insecticide[];
+}
+
+export type Product = (Fungicide & { type: 'fungicide' }) | (Insecticide & { type: 'insecticide' });
+
+export interface Plan {
+    treatmentNumber: number;
+    products: Product[];
+    uncoveredTargets: string[];
 }
 
 export interface SavedPlan {

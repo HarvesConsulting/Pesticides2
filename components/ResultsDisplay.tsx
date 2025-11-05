@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
 import FungicideCard from './FungicideCard';
@@ -7,17 +7,16 @@ import InsecticideCard from './InsecticideCard';
 import IntegratedSystemTable from './IntegratedSystemTable';
 import FilterControls, { FilterOption } from './FilterControls';
 import { calculateAmountForArea } from '../services/calculationService';
-import { Plan } from '../services/planService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
   cropType: CropType;
   plotType: PlotType;
-  // FIX: Improved type from any[] to Plan[] for better type safety.
   integratedSystemPlan?: Plan[] | null;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
   savedPlansCount: number;
   onShowConsolidated: () => void;
+  onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
 }
 
 const fungicideControlLabels: Record<string, string> = {
@@ -43,7 +42,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   integratedSystemPlan,
   onSavePlan,
   savedPlansCount,
-  onShowConsolidated 
+  onShowConsolidated,
+  onOpenReplacementModal,
 }) => {
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
@@ -118,7 +118,6 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       }
   };
 
-  // FIX: Explicitly type areaUnit to satisfy the SavedPlan type definition.
   const areaUnit: 'соток' | 'га' = plotType === 'home' ? 'соток' : 'га';
   const numericArea = parseFloat(area.replace(',', '.'));
 
@@ -149,7 +148,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const handleSave = () => {
     if (!integratedSystemPlan || !numericArea || numericArea <= 0) return;
 
-    const planData = {
+    const planData: Omit<SavedPlan, 'id'> = {
         cropType,
         plotType,
         area: numericArea,
@@ -248,6 +247,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               plan={integratedSystemPlan} 
               plotType={plotType} 
               area={numericArea > 0 ? numericArea : undefined}
+              onOpenReplacementModal={onOpenReplacementModal}
             />
           </>
         ) : (

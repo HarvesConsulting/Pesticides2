@@ -1,13 +1,5 @@
-import { CropType, PlotType, Fungicide, Insecticide, Herbicide } from '../types';
+import { CropType, PlotType, Fungicide, Insecticide, Product, Plan } from '../types';
 import { cropData } from '../data/cropData';
-
-export interface Plan {
-    treatmentNumber: number;
-    products: ((Fungicide | Insecticide) & { type: 'fungicide' | 'insecticide' })[];
-    uncoveredTargets: string[];
-}
-
-type Product = (Fungicide & { type: 'fungicide' }) | (Insecticide & { type: 'insecticide' });
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
@@ -34,14 +26,14 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Юніформ'];
     const soilInsecticides = ['Верімарк', 'Регент', 'Форс'];
 
-    const availableFungicides: (Fungicide & {type: 'fungicide'})[] = crop.fungicides
+    const availableFungicides: Product[] = crop.fungicides
         .filter(f =>
             (plotType === 'home' ? f.rateHome : f.rateField) &&
             f.applicationType === 'foliar' &&
             !soilFungicides.includes(f.productName)
         ).map(f => ({ ...f, type: 'fungicide' }));
 
-    const availableInsecticides: (Insecticide & {type: 'insecticide'})[] = crop.insecticides
+    const availableInsecticides: Product[] = crop.insecticides
         .filter(i =>
             (plotType === 'home' ? i.rateHome : i.rateField) &&
             !soilInsecticides.includes(i.productName) &&
