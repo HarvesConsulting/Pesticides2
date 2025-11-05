@@ -1,17 +1,23 @@
 import React, { useState, useMemo } from 'react';
-import { ProblemType, CropType, PlotType } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
 import FungicideCard from './FungicideCard';
 import InsecticideCard from './InsecticideCard';
 import IntegratedSystemTable from './IntegratedSystemTable';
 import FilterControls, { FilterOption } from './FilterControls';
+import { calculateAmountForArea } from '../services/calculationService';
+import { Plan } from '../services/planService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
   cropType: CropType;
   plotType: PlotType;
-  integratedSystemPlan?: any[] | null;
+  // FIX: Improved type from any[] to Plan[] for better type safety.
+  integratedSystemPlan?: Plan[] | null;
+  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
+  savedPlansCount: number;
+  onShowConsolidated: () => void;
 }
 
 const fungicideControlLabels: Record<string, string> = {
@@ -30,9 +36,18 @@ const insecticideControlLabels: Record<string, string> = {
   coleoptera: 'Твердокрилі',
 };
 
-const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ problemType, cropType, plotType, integratedSystemPlan }) => {
+const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
+  problemType, 
+  cropType, 
+  plotType, 
+  integratedSystemPlan,
+  onSavePlan,
+  savedPlansCount,
+  onShowConsolidated 
+}) => {
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
+  const [area, setArea] = useState('');
 
   const data = cropData[cropType];
 
@@ -95,13 +110,64 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ problemType, cropType, 
   
   const getTitle = () => {
       switch(problemType) {
-          case ProblemType.Weeds: return "Рекомендовані Гербіциди";
-          case ProblemType.Diseases: return "Рекомендовані Фунгіциди";
-          case ProblemType.Pests: return "Рекомендовані Інсектициди";
+          case ProblemType.Weeds: return `Рекомендовані Гербіциди: ${cropType}`;
+          case ProblemType.Diseases: return `Рекомендовані Фунгіциди: ${cropType}`;
+          case ProblemType.Pests: return `Рекомендовані Інсектициди: ${cropType}`;
           case ProblemType.Integrated: return `Інтегрована Система Захисту: ${cropType}`;
           default: return "Результати";
       }
-  }
+  };
+
+  // FIX: Explicitly type areaUnit to satisfy the SavedPlan type definition.
+  const areaUnit: 'соток' | 'га' = plotType === 'home' ? 'соток' : 'га';
+  const numericArea = parseFloat(area.replace(',', '.'));
+
+  const generateTxtContent = (): string => {
+    if (!integratedSystemPlan || !numericArea || numericArea <= 0) return '';
+    let content = `СИСТЕМА ЗАХИСТУ\n`;
+    content += `Культура: ${cropType}\n`;
+    content += `Тип ділянки: ${plotType === 'home' ? 'Присадибна' : 'Поле'}\n`;
+    content += `Площа: ${numericArea} ${areaUnit}\n\n`;
+    content += `--------------------------------------------------\n\n`;
+    
+    integratedSystemPlan.forEach(treatment => {
+      content += `Обробка №${treatment.treatmentNumber}\n`;
+      content += `  Препарати:\n`;
+      treatment.products.forEach(p => {
+        const rate = plotType === 'home' ? p.rateHome : p.rateField;
+        const amount = calculateAmountForArea(rate || '', numericArea, plotType);
+        content += `    - ${p.productName} (${p.activeIngredient})\n`;
+        content += `      Норма: ${rate}\n`;
+        content += `      Кількість на площу: ${amount}\n`;
+      });
+      content += `\n`;
+    });
+
+    return content;
+  };
+
+  const handleSave = () => {
+    if (!integratedSystemPlan || !numericArea || numericArea <= 0) return;
+
+    const planData = {
+        cropType,
+        plotType,
+        area: numericArea,
+        areaUnit,
+        plan: integratedSystemPlan,
+    };
+    onSavePlan(planData);
+
+    const content = generateTxtContent();
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `plan_${cropType}_${numericArea}${areaUnit}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
 
   const renderContent = () => {
     switch (problemType) {
@@ -142,10 +208,47 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ problemType, cropType, 
       case ProblemType.Integrated:
         return integratedSystemPlan ? (
           <>
+            <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
+              <div className="flex items-center gap-2">
+                <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                  Площа ({areaUnit}):
+                </label>
+                <input
+                  id="area-input"
+                  type="number"
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
+                  placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
+                  min="0"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleSave}
+                  disabled={!numericArea || numericArea <= 0}
+                  className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  Зберегти (.txt)
+                </button>
+                {savedPlansCount > 0 && (
+                  <button 
+                    onClick={onShowConsolidated} 
+                    className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
+                  >
+                    Збережені ({savedPlansCount})
+                  </button>
+                )}
+              </div>
+            </div>
             <p className="text-left text-gray-600 mb-4 text-sm">
               <strong>Примітка:</strong> інтервал між обробками в середньому 7–10 днів.
             </p>
-            <IntegratedSystemTable plan={integratedSystemPlan} plotType={plotType} />
+            <IntegratedSystemTable 
+              plan={integratedSystemPlan} 
+              plotType={plotType} 
+              area={numericArea > 0 ? numericArea : undefined}
+            />
           </>
         ) : (
             <p className="text-center text-gray-500 py-4">План не згенеровано. Спробуйте ще раз.</p>

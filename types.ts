@@ -1,3 +1,5 @@
+import { Plan } from './services/planService';
+
 export enum CropType {
   Tomato = 'Томат',
   Pepper = 'Перець',
@@ -83,4 +85,13 @@ export interface CropData {
   herbicides: Herbicide[];
   fungicides: Fungicide[];
   insecticides: Insecticide[];
+}
+
+export interface SavedPlan {
+  id: string;
+  cropType: CropType;
+  plotType: PlotType;
+  area: number;
+  areaUnit: 'соток' | 'га';
+  plan: Plan[];
 }

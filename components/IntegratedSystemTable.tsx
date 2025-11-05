@@ -1,5 +1,6 @@
 import React from 'react';
 import { Fungicide, Insecticide, PlotType } from '../types';
+import { calculateAmountForArea } from '../services/calculationService';
 
 interface Plan {
     treatmentNumber: number;
@@ -10,6 +11,7 @@ interface Plan {
 interface IntegratedSystemTableProps {
   plan: Plan[];
   plotType: PlotType;
+  area?: number;
 }
 
 const targetNameMap: Record<string, string> = {
@@ -24,7 +26,7 @@ const targetNameMap: Record<string, string> = {
     mites: 'Кліщі',
 };
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area }) => {
     if (!plan || plan.length === 0) {
         return <p className="text-center text-gray-500 py-4">Не вдалося згенерувати план. Можливо, замалий вегетаційний період або недостатньо даних по препаратах.</p>
     }
@@ -37,6 +39,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">№</th>
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Препарати</th>
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Норма</th>
+                    {area && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Кг(л) на площу</th>}
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Шкодочинні об'єкти</th>
                 </tr>
             </thead>
@@ -75,6 +78,23 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                     </ul>
                                 ) : '-'}
                             </td>
+                            {area && (
+                                <td className="px-4 py-4 align-top whitespace-nowrap text-sm text-gray-700 font-bold">
+                                    {treatment.products.length > 0 ? (
+                                    <ul className="space-y-2">
+                                        {treatment.products.map(p => {
+                                        const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                                        const calculatedAmount = calculateAmountForArea(rate || '', area, plotType);
+                                        return (
+                                            <li key={`${p.productName}-amount`}>
+                                            {calculatedAmount}
+                                            </li>
+                                        );
+                                        })}
+                                    </ul>
+                                    ) : '-'}
+                                </td>
+                            )}
                             <td className="px-4 py-4 align-top">
                                 <div className="flex flex-wrap gap-2 max-w-xs">
                                     {coveredTargets.map(target => (
