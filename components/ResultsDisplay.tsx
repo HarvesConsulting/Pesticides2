@@ -51,8 +51,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   const data = cropData[cropType];
 
-  const fungicides = useMemo(() => data.fungicides.filter(f => plotType === 'home' ? f.rateHome : f.rateField), [data.fungicides, plotType]);
-  const insecticides = useMemo(() => data.insecticides.filter(i => plotType === 'home' ? i.rateHome : i.rateField), [data.insecticides, plotType]);
+  const fungicides = useMemo(() => data.fungicides, [data.fungicides]);
+  const insecticides = useMemo(() => data.insecticides, [data.insecticides]);
 
   const fungicideOptions: FilterOption[] = useMemo(() => {
     if (problemType !== ProblemType.Diseases) return [];

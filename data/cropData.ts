@@ -1,4 +1,3 @@
-
 import { CropType, CropData } from '../types';
 
 export const cropData: Record<CropType, CropData> = {
@@ -593,7 +592,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'флуопірам+тебуконазол', productName: 'Луна Експірієнс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 мл/10л', rateField: '0,75 л/га' },
         { activeIngredient: 'піраклостробін+диметоморф', productName: 'Кабріо Дуо', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '2,5 л/га' },
         { activeIngredient: 'оксатіапіпролін+мандіпропамід', productName: 'Орондіс Ультра', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '1,5 мл/10л', rateField: '0,4 л/га' },
-        { activeIngredient: 'адепідін', productName: 'Міравіс 200 SC', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '0,3 мл/10л', rateField: '0,5 л/га' },
+        { activeIngredient: 'адепідин', productName: 'Міравіс 200 SC', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '0,3 мл/10л', rateField: '0,5 л/га' },
         { activeIngredient: 'флуопірам+протіконазол', productName: 'Пропульс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: null, rateField: '0,5 л/га' },
         { activeIngredient: 'мандипропамід+хлорокис міді', productName: 'Пергадо', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '15 г/10л', rateField: '5 кг/га' },
         { activeIngredient: 'оксихлорид міді+іпровалікарб', productName: 'Мелоді Компакт', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: false, rootRots: false }, rateHome: null, rateField: '2 л/га' },
@@ -780,6 +779,8 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'ацетаміприд+біфентрин', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
         { activeIngredient: 'імідаклоприд', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/10л', rateField: '0,2 л/га' },
         { activeIngredient: 'Лямбда-цигалотрин+тіаметоксам', productName: 'Енжіо', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,36 мл/1л', rateField: '0,18 л/га' },
+        { activeIngredient: 'дельтаметрин', productName: 'Децис ф Люкс', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '1 мл/10л', rateField: '0,3 л/га' },
+        { activeIngredient: 'дельтаметрин+тіаклоприд', productName: 'Протеус', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '1,4 мл/10л', rateField: '0,7 л/га' },
     ],
   },
   [CropType.Pumpkin]: {
@@ -1112,7 +1113,10 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'лямбда-цигалотрин', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,1 л/га' },
         { activeIngredient: 'ацетаміприд', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,125 г/10л', rateField: '0,2 кг/га' },
         { activeIngredient: 'флонікамід', productName: 'Теппекі', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,3 г/10л', rateField: '0,14 кг/га' },
-        { activeIngredient: 'дельтаметрин', productName: 'Децис 100', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/10л', rateField: '0,2 л/га' },
+        { activeIngredient: 'дельтаметрин', productName: 'Децис ф Люкс', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '1 мл/10л', rateField: '0,3 л/га' },
+        { activeIngredient: 'Лямбда-цигалотрин+тіаметоксам', productName: 'Енжіо', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,36 мл/1л', rateField: '0,18 л/га' },
+        { activeIngredient: 'спіротетрамат', productName: 'Мовенто', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+        { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
     ],
   },
   [CropType.Celery]: {
@@ -1205,6 +1209,8 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'циперметрин', productName: 'Арріво', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,2 л/га' },
         { productName: 'Теппекі', activeIngredient: 'флонікамід', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,3 г/10л', rateField: '0,14 кг/га' },
         { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+        { activeIngredient: 'абамектин', productName: 'Вертімек', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '2 мл/10л', rateField: '1 л/га' },
+        { activeIngredient: 'імідаклоприд', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/10л', rateField: '0,2 л/га' },
     ],
   },
   [CropType.Leek]: {

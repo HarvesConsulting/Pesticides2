@@ -50,16 +50,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
 
   const availableProducts = useMemo((): Product[] => {
-    if (!selectedCrop || !selectedPlotType) return [];
+    if (!selectedCrop) return [];
     const crop = cropData[selectedCrop];
     const fungicides: Product[] = crop.fungicides
-      .filter(f => (selectedPlotType === 'home' ? f.rateHome : f.rateField))
-      .map(f => ({ ...f, type: 'fungicide' }));
+      .map(f => ({ ...f, type: 'fungicide' as 'fungicide' }));
     const insecticides: Product[] = crop.insecticides
-      .filter(i => (selectedPlotType === 'home' ? i.rateHome : i.rateField))
-      .map(i => ({ ...i, type: 'insecticide' }));
+      .map(i => ({ ...i, type: 'insecticide' as 'insecticide' }));
     return [...fungicides, ...insecticides];
-  }, [selectedCrop, selectedPlotType]);
+  }, [selectedCrop]);
 
   const handleGenerateIntegratedPlan = (period: number) => {
     setIsIntegratedModalOpen(false);
