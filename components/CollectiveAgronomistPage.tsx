@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide } from '../types';
 import { generateLocalProtectionPlan } from '../services/planService';
 import { cropData } from '../data/cropData';
@@ -20,10 +20,6 @@ interface ReplacementContext {
 
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
-  initialState?: {
-    crop: CropType;
-    problem: ProblemType;
-  };
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
   savedPlansCount: number;
   onShowConsolidated: () => void;
@@ -36,14 +32,13 @@ const ALL_POSSIBLE_FOLIAR_TARGETS = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICID
 
 const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({ 
   onBackToLanding, 
-  initialState,
   onSavePlan,
   savedPlansCount,
   onShowConsolidated 
 }) => {
   const [step, setStep] = useState<Step>('plot');
-  const [selectedCrop, setSelectedCrop] = useState<CropType | null>(initialState?.crop || null);
-  const [selectedProblem, setSelectedProblem] = useState<ProblemType | null>(initialState?.problem || null);
+  const [selectedCrop, setSelectedCrop] = useState<CropType | null>(null);
+  const [selectedProblem, setSelectedProblem] = useState<ProblemType | null>(null);
   const [selectedPlotType, setSelectedPlotType] = useState<PlotType | null>(null);
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
@@ -53,14 +48,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
-
-  useEffect(() => {
-    if (initialState?.crop && initialState?.problem) {
-      setSelectedCrop(initialState.crop);
-      setSelectedProblem(initialState.problem);
-      setStep('plot');
-    }
-  }, [initialState]);
 
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop || !selectedPlotType) return [];
@@ -107,11 +94,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleSelectPlotType = (plotType: PlotType) => {
     setSelectedPlotType(plotType);
-    if (selectedCrop && selectedProblem) {
-      handleSelectProblem(selectedProblem);
-    } else {
-      setStep('crop');
-    }
+    setStep('crop');
   };
 
   const handleSelectCrop = (crop: CropType) => {
@@ -163,12 +146,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setError(null);
     switch (step) {
       case 'results':
-        if (initialState) {
-          onBackToLanding();
-        } else {
-            setIntegratedPlan(null);
-            setStep('problem');
-        }
+        setIntegratedPlan(null);
+        setStep('problem');
         break;
       case 'problem':
         setStep('crop');

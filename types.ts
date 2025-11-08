@@ -23,14 +23,6 @@ export enum ProblemType {
 
 export type PlotType = 'home' | 'field';
 
-export interface IdentificationResult {
-  crop: CropType | 'unknown';
-  name: string;
-  type: 'disease' | 'pest' | 'unknown';
-  description: string;
-  confidence: number;
-}
-
 export interface Herbicide {
   productName: string;
   activeIngredient: string;
@@ -101,4 +93,13 @@ export interface SavedPlan {
   area: number;
   areaUnit: 'соток' | 'га';
   plan: Plan[];
+}
+
+// FIX: Added missing IdentificationResult interface.
+export interface IdentificationResult {
+  crop: CropType | 'unknown';
+  type: 'disease' | 'pest' | 'unknown';
+  name: string;
+  description: string;
+  confidence: number;
 }

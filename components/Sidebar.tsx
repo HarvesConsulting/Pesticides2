@@ -1,33 +1,26 @@
 
+
 import React from 'react';
 import { CloseIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
-import { IdentifyIcon } from './icons/IdentifyIcon';
-import { QuestionIcon } from './icons/QuestionIcon';
 import { InfoIcon } from './icons/InfoIcon';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (page: 'landing' | 'builder' | 'identifier') => void;
+  onNavigate: (page: 'landing' | 'builder') => void;
   onShowAbout: () => void;
-  onShowHelp: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout, onShowHelp }) => {
-  const handleNavigation = (page: 'landing' | 'builder' | 'identifier') => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout }) => {
+  const handleNavigation = (page: 'landing' | 'builder') => {
     onNavigate(page);
     onClose();
   };
 
   const handleShowAbout = () => {
     onShowAbout();
-    onClose();
-  };
-
-  const handleShowHelp = () => {
-    onShowHelp();
     onClose();
   };
 
@@ -75,24 +68,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
               >
                 <BuildIcon />
                 <span className="font-semibold">Побудувати систему</span>
-              </button>
-            </li>
-            <li className="mb-2">
-              <button
-                onClick={() => handleNavigation('identifier')}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
-              >
-                <IdentifyIcon />
-                <span className="font-semibold">Визначити по фото</span>
-              </button>
-            </li>
-             <li className="mb-2">
-              <button
-                onClick={handleShowHelp}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
-              >
-                <QuestionIcon />
-                <span className="font-semibold">Довідка / Запитання</span>
               </button>
             </li>
             <li className="mt-4 pt-4 border-t">

@@ -1,7 +1,5 @@
 {
-  "name": "Agro-Advisor AI",
-  "description": "An AI-powered application to help farmers and gardeners identify crop problems and create effective protection plans using Gemini.",
-  "requestFramePermissions": [
-    "camera"
-  ]
+  "name": "Система захисту овочів",
+  "description": "An application to help farmers and gardeners find information on crop protection products and create effective protection plans.",
+  "requestFramePermissions": []
 }
