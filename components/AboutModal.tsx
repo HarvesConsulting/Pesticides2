@@ -1,6 +1,7 @@
 import React from 'react';
 import { InstagramIcon } from './icons/InstagramIcon';
 import { EmailIcon } from './icons/EmailIcon';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -8,6 +9,7 @@ interface AboutModalProps {
 }
 
 const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   return (
@@ -25,22 +27,22 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition-colors"
-          aria-label="Закрити"
+          aria-label={t('close')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        <h2 id="about-modal-title" className="text-2xl font-bold text-green-800 mb-4">Про програму</h2>
+        <h2 id="about-modal-title" className="text-2xl font-bold text-green-800 mb-4">{t('aboutTitle')}</h2>
         <div className="space-y-4 text-gray-700">
           <p>
-            "Система Захисту Овочів" — це інструмент, розроблений для допомоги агрономам та городникам у виборі оптимальних засобів захисту рослин для різних культур.
+            {t('aboutP1')}
           </p>
           <p>
-            Додаток надає рекомендації щодо гербіцидів, фунгіцидів та інсектицидів, а також дозволяє генерувати інтегровані системи захисту на весь вегетаційний період.
+            {t('aboutP2')}
           </p>
           <div>
-            <h3 className="font-semibold text-gray-800 mb-2">Зв'язок та пропозиції:</h3>
+            <h3 className="font-semibold text-gray-800 mb-2">{t('aboutContact')}</h3>
             <div className="flex items-center text-gray-600 mb-2">
               <EmailIcon />
               <a href="mailto:lashyn.aleksandr@gmail.com" className="hover:underline">lashyn.aleksandr@gmail.com</a>

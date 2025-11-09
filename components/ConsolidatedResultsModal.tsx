@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SavedPlan } from '../types';
 import { calculateAmountForArea } from '../services/calculationService';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface ConsolidatedResultsModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface ConsolidatedResultsModalProps {
 
 const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   const [isExpanded, setIsExpanded] = useState(true);
+  const { t, language } = useTranslation();
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -18,7 +20,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <span className="font-bold text-gray-800">
-          {planData.cropType} - {planData.area} {planData.areaUnit}
+          {t(planData.cropType)} - {planData.area} {planData.areaUnit}
         </span>
         <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -28,11 +30,12 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
         <div className="p-3 text-sm">
           <pre className="whitespace-pre-wrap font-sans bg-white p-2 rounded">
             {planData.plan.map(treatment => (
-              `Обробка №${treatment.treatmentNumber}:\n` +
+              `${t('treatment', { number: treatment.treatmentNumber })}:\n` +
               treatment.products.map((p: any) => {
                 const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
-                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType);
-                return `  - ${p.productName}: ${amount}`;
+                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
+                const displayName = language === 'en' ? p.activeIngredient : p.productName;
+                return `  - ${displayName}: ${amount}`;
               }).join('\n')
             )).join('\n\n')}
           </pre>
@@ -43,6 +46,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
 }
 
 const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans }) => {
+  const { t, language } = useTranslation();
   if (!isOpen) return null;
 
   const generateFullTxtContent = (): string => {
@@ -59,7 +63,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             fullContent += `Обробка №${treatment.treatmentNumber}\n`;
             treatment.products.forEach((p: any) => {
                 const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
-                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType);
+                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
                 fullContent += `  - ${p.productName} (${p.activeIngredient})\n`;
                 fullContent += `    Норма: ${rate}\n`;
                 fullContent += `    Кількість на площу: ${amount}\n`;
@@ -97,19 +101,19 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition-colors"
-          aria-label="Закрити"
+          aria-label={t('close')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        <h2 className="text-2xl font-bold text-blue-800 mb-4">Збережені розрахунки</h2>
+        <h2 className="text-2xl font-bold text-blue-800 mb-4">{t('savedCalculations')}</h2>
         
         <div className="flex-grow overflow-y-auto pr-2 space-y-3">
             {savedPlans.length > 0 ? (
                 savedPlans.map(planData => <SinglePlanView key={planData.id} planData={planData} />)
             ) : (
-                <p className="text-center text-gray-500 py-8">Ще немає збережених розрахунків.</p>
+                <p className="text-center text-gray-500 py-8">{t('noSavedCalculations')}</p>
             )}
         </div>
 
@@ -119,7 +123,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 onClick={onClose}
                 className="px-4 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-colors"
             >
-                Закрити
+                {t('close')}
             </button>
             <button 
                 type="button"
@@ -127,7 +131,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 disabled={savedPlans.length === 0}
                 className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
             >
-                Завантажити все (.txt)
+                {t('downloadAll')}
             </button>
         </div>
       </div>

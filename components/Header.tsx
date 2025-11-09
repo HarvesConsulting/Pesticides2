@@ -1,5 +1,7 @@
 import React from 'react';
 import { MenuIcon } from './icons/MenuIcon';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface HeaderProps {
     onHomeClick: () => void;
@@ -7,6 +9,7 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ onHomeClick, onMenuClick }) => {
+  const { t } = useTranslation();
   return (
     <header className="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-40">
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
@@ -19,16 +22,17 @@ const Header: React.FC<HeaderProps> = ({ onHomeClick, onMenuClick }) => {
           </svg>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-600 leading-tight">
-              Система Захисту Овочів
+              {t('headerTitle')}
             </h1>
-            <p className="text-xs text-gray-500">оновлено 04.11.2025</p>
+            <p className="text-xs text-gray-500">{t('headerSubtitle')}</p>
           </div>
         </div>
-        <div>
+        <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <button 
               onClick={onMenuClick} 
               className="p-2 rounded-full text-gray-700 hover:bg-green-50 hover:text-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
-              aria-label="Відкрити меню"
+              aria-label={t('openMenu')}
             >
                 <MenuIcon />
             </button>

@@ -1,6 +1,8 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext';
 
 const AnnouncementTicker: React.FC = () => {
+  const { t } = useTranslation();
   return (
     <a 
       href="https://ovochi.agrotimes.ua" 
@@ -10,10 +12,10 @@ const AnnouncementTicker: React.FC = () => {
     >
       <div className="marquee whitespace-nowrap py-2">
         <span className="font-semibold mx-12">
-          Всеукраїнський практичний форум "Інтенсивне овочівництво" 19 листопада, м.Львів
+          {t('announcement')}
         </span>
         <span className="font-semibold mx-12">
-          Всеукраїнський практичний форум "Інтенсивне овочівництво" 19 листопада, м.Львів
+          {t('announcement')}
         </span>
       </div>
     </a>

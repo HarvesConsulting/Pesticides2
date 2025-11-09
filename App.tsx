@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
@@ -8,6 +8,7 @@ import AboutModal from './components/AboutModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import { SavedPlan } from './types';
 import AnnouncementTicker from './components/AnnouncementTicker';
+import { useTranslation } from './contexts/LanguageContext';
 
 type Page = 'landing' | 'builder';
 
@@ -17,6 +18,11 @@ const App: React.FC = () => {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
+  const { language } = useTranslation();
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const handleNavigation = (page: Page) => {
     setCurrentPage(page);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ProblemType, CropType } from '../types';
 import { cropData } from '../data/cropData';
+import { useTranslation } from '../contexts/LanguageContext';
 
 const WeedsIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2h10a2 2 0 002-2v-1a2 2 0 012-2h1.945M7.757 16.243l1.414 1.414a1 1 0 01-1.414 1.414l-1.414-1.414a1 1 0 011.414-1.414zM16.243 7.757l1.414 1.414a1 1 0 01-1.414 1.414l-1.414-1.414a1 1 0 011.414-1.414z" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 18a6 6 0 100-12 6 6 0 000 12z" /></svg>;
 const DiseasesIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 009-9h-9V3A9 9 0 003 12h9v9z" /><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 00-9-9" /></svg>;
@@ -14,18 +15,19 @@ interface ProblemSelectorProps {
 }
 
 const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem }) => {
+    const { t } = useTranslation();
     const cropInfo = cropData[selectedCrop];
 
     const options = [
-        { type: ProblemType.Weeds, label: 'Бур\'яни', icon: <WeedsIcon />, disabled: cropInfo.herbicides.length === 0, color: 'yellow' },
-        { type: ProblemType.Diseases, label: 'Хвороби', icon: <DiseasesIcon />, disabled: cropInfo.fungicides.length === 0, color: 'blue' },
-        { type: ProblemType.Pests, label: 'Шкідники', icon: <PestsIcon />, disabled: cropInfo.insecticides.length === 0, color: 'red' },
-        { type: ProblemType.Integrated, label: 'Інтегрована система', icon: <IntegratedIcon />, disabled: false, color: 'green' },
+        { type: ProblemType.Weeds, label: t('problemWeeds'), icon: <WeedsIcon />, disabled: cropInfo.herbicides.length === 0, color: 'yellow' },
+        { type: ProblemType.Diseases, label: t('problemDiseases'), icon: <DiseasesIcon />, disabled: cropInfo.fungicides.length === 0, color: 'blue' },
+        { type: ProblemType.Pests, label: t('problemPests'), icon: <PestsIcon />, disabled: cropInfo.insecticides.length === 0, color: 'red' },
+        { type: ProblemType.Integrated, label: t('problemIntegrated'), icon: <IntegratedIcon />, disabled: false, color: 'green' },
     ];
 
   return (
     <div className="flex flex-col items-center justify-center p-8 animate-fade-in">
-        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">Оберіть проблему для вирішення</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">{t('problemSelectorTitle')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
             {options.map(option => (
                 <button
@@ -41,7 +43,7 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
                 >
                     <div className={`text-${option.color}-600`}>{option.icon}</div>
                     <span className="text-2xl font-bold text-gray-800">{option.label}</span>
-                    {option.disabled && <p className="text-xs text-gray-500 mt-2">Немає даних для "{selectedCrop}"</p>}
+                    {option.disabled && <p className="text-xs text-gray-500 mt-2">{t('problemNoData')} "{t(selectedCrop)}"</p>}
                 </button>
             ))}
         </div>

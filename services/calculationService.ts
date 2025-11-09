@@ -1,64 +1,65 @@
-function formatAmount(value: number, unit: string): string {
+function formatAmount(value: number, unit: string, lang: 'uk' | 'en'): string {
+    const units = {
+        uk: { g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
+        en: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' }
+    };
+    const currentUnits = units[lang];
+
     if (unit.toLowerCase() === 'г' && value >= 1000) {
-        return `${(value / 1000).toFixed(2)} кг`;
+        return `${(value / 1000).toFixed(2)} ${currentUnits.kg}`;
     }
     if (unit.toLowerCase() === 'мл' && value >= 1000) {
-        return `${(value / 1000).toFixed(2)} л`;
+        return `${(value / 1000).toFixed(2)} ${currentUnits.l}`;
     }
-    return `${value.toFixed(1)} ${unit}`;
+    const displayUnit = unit.toLowerCase() === 'г' ? currentUnits.g : unit.toLowerCase() === 'мл' ? currentUnits.ml : unit;
+    return `${value.toFixed(1)} ${displayUnit}`;
 }
 
-export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field'): string {
+export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field', lang: 'uk' | 'en'): string {
     if (!rateString || !area || area <= 0) return '-';
+    const notAvailable = lang === 'en' ? 'N/A' : 'Н/Д';
 
-    // Normalize comma to dot for decimal conversion
     const normalizedRate = rateString.replace(',', '.');
 
-    // Case 1: Field calculations (per hectare)
     if (plotType === 'field') {
         const match = normalizedRate.match(/([\d.]+)\s*(л|кг|г)\/га/i);
         if (match) {
             const value = parseFloat(match[1]);
             const unit = match[2];
             const total = value * area;
-            // Use formatAmount to handle potential unit conversion (e.g., g to kg)
-            return formatAmount(total, unit);
+            const displayUnit = unit.toLowerCase() === 'л' ? (lang === 'en' ? 'l' : 'л') : (lang === 'en' ? 'kg' : 'кг');
+            return formatAmount(total, displayUnit, lang);
         }
-        return 'Н/Д'; // Not available/parsable
+        return notAvailable;
     }
 
-    // Case 2: Home calculations (per sotka)
-    // Assumption: 1 sotka (100m^2) requires 10L of water solution for spraying.
     const waterPerSotka = 10; 
-
-    // Match format: "X unit / Y L" (e.g., "5 г/10л", "15 мл/1л")
+    
     let match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/([\d.]+)\s*л/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unit = match[2];
         const perLiters = parseFloat(match[3]);
-        if (perLiters === 0) return 'Н/Д';
+        if (perLiters === 0) return notAvailable;
         const total = (value / perLiters) * waterPerSotka * area;
-        return formatAmount(total, unit);
+        return formatAmount(total, unit, lang);
     }
     
-    // Match format: "X unit / sotka" (e.g., "15 мл/сотку")
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/сотку/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unit = match[2];
         const total = value * area;
-        return formatAmount(total, unit);
+        return formatAmount(total, unit, lang);
     }
     
-    // Match format: "X ml / 1L" (e.g., "4мл/1л")
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/1л/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unit = match[2];
         const total = value * waterPerSotka * area;
-        return formatAmount(total, unit);
+        return formatAmount(total, unit, lang);
     }
 
-    return 'Н/Д'; // Not available/parsable
+    return notAvailable;
 }

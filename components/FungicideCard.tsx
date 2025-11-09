@@ -1,5 +1,6 @@
 import React from 'react';
 import { Fungicide, PlotType } from '../types';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -20,19 +21,24 @@ const XIcon = () => (
 
 
 const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) => {
+  const { language, t } = useTranslation();
+  const displayName = language === 'en' 
+    ? (fungicide.activeIngredientEN || fungicide.activeIngredient) 
+    : fungicide.productName;
+
   const controls = [
-    { label: 'Бактеріози', controlled: fungicide.controls.bacteriosis },
-    { label: 'Фітофтора', controlled: fungicide.controls.phytophthora },
-    { label: 'Гнилі', controlled: fungicide.controls.rots },
-    { label: 'Кореневі гнилі', controlled: fungicide.controls.rootRots },
+    { label: t('bacteriosis'), controlled: fungicide.controls.bacteriosis },
+    { label: t('phytophthora'), controlled: fungicide.controls.phytophthora },
+    { label: t('rots'), controlled: fungicide.controls.rots },
+    { label: t('rootRots'), controlled: fungicide.controls.rootRots },
   ];
 
   const rate = plotType === 'home' ? fungicide.rateHome : fungicide.rateField;
   
   const categoryInfo: { [key in 1 | 2 | 3]: { label: string; className: string } } = {
-    1: { label: 'Контактний', className: 'bg-sky-100 text-sky-800' },
-    2: { label: 'Системний', className: 'bg-amber-100 text-amber-800' },
-    3: { label: 'Біологічний', className: 'bg-emerald-100 text-emerald-800' },
+    1: { label: t('contact'), className: 'bg-sky-100 text-sky-800' },
+    2: { label: t('systemic'), className: 'bg-amber-100 text-amber-800' },
+    3: { label: t('biological'), className: 'bg-emerald-100 text-emerald-800' },
   };
 
   return (
@@ -40,13 +46,17 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
       <div className="flex flex-col sm:flex-row sm:gap-6">
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
-          <h4 className="text-lg font-bold text-gray-800">{fungicide.productName}</h4>
-          <p className="text-sm text-gray-500 italic mb-3">{fungicide.activeIngredient}</p>
+          <h4 className="text-lg font-bold text-gray-800">{displayName}</h4>
+          {language === 'uk' ? (
+            <p className="text-sm text-gray-500 italic mb-3">{fungicide.activeIngredient}</p>
+          ) : (
+            <p className="text-sm text-gray-500 italic mb-3">{fungicide.productName}</p>
+          )}
           
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
             {rate && (
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-gray-600">Норма:</span>
+                <span className="font-semibold text-gray-600">{t('rate')}:</span>
                 <span className="text-gray-800 font-bold">{rate}</span>
               </div>
             )}
@@ -56,7 +66,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
               </span>
               {fungicide.applicationType === 'soil' && (
                 <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
-                  Ґрунтовий
+                  {t('soil')}
                 </span>
               )}
             </div>
@@ -65,7 +75,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
 
         {/* --- Right Column --- */}
         <div className="sm:w-1/3 sm:border-l sm:pl-6">
-          <p className="text-sm font-semibold text-gray-600 mb-2">Контролює:</p>
+          <p className="text-sm font-semibold text-gray-600 mb-2">{t('controls')}:</p>
           <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 text-sm">
             {controls.map(control => (
               <div key={control.label} className="flex items-center">

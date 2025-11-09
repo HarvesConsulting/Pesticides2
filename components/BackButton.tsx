@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext';
 
 const BackArrowIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -7,16 +8,17 @@ const BackArrowIcon = () => (
 );
 
 const BackButton: React.FC<{ onClick: () => void }> = ({ onClick }) => {
+  const { t } = useTranslation();
   return (
     <button
       onClick={onClick}
       className="inline-flex items-center text-gray-600 hover:text-green-700 font-semibold transition-colors mb-6 group"
-      aria-label="Повернутись назад"
+      aria-label={t('back')}
     >
       <div className="transform group-hover:-translate-x-1 transition-transform duration-200">
         <BackArrowIcon />
       </div>
-      <span>Назад</span>
+      <span>{t('back')}</span>
     </button>
   );
 };

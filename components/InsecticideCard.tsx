@@ -1,5 +1,6 @@
 import React from 'react';
 import { Insecticide, PlotType, SystemicType } from '../types';
+import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -18,14 +19,29 @@ const XIcon = () => (
     </svg>
 );
 
+// FIX: Map SystemicType to valid TranslationKey to avoid type errors.
+const systemicTypeToTranslationKey: Record<SystemicType, TranslationKey> = {
+  'системний': 'systemic',
+  'контактний': 'contact',
+  'системно-контактний': 'системно-контактний',
+  'шлунковий': 'шлунковий',
+  'гормональний': 'гормональний',
+  'грунтовий': 'грунтовий',
+};
+
 const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType }) => {
+  const { language, t } = useTranslation();
+  const displayName = language === 'en' 
+    ? (insecticide.activeIngredientEN || insecticide.activeIngredient) 
+    : insecticide.productName;
+
   const controls = [
-    { label: 'Тлі', controlled: insecticide.controls.aphids },
-    { label: 'Трипси', controlled: insecticide.controls.thrips },
-    { label: 'Білокрилка', controlled: insecticide.controls.whiteflies },
-    { label: 'Кліщі', controlled: insecticide.controls.mites },
-    { label: 'Лускокрилі', controlled: insecticide.controls.lepidoptera },
-    { label: 'Твердокрилі', controlled: insecticide.controls.coleoptera },
+    { label: t('aphids'), controlled: insecticide.controls.aphids },
+    { label: t('thrips'), controlled: insecticide.controls.thrips },
+    { label: t('whiteflies'), controlled: insecticide.controls.whiteflies },
+    { label: t('mites'), controlled: insecticide.controls.mites },
+    { label: t('lepidoptera'), controlled: insecticide.controls.lepidoptera },
+    { label: t('coleoptera'), controlled: insecticide.controls.coleoptera },
   ];
 
   const rate = plotType === 'home' ? insecticide.rateHome : insecticide.rateField;
@@ -45,24 +61,28 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
       <div className="flex flex-col sm:flex-row sm:gap-6">
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
-          <h4 className="text-lg font-bold text-gray-800">{insecticide.productName}</h4>
-          <p className="text-sm text-gray-500 italic mb-3">{insecticide.activeIngredient}</p>
+          <h4 className="text-lg font-bold text-gray-800">{displayName}</h4>
+          {language === 'uk' ? (
+            <p className="text-sm text-gray-500 italic mb-3">{insecticide.activeIngredient}</p>
+          ) : (
+            <p className="text-sm text-gray-500 italic mb-3">{insecticide.productName}</p>
+          )}
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
             {rate && (
                 <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-600">Норма:</span>
+                    <span className="font-semibold text-gray-600">{t('rate')}:</span>
                     <span className="text-gray-800 font-bold">{rate}</span>
                 </div>
             )}
              {insecticide.systemicType && systemicTypeInfo[insecticide.systemicType] && (
                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${systemicTypeInfo[insecticide.systemicType].className}`}>
-                    {insecticide.systemicType}
+                    {t(systemicTypeToTranslationKey[insecticide.systemicType])}
                 </span>
             )}
             {insecticide.applicationType === 'soil' && (
                 <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
-                    Ґрунтовий
+                    {t('soil')}
                 </span>
             )}
           </div>
@@ -70,7 +90,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
 
         {/* --- Right Column --- */}
         <div className="sm:w-1/3 sm:border-l sm:pl-6">
-          <p className="text-sm font-semibold text-gray-600 mb-2">Контролює:</p>
+          <p className="text-sm font-semibold text-gray-600 mb-2">{t('controls')}:</p>
           <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 text-sm">
             {controls.map(control => (
               <div key={control.label} className="flex items-center">

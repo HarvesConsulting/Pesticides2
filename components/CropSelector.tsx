@@ -1,5 +1,6 @@
 import React from 'react';
 import { CropType } from '../types';
+import { useTranslation } from '../contexts/LanguageContext';
 import { TomatoIcon } from './icons/TomatoIcon';
 import { PepperIcon } from './icons/PepperIcon';
 import { CabbageIcon } from './icons/CabbageIcon';
@@ -19,24 +20,26 @@ interface CropSelectorProps {
 }
 
 const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop }) => {
+  const { t } = useTranslation();
+
   const options = [
-    { type: CropType.Tomato, label: 'Томат', icon: <TomatoIcon />, disabled: false },
-    { type: CropType.Pepper, label: 'Перець', icon: <PepperIcon />, disabled: false },
-    { type: CropType.Cabbage, label: 'Капуста', icon: <CabbageIcon />, disabled: false },
-    { type: CropType.Onion, label: 'Цибуля', icon: <OnionIcon />, disabled: false },
-    { type: CropType.Carrot, label: 'Морква', icon: <CarrotIcon />, disabled: false },
-    { type: CropType.Pumpkin, label: 'Гарбузові', icon: <PumpkinIcon />, disabled: false },
-    { type: CropType.Eggplant, label: 'Баклажан', icon: <EggplantIcon />, disabled: false },
-    { type: CropType.Beet, label: 'Буряк', icon: <BeetIcon />, disabled: false },
-    { type: CropType.Celery, label: 'Селера', icon: <CeleryIcon />, disabled: false },
-    { type: CropType.Leek, label: 'Порей', icon: <LeekIcon />, disabled: true },
-    { type: CropType.Daikon, label: 'Дайкон', icon: <DaikonIcon />, disabled: true },
-    { type: CropType.Garlic, label: 'Часник', icon: <GarlicIcon />, disabled: true },
+    { type: CropType.Tomato, label: t(CropType.Tomato), icon: <TomatoIcon />, disabled: false },
+    { type: CropType.Pepper, label: t(CropType.Pepper), icon: <PepperIcon />, disabled: false },
+    { type: CropType.Cabbage, label: t(CropType.Cabbage), icon: <CabbageIcon />, disabled: false },
+    { type: CropType.Onion, label: t(CropType.Onion), icon: <OnionIcon />, disabled: false },
+    { type: CropType.Carrot, label: t(CropType.Carrot), icon: <CarrotIcon />, disabled: false },
+    { type: CropType.Pumpkin, label: t(CropType.Pumpkin), icon: <PumpkinIcon />, disabled: false },
+    { type: CropType.Eggplant, label: t(CropType.Eggplant), icon: <EggplantIcon />, disabled: false },
+    { type: CropType.Beet, label: t(CropType.Beet), icon: <BeetIcon />, disabled: false },
+    { type: CropType.Celery, label: t(CropType.Celery), icon: <CeleryIcon />, disabled: false },
+    { type: CropType.Leek, label: t(CropType.Leek), icon: <LeekIcon />, disabled: true },
+    { type: CropType.Daikon, label: t(CropType.Daikon), icon: <DaikonIcon />, disabled: true },
+    { type: CropType.Garlic, label: t(CropType.Garlic), icon: <GarlicIcon />, disabled: true },
   ];
 
   return (
     <div className="animate-fade-in">
-        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">Оберіть вашу культуру</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">{t('cropSelectorTitle')}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {options.map((option) => (
             <button
@@ -53,7 +56,7 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop 
                 : 'hover:-translate-y-1 hover:border-green-500'
                 }`}
             >
-            {option.disabled && <span className="absolute top-2 right-2 text-xs bg-gray-500 text-white px-2 py-0.5 rounded-full">Скоро</span>}
+            {option.disabled && <span className="absolute top-2 right-2 text-xs bg-gray-500 text-white px-2 py-0.5 rounded-full">{t('soon')}</span>}
             <div className="w-16 h-16 mb-4">{option.icon}</div>
             <span className="text-lg font-semibold">{option.label}</span>
             </button>

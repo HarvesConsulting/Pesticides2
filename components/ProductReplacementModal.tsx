@@ -3,6 +3,7 @@ import { Product } from '../types';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { SearchIcon } from './icons/SearchIcon';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [searchTerm, setSearchTerm] = useState('');
+  const { t, language } = useTranslation();
 
   const filteredProducts = useMemo(() => {
     const currentProductNames = new Set(currentProductsInMix.map(p => p.productName));
@@ -33,7 +35,8 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       .filter(p => activeTab === 'fungicides' ? p.type === 'fungicide' : p.type === 'insecticide')
       .filter(p => 
         p.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.activeIngredient.toLowerCase().includes(searchTerm.toLowerCase())
+        p.activeIngredient.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(searchTerm.toLowerCase()))
       );
   }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm]);
 
@@ -51,7 +54,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       >
         <div className="p-4 border-b">
           <h2 className="text-xl font-bold text-gray-800">
-            {isAdding ? 'Додати препарат' : 'Замінити препарат'}
+            {isAdding ? t('addPreparation') : t('replacePreparation')}
           </h2>
         </div>
 
@@ -61,13 +64,13 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
               onClick={() => setActiveTab('fungicides')}
               className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm ${activeTab === 'fungicides' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
-              <FungicideIcon /> Фунгіциди
+              <FungicideIcon /> {t('fungicides')}
             </button>
             <button 
               onClick={() => setActiveTab('insecticides')}
               className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm ${activeTab === 'insecticides' ? 'border-b-2 border-red-600 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
-              <InsecticideIcon /> Інсектициди
+              <InsecticideIcon /> {t('insecticides')}
             </button>
           </div>
           <div className="relative">
@@ -76,7 +79,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             </div>
             <input
               type="text"
-              placeholder="Пошук за назвою або д.р."
+              placeholder={t('searchByNameOrAI')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -92,12 +95,18 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                 onClick={() => onSave(product)}
                 className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
               >
-                <p className="font-bold text-gray-800">{product.productName}</p>
-                <p className="text-sm text-gray-600">{product.activeIngredient}</p>
+                <p className="font-bold text-gray-800">
+                  {language === 'en' ? (product.activeIngredientEN || product.activeIngredient) : product.productName}
+                </p>
+                {language === 'uk' ? (
+                  <p className="text-sm text-gray-600">{product.activeIngredient}</p>
+                ) : (
+                  product.productName && <p className="text-sm text-gray-600">{product.productName}</p>
+                )}
               </button>
             ))
           ) : (
-            <p className="text-center text-gray-500 pt-8">Не знайдено доступних препаратів.</p>
+            <p className="text-center text-gray-500 pt-8">{t('noAvailableProducts')}</p>
           )}
         </div>
 
@@ -106,7 +115,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 bg-gray-200 text-gray-800 font-semibold rounded-lg hover:bg-gray-300 transition-colors"
           >
-            Скасувати
+            {t('cancel')}
           </button>
         </div>
       </div>

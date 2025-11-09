@@ -1,13 +1,15 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext';
 
 const Footer: React.FC = () => {
+  const { t } = useTranslation();
+
   return (
     <footer className="bg-gray-100 mt-12 py-8">
       <div className="container mx-auto px-4 text-center text-gray-600">
-        <p className="font-semibold mb-2">Примітка:</p>
+        <p className="font-semibold mb-2">{t('footerNoteTitle')}</p>
         <p className="text-sm">
-          Більш детальну інформацію шукайте на офіційних сайтах компаній виробників препаратів та у регіональних представників в Україні. 
-          Більшість компаній рекомендують перед широким застосуванням препарату чи схеми захисту провести тестування на невеликих об'ємах.
+          {t('footerNoteText')}
         </p>
       </div>
     </footer>

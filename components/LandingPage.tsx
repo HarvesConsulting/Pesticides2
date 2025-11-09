@@ -4,6 +4,7 @@ import { ListItemMarkerIcon } from './icons/ListItemMarkerIcon';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { HerbicideIcon } from './icons/HerbicideIcon';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface ProductCardProps {
     title: string;
@@ -51,6 +52,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, te
 };
 
 const LandingPage: React.FC = () => {
+  const { t } = useTranslation();
+  
   const topFungicides = [
     { name: 'Зорвек Інкантія' },
     { name: 'Ридоміл Голд Р' },
@@ -79,14 +82,14 @@ const LandingPage: React.FC = () => {
     { name: 'Камбаліо® Смарт', url: 'https://www.cropscience.bayer.ua/Products/Fungicides/KambalioSmart' },
     { name: 'Акваті', url: 'https://www.syngenta.ua/akvati-800-ec-ke-novynka-vid-synhenta' },
     { name: 'Ріджбек', url: 'https://www.corteva.com.ua/products-and-solutions/crop-protection/ridgeback.html' },
-    { name: 'Вантакор', url: 'https://fmc.com.ua/products/insekticidi/vantakor/' },
+    { name: 'Вантакор', url: 'https://fmc.com/ua/uk/products/insecticides/vantacor/' },
     { name: 'Міравіс® Нео', url: 'https://www.syngenta.ua/sites/g/files/kgtney1466/files/media/document/2023/12/22/%D0%BA%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3_%D0%BD%D0%BE%D0%B2%D0%B8%D0%BD%D0%BE%D0%BA_%D0%BA.pdf' },
   ];
 
   const cards = [
-    { title: "ТОП 5 Фунгіцидів", products: topFungicides, gradient: "bg-gradient-to-br from-blue-50 to-blue-100", textColor: "text-blue-900", icon: <FungicideIcon /> },
-    { title: "ТОП 5 Інсектицидів", products: topInsecticides, gradient: "bg-gradient-to-br from-red-50 to-red-100", textColor: "text-red-900", icon: <InsecticideIcon /> },
-    { title: "ТОП 5 Гербіцидів", products: topHerbicides, gradient: "bg-gradient-to-br from-yellow-50 to-yellow-100", textColor: "text-yellow-900", icon: <HerbicideIcon /> },
+    { title: t('resultsFungicides').replace(':', ' ТОП 5'), products: topFungicides, gradient: "bg-gradient-to-br from-blue-50 to-blue-100", textColor: "text-blue-900", icon: <FungicideIcon /> },
+    { title: t('resultsPestcides').replace(':', ' ТОП 5'), products: topInsecticides, gradient: "bg-gradient-to-br from-red-50 to-red-100", textColor: "text-red-900", icon: <InsecticideIcon /> },
+    { title: t('resultsHerbicides').replace(':', ' ТОП 5'), products: topHerbicides, gradient: "bg-gradient-to-br from-yellow-50 to-yellow-100", textColor: "text-yellow-900", icon: <HerbicideIcon /> },
     { title: "ТОП 5 Новинок", products: topNewProducts, gradient: "bg-gradient-to-br from-purple-50 to-purple-100", textColor: "text-purple-900", icon: <NewProductIcon /> },
   ];
 

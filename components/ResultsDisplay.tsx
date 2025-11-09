@@ -7,6 +7,7 @@ import InsecticideCard from './InsecticideCard';
 import IntegratedSystemTable from './IntegratedSystemTable';
 import FilterControls, { FilterOption } from './FilterControls';
 import { calculateAmountForArea } from '../services/calculationService';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -18,22 +19,6 @@ interface ResultsDisplayProps {
   onShowConsolidated: () => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
 }
-
-const fungicideControlLabels: Record<string, string> = {
-  bacteriosis: 'Бактеріози',
-  phytophthora: 'Фітофтора/Пероноспороз',
-  rots: 'Гнилі',
-  rootRots: 'Кореневі гнилі',
-};
-
-const insecticideControlLabels: Record<string, string> = {
-  aphids: 'Тлі',
-  thrips: 'Трипси',
-  whiteflies: 'Білокрилка',
-  mites: 'Кліщі',
-  lepidoptera: 'Лускокрилі',
-  coleoptera: 'Твердокрилі',
-};
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
   problemType, 
@@ -48,24 +33,44 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState('');
+  const { t } = useTranslation();
 
   const data = cropData[cropType];
 
   const fungicides = useMemo(() => data.fungicides, [data.fungicides]);
   const insecticides = useMemo(() => data.insecticides, [data.insecticides]);
+  
+  const fungicideControlKeys: (keyof typeof fungicideControlLabels)[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
+  const insecticideControlKeys: (keyof typeof insecticideControlLabels)[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
+  
+  const fungicideControlLabels = {
+    bacteriosis: t('bacteriosis'),
+    phytophthora: t('phytophthora'),
+    rots: t('rots'),
+    rootRots: t('rootRots'),
+  };
+  
+  const insecticideControlLabels = {
+    aphids: t('aphids'),
+    thrips: t('thrips'),
+    whiteflies: t('whiteflies'),
+    mites: t('mites'),
+    lepidoptera: t('lepidoptera'),
+    coleoptera: t('coleoptera'),
+  };
 
   const fungicideOptions: FilterOption[] = useMemo(() => {
     if (problemType !== ProblemType.Diseases) return [];
     const availableOptions = new Set<string>();
     fungicides.forEach(f => {
       Object.entries(f.controls).forEach(([key, value]) => {
-        if (value && fungicideControlLabels[key]) {
+        if (value && fungicideControlKeys.includes(key as any)) {
           availableOptions.add(key);
         }
       });
     });
-    return Array.from(availableOptions).map(key => ({ key, label: fungicideControlLabels[key] }));
-  }, [fungicides, problemType]);
+    return Array.from(availableOptions).map(key => ({ key, label: fungicideControlLabels[key as keyof typeof fungicideControlLabels] }));
+  }, [fungicides, problemType, t]);
 
   const filteredFungicides = useMemo(() => {
     const activeFilters = Object.keys(fungicideFilters).filter(key => fungicideFilters[key]);
@@ -82,13 +87,13 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     const availableOptions = new Set<string>();
     insecticides.forEach(i => {
       Object.entries(i.controls).forEach(([key, value]) => {
-        if (value && insecticideControlLabels[key]) {
+        if (value && insecticideControlKeys.includes(key as any)) {
           availableOptions.add(key);
         }
       });
     });
-    return Array.from(availableOptions).map(key => ({ key, label: insecticideControlLabels[key] }));
-  }, [insecticides, problemType]);
+    return Array.from(availableOptions).map(key => ({ key, label: insecticideControlLabels[key as keyof typeof insecticideControlLabels] }));
+  }, [insecticides, problemType, t]);
 
   const filteredInsecticides = useMemo(() => {
     const activeFilters = Object.keys(insecticideFilters).filter(key => insecticideFilters[key]);
@@ -109,11 +114,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   };
   
   const getTitle = () => {
+      const cropName = t(cropType);
       switch(problemType) {
-          case ProblemType.Weeds: return `Рекомендовані Гербіциди: ${cropType}`;
-          case ProblemType.Diseases: return `Рекомендовані Фунгіциди: ${cropType}`;
-          case ProblemType.Pests: return `Рекомендовані Інсектициди: ${cropType}`;
-          case ProblemType.Integrated: return `Інтегрована Система Захисту: ${cropType}`;
+          case ProblemType.Weeds: return `${t('resultsHerbicides')} ${cropName}`;
+          case ProblemType.Diseases: return `${t('resultsFungicides')} ${cropName}`;
+          case ProblemType.Pests: return `${t('resultsPestcides')} ${cropName}`;
+          case ProblemType.Integrated: return `${t('resultsIntegrated')} ${cropName}`;
           default: return "Результати";
       }
   };
@@ -134,7 +140,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       content += `  Препарати:\n`;
       treatment.products.forEach(p => {
         const rate = plotType === 'home' ? p.rateHome : p.rateField;
-        const amount = calculateAmountForArea(rate || '', numericArea, plotType);
+        const amount = calculateAmountForArea(rate || '', numericArea, plotType, 'uk');
         content += `    - ${p.productName} (${p.activeIngredient})\n`;
         content += `      Норма: ${rate}\n`;
         content += `      Кількість на площу: ${amount}\n`;
@@ -176,7 +182,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             {data.herbicides.map((h, index) => <HerbicideCard key={index} herbicide={h} />)}
           </div>
         ) : (
-          <p className="text-center text-gray-500 py-4">Дані по гербіцидах для цієї культури відсутні.</p>
+          <p className="text-center text-gray-500 py-4">{t('noDataForCrop')}</p>
         );
       case ProblemType.Diseases:
         return (
@@ -187,7 +193,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 {filteredFungicides.map((f, index) => <FungicideCard key={index} fungicide={f} plotType={plotType} />)}
               </div>
              ) : (
-               <p className="text-center text-gray-500 py-4">Не знайдено препаратів за обраними фільтрами.</p>
+               <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
              )}
           </>
         );
@@ -200,7 +206,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 {filteredInsecticides.map((i, index) => <InsecticideCard key={index} insecticide={i} plotType={plotType} />)}
               </div>
              ) : (
-               <p className="text-center text-gray-500 py-4">Не знайдено препаратів за обраними фільтрами.</p>
+               <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
              )}
           </>
         );
@@ -210,7 +216,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
               <div className="flex items-center gap-2">
                 <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
-                  Площа ({areaUnit}):
+                  {t('areaLabel')} ({areaUnit}):
                 </label>
                 <input
                   id="area-input"
@@ -228,20 +234,20 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   disabled={!numericArea || numericArea <= 0}
                   className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  Зберегти (.txt)
+                  {t('saveButton')}
                 </button>
                 {savedPlansCount > 0 && (
                   <button 
                     onClick={onShowConsolidated} 
                     className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
                   >
-                    Збережені ({savedPlansCount})
+                    {t('savedPlansButton')} ({savedPlansCount})
                   </button>
                 )}
               </div>
             </div>
             <p className="text-left text-gray-600 mb-4 text-sm">
-              <strong>Примітка:</strong> інтервал між обробками в середньому 7–10 днів.
+              <strong>{t('footerNoteTitle')}</strong> {t('noteInterval')}
             </p>
             <IntegratedSystemTable 
               plan={integratedSystemPlan} 

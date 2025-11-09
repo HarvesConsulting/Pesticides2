@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../contexts/LanguageContext';
 
 interface IntegratedSystemModalProps {
   isOpen: boolean;
@@ -8,6 +9,7 @@ interface IntegratedSystemModalProps {
 
 const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, onClose, onSubmit }) => {
   const [period, setPeriod] = useState<number>(90);
+  const { t } = useTranslation();
 
   if (!isOpen) return null;
 
@@ -33,16 +35,16 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
         <button 
           onClick={onClose}
           className="absolute top-3 right-3 text-gray-500 hover:text-gray-800 transition-colors"
-          aria-label="Закрити"
+          aria-label={t('close')}
         >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
         </button>
-        <h2 id="modal-title" className="text-2xl font-bold text-green-700 mb-4">Розрахунок інтегрованої системи</h2>
+        <h2 id="modal-title" className="text-2xl font-bold text-green-700 mb-4">{t('integratedModalTitle')}</h2>
         <form onSubmit={handleSubmit}>
             <label htmlFor="growing-period" className="block text-gray-700 font-semibold mb-2">
-                Вегетаційний період (днів)
+                {t('integratedModalLabel')}
             </label>
             <input
                 id="growing-period"
@@ -54,20 +56,20 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
                 max="364"
                 required
             />
-            <p className="text-xs text-gray-500 mt-1">Введіть тривалість від висадки/сходів до останнього збору.</p>
+            <p className="text-xs text-gray-500 mt-1">{t('integratedModalDesc')}</p>
             <div className="mt-6 flex justify-end">
                 <button 
                     type="button"
                     onClick={onClose}
                     className="px-4 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-colors mr-3"
                 >
-                    Скасувати
+                    {t('cancel')}
                 </button>
                 <button 
                     type="submit"
                     className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors"
                 >
-                    Розрахувати
+                    {t('calculateButton')}
                 </button>
             </div>
         </form>

@@ -10,6 +10,7 @@ import BackButton from './BackButton';
 import IntegratedSystemModal from './IntegratedSystemModal';
 import ProductReplacementModal from './ProductReplacementModal';
 import { SparklesIcon } from './icons';
+import { useTranslation } from '../contexts/LanguageContext';
 
 type Step = 'plot' | 'crop' | 'problem' | 'results';
 
@@ -48,6 +49,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
+
+  const { t } = useTranslation();
 
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
@@ -112,14 +115,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     const treatment = newPlan[treatmentIndex];
     
-    // 1. Update the products array
-    if (productIndexToReplace !== null) { // Replace
+    if (productIndexToReplace !== null) {
       treatment.products[productIndexToReplace] = newProduct;
-    } else { // Add
+    } else {
       treatment.products.push(newProduct);
     }
 
-    // 2. Recalculate covered targets for the updated mix
     const coveredTargets = new Set<string>();
     treatment.products.forEach((product: Product) => {
         const controls = product.controls as Record<string, boolean>;
@@ -130,10 +131,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         });
     });
 
-    // 3. Recalculate uncovered targets
     treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
 
-    // 4. Update state
     setIntegratedPlan(newPlan);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
@@ -222,24 +221,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             <button
                 onClick={handleBack}
                 className="inline-flex items-center gap-2 bg-gray-200 text-gray-800 hover:bg-gray-300 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm"
-                aria-label="Повернутись назад"
+                aria-label={t('back')}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
-                <span>Назад</span>
+                <span>{t('back')}</span>
             </button>
         )}
         {step !== 'plot' && (
            <button
              onClick={handleNewCalculation}
              className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm"
-             aria-label="Новий розрахунок"
+             aria-label={t('newCalculation')}
            >
              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
              </svg>
-             <span>Новий розрахунок</span>
+             <span>{t('newCalculation')}</span>
            </button>
         )}
       </div>

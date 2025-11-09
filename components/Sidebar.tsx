@@ -1,10 +1,11 @@
-
-
 import React from 'react';
 import { CloseIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
 import { InfoIcon } from './icons/InfoIcon';
+import { useTranslation } from '../contexts/LanguageContext';
+import { CalendarIcon } from './icons/CalendarIcon';
+import { CalculatorIcon } from './icons/CalculatorIcon';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout }) => {
+  const { t } = useTranslation();
+
   const handleNavigation = (page: 'landing' | 'builder') => {
     onNavigate(page);
     onClose();
@@ -21,6 +24,16 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
 
   const handleShowAbout = () => {
     onShowAbout();
+    onClose();
+  };
+
+  const handleSowingCalendarClick = () => {
+    window.open('https://sowing-calendar-ouio.vercel.app/', '_blank', 'noopener,noreferrer');
+    onClose();
+  };
+
+  const handleFertilizerCalculatorClick = () => {
+    window.open('https://fertilizer-calculator-swart.vercel.app/', '_blank', 'noopener,noreferrer');
     onClose();
   };
 
@@ -41,11 +54,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
         aria-modal="true"
       >
         <div className="p-4 flex justify-between items-center border-b">
-          <h2 className="font-bold text-lg text-gray-800">Меню</h2>
+          <h2 className="font-bold text-lg text-gray-800">{t('menu')}</h2>
           <button
             onClick={onClose}
             className="p-2 rounded-full hover:bg-gray-100"
-            aria-label="Закрити меню"
+            aria-label={t('close')}
           >
             <CloseIcon className="w-6 h-6 text-gray-600" />
           </button>
@@ -58,7 +71,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
               >
                 <HomeIcon />
-                <span className="font-semibold">Головна</span>
+                <span className="font-semibold">{t('menuHome')}</span>
               </button>
             </li>
             <li className="mb-2">
@@ -67,7 +80,25 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
               >
                 <BuildIcon />
-                <span className="font-semibold">Побудувати систему</span>
+                <span className="font-semibold">{t('menuBuilder')}</span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleSowingCalendarClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+              >
+                <CalendarIcon />
+                <span className="font-semibold">{t('menuSowingCalendar')}</span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleFertilizerCalculatorClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+              >
+                <CalculatorIcon />
+                <span className="font-semibold">{t('menuFertilizerCalculator')}</span>
               </button>
             </li>
             <li className="mt-4 pt-4 border-t">
@@ -76,7 +107,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
               >
                 <InfoIcon />
-                <span className="font-semibold">Про програму</span>
+                <span className="font-semibold">{t('menuAbout')}</span>
               </button>
             </li>
           </ul>

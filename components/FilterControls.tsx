@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext';
 
 export interface FilterOption {
   key: string;
@@ -12,13 +13,14 @@ interface FilterControlsProps {
 }
 
 const FilterControls: React.FC<FilterControlsProps> = ({ options, activeFilters, onFilterChange }) => {
+  const { t } = useTranslation();
   if (options.length === 0) {
     return null;
   }
 
   return (
     <div className="mb-6 bg-gray-50 p-4 rounded-lg border">
-      <h4 className="font-semibold text-gray-700 mb-2">Фільтрувати за дією на:</h4>
+      <h4 className="font-semibold text-gray-700 mb-2">{t('filterByAction')}</h4>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <button
