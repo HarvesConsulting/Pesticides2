@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import { SavedPlan } from './types';
+import AnnouncementTicker from './components/AnnouncementTicker';
 
 type Page = 'landing' | 'builder';
 
@@ -47,6 +48,7 @@ const App: React.FC = () => {
         onHomeClick={() => handleNavigation('landing')}
         onMenuClick={() => setIsSidebarOpen(true)} 
       />
+      <AnnouncementTicker />
       <Sidebar 
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
