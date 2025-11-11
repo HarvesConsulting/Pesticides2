@@ -7,15 +7,19 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { CalculatorIcon } from './icons/CalculatorIcon';
 import { ForecastIcon } from './icons/ForecastIcon';
+import { QuestionIcon } from './icons/QuestionIcon';
+import { HeartIcon } from './icons/HeartIcon';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
   onShowAbout: () => void;
+  onShowHelp: () => void;
+  onShowSupport: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout, onShowHelp, onShowSupport }) => {
   const { t } = useTranslation();
 
   const handleNavigation = (page: 'landing' | 'builder') => {
@@ -25,6 +29,16 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
 
   const handleShowAbout = () => {
     onShowAbout();
+    onClose();
+  };
+
+  const handleShowHelp = () => {
+    onShowHelp();
+    onClose();
+  };
+  
+  const handleShowSupport = () => {
+    onShowSupport();
     onClose();
   };
 
@@ -117,6 +131,24 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
               </button>
             </li>
             <li className="mt-4 pt-4 border-t">
+              <button
+                onClick={handleShowHelp}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+              >
+                <QuestionIcon />
+                <span className="font-semibold">{t('menuAsk')}</span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleShowSupport}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+              >
+                <HeartIcon />
+                <span className="font-semibold">{t('menuSupportDeveloper')}</span>
+              </button>
+            </li>
+            <li className="mb-2">
               <button
                 onClick={handleShowAbout}
                 className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
