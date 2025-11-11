@@ -4,7 +4,7 @@ import { CropType, SystemicType } from '../types';
 const translations = {
   en: {
     headerTitle: 'Vegetable Protection System',
-    headerSubtitle: 'updated 22.07.2024',
+    headerSubtitle: 'updated 11.11.2025',
     menu: 'Menu',
     menuHome: 'Home',
     menuBuilder: 'Build a System',
@@ -147,7 +147,7 @@ const translations = {
   },
   uk: {
     headerTitle: 'Система Захисту Овочів',
-    headerSubtitle: 'оновлено 22.07.2024',
+    headerSubtitle: 'оновлено 11.11.2025',
     menu: 'Меню',
     menuHome: 'Головна',
     menuBuilder: 'Побудувати систему',
@@ -290,7 +290,7 @@ const translations = {
   },
   fr: {
     headerTitle: 'Système de Protection des Légumes',
-    headerSubtitle: 'mis à jour le 22.07.2024',
+    headerSubtitle: 'mis à jour le 11.11.2025',
     menu: 'Menu',
     menuHome: 'Accueil',
     menuBuilder: 'Construire un système',
@@ -433,7 +433,7 @@ const translations = {
   },
   es: {
     headerTitle: 'Sistema de Protección de Hortalizas',
-    headerSubtitle: 'actualizado el 22.07.2024',
+    headerSubtitle: 'actualizado el 11.11.2025',
     menu: 'Menú',
     menuHome: 'Inicio',
     menuBuilder: 'Construir un Sistema',
@@ -576,7 +576,7 @@ const translations = {
   },
   pt: {
     headerTitle: 'Sistema de Proteção de Hortaliças',
-    headerSubtitle: 'atualizado em 22.07.2024',
+    headerSubtitle: 'atualizado em 11.11.2025',
     menu: 'Menu',
     menuHome: 'Início',
     menuBuilder: 'Construir um Sistema',
@@ -719,7 +719,7 @@ const translations = {
   },
   kk: {
     headerTitle: 'Көкөністерді қорғау жүйесі',
-    headerSubtitle: '22.07.2024 жаңартылды',
+    headerSubtitle: '11.11.2025 жаңартылды',
     menu: 'Мәзір',
     menuHome: 'Басты бет',
     menuBuilder: 'Жүйе құру',
@@ -862,7 +862,7 @@ const translations = {
   },
   sw: {
     headerTitle: 'Mfumo wa Ulinzi wa Mboga',
-    headerSubtitle: 'imesasishwa 22.07.2024',
+    headerSubtitle: 'imesasishwa 11.11.2025',
     menu: 'Menyu',
     menuHome: 'Nyumbani',
     menuBuilder: 'Jenga Mfumo',
