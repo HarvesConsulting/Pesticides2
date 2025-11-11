@@ -92,7 +92,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             filteredProducts.map(product => {
               const isUkrainian = language === 'uk';
               const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
-              const subHeading = isUkrainian ? product.activeIngredient : product.productName;
+              const subHeading = isUkrainian ? product.activeIngredient : '';
 
               return (
                 <button

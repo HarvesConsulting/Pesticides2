@@ -25,12 +25,10 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
   const { language, t } = useTranslation();
   const isUkrainian = language === 'uk';
 
-  const displayName = isUkrainian 
-    ? fungicide.productName 
+  const displayName = isUkrainian
+    ? fungicide.productName
     : (fungicide.activeIngredientEN || fungicide.activeIngredient);
-  const subHeading = isUkrainian 
-    ? fungicide.activeIngredient 
-    : fungicide.productName;
+  const subHeading = isUkrainian ? fungicide.activeIngredient : '';
 
 
   const controls = [
@@ -60,7 +58,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
           )}
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
-            {rate && (
+            {isUkrainian && rate && (
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-gray-600">{t('rate')}:</span>
                 <span className="text-gray-800 font-bold">{localizedRate}</span>

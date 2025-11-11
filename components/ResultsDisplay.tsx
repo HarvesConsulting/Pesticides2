@@ -33,7 +33,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState('');
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const data = cropData[cropType];
 
@@ -213,46 +213,50 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       case ProblemType.Integrated:
         return integratedSystemPlan ? (
           <>
-            <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
-              <div className="flex items-center gap-2">
-                <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
-                  {t('areaLabel')} ({areaUnit}):
-                </label>
-                <input
-                  id="area-input"
-                  type="number"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
-                  placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
-                  min="0"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleSave}
-                  disabled={!numericArea || numericArea <= 0}
-                  className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-                >
-                  {t('saveButton')}
-                </button>
-                {savedPlansCount > 0 && (
-                  <button 
-                    onClick={onShowConsolidated} 
-                    className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
+            {language === 'uk' && (
+              <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                    {t('areaLabel')} ({areaUnit}):
+                  </label>
+                  <input
+                    id="area-input"
+                    type="number"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
+                    placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
+                    min="0"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleSave}
+                    disabled={!numericArea || numericArea <= 0}
+                    className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                   >
-                    {t('savedPlansButton')} ({savedPlansCount})
+                    {t('saveButton')}
                   </button>
-                )}
+                  {savedPlansCount > 0 && (
+                    <button 
+                      onClick={onShowConsolidated} 
+                      className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
+                    >
+                      {t('savedPlansButton')} ({savedPlansCount})
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-            <p className="text-left text-gray-600 mb-4 text-sm">
-              <strong>{t('footerNoteTitle')}</strong> {t('noteInterval')}
-            </p>
+            )}
+            {language === 'uk' && (
+              <p className="text-left text-gray-600 mb-4 text-sm">
+                <strong>{t('footerNoteTitle')}</strong> {t('noteInterval')}
+              </p>
+            )}
             <IntegratedSystemTable 
               plan={integratedSystemPlan} 
               plotType={plotType} 
-              area={numericArea > 0 ? numericArea : undefined}
+              area={language === 'uk' && numericArea > 0 ? numericArea : undefined}
               onOpenReplacementModal={onOpenReplacementModal}
             />
           </>

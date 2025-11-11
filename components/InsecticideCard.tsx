@@ -37,9 +37,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
   const displayName = isUkrainian
     ? insecticide.productName
     : (insecticide.activeIngredientEN || insecticide.activeIngredient);
-  const subHeading = isUkrainian
-    ? insecticide.activeIngredient
-    : insecticide.productName;
+  const subHeading = isUkrainian ? insecticide.activeIngredient : '';
 
   const controls = [
     { label: t('aphids'), controlled: insecticide.controls.aphids },
@@ -74,7 +72,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
           )}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
-            {rate && (
+            {isUkrainian && rate && (
                 <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-600">{t('rate')}:</span>
                     <span className="text-gray-800 font-bold">{localizedRate}</span>

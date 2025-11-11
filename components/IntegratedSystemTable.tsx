@@ -37,7 +37,6 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                 <tr>
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">№</th>
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('products')}</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('rate')}</th>
                     {area && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('amountPerArea')}</th>}
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('harmfulObjects')}</th>
                 </tr>
@@ -49,14 +48,16 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                     return (
                         <tr key={treatmentIndex} className="hover:bg-gray-50">
                             <td className="px-4 py-4 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
-                            <td className="px-4 py-4 align-top whitespace-nowrap">
+                            <td className="px-4 py-4 align-top">
                                 <ul className="space-y-2">
                                     {treatment.products.map((p, productIndex) => {
                                         const isUkrainian = language === 'uk';
                                         const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                                        const subHeading = isUkrainian ? p.activeIngredient : p.productName;
+                                        const subHeading = isUkrainian ? p.activeIngredient : '';
+                                        const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                                        const localizedRate = localizeRate(rate, language);
                                         return (
-                                            <li key={`${p.productName}-${productIndex}`}>
+                                            <li key={`${p.productName}-${productIndex}`} className="flex items-center">
                                                 <button 
                                                   onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
                                                   className="flex items-center text-left w-full p-1 rounded hover:bg-green-100 group"
@@ -65,8 +66,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                                         <span className="font-semibold">
                                                             {displayName}
                                                         </span>
-                                                        {subHeading && (
-                                                            <span className="text-gray-500 text-sm block">({subHeading})</span>
+                                                        {isUkrainian && subHeading && (
+                                                            <span className="text-gray-500 text-sm block">
+                                                                ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
+                                                            </span>
                                                         )}
                                                     </div>
                                                     <PencilIcon className="w-4 h-4 text-gray-400 group-hover:text-green-600 ml-2 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -84,19 +87,6 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                     </button>
                                 )}
                             </td>
-                            <td className="px-4 py-4 align-top whitespace-nowrap text-sm text-gray-700 font-semibold">
-                                <ul className="space-y-2 pt-1">
-                                    {treatment.products.map(p => {
-                                        const rate = plotType === 'home' ? p.rateHome : p.rateField;
-                                        const localizedRate = localizeRate(rate, language);
-                                        return (
-                                            <li key={`${p.productName}-rate`} className="h-12 flex items-center">
-                                                {localizedRate || 'See manual'}
-                                            </li>
-                                        )
-                                    })}
-                                </ul>
-                            </td>
                             {area && (
                                 <td className="px-4 py-4 align-top whitespace-nowrap text-sm text-gray-700 font-bold">
                                     <ul className="space-y-2 pt-1">
@@ -104,8 +94,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                         const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                         const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
                                         return (
-                                            <li key={`${p.productName}-amount`} className="h-12 flex items-center">
-                                            {calculatedAmount}
+                                            <li key={`${p.productName}-amount`} className="flex items-center min-h-[2.5rem]">
+                                                {calculatedAmount}
                                             </li>
                                         );
                                         })}

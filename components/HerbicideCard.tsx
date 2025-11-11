@@ -18,12 +18,10 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
   const { language, t } = useTranslation();
   
   const isUkrainian = language === 'uk';
-  const displayName = isUkrainian 
-    ? herbicide.productName 
+  const displayName = isUkrainian
+    ? herbicide.productName
     : (herbicide.activeIngredientEN || herbicide.activeIngredient);
-  const subHeading = isUkrainian
-    ? herbicide.activeIngredient
-    : herbicide.productName;
+  const subHeading = isUkrainian ? herbicide.activeIngredient : '';
     
   const hasSpectrum = herbicide.spectrum.sensitive.length > 0 || herbicide.spectrum.moderatelySensitive.length > 0 || herbicide.spectrum.resistant.length > 0;
 
@@ -72,10 +70,12 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
               </div>
           )}
 
-          <div>
-            <h5 className="font-semibold text-gray-800 mb-2">{t('herbicideAppInfo')}</h5>
-            <p className="text-gray-700 text-sm">{localizedAppInfo}</p>
-          </div>
+          {isUkrainian && (
+            <div>
+              <h5 className="font-semibold text-gray-800 mb-2">{t('herbicideAppInfo')}</h5>
+              <p className="text-gray-700 text-sm">{localizedAppInfo}</p>
+            </div>
+          )}
         </div>
       )}
     </div>

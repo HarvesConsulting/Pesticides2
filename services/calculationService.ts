@@ -1,4 +1,5 @@
-type Language = 'uk' | 'en' | 'fr' | 'es' | 'pt' | 'kk' | 'sw';
+// FIX: Import Language type from LanguageContext to ensure type consistency.
+import { Language } from '../contexts/LanguageContext';
 
 function formatAmount(value: number, unit: string, lang: Language): string {
     const units = {

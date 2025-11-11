@@ -37,9 +37,10 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                 
                 const isUkrainian = language === 'uk';
                 const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                const secondaryName = isUkrainian ? p.activeIngredient : p.productName;
+                const secondaryName = isUkrainian ? p.activeIngredient : '';
+                const amountText = language === 'uk' ? `: ${amount}` : '';
 
-                return `  - ${displayName} (${secondaryName}): ${amount}`;
+                return `  - ${displayName}${secondaryName ? ` (${secondaryName})` : ''}${amountText}`;
               }).join('\n')
             )).join('\n\n')}
           </pre>
@@ -66,9 +67,13 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         planData.plan.forEach(treatment => {
             fullContent += `Обробка №${treatment.treatmentNumber}\n`;
             treatment.products.forEach((p: any) => {
+                const isUkrainian = language === 'uk';
+                const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                const subName = isUkrainian ? ` (${p.activeIngredient})` : '';
+
                 const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
                 const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
-                fullContent += `  - ${p.productName} (${p.activeIngredient})\n`;
+                fullContent += `  - ${displayName}${subName}\n`;
                 fullContent += `    Норма: ${rate}\n`;
                 fullContent += `    Кількість на площу: ${amount}\n`;
             });
