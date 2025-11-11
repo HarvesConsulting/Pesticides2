@@ -6,6 +6,7 @@ import { InfoIcon } from './icons/InfoIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { CalculatorIcon } from './icons/CalculatorIcon';
+import { ForecastIcon } from './icons/ForecastIcon';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -34,6 +35,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
 
   const handleFertilizerCalculatorClick = () => {
     window.open('https://fertilizer-calculator-swart.vercel.app/', '_blank', 'noopener,noreferrer');
+    onClose();
+  };
+
+  const handleDiseaseForecastingClick = () => {
+    window.open('https://tomato-disease-forecaster.vercel.app/', '_blank', 'noopener,noreferrer');
     onClose();
   };
 
@@ -99,6 +105,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
               >
                 <CalculatorIcon />
                 <span className="font-semibold">{t('menuFertilizerCalculator')}</span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleDiseaseForecastingClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+              >
+                <ForecastIcon />
+                <span className="font-semibold">{t('menuDiseaseForecasting')}</span>
               </button>
             </li>
             <li className="mt-4 pt-4 border-t">
