@@ -15,6 +15,8 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, textColor, icon }) => {
+    const { t } = useTranslation();
+
     const handleFindPrice = (product: { name: string, url?: string }) => {
         if (product.url) {
             window.open(product.url, '_blank', 'noopener,noreferrer');
@@ -25,7 +27,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, te
     };
 
     return (
-        <div className={`${gradient} p-6 rounded-xl shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-xl`}>
+        <div className={`${gradient} p-6 rounded-xl shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-xl h-full flex flex-col`}>
             <div className={`flex items-center mb-4 ${textColor}`}>
                 {icon}
                 <h2 className="text-2xl font-bold">{title}</h2>
@@ -42,7 +44,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, te
                             <span className={`font-semibold ${textColor}`}>{product.name}</span>
                         </div>
                         <span className="text-xs font-medium bg-white/80 text-gray-600 px-3 py-1 rounded-full group-hover:bg-white shadow-sm transition-colors">
-                            Знайти
+                            {t('findPrice')}
                         </span>
                     </li>
                 ))}
@@ -90,7 +92,7 @@ const LandingPage: React.FC = () => {
     { title: t('resultsFungicides').replace(':', ' ТОП 5'), products: topFungicides, gradient: "bg-gradient-to-br from-blue-50 to-blue-100", textColor: "text-blue-900", icon: <FungicideIcon /> },
     { title: t('resultsPestcides').replace(':', ' ТОП 5'), products: topInsecticides, gradient: "bg-gradient-to-br from-red-50 to-red-100", textColor: "text-red-900", icon: <InsecticideIcon /> },
     { title: t('resultsHerbicides').replace(':', ' ТОП 5'), products: topHerbicides, gradient: "bg-gradient-to-br from-yellow-50 to-yellow-100", textColor: "text-yellow-900", icon: <HerbicideIcon /> },
-    { title: "ТОП 5 Новинок", products: topNewProducts, gradient: "bg-gradient-to-br from-purple-50 to-purple-100", textColor: "text-purple-900", icon: <NewProductIcon /> },
+    { title: t('top5NewProducts'), products: topNewProducts, gradient: "bg-gradient-to-br from-purple-50 to-purple-100", textColor: "text-purple-900", icon: <NewProductIcon /> },
   ];
 
   return (

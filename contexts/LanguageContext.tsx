@@ -142,6 +142,8 @@ const translations = {
     aiWelcome: "Hello! I'm Oleksandr, your AI agronomist. How can I help you today?",
     aiErrorInit: 'Could not initialize AI assistant. The service may be temporarily unavailable.',
     aiErrorResponse: 'Sorry, an error occurred while getting a response. Please try again later.',
+    top5NewProducts: 'TOP 5 New Products',
+    findPrice: 'Find',
   },
   uk: {
     headerTitle: 'Система Захисту Овочів',
@@ -283,6 +285,8 @@ const translations = {
     aiWelcome: 'Вітаю! Я Олександр, ваш ШІ-агроном. Чим можу допомогти сьогодні?',
     aiErrorInit: 'Не вдалося ініціалізувати ШІ-асистента. Сервіс може бути тимчасово недоступний.',
     aiErrorResponse: 'Вибачте, сталася помилка під час отримання відповіді. Спробуйте пізніше.',
+    top5NewProducts: 'ТОП 5 Новинок',
+    findPrice: 'Знайти',
   },
 };
 
