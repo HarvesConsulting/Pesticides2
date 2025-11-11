@@ -1,6 +1,6 @@
 import React from 'react';
 import { PlotType, Plan } from '../types';
-import { calculateAmountForArea } from '../services/calculationService';
+import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 
@@ -51,26 +51,29 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                             <td className="px-4 py-4 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
                             <td className="px-4 py-4 align-top whitespace-nowrap">
                                 <ul className="space-y-2">
-                                    {treatment.products.map((p, productIndex) => (
-                                        <li key={`${p.productName}-${productIndex}`}>
-                                            <button 
-                                              onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                              className="flex items-center text-left w-full p-1 rounded hover:bg-green-100 group"
-                                            >
-                                                <div className="flex-grow">
-                                                    <span className="font-semibold">
-                                                        {language === 'en' ? (p.activeIngredientEN || p.activeIngredient) : p.productName}
-                                                    </span>
-                                                    {language === 'uk' ? (
-                                                        <span className="text-gray-500 text-sm block">({p.activeIngredient})</span>
-                                                    ) : (
-                                                        p.productName && <span className="text-gray-500 text-sm block">({p.productName})</span>
-                                                    )}
-                                                </div>
-                                                <PencilIcon className="w-4 h-4 text-gray-400 group-hover:text-green-600 ml-2 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                            </button>
-                                        </li>
-                                    ))}
+                                    {treatment.products.map((p, productIndex) => {
+                                        const isUkrainian = language === 'uk';
+                                        const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                                        const subHeading = isUkrainian ? p.activeIngredient : p.productName;
+                                        return (
+                                            <li key={`${p.productName}-${productIndex}`}>
+                                                <button 
+                                                  onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                                  className="flex items-center text-left w-full p-1 rounded hover:bg-green-100 group"
+                                                >
+                                                    <div className="flex-grow">
+                                                        <span className="font-semibold">
+                                                            {displayName}
+                                                        </span>
+                                                        {subHeading && (
+                                                            <span className="text-gray-500 text-sm block">({subHeading})</span>
+                                                        )}
+                                                    </div>
+                                                    <PencilIcon className="w-4 h-4 text-gray-400 group-hover:text-green-600 ml-2 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                                 {treatment.products.length < 4 && (
                                     <button
@@ -85,9 +88,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                 <ul className="space-y-2 pt-1">
                                     {treatment.products.map(p => {
                                         const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                                        const localizedRate = localizeRate(rate, language);
                                         return (
                                             <li key={`${p.productName}-rate`} className="h-12 flex items-center">
-                                                {rate || 'See manual'}
+                                                {localizedRate || 'See manual'}
                                             </li>
                                         )
                                     })}

@@ -34,8 +34,12 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
               treatment.products.map((p: any) => {
                 const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
                 const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
-                const displayName = language === 'en' ? p.activeIngredient : p.productName;
-                return `  - ${displayName}: ${amount}`;
+                
+                const isUkrainian = language === 'uk';
+                const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                const secondaryName = isUkrainian ? p.activeIngredient : p.productName;
+
+                return `  - ${displayName} (${secondaryName}): ${amount}`;
               }).join('\n')
             )).join('\n\n')}
           </pre>

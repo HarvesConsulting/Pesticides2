@@ -89,22 +89,24 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
 
         <div className="flex-grow overflow-y-auto p-4 space-y-2 bg-gray-50">
           {filteredProducts.length > 0 ? (
-            filteredProducts.map(product => (
-              <button
-                key={product.productName}
-                onClick={() => onSave(product)}
-                className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
-              >
-                <p className="font-bold text-gray-800">
-                  {language === 'en' ? (product.activeIngredientEN || product.activeIngredient) : product.productName}
-                </p>
-                {language === 'uk' ? (
-                  <p className="text-sm text-gray-600">{product.activeIngredient}</p>
-                ) : (
-                  product.productName && <p className="text-sm text-gray-600">{product.productName}</p>
-                )}
-              </button>
-            ))
+            filteredProducts.map(product => {
+              const isUkrainian = language === 'uk';
+              const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
+              const subHeading = isUkrainian ? product.activeIngredient : product.productName;
+
+              return (
+                <button
+                  key={product.productName}
+                  onClick={() => onSave(product)}
+                  className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
+                >
+                  <p className="font-bold text-gray-800">
+                    {displayName}
+                  </p>
+                  {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
+                </button>
+              );
+            })
           ) : (
             <p className="text-center text-gray-500 pt-8">{t('noAvailableProducts')}</p>
           )}

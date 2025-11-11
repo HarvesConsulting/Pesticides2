@@ -1,6 +1,7 @@
 import React from 'react';
 import { Insecticide, PlotType, SystemicType } from '../types';
 import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
+import { localizeRate } from '../services/calculationService';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -31,8 +32,13 @@ const systemicTypeToTranslationKey: Record<SystemicType, TranslationKey> = {
 
 const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType }) => {
   const { language, t } = useTranslation();
-  const displayName = language === 'en' 
-    ? (insecticide.activeIngredientEN || insecticide.activeIngredient) 
+  const isUkrainian = language === 'uk';
+
+  const displayName = isUkrainian
+    ? insecticide.productName
+    : (insecticide.activeIngredientEN || insecticide.activeIngredient);
+  const subHeading = isUkrainian
+    ? insecticide.activeIngredient
     : insecticide.productName;
 
   const controls = [
@@ -45,6 +51,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
   ];
 
   const rate = plotType === 'home' ? insecticide.rateHome : insecticide.rateField;
+  const localizedRate = localizeRate(rate, language);
   
   const systemicTypeInfo: { [key in SystemicType]: { className: string } } = {
     'системний': { className: 'bg-amber-100 text-amber-800' },
@@ -62,17 +69,15 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
           <h4 className="text-lg font-bold text-gray-800">{displayName}</h4>
-          {language === 'uk' ? (
-            <p className="text-sm text-gray-500 italic mb-3">{insecticide.activeIngredient}</p>
-          ) : (
-            <p className="text-sm text-gray-500 italic mb-3">{insecticide.productName}</p>
+          {subHeading && (
+            <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
           )}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
             {rate && (
                 <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-600">{t('rate')}:</span>
-                    <span className="text-gray-800 font-bold">{rate}</span>
+                    <span className="text-gray-800 font-bold">{localizedRate}</span>
                 </div>
             )}
              {insecticide.systemicType && systemicTypeInfo[insecticide.systemicType] && (

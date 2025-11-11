@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Herbicide } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import { localizeRate } from '../services/calculationService';
 
 interface HerbicideCardProps {
   herbicide: Herbicide;
@@ -15,12 +16,18 @@ const ChevronDownIcon = () => (
 const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
   const [isOpen, setIsOpen] = useState(false);
   const { language, t } = useTranslation();
-
-  const displayName = language === 'en' 
-    ? (herbicide.activeIngredientEN || herbicide.activeIngredient) 
+  
+  const isUkrainian = language === 'uk';
+  const displayName = isUkrainian 
+    ? herbicide.productName 
+    : (herbicide.activeIngredientEN || herbicide.activeIngredient);
+  const subHeading = isUkrainian
+    ? herbicide.activeIngredient
     : herbicide.productName;
     
   const hasSpectrum = herbicide.spectrum.sensitive.length > 0 || herbicide.spectrum.moderatelySensitive.length > 0 || herbicide.spectrum.resistant.length > 0;
+
+  const localizedAppInfo = localizeRate(herbicide.applicationInfo, language);
 
   return (
     <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
@@ -28,10 +35,8 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
         <div className="flex flex-col sm:flex-row justify-between sm:items-center">
             <div>
                 <h4 className="text-xl font-bold text-green-800">{displayName}</h4>
-                {language === 'uk' ? (
-                  <p className="text-md text-gray-600">{herbicide.activeIngredient}</p>
-                ) : (
-                  herbicide.productName && <p className="text-md text-gray-600">{herbicide.productName}</p>
+                {subHeading && (
+                  <p className="text-md text-gray-600">{subHeading}</p>
                 )}
                 <div className="mt-2 flex items-center space-x-4 text-sm">
                     <span className={`px-2 py-1 rounded-full text-white ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : 'bg-orange-500'}`}>
@@ -69,7 +74,7 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
 
           <div>
             <h5 className="font-semibold text-gray-800 mb-2">{t('herbicideAppInfo')}</h5>
-            <p className="text-gray-700 text-sm">{herbicide.applicationInfo}</p>
+            <p className="text-gray-700 text-sm">{localizedAppInfo}</p>
           </div>
         </div>
       )}

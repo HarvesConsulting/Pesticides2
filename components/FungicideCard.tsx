@@ -1,6 +1,7 @@
 import React from 'react';
 import { Fungicide, PlotType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import { localizeRate } from '../services/calculationService';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -22,9 +23,15 @@ const XIcon = () => (
 
 const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) => {
   const { language, t } = useTranslation();
-  const displayName = language === 'en' 
-    ? (fungicide.activeIngredientEN || fungicide.activeIngredient) 
+  const isUkrainian = language === 'uk';
+
+  const displayName = isUkrainian 
+    ? fungicide.productName 
+    : (fungicide.activeIngredientEN || fungicide.activeIngredient);
+  const subHeading = isUkrainian 
+    ? fungicide.activeIngredient 
     : fungicide.productName;
+
 
   const controls = [
     { label: t('bacteriosis'), controlled: fungicide.controls.bacteriosis },
@@ -34,6 +41,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
   ];
 
   const rate = plotType === 'home' ? fungicide.rateHome : fungicide.rateField;
+  const localizedRate = localizeRate(rate, language);
   
   const categoryInfo: { [key in 1 | 2 | 3]: { label: string; className: string } } = {
     1: { label: t('contact'), className: 'bg-sky-100 text-sky-800' },
@@ -47,17 +55,15 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
           <h4 className="text-lg font-bold text-gray-800">{displayName}</h4>
-          {language === 'uk' ? (
-            <p className="text-sm text-gray-500 italic mb-3">{fungicide.activeIngredient}</p>
-          ) : (
-            <p className="text-sm text-gray-500 italic mb-3">{fungicide.productName}</p>
+          {subHeading && (
+            <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
           )}
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
             {rate && (
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-gray-600">{t('rate')}:</span>
-                <span className="text-gray-800 font-bold">{rate}</span>
+                <span className="text-gray-800 font-bold">{localizedRate}</span>
               </div>
             )}
             <div className="flex items-center gap-2">

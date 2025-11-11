@@ -1,23 +1,54 @@
-function formatAmount(value: number, unit: string, lang: 'uk' | 'en'): string {
+type Language = 'uk' | 'en' | 'fr' | 'es' | 'pt' | 'kk' | 'sw';
+
+function formatAmount(value: number, unit: string, lang: Language): string {
     const units = {
         uk: { g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
-        en: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' }
+        en: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
+        fr: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
+        es: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
+        pt: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
+        kk: { g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
+        sw: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
     };
     const currentUnits = units[lang];
+    const standardUnit = unit.toLowerCase();
 
-    if (unit.toLowerCase() === 'г' && value >= 1000) {
+    if (standardUnit === 'g' && value >= 1000) {
         return `${(value / 1000).toFixed(2)} ${currentUnits.kg}`;
     }
-    if (unit.toLowerCase() === 'мл' && value >= 1000) {
+    if (standardUnit === 'ml' && value >= 1000) {
         return `${(value / 1000).toFixed(2)} ${currentUnits.l}`;
     }
-    const displayUnit = unit.toLowerCase() === 'г' ? currentUnits.g : unit.toLowerCase() === 'мл' ? currentUnits.ml : unit;
+    
+    let displayUnit;
+    switch(standardUnit) {
+        case 'g': displayUnit = currentUnits.g; break;
+        case 'kg': displayUnit = currentUnits.kg; break;
+        case 'ml': displayUnit = currentUnits.ml; break;
+        case 'l': displayUnit = currentUnits.l; break;
+        default: displayUnit = unit;
+    }
+
     return `${value.toFixed(1)} ${displayUnit}`;
 }
 
-export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field', lang: 'uk' | 'en'): string {
+function getNotAvailableMessage(lang: Language): string {
+    switch(lang) {
+        case 'en': return 'N/A';
+        case 'fr': return 'N/D';
+        case 'es': return 'N/D';
+        case 'pt': return 'N/D';
+        case 'kk': return 'Қ/Ж';
+        case 'sw': return 'H/P';
+        case 'uk':
+        default:
+            return 'Н/Д';
+    }
+}
+
+export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field', lang: Language): string {
     if (!rateString || !area || area <= 0) return '-';
-    const notAvailable = lang === 'en' ? 'N/A' : 'Н/Д';
+    const notAvailable = getNotAvailableMessage(lang);
 
     const normalizedRate = rateString.replace(',', '.');
 
@@ -25,10 +56,15 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
         const match = normalizedRate.match(/([\d.]+)\s*(л|кг|г)\/га/i);
         if (match) {
             const value = parseFloat(match[1]);
-            const unit = match[2];
+            const unitRaw = match[2].toLowerCase();
             const total = value * area;
-            const displayUnit = unit.toLowerCase() === 'л' ? (lang === 'en' ? 'l' : 'л') : (lang === 'en' ? 'kg' : 'кг');
-            return formatAmount(total, displayUnit, lang);
+            
+            let unitStandard = '';
+            if (unitRaw === 'л') unitStandard = 'l';
+            else if (unitRaw === 'кг') unitStandard = 'kg';
+            else if (unitRaw === 'г') unitStandard = 'g';
+
+            return formatAmount(total, unitStandard, lang);
         }
         return notAvailable;
     }
@@ -38,28 +74,50 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
     let match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/([\d.]+)\s*л/i);
     if (match) {
         const value = parseFloat(match[1]);
-        const unit = match[2];
+        const unitRaw = match[2].toLowerCase();
         const perLiters = parseFloat(match[3]);
         if (perLiters === 0) return notAvailable;
         const total = (value / perLiters) * waterPerSotka * area;
-        return formatAmount(total, unit, lang);
+        const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
+        return formatAmount(total, unitStandard, lang);
     }
     
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/сотку/i);
     if (match) {
         const value = parseFloat(match[1]);
-        const unit = match[2];
+        const unitRaw = match[2].toLowerCase();
         const total = value * area;
-        return formatAmount(total, unit, lang);
+        const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
+        return formatAmount(total, unitStandard, lang);
     }
     
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/1л/i);
     if (match) {
         const value = parseFloat(match[1]);
-        const unit = match[2];
+        const unitRaw = match[2].toLowerCase();
         const total = value * waterPerSotka * area;
-        return formatAmount(total, unit, lang);
+        const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
+        return formatAmount(total, unitStandard, lang);
     }
 
     return notAvailable;
+}
+
+export function localizeRate(rateString: string | null | undefined, lang: Language): string {
+    if (!rateString) return '';
+    if (lang === 'uk') {
+        return rateString;
+    }
+
+    return rateString
+        .replace(/,/g, '.')
+        .replace(/л\/га/gi, 'l/ha')
+        .replace(/кг\/га/gi, 'kg/ha')
+        .replace(/г\/га/gi, 'g/ha')
+        .replace(/мл\/сотку/gi, 'ml/are')
+        .replace(/г\/сотку/gi, 'g/are')
+        .replace(/мл\/10л/gi, 'ml/10l')
+        .replace(/г\/10л/gi, 'g/10l')
+        .replace(/мл\/1л/gi, 'ml/1l')
+        .replace(/г\/1л/gi, 'g/1l');
 }
