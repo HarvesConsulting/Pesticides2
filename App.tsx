@@ -12,6 +12,7 @@ import { SavedPlan } from './types';
 import AnnouncementTicker from './components/AnnouncementTicker';
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
+import ProductListModal from './components/ProductListModal'; // Import the new modal
 
 type Page = 'landing' | 'builder';
 

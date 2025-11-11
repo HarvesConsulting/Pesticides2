@@ -154,6 +154,11 @@ const translations = {
     manualH2_S4_Title: '4. View and Save Results',
     manualH2_S4_P1: 'The app will display recommended products or a full treatment plan. For integrated plans, you can specify your area to calculate the required amount of each product and save the plan as a text file.',
     manualReference: 'See instructions',
+    productList: 'Product List',
+    allProducts: 'General Product List',
+    productsForCrop: 'Products for {{crop}}',
+    saveList: 'Save List',
+    herbicides: 'Herbicides',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -306,6 +311,11 @@ const translations = {
     manualH2_S4_Title: '4. Перегляньте та збережіть результати',
     manualH2_S4_P1: 'Додаток відобразить рекомендовані препарати або повний план обробок. Для комплексних планів ви можете вказати свою площу, щоб розрахувати необхідну кількість кожного препарату та зберегти план у вигляді текстового файлу.',
     manualReference: 'див. інструкцію',
+    productList: 'Перелік препаратів',
+    allProducts: 'Загальний перелік препаратів',
+    productsForCrop: 'Препарати для {{crop}}',
+    saveList: 'Зберегти список',
+    herbicides: 'Гербіциди',
   }
 };
 
@@ -462,6 +472,11 @@ const allTranslations: Record<string, typeof translations.en> = {
     manualH2_S4_Title: "4. Affichez et enregistrez les résultats",
     manualH2_S4_P1: "L'application affichera les produits recommandés ou un plan de traitement complet. Pour les plans intégrés, vous pouvez spécifier votre superficie pour calculer la quantité requise de chaque produit et enregistrer le plan sous forme de fichier texte.",
     manualReference: "Voir les instructions",
+    productList: "Liste des produits",
+    allProducts: "Liste générale des produits",
+    productsForCrop: "Produits pour {{crop}}",
+    saveList: "Enregistrer la liste",
+    herbicides: "Herbicides",
   },
   es: {
     headerTitle: "Sistema de Protección de Hortalizas",
@@ -614,6 +629,11 @@ const allTranslations: Record<string, typeof translations.en> = {
     manualH2_S4_Title: "4. Vea y guarde los resultados",
     manualH2_S4_P1: "La aplicación mostrará los productos recomendados o un plan de tratamiento completo. Para los planes integrados, puede especificar su área para calcular la cantidad requerida de cada producto y guardar el plan como un archivo de texto.",
     manualReference: "Ver instrucciones",
+    productList: "Lista de productos",
+    allProducts: "Lista general de productos",
+    productsForCrop: "Productos para {{crop}}",
+    saveList: "Guardar lista",
+    herbicides: "Herbicidas",
   },
   pt: {
     headerTitle: "Sistema de Proteção de Hortaliças",
@@ -766,6 +786,11 @@ const allTranslations: Record<string, typeof translations.en> = {
     manualH2_S4_Title: "4. Visualize e salve os resultados",
     manualH2_S4_P1: "O aplicativo exibirá os produtos recomendados ou um plano de tratamento completo. Para planos integrados, você pode especificar sua área para calcular a quantidade necessária de cada produto e salvar o plano como um arquivo de texto.",
     manualReference: "Ver instruções",
+    productList: "Lista de produtos",
+    allProducts: "Lista geral de produtos",
+    productsForCrop: "Produtos para {{crop}}",
+    saveList: "Salvar lista",
+    herbicides: "Herbicidas",
   },
   kk: {
     headerTitle: "Көкөніс қорғау жүйесі",
@@ -918,6 +943,11 @@ const allTranslations: Record<string, typeof translations.en> = {
     manualH2_S4_Title: "4. Нәтижелерді көріп, сақтаңыз",
     manualH2_S4_P1: "Қосымша ұсынылған өнімдерді немесе толық өңдеу жоспарын көрсетеді. Кешенді жоспарлар үшін әр өнімнің қажетті мөлшерін есептеу үшін ауданыңызды көрсетіп, жоспарды мәтіндік файл ретінде сақтай аласыз.",
     manualReference: "Нұсқаулықты қараңыз",
+    productList: "Препараттар тізімі",
+    allProducts: "Жалпы препараттар тізімі",
+    productsForCrop: "{{crop}} үшін препараттар",
+    saveList: "Тізімді сақтау",
+    herbicides: "Гербицидтер",
   },
   sw: {
     headerTitle: "Mfumo wa Ulinzi wa Mboga",
@@ -1070,6 +1100,11 @@ const allTranslations: Record<string, typeof translations.en> = {
     manualH2_S4_Title: "4. Angalia na uhifadhi matokeo",
     manualH2_S4_P1: "Programu itaonyesha bidhaa zilizopendekezwa au mpango kamili wa matibabu. Kwa mipango jumuishi, unaweza kubainisha eneo lako ili kukokotoa kiasi kinachohitajika cha kila bidhaa na kuhifadhi mpango kama faili ya maandishi.",
     manualReference: "Angalia maagizo",
+    productList: "Orodha ya Bidhaa",
+    allProducts: "Orodha ya Jumla ya Bidhaa",
+    productsForCrop: "Bidhaa za {{crop}}",
+    saveList: "Hifadhi Orodha",
+    herbicides: "Dawa za kuua magugu",
   },
 };
 

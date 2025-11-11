@@ -2,6 +2,7 @@ import React from 'react';
 import { ProblemType, CropType } from '../types';
 import { cropData } from '../data/cropData';
 import { useTranslation } from '../contexts/LanguageContext';
+import { ListIcon } from './icons/ListIcon';
 
 const WeedsIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2h10a2 2 0 002-2v-1a2 2 0 012-2h1.945M7.757 16.243l1.414 1.414a1 1 0 01-1.414 1.414l-1.414-1.414a1 1 0 011.414-1.414zM16.243 7.757l1.414 1.414a1 1 0 01-1.414 1.414l-1.414-1.414a1 1 0 011.414-1.414z" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 18a6 6 0 100-12 6 6 0 000 12z" /></svg>;
 const DiseasesIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 009-9h-9V3A9 9 0 003 12h9v9z" /><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 00-9-9" /></svg>;
@@ -12,9 +13,10 @@ const IntegratedIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="
 interface ProblemSelectorProps {
   selectedCrop: CropType;
   onSelectProblem: (problem: ProblemType) => void;
+  onShowCropProducts: () => void;
 }
 
-const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem }) => {
+const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem, onShowCropProducts }) => {
     const { t } = useTranslation();
     const cropInfo = cropData[selectedCrop];
 
@@ -46,6 +48,15 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
                     {option.disabled && <p className="text-xs text-gray-500 mt-2">{t('problemNoData')} "{t(selectedCrop)}"</p>}
                 </button>
             ))}
+        </div>
+        <div className="mt-12 text-center">
+            <button
+                onClick={onShowCropProducts}
+                className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+            >
+                <ListIcon className="h-6 w-6 text-blue-600" />
+                <span>{t('productsForCrop', { crop: t(selectedCrop) })}</span>
+            </button>
         </div>
     </div>
   );

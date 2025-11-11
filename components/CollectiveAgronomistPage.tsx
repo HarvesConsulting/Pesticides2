@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide } from '../types';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, CropData } from '../types';
 import { generateLocalProtectionPlan } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
@@ -11,12 +11,20 @@ import IntegratedSystemModal from './IntegratedSystemModal';
 import ProductReplacementModal from './ProductReplacementModal';
 import { SparklesIcon } from './icons';
 import { useTranslation } from '../contexts/LanguageContext';
+import ProductListModal from './ProductListModal';
 
 type Step = 'plot' | 'crop' | 'problem' | 'results';
 
 interface ReplacementContext {
   treatmentIndex: number;
   productIndexToReplace: number | null; // null for adding new
+}
+
+export interface ProductListModalData {
+  cropName: string;
+  herbicides: any[];
+  fungicides: any[];
+  insecticides: any[];
 }
 
 interface CollectiveAgronomistPageProps {
@@ -49,6 +57,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
+  
+  const [isProductListModalOpen, setIsProductListModalOpen] = useState(false);
+  const [productListModalData, setProductListModalData] = useState<ProductListModalData[]>([]);
+  const [productListModalTitle, setProductListModalTitle] = useState('');
+
 
   const { t } = useTranslation();
 
@@ -138,6 +151,26 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setReplacementContext(null);
   };
 
+  const handleShowAllProducts = () => {
+    const allData = Object.entries(cropData).map(([cropName, data]) => ({
+      cropName,
+      ...data
+    }));
+    setProductListModalData(allData);
+    setProductListModalTitle(t('allProducts'));
+    setIsProductListModalOpen(true);
+  };
+
+  const handleShowCropProducts = () => {
+    if (!selectedCrop) return;
+    const cropProducts = [{
+      cropName: t(selectedCrop),
+      ...cropData[selectedCrop]
+    }];
+    setProductListModalData(cropProducts);
+    setProductListModalTitle(t('productsForCrop', { crop: t(selectedCrop) }));
+    setIsProductListModalOpen(true);
+  };
 
   const handleBack = () => {
     setError(null);
@@ -174,9 +207,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'plot':
         return <PlotTypeSelector onSelectPlotType={handleSelectPlotType} />;
       case 'crop':
-        return <CropSelector selectedCrop={selectedCrop} onSelectCrop={handleSelectCrop} />;
+        return <CropSelector selectedCrop={selectedCrop} onSelectCrop={handleSelectCrop} onShowAllProducts={handleShowAllProducts} />;
       case 'problem':
-        return selectedCrop && <ProblemSelector selectedCrop={selectedCrop} onSelectProblem={handleSelectProblem} />;
+        return selectedCrop && <ProblemSelector selectedCrop={selectedCrop} onSelectProblem={handleSelectProblem} onShowCropProducts={handleShowCropProducts} />;
       case 'results':
         if (isLoading) {
           return (
@@ -258,6 +291,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isAdding={replacementContext.productIndexToReplace === null}
         />
       )}
+      <ProductListModal 
+        isOpen={isProductListModalOpen}
+        onClose={() => setIsProductListModalOpen(false)}
+        title={productListModalTitle}
+        data={productListModalData}
+      />
     </div>
   );
 };

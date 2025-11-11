@@ -13,13 +13,15 @@ import { CeleryIcon } from './icons/CeleryIcon';
 import { LeekIcon } from './icons/LeekIcon';
 import { DaikonIcon } from './icons/DaikonIcon';
 import { GarlicIcon } from './icons/GarlicIcon';
+import { ListIcon } from './icons/ListIcon';
 
 interface CropSelectorProps {
   selectedCrop: CropType | null;
   onSelectCrop: (crop: CropType) => void;
+  onShowAllProducts: () => void;
 }
 
-const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop }) => {
+const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts }) => {
   const { t } = useTranslation();
 
   const options = [
@@ -61,6 +63,15 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop 
             <span className="text-lg font-semibold">{option.label}</span>
             </button>
         ))}
+        </div>
+        <div className="mt-12 text-center">
+            <button
+                onClick={onShowAllProducts}
+                className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+            >
+                <ListIcon className="h-6 w-6 text-blue-600" />
+                <span>{t('productList')}</span>
+            </button>
         </div>
     </div>
   );
