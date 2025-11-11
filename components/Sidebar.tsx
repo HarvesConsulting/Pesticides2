@@ -88,73 +88,105 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
             <li className="mb-2">
               <button
                 onClick={() => handleNavigation('landing')}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-home"
               >
                 <HomeIcon />
                 <span className="font-semibold">{t('menuHome')}</span>
+                <span id="tooltip-home" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipHome')}
+                </span>
               </button>
             </li>
             <li className="mb-2">
               <button
                 onClick={() => handleNavigation('builder')}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-builder"
               >
                 <BuildIcon />
                 <span className="font-semibold">{t('menuBuilder')}</span>
-              </button>
-            </li>
-            <li className="mb-2">
-              <button
-                onClick={handleSowingCalendarClick}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
-              >
-                <CalendarIcon />
-                <span className="font-semibold">{t('menuSowingCalendar')}</span>
+                <span id="tooltip-builder" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipBuilder')}
+                </span>
               </button>
             </li>
             <li className="mb-2">
               <button
                 onClick={handleFertilizerCalculatorClick}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-fertilizer"
               >
                 <CalculatorIcon />
                 <span className="font-semibold">{t('menuFertilizerCalculator')}</span>
+                <span id="tooltip-fertilizer" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipFertilizerCalculator')}
+                </span>
               </button>
             </li>
             <li className="mb-2">
               <button
                 onClick={handleDiseaseForecastingClick}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-forecasting"
               >
                 <ForecastIcon />
                 <span className="font-semibold">{t('menuDiseaseForecasting')}</span>
+                <span id="tooltip-forecasting" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipDiseaseForecasting')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleSowingCalendarClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-calendar"
+              >
+                <CalendarIcon />
+                <span className="font-semibold">{t('menuSowingCalendar')}</span>
+                <span id="tooltip-calendar" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipSowingCalendar')}
+                </span>
               </button>
             </li>
             <li className="mt-4 pt-4 border-t">
               <button
                 onClick={handleShowHelp}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-help"
               >
                 <QuestionIcon />
                 <span className="font-semibold">{t('menuAsk')}</span>
+                <span id="tooltip-help" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipAsk')}
+                </span>
               </button>
             </li>
             <li className="mb-2">
               <button
                 onClick={handleShowSupport}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-support"
               >
                 <HeartIcon />
                 <span className="font-semibold">{t('menuSupportDeveloper')}</span>
+                 <span id="tooltip-support" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipSupportDeveloper')}
+                </span>
               </button>
             </li>
             <li className="mb-2">
               <button
                 onClick={handleShowAbout}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group"
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-about"
               >
                 <InfoIcon />
                 <span className="font-semibold">{t('menuAbout')}</span>
+                <span id="tooltip-about" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipAbout')}
+                </span>
               </button>
             </li>
           </ul>

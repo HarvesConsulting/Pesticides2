@@ -25,6 +25,45 @@
     0%   { transform: translate(0, 0); }
     100% { transform: translate(-50%, 0); }
   }
+
+  /* Tooltip styles */
+  .has-tooltip {
+    position: relative;
+  }
+
+  .tooltip {
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease-in-out;
+    z-index: 10;
+    
+    background-color: #2d3748; /* gray-800 */
+    color: #fff;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem; /* rounded-md */
+    font-size: 0.875rem; /* text-sm */
+    white-space: nowrap;
+    margin-right: 0.75rem;
+  }
+  
+  .tooltip::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+    border: 5px solid transparent;
+    border-left-color: #2d3748; /* gray-800 */
+  }
+
+  .has-tooltip:hover .tooltip {
+    opacity: 1;
+    transition-delay: 0.3s;
+  }
 </style>
 </head>
 <body class="bg-gray-50">
