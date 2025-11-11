@@ -1,4 +1,4 @@
-import { CropType, CropData } from '../types';
+import { CropType, CropData, Fungicide, Herbicide, Insecticide } from '../types';
 
 export const cropData: Record<CropType, CropData> = {
   [CropType.Tomato]: {
@@ -630,7 +630,7 @@ export const cropData: Record<CropType, CropData> = {
         { activeIngredient: 'фосетил алюмінію+металаксил-м', activeIngredientEN: 'fosetyl-aluminium + metalaxyl-m', productName: 'Альєтт 80', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '0,7 г/1л', rateField: '2 кг/га' },
         { activeIngredient: 'мефентрифлуконазол', activeIngredientEN: 'mefentrifluconazole', productName: 'Ревіона', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '0,1 мл/1л', rateField: '1,5 л/га' },
         { activeIngredient: 'аметоктрадин+диметоморф', activeIngredientEN: 'ametoctradin + dimethomorph', productName: 'Орвего', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '0,2 мл/1л', rateField: '1 л/га' },
-        { activeIngredient: 'оксатіапіпролін+азоксистробін', activeIngredientEN: 'oxathiapiprolin + azoxystrobin', productName: 'Орондіс Ево', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '0,35 мл/1л', rateField: '1 л/га' },
+        { activeIngredient: 'оксатіопіпролін+азоксистробін', activeIngredientEN: 'oxathiapiprolin + azoxystrobin', productName: 'Орондіс Ево', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '0,35 мл/1л', rateField: '1 л/га' },
         { activeIngredient: 'алюмінію фосфіт, фосфориста кислота', activeIngredientEN: 'aluminum phosphide, phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: '0,4 мл/1л', rateField: '1,5 л/га' },
         { activeIngredient: 'тиофанат-метил', activeIngredientEN: 'thiophanate-methyl', productName: 'Топсин М', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '0,1 мл/1л', rateField: '1,5 л/га' },
     ],
@@ -1021,11 +1021,133 @@ export const cropData: Record<CropType, CropData> = {
     fungicides: [],
     insecticides: []
   },
-  // FIX: Added missing crop types to satisfy the Record type.
   [CropType.Celery]: {
-    herbicides: [],
-    fungicides: [],
-    insecticides: []
+    herbicides: [
+        {
+            activeIngredient: 'трифлуралін',
+            activeIngredientEN: 'trifluralin',
+            productName: 'Трифлурекс',
+            applicationTime: 'до',
+            registrationUA: '-',
+            registrationWorld: '+',
+            description: 'Це досходовий гербіцид для довготривалого періоду захисту (до 2 місяців) культури від одно-та дводольних бур\'янів. Рекомендовано для внесення на мінеральних грунтах. Не використовуйте на ґрунтах із вмістом органічних речовин 9% або вище, а також на ґрунтах торф’яного типу.',
+            spectrum: {
+                sensitive: ['куряче просо', 'зірочник середній', 'глуха кропива пурпурова', 'глуха кропива стеблообгораюча', 'лобода біла', 'метлюг звичайний', 'види вероніки', 'види гірчаків', 'тонконіг однорічний', 'щириця запрокинута', 'мишій сизий', 'мишій зелений', 'лисохвіст мишохвостиковий', 'бромус житній', 'пальчатка криваво-червона', 'кропива жалка', 'жабрій звичайний', 'спориш звичайний', 'курячі очка польові'],
+                moderatelySensitive: ['лутига розлога', 'мак самосійка', 'вівсюг звичайний', 'підмаренник чіпкий', 'молочай-сонцегляд', 'рутка лікарська'],
+                resistant: ['паслін чорний', 'види ромашок', 'жовтозілля звичайне', 'грицики звичайні', 'галінсога дрібноквіткова', 'фіалка польова'],
+            },
+            applicationInfo: 'Рекомендована норма на легких грунтах з вмістом гумусу до 4% - 1-2 л/га, на важких грунтах з вмістом гумусу більше 4% - 2-3 л/га. Рекомендовано внести за 15 днів до висадки, але виробник допускає внесення безпосередньо перед висадкою. Також є рекомендація по внесенню препарату одразу пісял висадки розсади. Для визначення точної норми для конкретних умов звертайтесь до представників компанії виробника препарату. Препарат після внесення рекомендовано заробить культиватором.',
+        },
+        {
+            activeIngredient: 'с-метолахлор',
+            activeIngredientEN: 's-metolachlor',
+            productName: 'Дуал Голд',
+            applicationTime: 'до',
+            registrationUA: '-',
+            registrationWorld: '-',
+            description: 'Це досходовий гербіцид, який має низьку фітотоксичність, використовується на багатьох овочевих культурах і є хорошим партнером для бакових сумішей з іншими грунтовими гербіцидами. Гербіцид забезпечує тривалий захист посівів від бур\'янів протягом усього вегетаційного періоду (від другої хвилі злакових бур\'янів).',
+            spectrum: {
+                sensitive: ['лисохвіст (види)', 'тонконіг звичайний', 'просо куряче', 'просо звичайне', 'пальчатка (види)', 'мишій (види)', 'вероніка (види)', 'галінсога (види)', 'рутка лікарська', 'зірочник середній', 'ромашка лікарська', 'кропива (види)'],
+                moderatelySensitive: ['щириця біла', 'щириця гібридна', 'щириця блакитна', 'грицики звичайні', 'портулак городній', 'гумай', 'сорго дике', 'ромашка', 'лобода біла', 'паслін чорний', 'гірчак', 'дурман звичайний'],
+                resistant: [],
+            },
+            applicationInfo: 'Рекомендована норма внесення 1,2-1,5 л/га. Використовуйте нижчі норми на грубозернистих ґрунтах і вищі норми на грунтах з дрібним механічним складом. Препарат вносять до висадки розсади.',
+        },
+        {
+            activeIngredient: 'пендиметалін',
+            activeIngredientEN: 'pendimethalin',
+            productName: 'Стомп',
+            applicationTime: 'до/після',
+            registrationUA: '-',
+            registrationWorld: '+',
+            description: 'Селективний гербіцид на основі динітроаніліну, має чудову ефективність у боротьбі з широким спектром однорічних широколистих бур’янів та злакових трав. Недоліком є промивання гербіциду опадами, особливо на мінеральних грунтах, що призводить до значної фітотоксичності на культуру.',
+            spectrum: {
+              sensitive: ['амброзія полинолиста', 'вероніка (види)', 'волошка синя', 'гірчак (види)', 'гірчиця польова', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'дурман звичайний', 'жабрій звичайний', 'зірочник середній', 'канатник Теофраста', 'кропива глуха пурпурова', 'кропива глуха стеблообгортна', 'кропива жалка', 'курячі очка польові', 'лисохвіст мишохвостиковий', 'лобода (види)', 'лутига (види)', 'мак-самосійка (мак дикий)', 'метлюг звичайний', 'мишій (види)', 'незабудка польова', 'пальчатка (види)', 'портулак городній', 'Празелень звичайна', 'Приворотень польовий', 'Просо куряче (плоскуха)', 'Редька дика', 'Роман польовий', 'ромашка (види)', 'рутка лікарська', 'спориш звичайний', 'сухоребрик (види)', 'тонконіг звичайний', 'тонконіг однорічний', 'ториця польова', 'фіалка польова', 'фіалка триколірна'],
+              moderatelySensitive: ['жовтозілля звичайне', 'кучерявець Софії', 'паслін чорний', 'підмаренник чіпкий', 'суріпиця звичайна', 'талабан польовий'],
+              resistant: [],
+            },
+            applicationInfo: 'Застосовується до висадки розсади, або через 3-4 тижні після висадки. Норма внесення залежить від типу грунту. Перед застосуванням зверніться до представника компанії виробника.'
+        },
+        {
+            activeIngredient: 'аклоніфен',
+            activeIngredientEN: 'aclonifen',
+            productName: 'Челендж',
+            applicationTime: 'до/після',
+            registrationUA: '-',
+            registrationWorld: '+',
+            description: 'Челендж® належить до групи дифенілетерових гербіцидів, порушує синтез хлорофілу у рослинах бур’янів. Діюча речовина аклоніфен поглинається колеоптилем, гіпокотилем та сім’ядолями, але не кореневою системою, і переміщується до меристемних тканин рослин бур’янів. Аклоніфен призводить до накопичення в рослині фітону, який інгібує синтез хлорофілу та інших фотосинтетично активних пігментів. Дія Челендж® проявляється у блічінгу (знебарвленні) проростаючих та молодих рослин бур’янів. Ріст їх припиняється і через 2–3 тижні вони гинуть. Челендж® 600 SC, КС — новий гербіцид для захисту соняшника й деяких овочевих від дводольних та деяких однодольних однорічних бур’янів, у тому числі стійких до триазинової групи таких як види лободи, види гірчаків, види щириці, хрестоцвіті. Вологість грунту не впливає на ефективність препарату.',
+            spectrum: {
+                sensitive: ['грицики звичайні', 'лобода (види)', 'мак дикий', 'редька дика', 'зірочник середній', 'гірчиця дика', 'підмаренник чіпкий', 'ромашка (види)', 'гірчак (види)', 'падалиця ріпаку', 'талабан польовий', 'кучерявець Софії', 'жовтозілля звичайне', 'вероніка (види)', 'рутка лікарська', 'жовтушник (види)'],
+                moderatelySensitive: ['щириця види', 'канатник Теофраста', 'просо куряче (види)', 'мишій (види)', 'гірчак березкоподібний', 'осот жовтий', 'ромашка лікарська'],
+                resistant: ['вівсюг звичайний', 'амброзія полинолиста', 'нетреба звичайна', 'дурман', 'чорнощир нетреболистий', 'берізка польова', 'паслін чорний'],
+            },
+            applicationInfo: 'Челендж в Євросоюзі рекомендовано для внесення після висадки розсади в нормі 2,5 л/га (тиждень після висадки).',
+        },
+        {
+            activeIngredient: 'просульфокарб',
+            activeIngredientEN: 'prosulfocarb',
+            productName: 'Акваті',
+            applicationTime: 'після',
+            registrationUA: '-',
+            registrationWorld: '+',
+            description: 'Застосовується як ранній післясходовий гербіцид на моркві, цибулі, пшениці озимій. Просульфокарб впливає на насіння бур’янів, яке проростає, і їхні сходи. Поглинається через проросток, кореневу систему й листя. Викликає інгібування росту меристемних тканин, викривлення стебла й некроз молодого листя. Дія гербіциду проявляється у фазі утворення сходів бур’янів. Головні переваги препарату: Унікальний спектр: ефективно пригнічує підмаренник чіпкий і паслін чорний — бур’яни, що їх слабо контролюють інші традиційні гербіциди М’який до культури — відсутня фітотоксичність Розширений спектр контрольованих бур’янів при застосуванні в бакових сумішах із препаратами на основі інших д. р. Не має обмежень у сівозміні і негативного впливу на наступні культури (овочеві, зернові, соняшник та ін.) Захищає культуру в ранній період її розвитку Ефективний за низьких температур Тривалий період захисту культури від широкого спектра бур’янів.',
+            spectrum: {
+                sensitive: ['вероніка (види)', 'зірочник середній', 'канареєчник канарський', 'лобода біла', 'метлюг звичайний', 'підмаренник чіпкий', 'рутка лікарська', 'приворотень польовий', 'кропива глуха пурпурова', 'лисохвіст', 'паслін чорний', 'тонконіг (види)'],
+                moderatelySensitive: ['пажитниця багатоквіткова', 'ромашка лікарська', 'ромашка непахуча'],
+                resistant: ['вівсюг звичайний', 'гірчиця польова', 'мак дикий', 'просо куряче', 'роман польовий', 'фіалка польова'],
+            },
+            applicationInfo: 'В Україні відсутні рекомендації по внесенню препарату на селері. Проте світовий досвід використання рекомендує внесення гербіциду після висадки розсади (другий тиждень) в нормі 5 л/га. Максимальна норма за сезон - 5 л/га.',
+        },
+        {
+            activeIngredient: 'прометрин',
+            activeIngredientEN: 'prometryn',
+            productName: 'Гезагард',
+            applicationTime: 'після',
+            registrationUA: '+',
+            registrationWorld: '+',
+            description: 'Це селективний гербіцид з грунтовою та контактною дією. Механізм дії гербіциду Гезагард полягає у блокуванні реакції Хілла та гальмуванні процесу фотосинтезу. Знищення бур\'янів відбувається в момент їхнього проростання при довсходовом або протягом 4-7 днів при післявсходовому застосуванні. Головні переваги препарату: Тривалий захисний період, Ідеальний партнер для бакових сумішей, Нефітотоксичний до культури при дотриманні регламентів.',
+            spectrum: { 
+                sensitive: ['буркун лікарський', 'вероніка персидська', 'галінсога дрібноквіткова', 'геліотроп', 'герань розсічена', 'гірчак почечуйний', 'гірчиця (види)', 'грицики звичайні', 'дворядник', 'зірочник середній', 'королиця посівна', 'кропива жалка', 'курячі очки', 'лобода (вида)', 'нетреба звичайна', 'осот городній', 'паслін чорний', 'портулак', 'роман польовий', 'ромашка (види)', 'череда', 'щириця (види)', 'канареєчник канарський', 'пальчатка криваво-червона', 'просо (види)', 'тонконіг (види)'], 
+                moderatelySensitive: [], 
+                resistant: [] 
+            },
+            applicationInfo: 'Існує багато схем застосування препарату на селері. Зупинимося на двох, які описані в офіційних рекомендаціях: Внесення до висадки розсади 1л/га + після висадки (2-3 тиждень вегетації) 1,6 л/га; Внесення після висадки розсади (2-6 тиждень після висадки) в нормі 1,6-3,2 л/га (піщані грунти), 2-3,2 л/га на середніх грунтах, 3,2-4 л/га на важких грунтах. Ефективне дробне внесення препарату по вегетації.',
+        },
+        {
+            activeIngredient: 'грамініциди',
+            activeIngredientEN: 'graminicides',
+            productName: '',
+            applicationTime: 'після',
+            registrationUA: '+',
+            registrationWorld: '+',
+            description: 'Група гербіцидів для контролю злакових бур\'янів.',
+            spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+            applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів.',
+        },
+    ],
+    fungicides: [
+      { activeIngredient: 'азоксистробін', activeIngredientEN: 'azoxystrobin', productName: 'Квадріс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 мл/10л', rateField: '0,6 л/га' },
+      { activeIngredient: 'дифеноконазол', activeIngredientEN: 'difenoconazole', productName: 'Скор', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 мл/10л', rateField: '0,6 л/га' },
+      { activeIngredient: 'боскалід+піраклостробін', activeIngredientEN: 'boscalid + pyraclostrobin', productName: 'Сігнум', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '5 г/10л', rateField: '1,5 кг/га' },
+      { activeIngredient: 'флуопірам+тебуконазол', activeIngredientEN: 'fluopyram + tebuconazole', productName: 'Луна Експірієнс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 мл/10л', rateField: '0,75 л/га' },
+      { activeIngredient: 'ципродиніл+флудіоксоніл', activeIngredientEN: 'cyprodinil + fludioxonil', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
+      { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
+      { activeIngredient: 'Bacillus amyloliquefaciens', activeIngredientEN: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: '3 мл/1л', rateField: '3 л/га' },
+      { activeIngredient: 'піраклостробін', activeIngredientEN: 'pyraclostrobin', productName: 'Ретенго', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '0,6 л/га' },
+      { activeIngredient: 'тебуконазол+трифлоксістробін', activeIngredientEN: 'tebuconazole + trifloxystrobin', productName: 'Натіво', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,4 кг/га' },
+      { activeIngredient: 'ціазофамід', activeIngredientEN: 'cyazofamid', productName: 'Ранман Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '0,17 мл/1л', rateField: '0,5 л/га' },
+      { activeIngredient: 'мандіпропамід+дифеноконазол', activeIngredientEN: 'mandipropamid + difenoconazole', productName: 'Ревус Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '0,12 мл/1л', rateField: '0,6 л/га' },
+    ],
+    insecticides: [
+        { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
+        { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,1 л/га' },
+        { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,125 г/10л', rateField: '0,2 кг/га' },
+        { activeIngredient: 'спіротетрамат', activeIngredientEN: 'spirotetramat', productName: 'Мовенто', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+        { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', activeIngredientEN: 'flupyradifurone', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+        { activeIngredient: 'спиромезифен+абамектин', activeIngredientEN: 'spiromesifen + abamectin', productName: 'Оберон Рапід', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: false, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+        { activeIngredient: 'Лямбда-цигалотрин+тіаметоксам', activeIngredientEN: 'lambda-cyhalothrin + thiamethoxam', productName: 'Енжіо', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,36 мл/1л', rateField: '0,18 л/га' },
+        { productName: 'Теппекі', activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га' },
+    ]
   },
   [CropType.Leek]: {
     herbicides: [],
