@@ -100,8 +100,8 @@ export interface SavedPlan {
 
 // FIX: Added missing IdentificationResult interface.
 export interface IdentificationResult {
-  crop: CropType | 'unknown';
-  type: 'disease' | 'pest' | 'unknown';
+  crop: string;
+  type: string;
   name: string;
   description: string;
   confidence: number;

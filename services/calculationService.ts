@@ -1,7 +1,6 @@
-// FIX: Import Language type from LanguageContext to ensure type consistency.
 import { Language } from '../contexts/LanguageContext';
 
-function formatAmount(value: number, unit: string, lang: Language): string {
+export function formatAmount(value: number, unit: string, lang: Language): string {
     const units = {
         uk: { g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
         en: { g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
@@ -15,10 +14,10 @@ function formatAmount(value: number, unit: string, lang: Language): string {
     const standardUnit = unit.toLowerCase();
 
     if (standardUnit === 'g' && value >= 1000) {
-        return `${(value / 1000).toFixed(2)} ${currentUnits.kg}`;
+        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currentUnits.kg}`;
     }
     if (standardUnit === 'ml' && value >= 1000) {
-        return `${(value / 1000).toFixed(2)} ${currentUnits.l}`;
+        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currentUnits.l}`;
     }
     
     let displayUnit;
@@ -30,7 +29,7 @@ function formatAmount(value: number, unit: string, lang: Language): string {
         default: displayUnit = unit;
     }
 
-    return `${value.toFixed(1)} ${displayUnit}`;
+    return `${value.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${displayUnit}`;
 }
 
 function getNotAvailableMessage(lang: Language): string {
@@ -47,9 +46,8 @@ function getNotAvailableMessage(lang: Language): string {
     }
 }
 
-export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field', lang: Language): string {
-    if (!rateString || !area || area <= 0) return '-';
-    const notAvailable = getNotAvailableMessage(lang);
+export function getNumericAmountForArea(rateString: string, area: number, plotType: 'home' | 'field'): { value: number; unit: string } | null {
+    if (!rateString || !area || area <= 0) return null;
 
     const normalizedRate = rateString.replace(',', '.');
 
@@ -65,9 +63,9 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
             else if (unitRaw === 'кг') unitStandard = 'kg';
             else if (unitRaw === 'г') unitStandard = 'g';
 
-            return formatAmount(total, unitStandard, lang);
+            return { value: total, unit: unitStandard };
         }
-        return notAvailable;
+        return null;
     }
 
     const waterPerSotka = 10; 
@@ -77,10 +75,10 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
         const value = parseFloat(match[1]);
         const unitRaw = match[2].toLowerCase();
         const perLiters = parseFloat(match[3]);
-        if (perLiters === 0) return notAvailable;
+        if (perLiters === 0) return null;
         const total = (value / perLiters) * waterPerSotka * area;
         const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
-        return formatAmount(total, unitStandard, lang);
+        return { value: total, unit: unitStandard };
     }
     
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/сотку/i);
@@ -89,7 +87,7 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
         const unitRaw = match[2].toLowerCase();
         const total = value * area;
         const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
-        return formatAmount(total, unitStandard, lang);
+        return { value: total, unit: unitStandard };
     }
     
     match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/1л/i);
@@ -98,11 +96,21 @@ export function calculateAmountForArea(rateString: string, area: number, plotTyp
         const unitRaw = match[2].toLowerCase();
         const total = value * waterPerSotka * area;
         const unitStandard = unitRaw === 'мл' ? 'ml' : 'g';
-        return formatAmount(total, unitStandard, lang);
+        return { value: total, unit: unitStandard };
     }
 
-    return notAvailable;
+    return null;
 }
+
+export function calculateAmountForArea(rateString: string, area: number, plotType: 'home' | 'field', lang: Language): string {
+    const amount = getNumericAmountForArea(rateString, area, plotType);
+    if (!amount) {
+        if (!rateString || !area || area <= 0) return '-';
+        return getNotAvailableMessage(lang);
+    }
+    return formatAmount(amount.value, amount.unit, lang);
+}
+
 
 export function localizeRate(rateString: string | null | undefined, lang: Language): string {
     if (!rateString) return '';

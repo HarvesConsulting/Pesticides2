@@ -144,7 +144,6 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setTimeout(() => setIsPlanSaved(false), 2000);
   };
 
-
   const renderContent = () => {
     switch (problemType) {
       case ProblemType.Weeds:
@@ -187,7 +186,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             {language === 'uk' && (
               <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
                 <div className="flex items-center gap-2">
-                  <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                  {savedPlansCount > 0 && (
+                    <button 
+                      onClick={onShowConsolidated} 
+                      className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
+                    >
+                      {t('savedPlansButton')} ({savedPlansCount})
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4">
+                   <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
                     {t('areaLabel')} ({areaUnit}):
                   </label>
                   <input
@@ -195,12 +205,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     type="number"
                     value={area}
                     onChange={(e) => setArea(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
+                    className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24"
                     placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
                     min="0"
                   />
-                </div>
-                <div className="flex items-center gap-2">
                   <button
                     onClick={handleSave}
                     disabled={!numericArea || numericArea <= 0 || isPlanSaved}
@@ -216,17 +224,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             {t('savedButtonText')} 
                         </>
                     ) : (
-                        t('saveButton')
+                        t('saveForAreaButton')
                     )}
                   </button>
-                  {savedPlansCount > 0 && (
-                    <button 
-                      onClick={onShowConsolidated} 
-                      className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
-                    >
-                      {t('savedPlansButton')} ({savedPlansCount})
-                    </button>
-                  )}
                 </div>
               </div>
             )}

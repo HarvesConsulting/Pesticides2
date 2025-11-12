@@ -85,6 +85,7 @@ const App: React.FC = () => {
     setSavedPlans(prev => [...prev, newPlan]);
   };
 
+
   const renderCurrentPage = () => {
     switch (currentPage) {
       case 'builder':

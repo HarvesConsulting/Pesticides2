@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { SavedPlan } from '../types';
-import { calculateAmountForArea } from '../services/calculationService';
+import { SavedPlan, Product } from '../types';
+import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface ConsolidatedResultsModalProps {
@@ -14,36 +14,59 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   const { t, language } = useTranslation();
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden">
+    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
       <button 
         className="w-full flex justify-between items-center p-3 bg-gray-50 hover:bg-gray-100"
         onClick={() => setIsExpanded(!isExpanded)}
+        aria-expanded={isExpanded}
       >
-        <span className="font-bold text-gray-800">
+        <span className="font-bold text-gray-800 text-left">
           {t(planData.cropType)} - {planData.area} {planData.areaUnit}
         </span>
-        <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
       {isExpanded && (
-        <div className="p-3 text-sm">
-          <pre className="whitespace-pre-wrap font-sans bg-white p-2 rounded">
-            {planData.plan.map(treatment => (
-              `${t('treatment', { number: treatment.treatmentNumber })}:\n` +
-              treatment.products.map((p: any) => {
-                const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
-                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
-                
-                const isUkrainian = language === 'uk';
-                const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                const secondaryName = isUkrainian ? p.activeIngredient : '';
-                const amountText = language === 'uk' ? `: ${amount}` : '';
+        <div className="p-3 text-sm animate-fade-in-down overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-100">
+              <tr>
+                <th className="px-2 py-2 text-left font-semibold text-gray-600">№</th>
+                <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('products')}</th>
+                <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('rate')}</th>
+                <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('amountPerArea')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {planData.plan.map((treatment) => (
+                treatment.products.map((p, productIndex) => {
+                  const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
+                  const localizedRate = localizeRate(rate, language);
+                  const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
+                  const isUkrainian = language === 'uk';
+                  const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                  const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
 
-                return `  - ${displayName}${secondaryName ? ` (${secondaryName})` : ''}${amountText}`;
-              }).join('\n')
-            )).join('\n\n')}
-          </pre>
+                  return (
+                    <tr key={`${treatment.treatmentNumber}-${productIndex}`}>
+                      {productIndex === 0 && (
+                        <td rowSpan={treatment.products.length || 1} className="px-2 py-2 align-top font-semibold text-gray-800">
+                          {treatment.treatmentNumber}
+                        </td>
+                      )}
+                      <td className="px-2 py-2 align-top">
+                        <div className="font-semibold text-gray-900">{displayName}</div>
+                        <div className="text-gray-500 text-xs">{secondaryName}</div>
+                      </td>
+                      <td className="px-2 py-2 align-top whitespace-nowrap">{localizedRate || t('manualReference')}</td>
+                      <td className="px-2 py-2 align-top whitespace-nowrap font-bold">{amount}</td>
+                    </tr>
+                  );
+                })
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -54,42 +77,145 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
   const { t, language } = useTranslation();
   if (!isOpen) return null;
 
-  const generateFullTxtContent = (): string => {
-    let fullContent = "ЗАГАЛЬНИЙ ЗВІТ ПО СИСТЕМАХ ЗАХИСТУ\n";
-    fullContent += `========================================\n\n`;
-
-    savedPlans.forEach(planData => {
-        fullContent += `СИСТЕМА ЗАХИСТУ\n`;
-        fullContent += `Культура: ${planData.cropType}\n`;
-        fullContent += `Тип ділянки: ${planData.plotType === 'home' ? 'Присадибна' : 'Поле'}\n`;
-        fullContent += `Площа: ${planData.area} ${planData.areaUnit}\n\n`;
-        
-        planData.plan.forEach(treatment => {
-            fullContent += `Обробка №${treatment.treatmentNumber}\n`;
-            treatment.products.forEach((p: any) => {
-                const isUkrainian = language === 'uk';
-                const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                const subName = isUkrainian ? ` (${p.activeIngredient})` : '';
-
-                const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
-                const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
-                fullContent += `  - ${displayName}${subName}\n`;
-                fullContent += `    Норма: ${rate}\n`;
-                fullContent += `    Кількість на площу: ${amount}\n`;
-            });
-            fullContent += `\n`;
-        });
-        fullContent += `----------------------------------------\n\n`;
-    });
-    return fullContent;
-  };
-
   const handleDownloadAll = () => {
-    const content = generateFullTxtContent();
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    if (savedPlans.length === 0) return;
+
+    // Part 1: Detailed plans HTML
+    let detailedPlansHtml = '';
+    savedPlans.forEach(plan => {
+        detailedPlansHtml += `<h3>${t('resultsIntegrated')} ${t(plan.cropType)} - ${plan.area} ${plan.areaUnit}</h3>`;
+        detailedPlansHtml += '<table border="1"><thead><tr>';
+        detailedPlansHtml += `<th>№</th><th>${t('products')}</th><th>${t('rate')}</th><th>${t('amountPerArea')}</th>`;
+        detailedPlansHtml += '</tr></thead><tbody>';
+
+        plan.plan.forEach(treatment => {
+            if (treatment.products.length === 0) {
+                detailedPlansHtml += `<tr><td>${treatment.treatmentNumber}</td><td colspan="3">-</td></tr>`;
+            } else {
+                treatment.products.forEach((p, productIndex) => {
+                    const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
+                    const localizedRate = localizeRate(rate, language);
+                    const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
+                    const isUkrainian = language === 'uk';
+                    const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                    const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
+
+                    detailedPlansHtml += '<tr>';
+                    if (productIndex === 0) {
+                        detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatment.treatmentNumber}</td>`;
+                    }
+                    detailedPlansHtml += `<td>${displayName} ${secondaryName}</td>`;
+                    detailedPlansHtml += `<td>${localizedRate || t('manualReference')}</td>`;
+                    detailedPlansHtml += `<td>${amount}</td>`;
+                    detailedPlansHtml += '</tr>';
+                });
+            }
+        });
+
+        detailedPlansHtml += '</tbody></table><br/><br/>';
+    });
+
+    // Part 2: Summary table HTML
+    const allProducts = new Map<string, { product: Product, totals: { [planId: string]: { value: number; unit: string } | null } }>();
+    savedPlans.forEach(plan => {
+      plan.plan.forEach(treatment => {
+        treatment.products.forEach(product => {
+          if (!allProducts.has(product.productName)) {
+            allProducts.set(product.productName, { product, totals: {} });
+          }
+        });
+      });
+    });
+
+    savedPlans.forEach(plan => {
+      const productAmounts = new Map<string, { value: number; unit: string }>();
+      plan.plan.forEach(treatment => {
+        treatment.products.forEach(p => {
+          const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
+          if (rate) {
+            const numericAmount = getNumericAmountForArea(rate, plan.area, plan.plotType);
+            if (numericAmount) {
+              const current = productAmounts.get(p.productName) || { value: 0, unit: ['g', 'kg'].includes(numericAmount.unit) ? 'g' : 'ml' };
+              let valueInBaseUnit = numericAmount.value;
+              if (numericAmount.unit === 'kg' || numericAmount.unit === 'l') {
+                  valueInBaseUnit *= 1000;
+              }
+              current.value += valueInBaseUnit;
+              productAmounts.set(p.productName, current);
+            }
+          }
+        });
+      });
+      productAmounts.forEach((amount, productName) => {
+        const entry = allProducts.get(productName);
+        if (entry) {
+          entry.totals[plan.id] = amount;
+        }
+      });
+    });
+
+    let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
+    summaryTableHtml += '<table border="1"><thead><tr>';
+    summaryTableHtml += `<th>${t('products')}</th>`;
+    savedPlans.forEach(plan => {
+      const header = `${t(plan.cropType)} (${plan.area} ${plan.areaUnit})`;
+      summaryTableHtml += `<th>${header}</th>`;
+    });
+    summaryTableHtml += `<th>${t('total')}</th>`;
+    summaryTableHtml += '</tr></thead><tbody>';
+
+    const sortedProductNames = Array.from(allProducts.keys()).sort();
+    sortedProductNames.forEach(productName => {
+      const entry = allProducts.get(productName);
+      if (!entry) return;
+
+      summaryTableHtml += `<tr><td>${productName}</td>`;
+      
+      let totalRowAmount = 0;
+      let totalRowUnit = '';
+
+      savedPlans.forEach(plan => {
+        const amount = entry.totals[plan.id];
+        let cellContent = '-';
+        if (amount) {
+            cellContent = formatAmount(amount.value, amount.unit, language).split(' ')[0];
+            if(!totalRowUnit) totalRowUnit = amount.unit;
+            totalRowAmount += amount.value;
+        }
+        summaryTableHtml += `<td>${cellContent}</td>`;
+      });
+      
+      if (totalRowAmount > 0) {
+        summaryTableHtml += `<td>${formatAmount(totalRowAmount, totalRowUnit, language).split(' ')[0]}</td>`;
+      } else {
+        summaryTableHtml += `<td>-</td>`;
+      }
+      summaryTableHtml += '</tr>';
+    });
+    summaryTableHtml += '</tbody></table>';
+
+    const finalHtml = `
+      <html>
+        <head>
+          <meta charset="UTF-8">
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+            table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+            th { background-color: #f2f2f2; font-weight: bold; }
+            h2, h3 { color: #333; }
+          </style>
+        </head>
+        <body>
+          ${detailedPlansHtml}
+          ${summaryTableHtml}
+        </body>
+      </html>`;
+
+    const uri = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(finalHtml);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `consolidated_plan.txt`;
+    link.href = uri;
+    link.download = 'protection_plan_summary.xls';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -103,7 +229,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       aria-modal="true"
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 relative animate-fade-in-down flex flex-col"
+        className="bg-white rounded-lg shadow-xl w-full max-w-4xl p-6 relative animate-fade-in-down flex flex-col"
         onClick={(e) => e.stopPropagation()}
         style={{ maxHeight: '90vh' }}
       >
