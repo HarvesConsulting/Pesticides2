@@ -8,6 +8,7 @@ import IntegratedSystemTable from './IntegratedSystemTable';
 import FilterControls, { FilterOption } from './FilterControls';
 import { calculateAmountForArea } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
+import { CheckCircleIcon } from './icons';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -30,6 +31,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onShowConsolidated,
   onOpenReplacementModal,
 }) => {
+  const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState('');
@@ -127,32 +129,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const areaUnit: 'соток' | 'га' = plotType === 'home' ? 'соток' : 'га';
   const numericArea = parseFloat(area.replace(',', '.'));
 
-  const generateTxtContent = (): string => {
-    if (!integratedSystemPlan || !numericArea || numericArea <= 0) return '';
-    let content = `СИСТЕМА ЗАХИСТУ\n`;
-    content += `Культура: ${cropType}\n`;
-    content += `Тип ділянки: ${plotType === 'home' ? 'Присадибна' : 'Поле'}\n`;
-    content += `Площа: ${numericArea} ${areaUnit}\n\n`;
-    content += `--------------------------------------------------\n\n`;
-    
-    integratedSystemPlan.forEach(treatment => {
-      content += `Обробка №${treatment.treatmentNumber}\n`;
-      content += `  Препарати:\n`;
-      treatment.products.forEach(p => {
-        const rate = plotType === 'home' ? p.rateHome : p.rateField;
-        const amount = calculateAmountForArea(rate || '', numericArea, plotType, 'uk');
-        content += `    - ${p.productName} (${p.activeIngredient})\n`;
-        content += `      Норма: ${rate}\n`;
-        content += `      Кількість на площу: ${amount}\n`;
-      });
-      content += `\n`;
-    });
-
-    return content;
-  };
-
   const handleSave = () => {
-    if (!integratedSystemPlan || !numericArea || numericArea <= 0) return;
+    if (!integratedSystemPlan || !numericArea || numericArea <= 0 || isPlanSaved) return;
 
     const planData: Omit<SavedPlan, 'id'> = {
         cropType,
@@ -162,15 +140,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         plan: integratedSystemPlan,
     };
     onSavePlan(planData);
-
-    const content = generateTxtContent();
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `plan_${cropType}_${numericArea}${areaUnit}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setIsPlanSaved(true);
+    setTimeout(() => setIsPlanSaved(false), 2000);
   };
 
 
@@ -232,10 +203,21 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleSave}
-                    disabled={!numericArea || numericArea <= 0}
-                    className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    disabled={!numericArea || numericArea <= 0 || isPlanSaved}
+                    className={`px-4 py-2 font-semibold rounded-lg transition-colors flex items-center justify-center ${
+                      isPlanSaved 
+                        ? 'bg-teal-500 text-white cursor-default' 
+                        : 'bg-green-600 text-white hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed'
+                    }`}
                   >
-                    {t('saveButton')}
+                    {isPlanSaved ? (
+                        <>
+                            <CheckCircleIcon className="w-5 h-5 mr-2"/>
+                            {t('savedButtonText')} 
+                        </>
+                    ) : (
+                        t('saveButton')
+                    )}
                   </button>
                   {savedPlansCount > 0 && (
                     <button 

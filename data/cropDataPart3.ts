@@ -162,6 +162,27 @@ export const beetInsecticides: Insecticide[] = [
     { activeIngredient: 'піримікарб', activeIngredientEN: 'pirimicarb', productName: 'Пірімор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,5 г/1л', rateField: '0,3 кг/га' },
     { activeIngredient: 'циперметрин', activeIngredientEN: 'cypermethrin', productName: 'Арріво', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,2 л/га' },
     { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Балазо', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,3 л/га' },
+    { 
+        productName: 'Данадім Мікс', 
+        activeIngredient: 'диметоат+гамма-цигалотрин', 
+        activeIngredientEN: 'dimethoate + gamma-cyhalothrin', 
+        applicationType: 'foliar', 
+        systemicType: 'системно-контактний', 
+        controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, 
+        rateHome: '4 мл/1л', 
+        rateField: '1 л/га' 
+    },
+    { 
+        productName: 'Коннект', 
+        activeIngredient: 'імідаклоприд+бета-цифлутрин', 
+        activeIngredientEN: 'imidacloprid + beta-cyfluthrin', 
+        applicationType: 'foliar', 
+        systemicType: 'системно-контактний', 
+        controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, 
+        rateHome: '1 мл/10л', 
+        rateField: '0,6 л/га' 
+    },
+    { activeIngredient: 'фіпроніл', activeIngredientEN: 'fipronil', productName: 'Регент', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '5 кг/га' },
 ];
 
 export const celeryHerbicides: Herbicide[] = [
@@ -305,4 +326,34 @@ export const celeryInsecticides: Insecticide[] = [
     { activeIngredient: 'диметоат', activeIngredientEN: 'dimethoate', productName: 'Бі-58Н', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: true }, rateHome: '1 мл/1л', rateField: '1.0 л/га' },
     { activeIngredient: 'циперметрин', activeIngredientEN: 'cypermethrin', productName: 'Арріво', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,2 л/га' },
     { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Балазо', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,3 л/га' },
+    { 
+        productName: 'Данадім Мікс', 
+        activeIngredient: 'диметоат+гамма-цигалотрин', 
+        activeIngredientEN: 'dimethoate + gamma-cyhalothrin', 
+        applicationType: 'foliar', 
+        systemicType: 'системно-контактний', 
+        controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, 
+        rateHome: '4 мл/1л', 
+        rateField: '1 л/га' 
+    },
+    { 
+        productName: 'Коннект', 
+        activeIngredient: 'імідаклоприд+бета-цифлутрин', 
+        activeIngredientEN: 'imidacloprid + beta-cyfluthrin', 
+        applicationType: 'foliar', 
+        systemicType: 'системно-контактний', 
+        controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, 
+        rateHome: '1 мл/10л', 
+        rateField: '0,6 л/га' 
+    },
+    { 
+        productName: 'Регент',
+        activeIngredient: 'фіпроніл', 
+        activeIngredientEN: 'fipronil', 
+        applicationType: 'soil', 
+        systemicType: 'грунтовий', 
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, 
+        rateHome: null, 
+        rateField: '5 кг/га'
+    }
 ];

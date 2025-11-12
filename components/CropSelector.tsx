@@ -22,7 +22,7 @@ interface CropSelectorProps {
 }
 
 const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const options = [
     { type: CropType.Tomato, label: t(CropType.Tomato), icon: <TomatoIcon />, disabled: false },
@@ -64,15 +64,17 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
             </button>
         ))}
         </div>
-        <div className="mt-12 text-center">
-            <button
-                onClick={onShowAllProducts}
-                className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
-            >
-                <ListIcon className="h-6 w-6 text-blue-600" />
-                <span>{t('productList')}</span>
-            </button>
-        </div>
+        {language === 'uk' && (
+            <div className="mt-12 text-center">
+                <button
+                    onClick={onShowAllProducts}
+                    className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+                >
+                    <ListIcon className="h-6 w-6 text-blue-600" />
+                    <span>{t('productList')}</span>
+                </button>
+            </div>
+        )}
     </div>
   );
 };

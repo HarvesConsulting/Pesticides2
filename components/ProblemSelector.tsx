@@ -17,7 +17,7 @@ interface ProblemSelectorProps {
 }
 
 const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem, onShowCropProducts }) => {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const cropInfo = cropData[selectedCrop];
 
     const options = [
@@ -49,15 +49,17 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
                 </button>
             ))}
         </div>
-        <div className="mt-12 text-center">
-            <button
-                onClick={onShowCropProducts}
-                className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
-            >
-                <ListIcon className="h-6 w-6 text-blue-600" />
-                <span>{t('productsForCrop', { crop: t(selectedCrop) })}</span>
-            </button>
-        </div>
+        {language === 'uk' && (
+            <div className="mt-12 text-center">
+                <button
+                    onClick={onShowCropProducts}
+                    className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+                >
+                    <ListIcon className="h-6 w-6 text-blue-600" />
+                    <span>{t('productsForCrop', { crop: t(selectedCrop) })}</span>
+                </button>
+            </div>
+        )}
     </div>
   );
 };
