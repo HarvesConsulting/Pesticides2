@@ -35,6 +35,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState('');
+  const [sowingDate, setSowingDate] = useState('');
   const { t, language } = useTranslation();
 
   const data = cropData[cropType];
@@ -138,6 +139,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         area: numericArea,
         areaUnit,
         plan: integratedSystemPlan,
+        sowingDate: sowingDate || undefined,
     };
     onSavePlan(planData);
     setIsPlanSaved(true);
@@ -196,19 +198,34 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4">
-                   <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
-                    {t('areaLabel')} ({areaUnit}):
-                  </label>
-                  <input
-                    id="area-input"
-                    type="number"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24"
-                    placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
-                    min="0"
-                  />
+                <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4 flex-wrap">
+                   <div className="flex items-center gap-2">
+                      <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                          {t('sowingDateLabel')}:
+                      </label>
+                      <input
+                          id="sowing-date-input"
+                          type="date"
+                          value={sowingDate}
+                          onChange={(e) => setSowingDate(e.target.value)}
+                          className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm"
+                          placeholder={t('sowingDatePlaceholder')}
+                      />
+                   </div>
+                   <div className="flex items-center gap-2">
+                       <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                        {t('areaLabel')} ({areaUnit}):
+                      </label>
+                      <input
+                        id="area-input"
+                        type="number"
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24"
+                        placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
+                        min="0"
+                      />
+                    </div>
                   <button
                     onClick={handleSave}
                     disabled={!numericArea || numericArea <= 0 || isPlanSaved}
@@ -240,6 +257,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               plotType={plotType} 
               area={language === 'uk' && numericArea > 0 ? numericArea : undefined}
               onOpenReplacementModal={onOpenReplacementModal}
+              sowingDate={sowingDate}
             />
           </>
         ) : (

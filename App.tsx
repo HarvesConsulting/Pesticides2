@@ -84,6 +84,10 @@ const App: React.FC = () => {
     const newPlan: SavedPlan = { ...plan, id: Date.now().toString() };
     setSavedPlans(prev => [...prev, newPlan]);
   };
+  
+  const handleDeletePlan = (planId: string) => {
+    setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
+  };
 
 
   const renderCurrentPage = () => {
@@ -134,6 +138,7 @@ const App: React.FC = () => {
         isOpen={isConsolidatedModalOpen} 
         onClose={() => setIsConsolidatedModalOpen(false)}
         savedPlans={savedPlans}
+        onDeletePlan={handleDeletePlan}
       />
     </div>
   );

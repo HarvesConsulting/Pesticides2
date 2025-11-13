@@ -96,6 +96,7 @@ export interface SavedPlan {
   area: number;
   areaUnit: 'соток' | 'га';
   plan: Plan[];
+  sowingDate?: string;
 }
 
 // FIX: Added missing IdentificationResult interface.

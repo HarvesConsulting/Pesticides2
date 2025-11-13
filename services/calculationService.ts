@@ -14,10 +14,10 @@ export function formatAmount(value: number, unit: string, lang: Language): strin
     const standardUnit = unit.toLowerCase();
 
     if (standardUnit === 'g' && value >= 1000) {
-        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currentUnits.kg}`;
+        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${currentUnits.kg}`;
     }
     if (standardUnit === 'ml' && value >= 1000) {
-        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currentUnits.l}`;
+        return `${(value / 1000).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${currentUnits.l}`;
     }
     
     let displayUnit;
@@ -29,7 +29,18 @@ export function formatAmount(value: number, unit: string, lang: Language): strin
         default: displayUnit = unit;
     }
 
-    return `${value.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${displayUnit}`;
+    const formattingOptions: Intl.NumberFormatOptions = {};
+    if (value !== 0 && value < 1) {
+        // Use enough precision for small numbers. e.g. 0.125
+        formattingOptions.minimumFractionDigits = 2;
+        formattingOptions.maximumFractionDigits = 3;
+    } else {
+        // For numbers >= 1, show up to 2 decimal places, but don't force them for integers.
+        formattingOptions.minimumFractionDigits = 0;
+        formattingOptions.maximumFractionDigits = 2;
+    }
+
+    return `${value.toLocaleString(lang, formattingOptions)} ${displayUnit}`;
 }
 
 function getNotAvailableMessage(lang: Language): string {

@@ -9,10 +9,29 @@ interface IntegratedSystemTableProps {
   plotType: PlotType;
   area?: number;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
+  sowingDate?: string;
 }
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, sowingDate }) => {
     const { t, language } = useTranslation();
+    const showDateColumn = !!sowingDate && language === 'uk';
+
+    const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
+      const baseDate = new Date(baseDateString);
+      let daysToAdd = 0;
+      if (treatmentIndex < 3) {
+          // First 3 treatments are +10 days each cumulatively
+          daysToAdd = 10 * (treatmentIndex + 1);
+      } else {
+          // After the 3rd treatment, intervals are 7 days
+          // Total for first 3 is 30 days.
+          // Then add 7 days for each subsequent treatment.
+          daysToAdd = 30 + (treatmentIndex - 2) * 7;
+      }
+      baseDate.setDate(baseDate.getDate() + daysToAdd);
+      return baseDate.toLocaleDateString('uk-UA');
+    }
+
 
     const targetNameMap: Record<string, string> = {
         phytophthora: t('phytophthora'),
@@ -36,6 +55,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
             <thead className="bg-gray-100">
                 <tr>
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">№</th>
+                    {showDateColumn && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('applicationDate')}</th>}
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('products')}</th>
                     {area && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('amountPerArea')}</th>}
                     <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('harmfulObjects')}</th>
@@ -44,10 +64,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
             <tbody className="divide-y divide-gray-200">
                 {plan.map((treatment, treatmentIndex) => {
                     const coveredTargets = Object.keys(targetNameMap).filter(t => !treatment.uncoveredTargets.includes(t));
+                    const treatmentDateStr = showDateColumn ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
                     
                     return (
                         <tr key={treatmentIndex} className="hover:bg-gray-50">
                             <td className="px-4 py-4 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
+                            {showDateColumn && <td className="px-4 py-4 align-top whitespace-nowrap text-gray-800 font-medium">{treatmentDateStr}</td>}
                             <td className="px-4 py-4 align-top">
                                 <ul className="space-y-2">
                                     {treatment.products.map((p, productIndex) => {
