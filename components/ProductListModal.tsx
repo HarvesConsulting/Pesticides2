@@ -15,6 +15,26 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
 
   if (!isOpen) return null;
 
+  const convertRateToPerLiter = (rate: string | null | undefined): string => {
+    if (!rate) return '-';
+    
+    // Check for "per 10l" format
+    const match10L = rate.match(/([\d,.]+)\s*(г|мл)\s*\/\s*10л/i);
+    if (match10L) {
+      const valueStr = match10L[1].replace(',', '.');
+      const value = parseFloat(valueStr);
+      const unit = match10L[2];
+      
+      if (!isNaN(value)) {
+        const perLiterValue = value / 10;
+        return `${perLiterValue.toLocaleString('uk-UA', { minimumFractionDigits: 1, maximumFractionDigits: 3 })} ${unit}/1л`;
+      }
+    }
+    
+    // If it's not a /10L rate, return as is
+    return rate;
+  };
+
   const generateTxtContent = (): string => {
     let content = `${title.toUpperCase()}\n\n`;
     content += "========================================\n\n";
@@ -35,7 +55,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
             content += `${t('fungicides')}:\n`;
             cropData.fungicides.forEach((p: Fungicide) => {
                 content += `  - ${p.productName} (${p.activeIngredient})\n`;
-                content += `    Норма (дім): ${p.rateHome || '-'}\n`;
+                content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
             content += `\n`;
@@ -45,7 +65,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
             content += `${t('insecticides')}:\n`;
             cropData.insecticides.forEach((p: Insecticide) => {
                 content += `  - ${p.productName} (${p.activeIngredient})\n`;
-                content += `    Норма (дім): ${p.rateHome || '-'}\n`;
+                content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
             content += `\n`;
@@ -111,7 +131,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                         <div className="mb-4">
                             <h4 className="font-semibold text-lg text-blue-800 mb-2">{t('fungicides')}</h4>
                             <ul className="list-disc list-inside space-y-1 text-sm">
-                                {cropData.fungicides.map((p: Fungicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {p.rateHome || '-'}, Поле: {p.rateField || '-'}</i></li>)}
+                                {cropData.fungicides.map((p: Fungicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
                             </ul>
                         </div>
                     )}
@@ -119,7 +139,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                         <div>
                             <h4 className="font-semibold text-lg text-red-800 mb-2">{t('insecticides')}</h4>
                             <ul className="list-disc list-inside space-y-1 text-sm">
-                                {cropData.insecticides.map((p: Insecticide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {p.rateHome || '-'}, Поле: {p.rateField || '-'}</i></li>)}
+                                {cropData.insecticides.map((p: Insecticide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
                             </ul>
                         </div>
                     )}
