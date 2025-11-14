@@ -179,6 +179,9 @@ const translations = {
     kg: 'kg',
     ml: 'ml',
     l: 'l',
+    chronologicalApplicationSchedule: 'Chronological Application Schedule',
+    totalProductRequirements: 'Total Product Requirements',
+    monthlyProductRequirements: 'Monthly Product Requirements',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -356,6 +359,9 @@ const translations = {
     kg: 'кг',
     ml: 'мл',
     l: 'л',
+    chronologicalApplicationSchedule: 'Хронологічний графік застосування',
+    totalProductRequirements: 'Загальна потреба в препаратах',
+    monthlyProductRequirements: 'Помісячна потреба в препаратах',
   }
 };
 
@@ -534,6 +540,9 @@ const allTranslations: Record<string, typeof translations.en> = {
       sowingDatePlaceholder: 'Optionnel',
       applicationDate: 'Date d\'application',
       unitOfMeasure: 'Unité',
+      chronologicalApplicationSchedule: 'Chronological Application Schedule',
+      totalProductRequirements: 'Total Product Requirements',
+      monthlyProductRequirements: 'Besoins mensuels en produits',
     }
   },
   es: {
@@ -709,6 +718,9 @@ const allTranslations: Record<string, typeof translations.en> = {
       sowingDatePlaceholder: 'Opcional',
       applicationDate: 'Fecha de aplicación',
       unitOfMeasure: 'Unidad',
+      chronologicalApplicationSchedule: 'Chronological Application Schedule',
+      totalProductRequirements: 'Total Product Requirements',
+      monthlyProductRequirements: 'Requisitos mensuales de productos',
     }
   },
   pt: {
@@ -884,6 +896,9 @@ const allTranslations: Record<string, typeof translations.en> = {
       sowingDatePlaceholder: 'Opcional',
       applicationDate: 'Data de aplicação',
       unitOfMeasure: 'Unidade',
+      chronologicalApplicationSchedule: 'Chronological Application Schedule',
+      totalProductRequirements: 'Total Product Requirements',
+      monthlyProductRequirements: 'Requisitos mensais de produtos',
     }
   },
   kk: {
@@ -1059,6 +1074,9 @@ const allTranslations: Record<string, typeof translations.en> = {
       sowingDatePlaceholder: 'Міндетті емес',
       applicationDate: 'Енгізу күні',
       unitOfMeasure: 'Өлшем бірлігі',
+      chronologicalApplicationSchedule: 'Chronological Application Schedule',
+      totalProductRequirements: 'Total Product Requirements',
+      monthlyProductRequirements: 'Ай сайынғы өнім қажеттілігі',
     }
   },
   sw: {
@@ -1234,6 +1252,9 @@ const allTranslations: Record<string, typeof translations.en> = {
       sowingDatePlaceholder: 'Si lazima',
       applicationDate: 'Tarehe ya Matumizi',
       unitOfMeasure: 'Kipimo',
+      chronologicalApplicationSchedule: 'Chronological Application Schedule',
+      totalProductRequirements: 'Total Product Requirements',
+      monthlyProductRequirements: 'Mahitaji ya Bidhaa ya Kila Mwezi',
     }
   },
 };

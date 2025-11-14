@@ -182,159 +182,195 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         detailedPlansHtml += '</tbody></table><br/><br/>';
     });
 
-    // Part 2: Summary table HTML
-    const allProducts = new Map<string, { 
-        product: Product, 
-        applications: { 
-            [planId: string]: { 
-                date: string; 
-                amount: string; 
-                numericAmount: { value: number; unit: string } | null 
-            }[] 
-        } 
-    }>();
+    // Part 2: Simplified Summary Tables
+    
+    // 2a. Create a flat list of all applications for chronological view and totals calculation
+    interface FlatApplication {
+        product: Product;
+        date: Date | null;
+        dateString: string;
+        amount: string;
+        numericAmount: { value: number; unit: string } | null;
+        cropInfo: string;
+    }
 
-    // Populate allProducts with unique products first
+    const flatApplications: FlatApplication[] = [];
+
     plansToDownload.forEach(plan => {
-        plan.plan.forEach(treatment => {
-        treatment.products.forEach(product => {
-            if (!allProducts.has(product.productName)) {
-            allProducts.set(product.productName, { product, applications: {} });
+        plan.plan.forEach((treatment, treatmentIndex) => {
+            let date: Date | null = plan.sowingDate ? new Date(plan.sowingDate) : null;
+            let dateString: string;
+
+            if (date) {
+                const treatmentDate = new Date(date.valueOf());
+                let daysToAdd = 0;
+                if (treatmentIndex < 3) {
+                    daysToAdd = 10 * (treatmentIndex + 1);
+                } else {
+                    daysToAdd = 30 + (treatmentIndex - 2) * 7;
+                }
+                treatmentDate.setDate(treatmentDate.getDate() + daysToAdd);
+                dateString = treatmentDate.toLocaleDateString('uk-UA');
+                date = treatmentDate;
+            } else {
+                dateString = t('treatment', { number: treatment.treatmentNumber });
             }
-        });
+            
+            treatment.products.forEach(p => {
+                const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
+                const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
+                const numericAmount = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
+                
+                flatApplications.push({
+                    product: p,
+                    date: date,
+                    dateString: dateString,
+                    amount: amount,
+                    numericAmount: numericAmount,
+                    cropInfo: `${t(plan.cropType)} (${plan.area} ${plan.areaUnit})`
+                });
+            });
         });
     });
 
-    // Populate the applications for each product within each plan
-    plansToDownload.forEach(plan => {
-        allProducts.forEach(entry => {
-            if (!entry.applications[plan.id]) {
-                entry.applications[plan.id] = [];
-            }
-        });
-
-        plan.plan.forEach((treatment, treatmentIndex) => {
-            const date = plan.sowingDate 
-                ? calculateTreatmentDate(plan.sowingDate, treatmentIndex) 
-                : `${t('treatment', { number: treatment.treatmentNumber })}`;
-
-            treatment.products.forEach(p => {
-                const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
-                const amountString = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
-                const numericAmount = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
-
-                const entry = allProducts.get(p.productName);
-                if (entry) {
-                    entry.applications[plan.id].push({ date, amount: amountString, numericAmount });
-                }
-            });
-        });
+    flatApplications.sort((a, b) => {
+        if (a.date && b.date) {
+            return a.date.getTime() - b.date.getTime();
+        }
+        if (a.date) return -1;
+        if (b.date) return 1;
+        return a.dateString.localeCompare(b.dateString);
     });
 
     let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
+
+    // Table 1: Chronological Application Schedule
+    summaryTableHtml += `<h3>${t('chronologicalApplicationSchedule')}</h3>`;
     summaryTableHtml += '<table border="1"><thead><tr>';
-    summaryTableHtml += `<th rowspan="2" style="vertical-align: middle;">${t('products')}</th>`;
-    plansToDownload.forEach(plan => {
-        const header = `${t(plan.cropType)} (${plan.area} ${plan.areaUnit})`;
-        summaryTableHtml += `<th colspan="3" style="text-align: center;">${header}</th>`;
-    });
-    summaryTableHtml += `<th colspan="2" style="text-align: center;">${t('total')}</th>`;
-    summaryTableHtml += '</tr><tr>';
-    plansToDownload.forEach(() => {
-        summaryTableHtml += `<th>${t('applicationDate')}</th>`;
-        summaryTableHtml += `<th>${t('rate')}</th>`;
-        summaryTableHtml += `<th>${t('unitOfMeasure')}</th>`;
-    });
-    summaryTableHtml += `<th>${t('rate')}</th>`;
-    summaryTableHtml += `<th>${t('unitOfMeasure')}</th>`;
+    summaryTableHtml += `<th>${t('products')}</th>`;
+    summaryTableHtml += `<th>${t('applicationDate')}</th>`;
+    summaryTableHtml += `<th>${t('amountPerArea')}</th>`;
+    summaryTableHtml += `<th>${t('cropSelectorTitle')}</th>`;
     summaryTableHtml += '</tr></thead><tbody>';
 
-    const sortedProductNames = Array.from(allProducts.keys()).sort();
+    flatApplications.forEach(app => {
+        const isUkrainian = language === 'uk';
+        const displayName = isUkrainian ? app.product.productName : (app.product.activeIngredientEN || app.product.activeIngredient);
+        const secondaryName = isUkrainian ? `(${app.product.activeIngredient})` : '';
+        const amountValue = app.numericAmount ? app.numericAmount.value.toLocaleString('uk-UA', { minimumFractionDigits: 0, maximumFractionDigits: 3 }) : '-';
 
-    sortedProductNames.forEach(productName => {
-        const entry = allProducts.get(productName);
-        if (!entry) return;
-
-        summaryTableHtml += `<tr><td>${productName}</td>`;
-        
-        // --- Total calculation for this product row ---
-        let totalRowAmount = 0;
-        let totalRowUnit = ''; // 'g' or 'ml'
-        
-        Object.values(entry.applications).forEach(planApplications => {
-            planApplications.forEach(app => {
-                if (app.numericAmount) {
-                    if (!totalRowUnit) {
-                        totalRowUnit = ['g', 'kg'].includes(app.numericAmount.unit) ? 'g' : 'ml';
-                    }
-                    let valueInBaseUnit = app.numericAmount.value;
-                    if (app.numericAmount.unit === 'kg' || app.numericAmount.unit === 'l') {
-                        valueInBaseUnit *= 1000;
-                    }
-                    totalRowAmount += valueInBaseUnit;
-                }
-            });
-        });
-        // --- End Total calculation ---
-
-        // Now build the cells for each plan
-        plansToDownload.forEach(plan => {
-            const applications = entry.applications[plan.id];
-            if (applications && applications.length > 0) {
-                 const processedApps = applications.map(app => {
-                    let numericAmount = app.numericAmount;
-                    if (numericAmount && plan.plotType === 'field') {
-                        if (numericAmount.unit === 'g') {
-                            return { date: app.date, value: numericAmount.value / 1000, unit: 'кг' };
-                        } else if (numericAmount.unit === 'ml') {
-                            return { date: app.date, value: numericAmount.value / 1000, unit: 'л' };
-                        }
-                    }
-                    // For home plots, keep g/ml as is for clarity with small values
-                    if (numericAmount && (numericAmount.unit === 'g' || numericAmount.unit === 'ml')) {
-                         return { date: app.date, value: numericAmount.value, unit: numericAmount.unit === 'g' ? 'г' : 'мл' };
-                    }
-                    return numericAmount ? { date: app.date, ...numericAmount } : { date: app.date, value: null, unit: null };
-                });
-
-                const dates = processedApps.map(app => app.date).join('<br>');
-                const norms = processedApps.map(app => 
-                    app.value !== null
-                    ? app.value.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 3 })
-                    : '-'
-                ).join('<br>');
-                const units = processedApps.map(app => app.unit || '-').join('<br>');
-
-                summaryTableHtml += `<td>${dates}</td>`;
-                summaryTableHtml += `<td>${norms}</td>`;
-                summaryTableHtml += `<td>${units}</td>`;
-            } else {
-                summaryTableHtml += `<td>-</td><td>-</td><td>-</td>`;
-            }
-        });
-
-        // Add the total cells
-        if (totalRowAmount > 0) {
-             let finalValue = totalRowAmount;
-            let finalUnitKey = totalRowUnit;
-            let finalUnitDisplay = finalUnitKey === 'g' ? t('g') : t('ml');
-
-            if (finalUnitKey === 'g' && finalValue >= 1000) {
-                finalValue /= 1000;
-                finalUnitDisplay = t('kg');
-            } else if (finalUnitKey === 'ml' && finalValue >= 1000) {
-                finalValue /= 1000;
-                finalUnitDisplay = t('l');
-            }
-            
-            summaryTableHtml += `<td><b>${finalValue.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</b></td>`;
-            summaryTableHtml += `<td><b>${finalUnitDisplay}</b></td>`;
-        } else {
-            summaryTableHtml += `<td>-</td><td>-</td>`;
-        }
+        summaryTableHtml += '<tr>';
+        summaryTableHtml += `<td>${displayName} ${secondaryName}</td>`;
+        summaryTableHtml += `<td>${app.dateString}</td>`;
+        summaryTableHtml += `<td>${amountValue}</td>`;
+        summaryTableHtml += `<td>${app.cropInfo}</td>`;
         summaryTableHtml += '</tr>';
     });
     summaryTableHtml += '</tbody></table>';
+
+    // Table 2: Total Product Requirements
+    const productTotals = new Map<string, { product: Product; total: number; unit: string }>();
+
+    flatApplications.forEach(app => {
+        if (app.numericAmount) {
+            let baseValue = app.numericAmount.value;
+            let baseUnit = app.numericAmount.unit;
+            if (baseUnit === 'kg') { baseValue *= 1000; baseUnit = 'g'; }
+            if (baseUnit === 'l') { baseValue *= 1000; baseUnit = 'ml'; }
+
+            if (productTotals.has(app.product.productName)) {
+                productTotals.get(app.product.productName)!.total += baseValue;
+            } else {
+                productTotals.set(app.product.productName, { product: app.product, total: baseValue, unit: baseUnit });
+            }
+        }
+    });
+
+    summaryTableHtml += `<br/><h3>${t('totalProductRequirements')}</h3>`;
+    summaryTableHtml += '<table border="1"><thead><tr>';
+    summaryTableHtml += `<th>${t('products')}</th>`;
+    summaryTableHtml += `<th>${t('total')}</th>`;
+    summaryTableHtml += '</tr></thead><tbody>';
+    
+    const sortedTotals = Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    sortedTotals.forEach(([productName, data]) => {
+        const { product, total, unit } = data;
+        const isUkrainian = language === 'uk';
+        const displayName = isUkrainian ? productName : (product.activeIngredientEN || product.activeIngredient);
+        const secondaryName = isUkrainian ? `(${product.activeIngredient})` : '';
+        summaryTableHtml += `<tr><td>${displayName} ${secondaryName}</td><td>${formatAmount(total, unit, language)}</td></tr>`;
+    });
+    summaryTableHtml += '</tbody></table>';
+
+    // Table 3: Monthly Product Requirements
+    const applicationsWithDates = flatApplications.filter(app => app.date && app.numericAmount);
+    if (applicationsWithDates.length > 0) {
+        const monthlyTotals = new Map<string, { product: Product; unit: 'g' | 'ml'; monthlyAmounts: Map<string, number> }>();
+        const monthSet = new Set<string>(); // "YYYY-MM"
+
+        applicationsWithDates.forEach(app => {
+            if (!app.date || !app.numericAmount) return;
+
+            const year = app.date.getFullYear();
+            const month = app.date.getMonth() + 1; // 1-12
+            const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
+            monthSet.add(monthKey);
+
+            let baseValue = app.numericAmount.value;
+            let baseUnit = app.numericAmount.unit.toLowerCase();
+            if (baseUnit === 'kg') { baseValue *= 1000; baseUnit = 'g'; }
+            if (baseUnit === 'l') { baseValue *= 1000; baseUnit = 'ml'; }
+
+            if (baseUnit !== 'g' && baseUnit !== 'ml') {
+                return;
+            };
+
+            const productName = app.product.productName;
+
+            if (!monthlyTotals.has(productName)) {
+                monthlyTotals.set(productName, {
+                    product: app.product,
+                    unit: baseUnit as 'g' | 'ml',
+                    monthlyAmounts: new Map<string, number>()
+                });
+            }
+
+            const productData = monthlyTotals.get(productName)!;
+            const currentMonthTotal = productData.monthlyAmounts.get(monthKey) || 0;
+            productData.monthlyAmounts.set(monthKey, currentMonthTotal + baseValue);
+        });
+
+        const sortedMonths = Array.from(monthSet).sort();
+        const sortedProducts = Array.from(monthlyTotals.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        
+        summaryTableHtml += `<br/><h3>${t('monthlyProductRequirements')}</h3>`;
+        summaryTableHtml += '<table border="1"><thead><tr>';
+        summaryTableHtml += `<th>${t('products')}</th>`;
+        
+        sortedMonths.forEach(monthKey => {
+            const [year, month] = monthKey.split('-');
+            const date = new Date(parseInt(year), parseInt(month) - 1);
+            const monthName = date.toLocaleString('uk-UA', { month: 'long', year: 'numeric' });
+            summaryTableHtml += `<th>${monthName}</th>`;
+        });
+        summaryTableHtml += '</tr></thead><tbody>';
+
+        sortedProducts.forEach(([productName, data]) => {
+            const { product, unit, monthlyAmounts } = data;
+            const isUkrainian = language === 'uk';
+            const displayName = isUkrainian ? productName : (product.activeIngredientEN || product.activeIngredient);
+            const secondaryName = isUkrainian ? `(${product.activeIngredient})` : '';
+
+            summaryTableHtml += `<tr><td>${displayName} ${secondaryName}</td>`;
+            sortedMonths.forEach(monthKey => {
+                const total = monthlyAmounts.get(monthKey) || 0;
+                summaryTableHtml += `<td>${total > 0 ? formatAmount(total, unit, language) : '-'}</td>`;
+            });
+            summaryTableHtml += '</tr>';
+        });
+
+        summaryTableHtml += '</tbody></table>';
+    }
 
 
     const finalHtml = `
