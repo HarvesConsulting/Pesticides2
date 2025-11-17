@@ -159,6 +159,7 @@ export const carrotFungicides: Fungicide[] = [
     { activeIngredient: 'піраклостробін+боскалід', activeIngredientEN: 'pyraclostrobin + boscalid', productName: 'Белліс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 г/10л', rateField: '0,8 кг/га' },
     { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,5 л/га' },
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
+    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
 ];
 
 export const carrotInsecticides: Insecticide[] = [
@@ -300,6 +301,16 @@ export const pumpkinInsecticides: Insecticide[] = [
     { productName: 'Ніссоран', activeIngredient: 'гекситіазокс', activeIngredientEN: 'hexythiazox', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,5 г/1л', rateField: '0,5 кг/га' },
     { activeIngredient: 'піридабен', activeIngredientEN: 'pyridaben', productName: 'Санмайт', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,09 г/1л', rateField: '0,9 кг/га' },
     { activeIngredient: 'циперметрин', activeIngredientEN: 'cypermethrin', productName: 'Арріво', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,2 л/га' },
+    {
+        productName: 'Ортус',
+        activeIngredient: 'фенпіроксимат',
+        activeIngredientEN: 'fenpyroximate',
+        applicationType: 'foliar',
+        systemicType: 'контактний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false },
+        rateHome: null,
+        rateField: '1 л/га'
+    },
 ];
 
 export const eggplantHerbicides: Herbicide[] = [
@@ -370,6 +381,8 @@ export const eggplantFungicides: Fungicide[] = [
     { activeIngredient: 'ципродиніл+флудіоксоніл', activeIngredientEN: 'cyprodinil + fludioxonil', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
     { activeIngredient: 'боскалід+піраклостробін', activeIngredientEN: 'boscalid + pyraclostrobin', productName: 'Сігнум', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '5 г/10л', rateField: '1,5 кг/га' },
     { activeIngredient: 'тебуконазол+трифлоксістробін', activeIngredientEN: 'tebuconazole + trifloxystrobin', productName: 'Натіво', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,4 кг/га' },
+    { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
+    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
 ];
 
 export const eggplantInsecticides: Insecticide[] = [
@@ -387,4 +400,14 @@ export const eggplantInsecticides: Insecticide[] = [
     { activeIngredient: 'піридабен', activeIngredientEN: 'pyridaben', productName: 'Санмайт', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,9 г/10л', rateField: '0,9 кг/га' },
     { activeIngredient: 'абамектин', activeIngredientEN: 'abamectin', productName: 'Акарамік', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
     { productName: 'Ніссоран', activeIngredient: 'гекситіазокс', activeIngredientEN: 'hexythiazox', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,5 г/1л', rateField: '0,5 кг/га' },
+    {
+        productName: 'Ортус',
+        activeIngredient: 'фенпіроксимат',
+        activeIngredientEN: 'fenpyroximate',
+        applicationType: 'foliar',
+        systemicType: 'контактний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false },
+        rateHome: null,
+        rateField: '1 л/га'
+    },
 ];

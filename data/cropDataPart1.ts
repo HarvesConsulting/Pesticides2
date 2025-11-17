@@ -188,6 +188,7 @@ export const tomatoFungicides: Fungicide[] = [
     { activeIngredient: 'мефентрифлуконазол', activeIngredientEN: 'mefentrifluconazole', productName: 'Ревіона', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 мл/10л', rateField: '1,5 л/га' },
     { activeIngredient: 'тиофанат-метил', activeIngredientEN: 'thiophanate-methyl', productName: 'Топсин М', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '1 мл/10л', rateField: '1,5 л/га' },
     { productName: 'Казумін 2Л', activeIngredient: 'продукт ферментації гриба Streptomyces kasugaensis', activeIngredientEN: 'product of fermentation of Streptomyces kasugaensis fungus', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: false, rots: false, rootRots: false }, rateField: '1.5-3.0 л/га', rateHome: '3-4 мл/1 л' },
+    { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
 ];
 
 export const tomatoInsecticides: Insecticide[] = [
@@ -207,7 +208,7 @@ export const tomatoInsecticides: Insecticide[] = [
     { activeIngredient: 'тефлутрин', activeIngredientEN: 'tefluthrin', productName: 'Форс', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
     { activeIngredient: 'хлорантраніліпрол+тіаметоксам', activeIngredientEN: 'chlorantraniliprole + thiamethoxam', productName: 'Воліам Флексі', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,4 мл/10л', rateField: '0,4 л/га' },
     { activeIngredient: 'абамектин', activeIngredientEN: 'abamectin', productName: 'Вертімек', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '2 мл/10л', rateField: '1 л/га' },
-    { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Талстар', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Талстар', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
     { activeIngredient: 'люфенурон', activeIngredientEN: 'lufenuron', productName: 'Матч', applicationType: 'foliar', systemicType: 'гормональний', controls: { aphids: false, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: false }, rateHome: '0,8 мл/10л', rateField: '0,4 л/га' },
     { activeIngredient: 'хлорантраніліпрол', activeIngredientEN: 'chlorantraniliprole', productName: 'Кораген', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,4 мл/10л', rateField: '0,2 л/га' },
     { activeIngredient: 'сульфоксафлор', activeIngredientEN: 'sulfoxaflor', productName: 'Трансформ', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,2 г/10л', rateField: '0,06 кг/га' },
@@ -233,6 +234,26 @@ export const tomatoInsecticides: Insecticide[] = [
     { productName: 'Пленум', activeIngredient: 'піметрозин', activeIngredientEN: 'pymetrozine', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '0,2 кг/га' },
     { productName: 'Теппекі', activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га' },
     { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', activeIngredientEN: 'flupyradifurone', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    {
+        productName: 'Номолт',
+        activeIngredient: 'тефлубензурон',
+        activeIngredientEN: 'teflubenzuron',
+        applicationType: 'foliar',
+        systemicType: 'гормональний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true },
+        rateHome: null,
+        rateField: '0,3 л/га'
+    },
+    {
+        productName: 'Ортус',
+        activeIngredient: 'фенпіроксимат',
+        activeIngredientEN: 'fenpyroximate',
+        applicationType: 'foliar',
+        systemicType: 'контактний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false },
+        rateHome: null,
+        rateField: '1 л/га'
+    },
 ];
 
 export const pepperFungicides: Fungicide[] = [
@@ -255,6 +276,8 @@ export const pepperFungicides: Fungicide[] = [
     { activeIngredient: 'Bacillus amyloliquefaciens', activeIngredientEN: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: '3 мл/1л', rateField: '3 л/га' },
     { activeIngredient: 'Streptomyces kasugaensis', activeIngredientEN: 'Streptomyces kasugaensis', productName: 'Казумін 2Л', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: false, rots: false, rootRots: false }, rateHome: '10 мл/10л', rateField: '3 л/га' },
     { activeIngredient: 'мефеноксам + азоксистробін', activeIngredientEN: 'mefenoxam + azoxystrobin', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
+    { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
+    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
 ];
 
 export const pepperInsecticides: Insecticide[] = [
@@ -274,6 +297,16 @@ export const pepperInsecticides: Insecticide[] = [
     { activeIngredient: 'пірипроксифен', activeIngredientEN: 'pyriproxyfen', productName: 'Адмірал', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '0,8 л/га' },
     { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,1 л/га' },
     { activeIngredient: 'спиромезифен+абамектин', activeIngredientEN: 'spiromesifen + abamectin', productName: 'Оберон Рапід', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: false, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    {
+        productName: 'Номолт',
+        activeIngredient: 'тефлубензурон',
+        activeIngredientEN: 'teflubenzuron',
+        applicationType: 'foliar',
+        systemicType: 'гормональний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true },
+        rateHome: null,
+        rateField: '0,3 л/га'
+    },
 ];
 
 export const cabbageHerbicides: Herbicide[] = [
@@ -423,7 +456,7 @@ export const cabbageFungicides: Fungicide[] = [
     { activeIngredient: 'фосфат міді', activeIngredientEN: 'copper phosphate', productName: 'Блу Голд', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '3 мл/10л', rateField: '5 л/га' },
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
     { activeIngredient: 'фосетил алюмінію', activeIngredientEN: 'fosetyl-aluminium', productName: 'Альєтт', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 г/10л', rateField: '2 кг/га' },
-    { activeIngredient: 'фосфіт алюмінію', activeIngredientEN: 'aluminum phosphite', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
+    { activeIngredient: 'фосфіт алюмінію', activeIngredientEN: 'aluminum phosphide', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
     { activeIngredient: 'мефеноксам + азоксистробін', activeIngredientEN: 'mefenoxam + azoxystrobin', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
     { activeIngredient: 'диметоморф + манкоцеб', activeIngredientEN: 'dimethomorph + mancozeb', productName: 'Акробат МЦ', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 г/10л', rateField: '2 кг/га' },
     { activeIngredient: 'флуопіколід + пропамокарб гідрохлорид', activeIngredientEN: 'fluopicolide + propamocarb hydrochloride', productName: 'Інфініто', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '6 мл/10л', rateField: '1,6 л/га' },
@@ -450,6 +483,16 @@ export const cabbageInsecticides: Insecticide[] = [
     { activeIngredient: 'циантраніліпрол+абамектин', activeIngredientEN: 'cyantraniliprole + abamectin', productName: 'Лірум', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1,5 л/га' },
     { productName: 'Теппекі', activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га' },
     { productName: 'Трансформ', activeIngredient: 'сульфоксафлор', activeIngredientEN: 'sulfoxaflor', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,02 г/1л', rateField: '0,06 кг/га' },
+    {
+        productName: 'Номолт',
+        activeIngredient: 'тефлубензурон',
+        activeIngredientEN: 'teflubenzuron',
+        applicationType: 'foliar',
+        systemicType: 'гормональний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true },
+        rateHome: null,
+        rateField: '0,3 л/га'
+    },
 ];
 
 export const onionHerbicides: Herbicide[] = [

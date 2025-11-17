@@ -7,6 +7,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { CalculatorIcon } from './icons/CalculatorIcon';
 import { ForecastIcon } from './icons/ForecastIcon';
+import { SmartIrrigationIcon } from './icons/SmartIrrigationIcon';
 import { QuestionIcon } from './icons/QuestionIcon';
 import { HeartIcon } from './icons/HeartIcon';
 
@@ -54,6 +55,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
 
   const handleDiseaseForecastingClick = () => {
     window.open('https://tomato-disease-forecaster.vercel.app/', '_blank', 'noopener,noreferrer');
+    onClose();
+  };
+
+  const handleSmartIrrigationClick = () => {
+    window.open('https://smart-irrigation-gules.vercel.app/', '_blank', 'noopener,noreferrer');
     onClose();
   };
 
@@ -134,6 +140,19 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 <span className="font-semibold">{t('menuDiseaseForecasting')}</span>
                 <span id="tooltip-forecasting" role="tooltip" className="tooltip font-normal">
                   {t('tooltipDiseaseForecasting')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleSmartIrrigationClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-irrigation"
+              >
+                <SmartIrrigationIcon />
+                <span className="font-semibold">{t('menuSmartIrrigation')}</span>
+                <span id="tooltip-irrigation" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipSmartIrrigation')}
                 </span>
               </button>
             </li>

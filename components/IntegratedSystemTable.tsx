@@ -3,16 +3,18 @@ import { PlotType, Plan } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
+import { TrashIcon } from './icons/TrashIcon';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
   plotType: PlotType;
   area?: number;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
+  onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   sowingDate?: string;
 }
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, sowingDate }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
 
@@ -79,23 +81,33 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                         const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                         const localizedRate = localizeRate(rate, language);
                                         return (
-                                            <li key={`${p.productName}-${productIndex}`} className="flex items-center">
-                                                <button 
-                                                  onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                  className="flex items-center text-left w-full p-1 rounded hover:bg-green-100 group"
-                                                >
-                                                    <div className="flex-grow">
-                                                        <span className="font-semibold">
-                                                            {displayName}
+                                            <li key={`${p.productName}-${productIndex}`} className="flex items-center group -m-1 p-1 rounded hover:bg-gray-100">
+                                                <div className="flex-grow">
+                                                    <span className="font-semibold text-gray-800">
+                                                        {displayName}
+                                                    </span>
+                                                    {isUkrainian && subHeading && (
+                                                        <span className="text-gray-500 text-sm block">
+                                                            ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
                                                         </span>
-                                                        {isUkrainian && subHeading && (
-                                                            <span className="text-gray-500 text-sm block">
-                                                                ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <PencilIcon className="w-4 h-4 text-gray-400 group-hover:text-green-600 ml-2 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                </button>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                                                    <button
+                                                        onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                                        className="p-1 rounded-full hover:bg-green-100"
+                                                        aria-label={`${t('replacePreparation')} ${displayName}`}
+                                                    >
+                                                        <PencilIcon className="w-4 h-4 text-green-600" />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
+                                                        className="p-1 rounded-full hover:bg-red-100 ml-1"
+                                                        aria-label={`${t('delete')} ${displayName}`}
+                                                    >
+                                                        <TrashIcon className="w-4 h-4 text-red-600" />
+                                                    </button>
+                                                </div>
                                             </li>
                                         );
                                     })}

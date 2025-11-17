@@ -151,6 +151,29 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setReplacementContext(null);
   };
 
+  const handleDeleteProduct = (treatmentIndex: number, productIndex: number) => {
+    if (!integratedPlan) return;
+
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const treatment = newPlan[treatmentIndex];
+    
+    treatment.products.splice(productIndex, 1);
+
+    const coveredTargets = new Set<string>();
+    treatment.products.forEach((product: Product) => {
+        const controls = product.controls as Record<string, boolean>;
+        Object.keys(controls).forEach(target => {
+            if (controls[target]) {
+                coveredTargets.add(target);
+            }
+        });
+    });
+
+    treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
+
+    setIntegratedPlan(newPlan);
+  };
+
   const handleShowAllProducts = () => {
     const allData = Object.entries(cropData).map(([cropName, data]) => ({
       cropName,
@@ -236,6 +259,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               savedPlansCount={savedPlansCount}
               onShowConsolidated={onShowConsolidated}
               onOpenReplacementModal={handleOpenReplacementModal}
+              onDeleteProduct={handleDeleteProduct}
             />
           );
         }
