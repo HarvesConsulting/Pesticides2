@@ -1,23 +1,26 @@
 import { CropData, CropType } from '../types';
 import { 
-    tomatoHerbicides, tomatoFungicides, tomatoInsecticides,
-    pepperFungicides, pepperInsecticides,
-    cabbageHerbicides, cabbageFungicides, cabbageInsecticides,
-    onionHerbicides, onionFungicides, onionInsecticides,
+  tomatoHerbicides, tomatoFungicides, tomatoInsecticides,
+  pepperHerbicides, pepperFungicides, pepperInsecticides,
+  cabbageHerbicides, cabbageFungicides, cabbageInsecticides,
+  onionHerbicides, onionFungicides, onionInsecticides
 } from './cropDataPart1';
-import {
-    carrotHerbicides, carrotFungicides, carrotInsecticides,
-    pumpkinHerbicides, pumpkinFungicides, pumpkinInsecticides,
-    eggplantHerbicides, eggplantFungicides, eggplantInsecticides,
+import { 
+  carrotHerbicides, carrotFungicides, carrotInsecticides,
+  pumpkinHerbicides, pumpkinFungicides, pumpkinInsecticides,
+  eggplantHerbicides, eggplantFungicides, eggplantInsecticides
 } from './cropDataPart2';
-import {
-    beetHerbicides, beetFungicides, beetInsecticides,
-    celeryHerbicides, celeryFungicides, celeryInsecticides,
+import { 
+  beetHerbicides, beetFungicides, beetInsecticides,
+  celeryHerbicides, celeryFungicides, celeryInsecticides,
+  leekHerbicides, leekFungicides, leekInsecticides,
+  daikonHerbicides, daikonFungicides, daikonInsecticides,
+  garlicHerbicides, garlicFungicides, garlicInsecticides
 } from './cropDataPart3';
 
 export const cropData: { [key in CropType]: CropData } = {
   [CropType.Tomato]: { herbicides: tomatoHerbicides, fungicides: tomatoFungicides, insecticides: tomatoInsecticides },
-  [CropType.Pepper]: { herbicides: [], fungicides: pepperFungicides, insecticides: pepperInsecticides },
+  [CropType.Pepper]: { herbicides: pepperHerbicides, fungicides: pepperFungicides, insecticides: pepperInsecticides },
   [CropType.Cabbage]: { herbicides: cabbageHerbicides, fungicides: cabbageFungicides, insecticides: cabbageInsecticides },
   [CropType.Onion]: { herbicides: onionHerbicides, fungicides: onionFungicides, insecticides: onionInsecticides },
   [CropType.Carrot]: { herbicides: carrotHerbicides, fungicides: carrotFungicides, insecticides: carrotInsecticides },
@@ -25,7 +28,7 @@ export const cropData: { [key in CropType]: CropData } = {
   [CropType.Eggplant]: { herbicides: eggplantHerbicides, fungicides: eggplantFungicides, insecticides: eggplantInsecticides },
   [CropType.Beet]: { herbicides: beetHerbicides, fungicides: beetFungicides, insecticides: beetInsecticides },
   [CropType.Celery]: { herbicides: celeryHerbicides, fungicides: celeryFungicides, insecticides: celeryInsecticides },
-  [CropType.Leek]: { herbicides: [], fungicides: [], insecticides: [] },
-  [CropType.Daikon]: { herbicides: [], fungicides: [], insecticides: [] },
-  [CropType.Garlic]: { herbicides: [], fungicides: [], insecticides: [] },
+  [CropType.Leek]: { herbicides: leekHerbicides, fungicides: leekFungicides, insecticides: leekInsecticides },
+  [CropType.Daikon]: { herbicides: daikonHerbicides, fungicides: daikonFungicides, insecticides: daikonInsecticides },
+  [CropType.Garlic]: { herbicides: garlicHerbicides, fungicides: garlicFungicides, insecticides: garlicInsecticides },
 };

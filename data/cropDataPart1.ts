@@ -256,6 +256,8 @@ export const tomatoInsecticides: Insecticide[] = [
     },
 ];
 
+export const pepperHerbicides: Herbicide[] = [];
+
 export const pepperFungicides: Fungicide[] = [
     { activeIngredient: 'азоксистробін+дифеноконазол', activeIngredientEN: 'azoxystrobin + difenoconazole', productName: 'Квадріс Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'хлороталоніл+тебуконазол', activeIngredientEN: 'chlorothalonil + tebuconazole', productName: 'Фезан Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '2,5 л/га' },

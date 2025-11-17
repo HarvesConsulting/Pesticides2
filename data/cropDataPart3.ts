@@ -356,3 +356,15 @@ export const celeryInsecticides: Insecticide[] = [
         rateField: '5 кг/га'
     }
 ];
+
+export const leekHerbicides: Herbicide[] = [];
+export const leekFungicides: Fungicide[] = [];
+export const leekInsecticides: Insecticide[] = [];
+
+export const daikonHerbicides: Herbicide[] = [];
+export const daikonFungicides: Fungicide[] = [];
+export const daikonInsecticides: Insecticide[] = [];
+
+export const garlicHerbicides: Herbicide[] = [];
+export const garlicFungicides: Fungicide[] = [];
+export const garlicInsecticides: Insecticide[] = [];
