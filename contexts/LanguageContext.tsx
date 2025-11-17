@@ -186,6 +186,7 @@ const translations = {
     monthlyProductRequirements: 'Monthly Product Requirements',
     fieldNameLabel: 'Field name',
     fieldNamePlaceholder: 'e.g., Field #1',
+    addTreatment: 'Add Treatment',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -370,6 +371,7 @@ const translations = {
     monthlyProductRequirements: 'Помісячна потреба в препаратах',
     fieldNameLabel: 'Назва поля',
     fieldNamePlaceholder: 'напр., Поле №1',
+    addTreatment: 'Додати обробку',
   }
 };
 
@@ -555,6 +557,7 @@ const allTranslations: Record<string, typeof translations.en> = {
       monthlyProductRequirements: 'Besoins mensuels en produits',
       fieldNameLabel: 'Nom du champ',
       fieldNamePlaceholder: 'ex: Champ n°1',
+      addTreatment: 'Ajouter un traitement',
     }
   },
   es: {
@@ -737,6 +740,7 @@ const allTranslations: Record<string, typeof translations.en> = {
       monthlyProductRequirements: 'Requisitos mensuales de productos',
       fieldNameLabel: 'Nombre del campo',
       fieldNamePlaceholder: 'ej: Campo #1',
+      addTreatment: 'Añadir tratamiento',
     }
   },
   pt: {
@@ -919,6 +923,7 @@ const allTranslations: Record<string, typeof translations.en> = {
       monthlyProductRequirements: 'Requisitos mensais de produtos',
       fieldNameLabel: 'Nome do campo',
       fieldNamePlaceholder: 'ex: Campo nº 1',
+      addTreatment: 'Adicionar tratamento',
     }
   },
   kk: {
@@ -1101,6 +1106,7 @@ const allTranslations: Record<string, typeof translations.en> = {
       monthlyProductRequirements: 'Ай сайынғы өнім қажеттілігі',
       fieldNameLabel: 'Егістік атауы',
       fieldNamePlaceholder: 'мысалы, Егістік №1',
+      addTreatment: 'Өңдеу қосу',
     }
   },
   sw: {
@@ -1283,6 +1289,7 @@ const allTranslations: Record<string, typeof translations.en> = {
       monthlyProductRequirements: 'Mahitaji ya Bidhaa ya Kila Mwezi',
       fieldNameLabel: 'Jina la shamba',
       fieldNamePlaceholder: 'k.m., Shamba #1',
+      addTreatment: 'Ongeza Matibabu',
     }
   },
 };

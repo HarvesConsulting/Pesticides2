@@ -12,9 +12,10 @@ interface IntegratedSystemTableProps {
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   sowingDate?: string;
+  onAddTreatment: () => void;
 }
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate, onAddTreatment }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
 
@@ -52,110 +53,123 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
     }
 
   return (
-    <div className="overflow-x-auto">
-        <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow-sm">
-            <thead className="bg-gray-100">
-                <tr>
-                    <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">№</th>
-                    {showDateColumn && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('applicationDate')}</th>}
-                    <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('products')}</th>
-                    {area && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('amountPerArea')}</th>}
-                    <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('harmfulObjects')}</th>
-                </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-                {plan.map((treatment, treatmentIndex) => {
-                    const coveredTargets = Object.keys(targetNameMap).filter(t => !treatment.uncoveredTargets.includes(t));
-                    const treatmentDateStr = showDateColumn ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
-                    
-                    return (
-                        <tr key={treatmentIndex} className="hover:bg-gray-50">
-                            <td className="px-4 py-4 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
-                            {showDateColumn && <td className="px-4 py-4 align-top whitespace-nowrap text-gray-800 font-medium">{treatmentDateStr}</td>}
-                            <td className="px-4 py-4 align-top">
-                                <ul className="space-y-2">
-                                    {treatment.products.map((p, productIndex) => {
-                                        const isUkrainian = language === 'uk';
-                                        const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                                        const subHeading = isUkrainian ? p.activeIngredient : '';
-                                        const rate = plotType === 'home' ? p.rateHome : p.rateField;
-                                        const localizedRate = localizeRate(rate, language);
-                                        return (
-                                            <li key={`${p.productName}-${productIndex}`} className="flex items-center group -m-1 p-1 rounded hover:bg-gray-100">
-                                                <div className="flex-grow">
-                                                    <span className="font-semibold text-gray-800">
-                                                        {displayName}
-                                                    </span>
-                                                    {isUkrainian && subHeading && (
-                                                        <span className="text-gray-500 text-sm block">
-                                                            ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
-                                                    <button
-                                                        onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                        className="p-1 rounded-full hover:bg-green-100"
-                                                        aria-label={`${t('replacePreparation')} ${displayName}`}
-                                                    >
-                                                        <PencilIcon className="w-4 h-4 text-green-600" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
-                                                        className="p-1 rounded-full hover:bg-red-100 ml-1"
-                                                        aria-label={`${t('delete')} ${displayName}`}
-                                                    >
-                                                        <TrashIcon className="w-4 h-4 text-red-600" />
-                                                    </button>
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                                {treatment.products.length < 4 && (
-                                    <button
-                                      onClick={() => onOpenReplacementModal(treatmentIndex, null)}
-                                      className="mt-2 w-full text-left text-sm font-semibold text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors"
-                                    >
-                                      {t('addPreparation')}
-                                    </button>
-                                )}
-                            </td>
-                            {area && (
-                                <td className="px-4 py-4 align-top whitespace-nowrap text-sm text-gray-700 font-bold">
-                                    <ul className="space-y-2 pt-1">
-                                        {treatment.products.map(p => {
-                                        const rate = plotType === 'home' ? p.rateHome : p.rateField;
-                                        const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
-                                        return (
-                                            <li key={`${p.productName}-amount`} className="flex items-center min-h-[2.5rem]">
-                                                {calculatedAmount}
-                                            </li>
-                                        );
-                                        })}
-                                    </ul>
-                                </td>
-                            )}
-                            <td className="px-4 py-4 align-top">
-                                <div className="flex flex-wrap gap-2 max-w-xs">
-                                    {coveredTargets.map(target => (
-                                        <span key={target} className="px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
-                                            {targetNameMap[target]}
-                                        </span>
-                                    ))}
-                                    {treatment.uncoveredTargets.length > 0 && treatment.uncoveredTargets.map(target => (
-                                        <span key={target} className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded-full" title="Не знайдено ефективного препарату">
-                                            {targetNameMap[target] || target}
-                                        </span>
-                                    ))}
-                                </div>
-                            </td>
-                        </tr>
-                    );
-                })}
-            </tbody>
-        </table>
-    </div>
+    <>
+      <div className="overflow-x-auto">
+          <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow-sm">
+              <thead className="bg-gray-100">
+                  <tr>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">№</th>
+                      {showDateColumn && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('applicationDate')}</th>}
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('products')}</th>
+                      {area && <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('amountPerArea')}</th>}
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">{t('harmfulObjects')}</th>
+                  </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                  {plan.map((treatment, treatmentIndex) => {
+                      const coveredTargets = Object.keys(targetNameMap).filter(t => !treatment.uncoveredTargets.includes(t));
+                      const treatmentDateStr = showDateColumn ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
+                      
+                      return (
+                          <tr key={treatmentIndex} className="hover:bg-gray-50">
+                              <td className="px-4 py-4 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
+                              {showDateColumn && <td className="px-4 py-4 align-top whitespace-nowrap text-gray-800 font-medium">{treatmentDateStr}</td>}
+                              <td className="px-4 py-4 align-top">
+                                  <ul className="space-y-2">
+                                      {treatment.products.map((p, productIndex) => {
+                                          const isUkrainian = language === 'uk';
+                                          const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                                          const subHeading = isUkrainian ? p.activeIngredient : '';
+                                          const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                                          const localizedRate = localizeRate(rate, language);
+                                          return (
+                                              <li key={`${p.productName}-${productIndex}`} className="flex items-center group -m-1 p-1 rounded hover:bg-gray-100">
+                                                  <div className="flex-grow">
+                                                      <span className="font-semibold text-gray-800">
+                                                          {displayName}
+                                                      </span>
+                                                      {isUkrainian && subHeading && (
+                                                          <span className="text-gray-500 text-sm block">
+                                                              ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
+                                                          </span>
+                                                      )}
+                                                  </div>
+                                                  <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                                                      <button
+                                                          onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                                          className="p-1 rounded-full hover:bg-green-100"
+                                                          aria-label={`${t('replacePreparation')} ${displayName}`}
+                                                      >
+                                                          <PencilIcon className="w-4 h-4 text-green-600" />
+                                                      </button>
+                                                      <button
+                                                          onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
+                                                          className="p-1 rounded-full hover:bg-red-100 ml-1"
+                                                          aria-label={`${t('delete')} ${displayName}`}
+                                                      >
+                                                          <TrashIcon className="w-4 h-4 text-red-600" />
+                                                      </button>
+                                                  </div>
+                                              </li>
+                                          );
+                                      })}
+                                  </ul>
+                                  {treatment.products.length < 4 && (
+                                      <button
+                                        onClick={() => onOpenReplacementModal(treatmentIndex, null)}
+                                        className="mt-2 w-full text-left text-sm font-semibold text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors"
+                                      >
+                                        {t('addPreparation')}
+                                      </button>
+                                  )}
+                              </td>
+                              {area && (
+                                  <td className="px-4 py-4 align-top whitespace-nowrap text-sm text-gray-700 font-bold">
+                                      <ul className="space-y-2 pt-1">
+                                          {treatment.products.map(p => {
+                                          const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                                          const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
+                                          return (
+                                              <li key={`${p.productName}-amount`} className="flex items-center min-h-[2.5rem]">
+                                                  {calculatedAmount}
+                                              </li>
+                                          );
+                                          })}
+                                      </ul>
+                                  </td>
+                              )}
+                              <td className="px-4 py-4 align-top">
+                                  <div className="flex flex-wrap gap-2 max-w-xs">
+                                      {coveredTargets.map(target => (
+                                          <span key={target} className="px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
+                                              {targetNameMap[target]}
+                                          </span>
+                                      ))}
+                                      {treatment.uncoveredTargets.length > 0 && treatment.uncoveredTargets.map(target => (
+                                          <span key={target} className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded-full" title="Не знайдено ефективного препарату">
+                                              {targetNameMap[target] || target}
+                                          </span>
+                                      ))}
+                                  </div>
+                              </td>
+                          </tr>
+                      );
+                  })}
+              </tbody>
+          </table>
+      </div>
+      <div className="mt-4">
+          <button
+              onClick={onAddTreatment}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors shadow-sm"
+          >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{t('addTreatment')}</span>
+          </button>
+      </div>
+    </>
   );
 };
 

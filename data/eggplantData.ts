@@ -61,6 +61,9 @@ export const eggplantHerbicides: Herbicide[] = [
 
 export const eggplantFungicides: Fungicide[] = [
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
+    { activeIngredient: 'піраклостробін', activeIngredientEN: 'pyraclostrobin', productName: 'Ретенго', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '0,6 л/га' },
+    { activeIngredient: 'ціазофамід', activeIngredientEN: 'cyazofamid', productName: 'Ранман Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '1,7 мл/10л', rateField: '0,5 л/га' },
+    { activeIngredient: 'мандіпропамід+дифеноконазол', activeIngredientEN: 'mandipropamid + difenoconazole', productName: 'Ревус Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '1,2 мл/10л', rateField: '0,6 л/га' },
     { activeIngredient: 'азоксистробін+дифеноконазол', activeIngredientEN: 'azoxystrobin + difenoconazole', productName: 'Квадріс Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'цимоксаніл+фамоксадон', activeIngredientEN: 'cymoxanil + famoxadone', productName: 'Танос', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 г/10л', rateField: '0,6 кг/га' },
     { activeIngredient: 'манкоцеб', activeIngredientEN: 'mancozeb', productName: 'Манзат', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '1,6 кг/га' },
@@ -87,6 +90,7 @@ export const eggplantInsecticides: Insecticide[] = [
         rateHome: null,
         rateField: '0,3 л/га'
     },
+    { activeIngredient: 'флубендіамід', activeIngredientEN: 'flubendiamide', productName: 'Белт', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '0,1 л/га' },
     { productName: 'Теппекі', activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га' },
     { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,125 г/10л', rateField: '0,2 кг/га' },

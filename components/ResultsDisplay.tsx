@@ -20,6 +20,7 @@ interface ResultsDisplayProps {
   onShowConsolidated: () => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
+  onAddTreatment: () => void;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -32,6 +33,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onShowConsolidated,
   onOpenReplacementModal,
   onDeleteProduct,
+  onAddTreatment,
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
@@ -276,6 +278,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onOpenReplacementModal={onOpenReplacementModal}
               onDeleteProduct={onDeleteProduct}
               sowingDate={sowingDate}
+              onAddTreatment={onAddTreatment}
             />
           </>
         ) : (
