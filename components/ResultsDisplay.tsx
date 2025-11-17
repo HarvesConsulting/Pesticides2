@@ -38,6 +38,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [area, setArea] = useState('');
   const [sowingDate, setSowingDate] = useState('');
+  const [fieldName, setFieldName] = useState('');
   const { t, language } = useTranslation();
 
   const data = cropData[cropType];
@@ -142,6 +143,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         areaUnit,
         plan: integratedSystemPlan,
         sowingDate: sowingDate || undefined,
+        fieldName: fieldName || undefined,
     };
     onSavePlan(planData);
     setIsPlanSaved(true);
@@ -201,6 +203,19 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
 
                 <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4 flex-wrap">
+                   <div className="flex items-center gap-2">
+                       <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                           {t('fieldNameLabel')}:
+                       </label>
+                       <input
+                           id="field-name-input"
+                           type="text"
+                           value={fieldName}
+                           onChange={(e) => setFieldName(e.target.value)}
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
+                           placeholder={t('fieldNamePlaceholder')}
+                       />
+                   </div>
                    <div className="flex items-center gap-2">
                       <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap">
                           {t('sowingDateLabel')}:

@@ -41,7 +41,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
         aria-expanded={isExpanded}
       >
         <span className="font-bold text-gray-800 text-left">
-          {t(planData.cropType)} - {planData.area} {planData.areaUnit}
+          {planData.fieldName || t(planData.cropType)} - {planData.area} {planData.areaUnit}
         </span>
         <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -141,7 +141,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     let detailedPlansHtml = '';
     plansToDownload.forEach(plan => {
         const showDateColumn = !!plan.sowingDate && language === 'uk';
-        detailedPlansHtml += `<h3>${t('resultsIntegrated')} ${t(plan.cropType)} - ${plan.area} ${plan.areaUnit}</h3>`;
+        const planTitle = plan.fieldName ? `${plan.fieldName} (${t(plan.cropType)})` : `${t('resultsIntegrated')} ${t(plan.cropType)}`;
+        detailedPlansHtml += `<h3>${planTitle} - ${plan.area} ${plan.areaUnit}</h3>`;
         detailedPlansHtml += '<table border="1"><thead><tr>';
         detailedPlansHtml += `<th>№</th>`;
         if (showDateColumn) {
@@ -227,7 +228,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                     dateString: dateString,
                     amount: amount,
                     numericAmount: numericAmount,
-                    cropInfo: `${t(plan.cropType)} (${plan.area} ${plan.areaUnit})`
+                    cropInfo: `${plan.fieldName || t(plan.cropType)} (${plan.area} ${plan.areaUnit})`
                 });
             });
         });

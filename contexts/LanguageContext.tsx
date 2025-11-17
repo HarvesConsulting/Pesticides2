@@ -184,6 +184,8 @@ const translations = {
     chronologicalApplicationSchedule: 'Chronological Application Schedule',
     totalProductRequirements: 'Total Product Requirements',
     monthlyProductRequirements: 'Monthly Product Requirements',
+    fieldNameLabel: 'Field name',
+    fieldNamePlaceholder: 'e.g., Field #1',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -366,6 +368,8 @@ const translations = {
     chronologicalApplicationSchedule: 'Хронологічний графік застосування',
     totalProductRequirements: 'Загальна потреба в препаратах',
     monthlyProductRequirements: 'Помісячна потреба в препаратах',
+    fieldNameLabel: 'Назва поля',
+    fieldNamePlaceholder: 'напр., Поле №1',
   }
 };
 
@@ -549,6 +553,8 @@ const allTranslations: Record<string, typeof translations.en> = {
       chronologicalApplicationSchedule: 'Chronological Application Schedule',
       totalProductRequirements: 'Total Product Requirements',
       monthlyProductRequirements: 'Besoins mensuels en produits',
+      fieldNameLabel: 'Nom du champ',
+      fieldNamePlaceholder: 'ex: Champ n°1',
     }
   },
   es: {
@@ -729,6 +735,8 @@ const allTranslations: Record<string, typeof translations.en> = {
       chronologicalApplicationSchedule: 'Chronological Application Schedule',
       totalProductRequirements: 'Total Product Requirements',
       monthlyProductRequirements: 'Requisitos mensuales de productos',
+      fieldNameLabel: 'Nombre del campo',
+      fieldNamePlaceholder: 'ej: Campo #1',
     }
   },
   pt: {
@@ -909,6 +917,8 @@ const allTranslations: Record<string, typeof translations.en> = {
       chronologicalApplicationSchedule: 'Chronological Application Schedule',
       totalProductRequirements: 'Total Product Requirements',
       monthlyProductRequirements: 'Requisitos mensais de produtos',
+      fieldNameLabel: 'Nome do campo',
+      fieldNamePlaceholder: 'ex: Campo nº 1',
     }
   },
   kk: {
@@ -1089,6 +1099,8 @@ const allTranslations: Record<string, typeof translations.en> = {
       chronologicalApplicationSchedule: 'Chronological Application Schedule',
       totalProductRequirements: 'Total Product Requirements',
       monthlyProductRequirements: 'Ай сайынғы өнім қажеттілігі',
+      fieldNameLabel: 'Егістік атауы',
+      fieldNamePlaceholder: 'мысалы, Егістік №1',
     }
   },
   sw: {
@@ -1269,6 +1281,8 @@ const allTranslations: Record<string, typeof translations.en> = {
       chronologicalApplicationSchedule: 'Chronological Application Schedule',
       totalProductRequirements: 'Total Product Requirements',
       monthlyProductRequirements: 'Mahitaji ya Bidhaa ya Kila Mwezi',
+      fieldNameLabel: 'Jina la shamba',
+      fieldNamePlaceholder: 'k.m., Shamba #1',
     }
   },
 };
