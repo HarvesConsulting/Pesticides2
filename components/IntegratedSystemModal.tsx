@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface IntegratedSystemModalProps {
@@ -8,15 +8,22 @@ interface IntegratedSystemModalProps {
 }
 
 const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, onClose, onSubmit }) => {
-  const [period, setPeriod] = useState<number>(90);
+  const [period, setPeriod] = useState<string>('90');
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (isOpen) {
+      setPeriod('90');
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (period > 20 && period < 365) {
-      onSubmit(period);
+    const numericPeriod = parseInt(period, 10);
+    if (!isNaN(numericPeriod) && numericPeriod > 20 && numericPeriod < 365) {
+      onSubmit(numericPeriod);
     }
   };
 
@@ -50,7 +57,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
                 id="growing-period"
                 type="number"
                 value={period}
-                onChange={(e) => setPeriod(parseInt(e.target.value, 10) || 0)}
+                onChange={(e) => setPeriod(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
                 min="21"
                 max="364"

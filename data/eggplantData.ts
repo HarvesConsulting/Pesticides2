@@ -1,0 +1,100 @@
+import { Herbicide, Fungicide, Insecticide } from '../types';
+
+export const eggplantHerbicides: Herbicide[] = [
+    {
+        activeIngredient: 'с-метолахлор',
+        activeIngredientEN: 's-metolachlor',
+        productName: 'Дуал Голд',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Ґрунтовий гербіцид для контролю однорічних злакових та деяких дводольних бур’янів. Застосовується до висадки розсади.',
+        spectrum: {
+            sensitive: ['плоскуха звичайна', 'пальчатка', 'мишій', 'галінсога дрібноквіткова'],
+            moderatelySensitive: ['щириця', 'лобода біла', 'паслін чорний'],
+            resistant: ['амброзія', 'берізка польова'],
+        },
+        applicationInfo: 'Норма внесення 1.2–1.6 л/га. Вноситься на підготовлений ґрунт до висадки розсади.',
+    },
+    {
+        activeIngredient: 'трифлуралін',
+        activeIngredientEN: 'trifluralin',
+        productName: 'Трифлурекс',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Ґрунтовий гербіцид, що потребує негайної заробки в ґрунт. Ефективний проти однорічних злакових та деяких дводольних бур’янів.',
+        spectrum: {
+            sensitive: ['куряче просо', 'мишій', 'щириця', 'лобода біла', 'зірочник середній'],
+            moderatelySensitive: ['підмаренник чіпкий', 'рутка лікарська'],
+            resistant: ['паслін чорний', 'хрестоцвіті бур\'яни'],
+        },
+        applicationInfo: 'Норма 1.5-2.5 л/га. Вноситься за 7-14 днів до висадки розсади з обов’язковою заробкою в ґрунт.',
+    },
+    {
+        activeIngredient: 'пендиметалін',
+        activeIngredientEN: 'pendimethalin',
+        productName: 'Стомп',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Ґрунтовий гербіцид для контролю широкого спектру бур’янів. Може бути фітотоксичним, тому вимагає обережного застосування.',
+        spectrum: {
+            sensitive: ['мишій', 'просо куряче', 'лобода біла', 'щириця', 'ромашка', 'грицики звичайні'],
+            moderatelySensitive: ['паслін чорний', 'підмаренник чіпкий'],
+            resistant: ['багаторічні бур\'яни'],
+        },
+        applicationInfo: 'Норма 2.0–3.0 л/га. Вноситься за кілька днів до висадки розсади.',
+    },
+    {
+        activeIngredient: 'грамініциди',
+        activeIngredientEN: 'graminicides',
+        productName: '',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Група гербіцидів для контролю злакових бур\'янів у період вегетації культури.',
+        spectrum: { sensitive: ['пирій повзучий', 'мишій', 'просо куряче', 'вівсюг'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів у фазі їх активного росту.',
+    },
+];
+
+export const eggplantFungicides: Fungicide[] = [
+    { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
+    { activeIngredient: 'манкоцеб', activeIngredientEN: 'mancozeb', productName: 'Манзат', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '1,6 кг/га' },
+    { activeIngredient: 'металаксил-м+манкоцеб', activeIngredientEN: 'metalaxyl-m + mancozeb', productName: 'Ридоміл Голд', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '5 г/10л', rateField: '2,5 кг/га' },
+    { activeIngredient: 'азоксистробін', activeIngredientEN: 'azoxystrobin', productName: 'Квадріс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 мл/10л', rateField: '0,6 л/га' },
+    { activeIngredient: 'дифеноконазол', activeIngredientEN: 'difenoconazole', productName: 'Скор', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 мл/10л', rateField: '0,6 л/га' },
+    { activeIngredient: 'ципродиніл+флудіоксоніл', activeIngredientEN: 'cyprodinil + fludioxonil', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
+    { activeIngredient: 'боскалід+піраклостробін', activeIngredientEN: 'boscalid + pyraclostrobin', productName: 'Сігнум', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '5 г/10л', rateField: '1,5 кг/га' },
+    { activeIngredient: 'тебуконазол+трифлоксістробін', activeIngredientEN: 'tebuconazole + trifloxystrobin', productName: 'Натіво', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,4 кг/га' },
+    { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
+    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '2 л/га' },
+];
+
+export const eggplantInsecticides: Insecticide[] = [
+    { activeIngredient: 'імідаклоприд', activeIngredientEN: 'imidacloprid', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/10л', rateField: '0,2 л/га' },
+    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
+    { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,125 г/10л', rateField: '0,2 кг/га' },
+    { activeIngredient: 'хлорантраніліпрол', activeIngredientEN: 'chlorantraniliprole', productName: 'Кораген', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,4 мл/10л', rateField: '0,2 л/га' },
+    { activeIngredient: 'абамектин', activeIngredientEN: 'abamectin', productName: 'Вертімек', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '2 мл/10л', rateField: '1 л/га' },
+    { activeIngredient: 'спинеторам', activeIngredientEN: 'spinetoram', productName: 'Радіант', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: false, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: '1,7 мл/10л', rateField: '0,5 л/га' },
+    { activeIngredient: 'Емамектину бензоат', activeIngredientEN: 'emamectin benzoate', productName: 'Проклейм', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: '0,8 г/10л', rateField: '0,4 кг/га' },
+    { activeIngredient: 'спіротетрамат', activeIngredientEN: 'spirotetramat', productName: 'Мовенто', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,1 л/га' },
+    { activeIngredient: 'спиромезифен+абамектин', activeIngredientEN: 'spiromesifen + abamectin', productName: 'Оберон Рапід', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: false, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', activeIngredientEN: 'flupyradifurone', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га' },
+    { activeIngredient: 'піридабен', activeIngredientEN: 'pyridaben', productName: 'Санмайт', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,9 г/10л', rateField: '0,9 кг/га' },
+    { activeIngredient: 'абамектин', activeIngredientEN: 'abamectin', productName: 'Акарамік', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
+    { productName: 'Ніссоран', activeIngredient: 'гекситіазокс', activeIngredientEN: 'hexythiazox', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false }, rateHome: '0,5 г/1л', rateField: '0,5 кг/га' },
+    {
+        productName: 'Ортус',
+        activeIngredient: 'фенпіроксимат',
+        activeIngredientEN: 'fenpyroximate',
+        applicationType: 'foliar',
+        systemicType: 'контактний',
+        controls: { aphids: false, thrips: false, whiteflies: false, mites: true, lepidoptera: false, coleoptera: false },
+        rateHome: null,
+        rateField: '1 л/га'
+    },
+];

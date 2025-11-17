@@ -1,22 +1,16 @@
 import { CropData, CropType } from '../types';
-import { 
-  tomatoHerbicides, tomatoFungicides, tomatoInsecticides,
-  pepperHerbicides, pepperFungicides, pepperInsecticides,
-  cabbageHerbicides, cabbageFungicides, cabbageInsecticides,
-  onionHerbicides, onionFungicides, onionInsecticides
-} from './cropDataPart1';
-import { 
-  carrotHerbicides, carrotFungicides, carrotInsecticides,
-  pumpkinHerbicides, pumpkinFungicides, pumpkinInsecticides,
-  eggplantHerbicides, eggplantFungicides, eggplantInsecticides
-} from './cropDataPart2';
-import { 
-  beetHerbicides, beetFungicides, beetInsecticides,
-  celeryHerbicides, celeryFungicides, celeryInsecticides,
-  leekHerbicides, leekFungicides, leekInsecticides,
-  daikonHerbicides, daikonFungicides, daikonInsecticides,
-  garlicHerbicides, garlicFungicides, garlicInsecticides
-} from './cropDataPart3';
+import { tomatoHerbicides, tomatoFungicides, tomatoInsecticides } from './tomatoData';
+import { pepperHerbicides, pepperFungicides, pepperInsecticides } from './pepperData';
+import { cabbageHerbicides, cabbageFungicides, cabbageInsecticides } from './cabbageData';
+import { onionHerbicides, onionFungicides, onionInsecticides } from './onionData';
+import { carrotHerbicides, carrotFungicides, carrotInsecticides } from './carrotData';
+import { pumpkinHerbicides, pumpkinFungicides, pumpkinInsecticides } from './pumpkinData';
+import { eggplantHerbicides, eggplantFungicides, eggplantInsecticides } from './eggplantData';
+import { beetHerbicides, beetFungicides, beetInsecticides } from './beetData';
+import { celeryHerbicides, celeryFungicides, celeryInsecticides } from './celeryData';
+import { leekHerbicides, leekFungicides, leekInsecticides } from './leekData';
+import { daikonHerbicides, daikonFungicides, daikonInsecticides } from './daikonData';
+import { garlicHerbicides, garlicFungicides, garlicInsecticides } from './garlicData';
 
 export const cropData: { [key in CropType]: CropData } = {
   [CropType.Tomato]: { herbicides: tomatoHerbicides, fungicides: tomatoFungicides, insecticides: tomatoInsecticides },

@@ -23,7 +23,7 @@ export const pepperFungicides: Fungicide[] = [
     { activeIngredient: 'Streptomyces kasugaensis', activeIngredientEN: 'Streptomyces kasugaensis', productName: 'Казумін 2Л', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: false, rots: false, rootRots: false }, rateHome: '10 мл/10л', rateField: '3 л/га' },
     { activeIngredient: 'мефеноксам + азоксистробін', activeIngredientEN: 'mefenoxam + azoxystrobin', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
     { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
-    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '1,5 л/га' },
+    { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '2 л/га' },
 ];
 
 export const pepperInsecticides: Insecticide[] = [
