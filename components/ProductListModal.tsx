@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { Herbicide, Fungicide, Insecticide } from '../types';
 import { ProductListModalData } from './CollectiveAgronomistPage';
 import { useTranslation } from '../contexts/LanguageContext';
+import { FilterOption } from './FilterControls';
 
 interface ProductListModalProps {
   isOpen: boolean;
@@ -12,13 +13,77 @@ interface ProductListModalProps {
 
 const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, title, data }) => {
   const { t } = useTranslation();
+  const [activeFilters, setActiveFilters] = useState<Record<string, boolean>>({});
+
+  const filterOptions: FilterOption[] = [
+    { key: 'phytophthora', label: t('phytophthora') },
+    { key: 'rots', label: t('rots') },
+    { key: 'bacteriosis', label: t('bacteriosis') },
+    { key: 'rootRots', label: t('rootRots') },
+    { key: 'suckingPests', label: t('suckingPests') },
+    { key: 'whiteflies', label: t('whiteflies') },
+    { key: 'mites', label: t('mites') },
+    { key: 'lepidoptera', label: t('lepidoptera') },
+    { key: 'coleoptera', label: t('coleoptera') },
+  ];
+
+  const fungicideFilterOptions = filterOptions.filter(o => ['phytophthora', 'rots', 'bacteriosis', 'rootRots'].includes(o.key));
+  const insecticideFilterOptions = filterOptions.filter(o => ['suckingPests', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'].includes(o.key));
+
+
+  const handleFilterChange = (key: string) => {
+    setActiveFilters(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const filteredData = useMemo(() => {
+    const activeFilterKeys = Object.keys(activeFilters).filter(key => activeFilters[key]);
+    if (activeFilterKeys.length === 0) {
+      return data;
+    }
+  
+    return data.map(cropData => {
+        const filteredFungicides = cropData.fungicides.filter(p => 
+            activeFilterKeys.some(key => {
+                switch (key) {
+                    case 'phytophthora': return p.controls.phytophthora;
+                    case 'rots': return p.controls.rots;
+                    case 'bacteriosis': return p.controls.bacteriosis;
+                    case 'rootRots': return p.controls.rootRots;
+                    default: return false;
+                }
+            })
+        );
+  
+        const filteredInsecticides = cropData.insecticides.filter(p => 
+            activeFilterKeys.some(key => {
+                switch (key) {
+                    case 'suckingPests': return p.controls.aphids || p.controls.thrips;
+                    case 'whiteflies': return p.controls.whiteflies;
+                    case 'mites': return p.controls.mites;
+                    case 'lepidoptera': return p.controls.lepidoptera;
+                    case 'coleoptera': return p.controls.coleoptera;
+                    default: return false;
+                }
+            })
+        );
+        
+        const hasActiveFungicideFilters = activeFilterKeys.some(k => fungicideFilterOptions.map(f=>f.key).includes(k));
+        const hasActiveInsecticideFilters = activeFilterKeys.some(k => insecticideFilterOptions.map(f=>f.key).includes(k));
+  
+        return {
+            ...cropData,
+            herbicides: [],
+            fungicides: hasActiveInsecticideFilters && !hasActiveFungicideFilters ? [] : filteredFungicides,
+            insecticides: hasActiveFungicideFilters && !hasActiveInsecticideFilters ? [] : filteredInsecticides,
+        };
+    }).filter(cropData => cropData.fungicides.length > 0 || cropData.insecticides.length > 0);
+  }, [data, activeFilters]);
 
   if (!isOpen) return null;
 
   const convertRateToPerLiter = (rate: string | null | undefined): string => {
     if (!rate) return '-';
     
-    // Check for "per 10l" format
     const match10L = rate.match(/([\d,.]+)\s*(г|мл)\s*\/\s*10л/i);
     if (match10L) {
       const valueStr = match10L[1].replace(',', '.');
@@ -31,7 +96,6 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
       }
     }
     
-    // If it's not a /10L rate, return as is
     return rate;
   };
 
@@ -39,7 +103,9 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
     let content = `${title.toUpperCase()}\n\n`;
     content += "========================================\n\n";
 
-    data.forEach(cropData => {
+    filteredData.forEach(cropData => {
+        if (cropData.fungicides.length === 0 && cropData.insecticides.length === 0 && cropData.herbicides.length === 0) return;
+
         content += `--- ${t(cropData.cropName as any)} ---\n\n`;
 
         if (cropData.herbicides.length > 0) {
@@ -114,37 +180,83 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
           </div>
         </div>
         
+        <div className="p-4 border-b">
+            <h4 className="font-semibold text-gray-700 mb-3">{t('filterByAction')}</h4>
+            <div className="space-y-3">
+                {fungicideFilterOptions.length > 0 && (
+                    <div>
+                        <p className="text-sm font-medium text-blue-800 mb-2">{t('fungicides')}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {fungicideFilterOptions.map((option) => (
+                                <button
+                                    key={option.key}
+                                    onClick={() => handleFilterChange(option.key)}
+                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${activeFilters[option.key] ? 'bg-blue-600 text-white shadow' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+                {insecticideFilterOptions.length > 0 && (
+                    <div>
+                        <p className="text-sm font-medium text-red-800 mb-2">{t('insecticides')}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {insecticideFilterOptions.map((option) => (
+                                <button
+                                    key={option.key}
+                                    onClick={() => handleFilterChange(option.key)}
+                                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${activeFilters[option.key] ? 'bg-red-600 text-white shadow' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+
+
         <div className="flex-grow p-4 overflow-y-auto bg-gray-50 space-y-6">
-            {data.map(cropData => (
-                <div key={cropData.cropName}>
-                    <h3 className="text-xl font-bold text-green-700 mb-3 border-b-2 pb-2">{t(cropData.cropName as any)}</h3>
-                    
-                    {cropData.herbicides.length > 0 && (
-                        <div className="mb-4">
-                            <h4 className="font-semibold text-lg text-yellow-800 mb-2">{t('herbicides')}</h4>
-                            <ul className="list-disc list-inside space-y-1 text-sm">
-                                {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>{p.applicationInfo}</i></li>)}
-                            </ul>
-                        </div>
-                    )}
-                    {cropData.fungicides.length > 0 && (
-                        <div className="mb-4">
-                            <h4 className="font-semibold text-lg text-blue-800 mb-2">{t('fungicides')}</h4>
-                            <ul className="list-disc list-inside space-y-1 text-sm">
-                                {cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Fungicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
-                            </ul>
-                        </div>
-                    )}
-                    {cropData.insecticides.length > 0 && (
-                        <div>
-                            <h4 className="font-semibold text-lg text-red-800 mb-2">{t('insecticides')}</h4>
-                            <ul className="list-disc list-inside space-y-1 text-sm">
-                                {cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Insecticide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
-                            </ul>
-                        </div>
-                    )}
-                </div>
-            ))}
+            {filteredData.length > 0 ? (
+                filteredData.map(cropData => (
+                    <div key={cropData.cropName}>
+                        <h3 className="text-xl font-bold text-green-700 mb-3 border-b-2 pb-2">{t(cropData.cropName as any)}</h3>
+                        
+                        {cropData.herbicides.length > 0 && (
+                            <div className="mb-4">
+                                <h4 className="font-semibold text-lg text-yellow-800 mb-2">{t('herbicides')}</h4>
+                                <ul className="list-disc list-inside space-y-1 text-sm">
+                                    {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>{p.applicationInfo}</i></li>)}
+                                </ul>
+                            </div>
+                        )}
+                        {cropData.fungicides.length > 0 && (
+                            <div className="mb-4">
+                                <h4 className="font-semibold text-lg text-blue-800 mb-2">{t('fungicides')}</h4>
+                                <ul className="list-disc list-inside space-y-1 text-sm">
+                                    {cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Fungicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
+                                </ul>
+                            </div>
+                        )}
+                        {cropData.insecticides.length > 0 && (
+                            <div>
+                                <h4 className="font-semibold text-lg text-red-800 mb-2">{t('insecticides')}</h4>
+                                <ul className="list-disc list-inside space-y-1 text-sm">
+                                    {cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Insecticide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
+                                </ul>
+                            </div>
+                        )}
+                         {cropData.fungicides.length === 0 && cropData.insecticides.length === 0 && cropData.herbicides.length === 0 && (
+                            <p className="text-center text-gray-500">{t('noFilteredProducts')}</p>
+                         )}
+                    </div>
+                ))
+            ) : (
+                <p className="text-center text-gray-500 py-8">{t('noFilteredProducts')}</p>
+            )}
         </div>
 
       </div>
