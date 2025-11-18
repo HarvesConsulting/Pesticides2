@@ -6,7 +6,7 @@ import { CropType, SystemicType } from '../types';
 const translations = {
   en: {
     headerTitle: 'Vegetable Protection System',
-    headerSubtitle: 'updated 11.11.2025',
+    headerSubtitle: 'updated 18.11.2025',
     menu: 'Menu',
     menuHome: 'Home',
     menuBuilder: 'Build a System',
@@ -196,7 +196,7 @@ const translations = {
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
-    headerSubtitle: 'оновлено 11.11.2025',
+    headerSubtitle: 'оновлено 18.11.2025',
     menu: 'Меню',
     menuHome: 'Головна',
     menuBuilder: 'Побудувати систему',
