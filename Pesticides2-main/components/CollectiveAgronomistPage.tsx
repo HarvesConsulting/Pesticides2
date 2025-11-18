@@ -246,16 +246,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         if (isLoading) {
           return (
             <div className="text-center p-8 flex flex-col items-center justify-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mb-4"></div>
-              <p className="text-gray-600 text-lg flex items-center">
-                <SparklesIcon className="h-6 w-6 mr-2 text-green-500" />
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-green-600 mb-3"></div>
+              <p className="text-gray-600 text-sm flex items-center">
+                <SparklesIcon className="h-5 w-5 mr-2 text-green-500" />
                 Складаємо для вас систему захисту...
               </p>
             </div>
           );
         }
         if (error) {
-          return <p className="text-center text-red-500 p-8">{error}</p>;
+          return <p className="text-center text-red-500 p-4 text-sm">{error}</p>;
         }
         if (selectedCrop && selectedProblem && selectedPlotType) {
           return (
@@ -280,17 +280,17 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="flex items-center gap-4 mb-6">
+    <div className="container mx-auto px-2 py-4 max-w-4xl">
+      <div className="flex items-center gap-3 mb-4">
         {step === 'plot' ? (
             <BackButton onClick={handleBack} />
         ) : (
             <button
                 onClick={handleBack}
-                className="inline-flex items-center gap-2 bg-gray-200 text-gray-800 hover:bg-gray-300 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm"
+                className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold transition-colors px-3 py-1.5 rounded-md shadow-sm text-xs"
                 aria-label={t('back')}
             >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
                 <span>{t('back')}</span>
@@ -299,10 +299,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         {step !== 'plot' && (
            <button
              onClick={handleNewCalculation}
-             className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm"
+             className="inline-flex items-center gap-1.5 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-3 py-1.5 rounded-md shadow-sm text-xs"
              aria-label={t('newCalculation')}
            >
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
              </svg>
              <span>{t('newCalculation')}</span>

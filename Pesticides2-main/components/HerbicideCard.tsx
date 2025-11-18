@@ -8,7 +8,7 @@ interface HerbicideCardProps {
 }
 
 const ChevronDownIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
     </svg>
 );
@@ -28,16 +28,16 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
   const localizedAppInfo = localizeRate(herbicide.applicationInfo, language);
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-      <div className="p-3 sm:p-4">
+    <div className="bg-white rounded-md shadow-sm border border-gray-200 overflow-hidden">
+      <div className="p-2">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center">
             <div>
-                <h4 className="text-lg font-bold text-green-800">{displayName}</h4>
+                <h4 className="text-sm font-bold text-green-800 leading-tight">{displayName}</h4>
                 {subHeading && (
-                  <p className="text-sm text-gray-600">{subHeading}</p>
+                  <p className="text-[10px] text-gray-600 leading-tight">{subHeading}</p>
                 )}
-                <div className="mt-1 flex items-center space-x-3 text-xs">
-                    <span className={`px-2 py-0.5 rounded-full text-white ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : 'bg-orange-500'}`}>
+                <div className="mt-1 flex items-center space-x-2 text-[10px]">
+                    <span className={`px-1.5 py-0.5 rounded-sm text-white ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : 'bg-orange-500'}`}>
                         {herbicide.applicationTime === 'до' ? t('preEmergence') : t('postEmergence')}
                     </span>
                     <span className="text-gray-500">{t('uaRegistration')} <span className={`font-semibold ${herbicide.registrationUA === '+' ? 'text-green-600' : 'text-red-500'}`}>{herbicide.registrationUA}</span></span>
@@ -45,10 +45,10 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
             </div>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="mt-2 sm:mt-0 flex items-center justify-center p-1.5 rounded-full hover:bg-gray-100 transition-colors"
+                className="mt-1 sm:mt-0 flex items-center justify-center p-1 rounded-full hover:bg-gray-100 transition-colors"
                 aria-expanded={isOpen}
             >
-                <span className="mr-1 text-gray-600 text-xs">{t('details')}</span>
+                <span className="mr-1 text-gray-600 text-[10px]">{t('details')}</span>
                 <div className={`transform transition-transform ${isOpen ? 'rotate-180' : ''}`}>
                     <ChevronDownIcon />
                 </div>
@@ -56,24 +56,24 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
         </div>
       </div>
       {isOpen && (
-        <div className="px-3 sm:px-4 pb-4 pt-2 border-t border-gray-200 bg-gray-50 animate-fade-in-down">
-          <p className="text-gray-700 mb-3 text-sm">{herbicide.description}</p>
+        <div className="px-2 pb-2 pt-1 border-t border-gray-100 bg-gray-50 animate-fade-in-down">
+          <p className="text-gray-700 mb-2 text-[10px] leading-snug">{herbicide.description}</p>
           
           {hasSpectrum && (
-              <div className="mb-3">
-                  <h5 className="font-semibold text-gray-800 mb-1 text-sm">{t('herbicideEffect')}</h5>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                      {herbicide.spectrum.sensitive.length > 0 && <div><h6 className="font-medium text-green-700">{t('sensitive')}</h6><ul className="list-disc list-inside text-gray-600"> {herbicide.spectrum.sensitive.map(s => <li key={s}>{s}</li>)} </ul></div>}
-                      {herbicide.spectrum.moderatelySensitive.length > 0 && <div><h6 className="font-medium text-yellow-700">{t('moderatelySensitive')}</h6><ul className="list-disc list-inside text-gray-600"> {herbicide.spectrum.moderatelySensitive.map(s => <li key={s}>{s}</li>)} </ul></div>}
-                      {herbicide.spectrum.resistant.length > 0 && <div><h6 className="font-medium text-red-700">{t('resistant')}</h6><ul className="list-disc list-inside text-gray-600"> {herbicide.spectrum.resistant.map(s => <li key={s}>{s}</li>)} </ul></div>}
+              <div className="mb-2">
+                  <h5 className="font-semibold text-gray-800 mb-0.5 text-[10px]">{t('herbicideEffect')}</h5>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10px]">
+                      {herbicide.spectrum.sensitive.length > 0 && <div><h6 className="font-medium text-green-700">{t('sensitive')}</h6><ul className="list-disc list-inside text-gray-600 leading-tight"> {herbicide.spectrum.sensitive.map(s => <li key={s}>{s}</li>)} </ul></div>}
+                      {herbicide.spectrum.moderatelySensitive.length > 0 && <div><h6 className="font-medium text-yellow-700">{t('moderatelySensitive')}</h6><ul className="list-disc list-inside text-gray-600 leading-tight"> {herbicide.spectrum.moderatelySensitive.map(s => <li key={s}>{s}</li>)} </ul></div>}
+                      {herbicide.spectrum.resistant.length > 0 && <div><h6 className="font-medium text-red-700">{t('resistant')}</h6><ul className="list-disc list-inside text-gray-600 leading-tight"> {herbicide.spectrum.resistant.map(s => <li key={s}>{s}</li>)} </ul></div>}
                   </div>
               </div>
           )}
 
           {isUkrainian && (
             <div>
-              <h5 className="font-semibold text-gray-800 mb-1 text-sm">{t('herbicideAppInfo')}</h5>
-              <p className="text-gray-700 text-xs">{localizedAppInfo}</p>
+              <h5 className="font-semibold text-gray-800 mb-0.5 text-[10px]">{t('herbicideAppInfo')}</h5>
+              <p className="text-gray-700 text-[10px] leading-snug">{localizedAppInfo}</p>
             </div>
           )}
         </div>
