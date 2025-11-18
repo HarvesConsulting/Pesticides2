@@ -1,19 +1,23 @@
+
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
+import { LeafIcon, InfoIcon } from './icons';
 
 interface IntegratedSystemModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (period: number) => void;
+  onSubmit: (period: number, isPreCare: boolean) => void;
 }
 
 const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, onClose, onSubmit }) => {
   const [period, setPeriod] = useState<string>('90');
+  const [isPreCare, setIsPreCare] = useState(false);
   const { t } = useTranslation();
 
   useEffect(() => {
     if (isOpen) {
       setPeriod('90');
+      setIsPreCare(false);
     }
   }, [isOpen]);
 
@@ -23,7 +27,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
     e.preventDefault();
     const numericPeriod = parseInt(period, 10);
     if (!isNaN(numericPeriod) && numericPeriod > 20 && numericPeriod < 365) {
-      onSubmit(numericPeriod);
+      onSubmit(numericPeriod, isPreCare);
     }
   };
 
@@ -50,20 +54,51 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
         </button>
         <h2 id="modal-title" className="text-2xl font-bold text-green-700 mb-4">{t('integratedModalTitle')}</h2>
         <form onSubmit={handleSubmit}>
-            <label htmlFor="growing-period" className="block text-gray-700 font-semibold mb-2">
-                {t('integratedModalLabel')}
-            </label>
-            <input
-                id="growing-period"
-                type="number"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
-                min="21"
-                max="364"
-                required
-            />
-            <p className="text-xs text-gray-500 mt-1">{t('integratedModalDesc')}</p>
+            <div className="mb-4">
+                <label htmlFor="growing-period" className="block text-gray-700 font-semibold mb-2">
+                    {t('integratedModalLabel')}
+                </label>
+                <input
+                    id="growing-period"
+                    type="number"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
+                    min="21"
+                    max="364"
+                    required
+                />
+                <p className="text-xs text-gray-500 mt-1">{t('integratedModalDesc')}</p>
+            </div>
+
+            <div className="mb-6 p-3 bg-green-50 rounded-lg border border-green-100">
+                <div className="flex items-center">
+                    <input
+                        id="precare-checkbox"
+                        type="checkbox"
+                        checked={isPreCare}
+                        onChange={(e) => setIsPreCare(e.target.checked)}
+                        className="h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="precare-checkbox" className="ml-2 block text-gray-900 font-semibold select-none cursor-pointer">
+                        {t('preCareTitle')}
+                    </label>
+                    <div className="ml-auto has-tooltip">
+                         <InfoIcon className="h-5 w-5 text-green-600 cursor-help" />
+                         <span className="tooltip multiline w-64">
+                            {t('preCareTooltip')}
+                         </span>
+                    </div>
+                </div>
+                <p className="text-xs text-gray-600 mt-2 ml-7">
+                    {t('preCareDescription')}
+                </p>
+                <div className="mt-2 ml-7 flex items-center text-green-700 text-xs font-medium">
+                    <LeafIcon className="h-4 w-4 mr-1" />
+                    <span>Bee-safe</span>
+                </div>
+            </div>
+
             <div className="mt-6 flex justify-end">
                 <button 
                     type="button"

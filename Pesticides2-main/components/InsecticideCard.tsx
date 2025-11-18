@@ -1,7 +1,9 @@
+
 import React from 'react';
 import { Insecticide, PlotType, SystemicType } from '../types';
 import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
+import { LeafIcon } from './icons';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -51,47 +53,53 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
   const rate = plotType === 'home' ? insecticide.rateHome : insecticide.rateField;
   const localizedRate = localizeRate(rate, language);
   
-  const systemicTypeInfo: { [key in SystemicType]: { className: string } } = {
-    'системний': { className: 'bg-amber-100 text-amber-800' },
-    'контактний': { className: 'bg-sky-100 text-sky-800' },
-    'системно-контактний': { className: 'bg-indigo-100 text-indigo-800' },
-    'шлунковий': { className: 'bg-rose-100 text-rose-800' },
-    'гормональний': { className: 'bg-fuchsia-100 text-fuchsia-800' },
-    'грунтовий': { className: 'bg-orange-100 text-orange-800' },
+  const systemicTypeInfo: { [key in SystemicType]: { label: string; className: string } } = {
+    'системний': { label: t('systemic'), className: 'bg-purple-100 text-purple-800' },
+    'контактний': { label: t('contact'), className: 'bg-blue-100 text-blue-800' },
+    'системно-контактний': { label: t('системно-контактний'), className: 'bg-indigo-100 text-indigo-800' },
+    'шлунковий': { label: t('шлунковий'), className: 'bg-orange-100 text-orange-800' },
+    'гормональний': { label: t('гормональний'), className: 'bg-pink-100 text-pink-800' },
+    'грунтовий': { label: t('грунтовий'), className: 'bg-amber-100 text-amber-800' },
   };
 
+  const stKey = insecticide.systemicType || 'контактний';
+  const typeInfo = systemicTypeInfo[stKey];
 
   return (
-    <div className="bg-white p-4 rounded-lg shadow-md border border-gray-200 transition-shadow hover:shadow-lg">
+    <div className="bg-white p-4 rounded-lg shadow-md border border-gray-200 transition-shadow hover:shadow-lg relative overflow-hidden">
+       {insecticide.preCare && (
+        <div className="absolute top-0 right-0 bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded-bl-lg border-l border-b border-green-200 flex items-center shadow-sm z-10">
+          <LeafIcon className="h-3 w-3 mr-1" />
+          {t('preCareBadge')}
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:gap-6">
-        {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
           <h4 className="text-lg font-bold text-gray-800">{displayName}</h4>
           {subHeading && (
             <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
           )}
-
+          
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
-            {isUkrainian && rate && (
-                <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-600">{t('rate')}:</span>
-                    <span className="text-gray-800 font-bold">{localizedRate}</span>
-                </div>
+             {isUkrainian && rate && (
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-gray-600">{t('rate')}:</span>
+                <span className="text-gray-800 font-bold">{localizedRate}</span>
+              </div>
             )}
-             {insecticide.systemicType && systemicTypeInfo[insecticide.systemicType] && (
-                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${systemicTypeInfo[insecticide.systemicType].className}`}>
-                    {t(systemicTypeToTranslationKey[insecticide.systemicType])}
-                </span>
-            )}
-            {insecticide.applicationType === 'soil' && (
+            <div className="flex items-center gap-2">
+              <span className={`px-2 py-1 text-xs font-semibold rounded-full ${typeInfo.className}`}>
+                {typeInfo.label}
+              </span>
+               {insecticide.applicationType === 'soil' && (
                 <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
-                    {t('soil')}
+                  {t('soil')}
                 </span>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
-        {/* --- Right Column --- */}
         <div className="sm:w-1/3 sm:border-l sm:pl-6">
           <p className="text-sm font-semibold text-gray-600 mb-2">{t('controls')}:</p>
           <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 text-sm">

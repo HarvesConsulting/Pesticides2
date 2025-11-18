@@ -1,5 +1,6 @@
+
 import React, { useState, useMemo } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, CropData } from '../types';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, CropData, ProductListModalData } from '../types';
 import { generateLocalProtectionPlan } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
@@ -18,13 +19,6 @@ type Step = 'plot' | 'crop' | 'problem' | 'results';
 interface ReplacementContext {
   treatmentIndex: number;
   productIndexToReplace: number | null; // null for adding new
-}
-
-export interface ProductListModalData {
-  cropName: string;
-  herbicides: any[];
-  fungicides: any[];
-  insecticides: any[];
 }
 
 interface CollectiveAgronomistPageProps {
@@ -75,7 +69,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     return [...fungicides, ...insecticides];
   }, [selectedCrop]);
 
-  const handleGenerateIntegratedPlan = (period: number) => {
+  const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
       setIsLoading(true);
@@ -83,7 +77,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIntegratedPlan(null);
       
       setTimeout(() => {
-        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period);
+        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCare);
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
         } else {

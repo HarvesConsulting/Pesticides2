@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Herbicide, Fungicide, Insecticide } from '../types';
-import { ProductListModalData } from './CollectiveAgronomistPage';
+import { Herbicide, Fungicide, Insecticide, ProductListModalData } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { FilterOption } from './FilterControls';
 

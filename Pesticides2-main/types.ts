@@ -1,4 +1,4 @@
-// FIX: Removed circular import from './types' which caused name conflicts.
+
 export enum CropType {
   Tomato = 'Томат',
   Pepper = 'Перець',
@@ -65,6 +65,7 @@ export interface Insecticide {
   systemicType?: SystemicType;
   rateHome?: string;
   rateField?: string;
+  preCare?: boolean;
   controls: {
     aphids: boolean;
     thrips: boolean;
@@ -100,11 +101,17 @@ export interface SavedPlan {
   fieldName?: string;
 }
 
-// FIX: Added missing IdentificationResult interface.
 export interface IdentificationResult {
   crop: string;
   type: string;
   name: string;
   description: string;
   confidence: number;
+}
+
+export interface ProductListModalData {
+  cropName: string;
+  herbicides: any[];
+  fungicides: any[];
+  insecticides: any[];
 }

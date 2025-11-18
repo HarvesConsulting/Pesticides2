@@ -1,3 +1,4 @@
+
 import { CropType, PlotType, Fungicide, Insecticide, Product, Plan } from '../types';
 import { cropData } from '../data/cropData';
 
@@ -19,7 +20,7 @@ const isCopperBased = (product: Fungicide): boolean => {
     return copperIngredients.some(ci => product.activeIngredient.toLowerCase().includes(ci));
 };
 
-export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number): Plan[] => {
+export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number, isPreCare: boolean = false): Plan[] => {
     const crop = cropData[cropType];
     if (!crop) return [];
 
@@ -37,7 +38,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
         .filter(i =>
             (plotType === 'home' ? i.rateHome : i.rateField) &&
             !soilInsecticides.includes(i.productName) &&
-            i.applicationType === 'foliar'
+            i.applicationType === 'foliar' &&
+            (!isPreCare || i.preCare) // Filter by PreCare if enabled
         ).map(i => ({ ...i, type: 'insecticide' }));
 
     const numTreatments = Math.max(0, Math.floor((period - 20) / 7));
@@ -163,6 +165,10 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
 
                 if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) {
                     score += 2; // Priority bonus for TOP 5 products
+                }
+                
+                if (isPreCare && product.type === 'insecticide') {
+                    score += 5; // Huge bonus for available PreCare products when PreCare is active
                 }
 
                 if (product.type === 'fungicide' && product.category === 2) {
