@@ -49,20 +49,20 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
     };
 
     if (!plan || plan.length === 0) {
-        return <p className="text-center text-gray-500 py-3 text-xs">Не вдалося згенерувати план. Можливо, замалий вегетаційний період або недостатньо даних по препаратах.</p>
+        return <p className="text-center text-gray-500 py-6 text-sm">Не вдалося згенерувати план. Можливо, замалий вегетаційний період або недостатньо даних по препаратах.</p>
     }
 
   return (
     <>
-      <div className="overflow-x-auto">
-          <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow-sm text-xs">
-              <thead className="bg-gray-100">
+      <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
+          <table className="min-w-full bg-white text-sm">
+              <thead className="bg-gray-100 border-b border-gray-200">
                   <tr>
-                      <th className="px-2 py-1.5 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">№</th>
-                      {showDateColumn && <th className="px-2 py-1.5 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">{t('applicationDate')}</th>}
-                      <th className="px-2 py-1.5 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">{t('products')}</th>
-                      {area && <th className="px-2 py-1.5 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">{t('amountPerArea')}</th>}
-                      <th className="px-2 py-1.5 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">{t('harmfulObjects')}</th>
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-12">№</th>
+                      {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-24">{t('applicationDate')}</th>}
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs">{t('products')}</th>
+                      {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('amountPerArea')}</th>}
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-48">{t('harmfulObjects')}</th>
                   </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -71,11 +71,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                       const treatmentDateStr = showDateColumn ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
                       
                       return (
-                          <tr key={treatmentIndex} className="hover:bg-gray-50">
-                              <td className="px-2 py-2 align-top whitespace-nowrap font-semibold text-gray-800">{treatment.treatmentNumber}</td>
-                              {showDateColumn && <td className="px-2 py-2 align-top whitespace-nowrap text-gray-800 font-medium">{treatmentDateStr}</td>}
-                              <td className="px-2 py-2 align-top">
-                                  <ul className="space-y-1">
+                          <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
+                              <td className="px-4 py-4 align-top font-bold text-gray-800">{treatment.treatmentNumber}</td>
+                              {showDateColumn && <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">{treatmentDateStr}</td>}
+                              <td className="px-4 py-4 align-top">
+                                  <ul className="space-y-3">
                                       {treatment.products.map((p, productIndex) => {
                                           const isUkrainian = language === 'uk';
                                           const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
@@ -83,31 +83,31 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const localizedRate = localizeRate(rate, language);
                                           return (
-                                              <li key={`${p.productName}-${productIndex}`} className="flex items-center group -m-0.5 p-0.5 rounded hover:bg-gray-100">
+                                              <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
                                                   <div className="flex-grow">
-                                                      <span className="font-semibold text-gray-800 text-xs">
+                                                      <span className="font-bold text-gray-900 text-base block">
                                                           {displayName}
                                                       </span>
                                                       {isUkrainian && subHeading && (
-                                                          <span className="text-gray-500 text-[10px] block leading-none mt-0.5">
-                                                              ({subHeading}) <span className="font-semibold text-gray-700">{localizedRate || t('manualReference')}</span>
+                                                          <span className="text-gray-500 text-xs block mt-0.5">
+                                                              {subHeading} <span className="mx-1">•</span> <span className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded">{localizedRate || t('manualReference')}</span>
                                                           </span>
                                                       )}
                                                   </div>
-                                                  <div className="flex items-center ml-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                                                  <div className="flex items-center ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
                                                       <button
                                                           onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                          className="p-0.5 rounded-full hover:bg-green-100"
+                                                          className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
                                                           aria-label={`${t('replacePreparation')} ${displayName}`}
                                                       >
-                                                          <PencilIcon className="w-2.5 h-2.5 text-green-600" />
+                                                          <PencilIcon className="w-4 h-4" />
                                                       </button>
                                                       <button
                                                           onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
-                                                          className="p-0.5 rounded-full hover:bg-red-100 ml-0.5"
+                                                          className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
                                                           aria-label={`${t('delete')} ${displayName}`}
                                                       >
-                                                          <TrashIcon className="w-2.5 h-2.5 text-red-600" />
+                                                          <TrashIcon className="w-4 h-4" />
                                                       </button>
                                                   </div>
                                               </li>
@@ -117,20 +117,20 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                   {treatment.products.length < 4 && (
                                       <button
                                         onClick={() => onOpenReplacementModal(treatmentIndex, null)}
-                                        className="mt-1 w-full text-left text-[10px] font-semibold text-green-600 hover:text-green-800 p-0.5 rounded hover:bg-green-50 transition-colors"
+                                        className="mt-3 w-full text-center text-xs font-semibold text-green-600 hover:text-green-800 hover:bg-green-50 py-1.5 rounded border border-dashed border-green-300 hover:border-green-500 transition-all"
                                       >
                                         {t('addPreparation')}
                                       </button>
                                   )}
                               </td>
                               {area && (
-                                  <td className="px-2 py-2 align-top whitespace-nowrap text-[10px] text-gray-700 font-bold">
-                                      <ul className="space-y-1 pt-0.5">
+                                  <td className="px-4 py-4 align-top whitespace-nowrap text-sm font-bold text-gray-800 bg-gray-50/50">
+                                      <ul className="space-y-3">
                                           {treatment.products.map(p => {
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
                                           return (
-                                              <li key={`${p.productName}-amount`} className="flex items-center min-h-[1.25rem]">
+                                              <li key={`${p.productName}-amount`} className="flex items-center min-h-[2.5rem]">
                                                   {calculatedAmount}
                                               </li>
                                           );
@@ -138,15 +138,15 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                       </ul>
                                   </td>
                               )}
-                              <td className="px-2 py-2 align-top">
-                                  <div className="flex flex-wrap gap-1 max-w-[12rem]">
+                              <td className="px-4 py-4 align-top">
+                                  <div className="flex flex-wrap gap-1.5">
                                       {coveredTargets.map(target => (
-                                          <span key={target} className="px-1 py-0.5 bg-green-50 text-green-800 text-[9px] font-medium rounded-sm leading-none border border-green-100">
+                                          <span key={target} className="px-2 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-md border border-green-200">
                                               {targetNameMap[target]}
                                           </span>
                                       ))}
                                       {treatment.uncoveredTargets.length > 0 && treatment.uncoveredTargets.map(target => (
-                                          <span key={target} className="px-1 py-0.5 bg-red-50 text-red-800 text-[9px] font-medium rounded-sm leading-none border border-red-100" title="Не знайдено ефективного препарату">
+                                          <span key={target} className="px-2 py-1 bg-red-50 text-red-700 text-xs font-semibold rounded-md border border-red-200 opacity-75" title="Не знайдено ефективного препарату">
                                               {targetNameMap[target] || target}
                                           </span>
                                       ))}
@@ -158,12 +158,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
               </tbody>
           </table>
       </div>
-      <div className="mt-3">
+      <div className="mt-4 flex justify-center sm:justify-start">
           <button
               onClick={onAddTreatment}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-green-600 text-white text-xs font-semibold rounded-md hover:bg-green-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-green-500 transition-colors shadow-sm"
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
           >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>{t('addTreatment')}</span>

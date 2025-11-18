@@ -41,36 +41,36 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
 
   return (
     <div className="animate-fade-in">
-        <h2 className="text-lg md:text-xl font-bold text-gray-800 mb-4 text-center">{t('cropSelectorTitle')}</h2>
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+        <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('cropSelectorTitle')}</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         {options.map((option) => (
             <button
             key={option.type}
             onClick={() => onSelectCrop(option.type)}
             disabled={option.disabled}
-            className={`relative p-2 rounded-lg shadow-sm border transition-all duration-200 ease-in-out transform flex flex-col items-center justify-center text-center
+            className={`relative p-4 rounded-xl shadow-sm border-2 transition-all duration-200 ease-in-out transform flex flex-col items-center justify-center text-center h-32
                 ${selectedCrop === option.type
-                ? 'bg-green-600 text-white border-green-700 scale-105'
-                : 'bg-white text-gray-700 border-gray-100 hover:border-green-300'
+                ? 'bg-green-50 border-green-500 scale-105 ring-2 ring-green-200'
+                : 'bg-white border-gray-100 hover:border-green-300 hover:bg-gray-50'
                 }
                 ${option.disabled
                 ? 'opacity-50 cursor-not-allowed bg-gray-50'
-                : 'hover:-translate-y-0.5 hover:shadow-md'
+                : 'hover:-translate-y-1 hover:shadow-md'
                 }`}
             >
-            {option.disabled && <span className="absolute top-0.5 right-0.5 text-[8px] bg-gray-400 text-white px-1 py-0 rounded-full">{t('soon')}</span>}
-            <div className="w-8 h-8 mb-1">{option.icon}</div>
-            <span className="text-xs font-medium leading-tight">{option.label}</span>
+            {option.disabled && <span className="absolute top-2 right-2 text-[10px] bg-gray-400 text-white px-2 py-0.5 rounded-full font-bold">{t('soon')}</span>}
+            <div className="w-12 h-12 mb-3 transition-transform duration-300 group-hover:scale-110">{option.icon}</div>
+            <span className={`text-sm font-bold leading-tight ${selectedCrop === option.type ? 'text-green-700' : 'text-gray-700'}`}>{option.label}</span>
             </button>
         ))}
         </div>
         {language === 'uk' && (
-            <div className="mt-4 text-center">
+            <div className="mt-8 text-center">
                 <button
                     onClick={onShowAllProducts}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-gray-600 font-semibold rounded-md hover:bg-gray-50 transition-colors border border-gray-200 shadow-sm text-xs"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-white text-gray-700 font-semibold rounded-full hover:bg-gray-50 hover:text-green-600 transition-all border border-gray-300 shadow-sm hover:shadow-md text-sm"
                 >
-                    <ListIcon className="h-4 w-4 text-blue-500" />
+                    <ListIcon className="h-5 w-5 text-blue-500" />
                     <span>{t('productList')}</span>
                 </button>
             </div>
