@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { PlotType, Plan } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
@@ -62,7 +63,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                       {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-24">{t('applicationDate')}</th>}
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs">{t('products')}</th>
                       {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('amountPerArea')}</th>}
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-48">{t('harmfulObjects')}</th>
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72">{t('harmfulObjects')}</th>
                   </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
