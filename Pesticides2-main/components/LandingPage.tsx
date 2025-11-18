@@ -27,12 +27,12 @@ const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, te
     };
 
     return (
-        <div className={`${gradient} p-6 rounded-xl shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-xl h-full flex flex-col`}>
-            <div className={`flex items-center mb-4 ${textColor}`}>
-                {icon}
-                <h2 className="text-2xl font-bold">{title}</h2>
+        <div className={`${gradient} p-4 rounded-xl shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-xl h-full flex flex-col`}>
+            <div className={`flex items-center mb-3 ${textColor}`}>
+                <div className="scale-75 origin-left">{icon}</div>
+                <h2 className="text-lg font-bold -ml-1">{title}</h2>
             </div>
-            <ul className="space-y-2">
+            <ul className="space-y-1">
                 {products.map((product) => {
                     const isUkrainian = language === 'uk';
                     const displayName = isUkrainian ? product.name : product.activeIngredientEN;
@@ -42,13 +42,13 @@ const ProductCard: React.FC<ProductCardProps> = ({ title, products, gradient, te
                         <li 
                             key={product.name}
                             onClick={() => handleFindPrice(product)}
-                            className="flex justify-between items-center bg-white/60 p-3 rounded-lg cursor-pointer hover:bg-white/90 transition-colors group"
+                            className="flex justify-between items-center bg-white/60 p-2 rounded-lg cursor-pointer hover:bg-white/90 transition-colors group"
                         >
                             <div className="flex items-center">
-                                <ListItemMarkerIcon className={`w-5 h-5 mr-3 ${textColor}`} />
-                                <span className={`font-semibold ${textColor}`}>{displayName}</span>
+                                <ListItemMarkerIcon className={`w-4 h-4 mr-2 ${textColor}`} />
+                                <span className={`font-semibold text-sm ${textColor}`}>{displayName}</span>
                             </div>
-                            <span className="text-xs font-medium bg-white/80 text-gray-600 px-3 py-1 rounded-full group-hover:bg-white shadow-sm transition-colors">
+                            <span className="text-[10px] font-medium bg-white/80 text-gray-600 px-2 py-0.5 rounded-full group-hover:bg-white shadow-sm transition-colors">
                                 {t('findPrice')}
                             </span>
                         </li>
@@ -102,8 +102,8 @@ const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="container mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+    <div className="container mx-auto px-4 py-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {cards.map((card, index) => (
                 <div key={card.title} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
                     <ProductCard {...card} />

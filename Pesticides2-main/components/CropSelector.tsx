@@ -41,14 +41,14 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
 
   return (
     <div className="animate-fade-in">
-        <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">{t('cropSelectorTitle')}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('cropSelectorTitle')}</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {options.map((option) => (
             <button
             key={option.type}
             onClick={() => onSelectCrop(option.type)}
             disabled={option.disabled}
-            className={`relative p-6 rounded-lg shadow-lg border-2 transition-all duration-300 ease-in-out transform flex flex-col items-center justify-center text-center
+            className={`relative p-4 rounded-lg shadow-md border-2 transition-all duration-300 ease-in-out transform flex flex-col items-center justify-center text-center
                 ${selectedCrop === option.type
                 ? 'bg-green-600 text-white border-green-700 scale-105'
                 : 'bg-white text-gray-700 border-transparent'
@@ -58,19 +58,19 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
                 : 'hover:-translate-y-1 hover:border-green-500'
                 }`}
             >
-            {option.disabled && <span className="absolute top-2 right-2 text-xs bg-gray-500 text-white px-2 py-0.5 rounded-full">{t('soon')}</span>}
-            <div className="w-16 h-16 mb-4">{option.icon}</div>
-            <span className="text-lg font-semibold">{option.label}</span>
+            {option.disabled && <span className="absolute top-1 right-1 text-[10px] bg-gray-500 text-white px-1.5 py-0.5 rounded-full">{t('soon')}</span>}
+            <div className="w-12 h-12 mb-2">{option.icon}</div>
+            <span className="text-sm font-semibold">{option.label}</span>
             </button>
         ))}
         </div>
         {language === 'uk' && (
-            <div className="mt-12 text-center">
+            <div className="mt-8 text-center">
                 <button
                     onClick={onShowAllProducts}
-                    className="inline-flex items-center gap-3 px-6 py-3 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-md"
+                    className="inline-flex items-center gap-2 px-5 py-2 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-100 transition-colors border border-gray-300 shadow-sm text-sm"
                 >
-                    <ListIcon className="h-6 w-6 text-blue-600" />
+                    <ListIcon className="h-5 w-5 text-blue-600" />
                     <span>{t('productList')}</span>
                 </button>
             </div>
