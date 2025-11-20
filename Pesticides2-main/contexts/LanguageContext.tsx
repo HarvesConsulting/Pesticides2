@@ -18,7 +18,7 @@ const translations = {
     menuAsk: 'FAQ / AI',
     menuSupportDeveloper: 'Support the Project',
     openMenu: 'Open menu',
-    announcement: 'All-Ukrainian Practical Forum "Intensive Vegetable Growing" November 19, Lviv',
+    announcement: "Don't forget to support the project",
     aboutTitle: 'About the App',
     aboutP1: '"Vegetable Protection System" is a tool designed to help agronomists and gardeners select optimal crop protection products for various crops.',
     aboutP2: 'The application provides recommendations for herbicides, fungicides, and insecticides, and allows for the generation of integrated protection systems for the entire growing season.',
@@ -193,6 +193,10 @@ const translations = {
     preCareDescription: 'Only eco-friendly products',
     preCareTooltip: 'PreCare — protection system safe for beneficial insects (bees, ladybugs, etc.).',
     preCareBadge: 'PreCare',
+    note: 'Note',
+    notePlaceholder: 'Add note...',
+    moveUp: 'Move Up',
+    moveDown: 'Move Down',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -208,7 +212,7 @@ const translations = {
     menuAsk: 'FAQ / ШІ',
     menuSupportDeveloper: 'Підтримати проект',
     openMenu: 'Відкрити меню',
-    announcement: 'Всеукраїнський практичний форум "Інтенсивне овочівництво" 19 листопада, м. Львів',
+    announcement: 'Не забудь підтримати проект',
     aboutTitle: 'Про додаток',
     aboutP1: '"Система захисту овочевих культур" - це інструмент, розроблений для допомоги агрономам та городникам у виборі оптимальних засобів захисту рослин для різних культур.',
     aboutP2: 'Додаток надає рекомендації щодо гербіцидів, фунгіцидів та інсектицидів, а також дозволяє генерувати комплексні системи захисту на весь період вегетації.',
@@ -383,6 +387,10 @@ const translations = {
     preCareDescription: 'Тільки безпечні для корисних комах препарати',
     preCareTooltip: 'PreCare — це система захисту, побудована на препаратах, які є безпечними для корисної ентомофауни (бджоли, сонечка, золотоочки тощо).',
     preCareBadge: 'PreCare',
+    note: 'Примітка',
+    notePlaceholder: 'Додати примітку...',
+    moveUp: 'Вгору',
+    moveDown: 'Вниз',
   }
 };
 
