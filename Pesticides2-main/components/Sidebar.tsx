@@ -1,5 +1,5 @@
-import React from 'react';
-import { CloseIcon } from './icons';
+import React, { useEffect } from 'react';
+import { CloseIcon, ConstructorIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
 import { InfoIcon } from './icons/InfoIcon';
@@ -22,6 +22,18 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout, onShowHelp, onShowSupport }) => {
   const { t } = useTranslation();
+
+  // Lock body scroll when sidebar is open to prevent background scrolling
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isOpen]);
 
   const handleNavigation = (page: 'landing' | 'builder') => {
     onNavigate(page);
@@ -63,6 +75,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
     onClose();
   };
 
+  const handleIrrigationConstructorClick = () => {
+    window.open('https://drip-craft-lime.vercel.app/', '_blank', 'noopener,noreferrer');
+    onClose();
+  };
+
   return (
     <>
       <div
@@ -73,13 +90,13 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
         aria-hidden="true"
       />
       <div
-        className={`fixed top-0 right-0 h-full w-72 bg-white shadow-xl z-50 transform transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 right-0 h-full w-72 bg-white shadow-xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
         role="dialog"
         aria-modal="true"
       >
-        <div className="p-4 flex justify-between items-center border-b">
+        <div className="p-4 flex justify-between items-center border-b shrink-0">
           <h2 className="font-bold text-lg text-gray-800">{t('menu')}</h2>
           <button
             onClick={onClose}
@@ -89,7 +106,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
             <CloseIcon className="w-6 h-6 text-gray-600" />
           </button>
         </div>
-        <nav className="p-4">
+        <nav className="p-4 flex-grow overflow-y-auto">
           <ul>
             <li className="mb-2">
               <button
@@ -153,6 +170,19 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 <span className="font-semibold">{t('menuSmartIrrigation')}</span>
                 <span id="tooltip-irrigation" role="tooltip" className="tooltip font-normal">
                   {t('tooltipSmartIrrigation')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleIrrigationConstructorClick}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-constructor"
+              >
+                <ConstructorIcon className="h-5 w-5 mr-3 text-gray-500 group-hover:text-green-600 transition-colors" />
+                <span className="font-semibold">{t('menuIrrigationConstructor')}</span>
+                <span id="tooltip-constructor" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipIrrigationConstructor')}
                 </span>
               </button>
             </li>
