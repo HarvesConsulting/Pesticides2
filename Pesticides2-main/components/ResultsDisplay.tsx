@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import { ProblemType, CropType, PlotType, SavedPlan, Plan } from '../types';
 import { cropData } from '../data/cropData';
@@ -21,6 +22,7 @@ interface ResultsDisplayProps {
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: () => void;
+  onDeleteTreatment: (treatmentIndex: number) => void;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -34,6 +36,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
+  onDeleteTreatment
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
@@ -279,6 +282,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onDeleteProduct={onDeleteProduct}
               sowingDate={sowingDate}
               onAddTreatment={onAddTreatment}
+              onDeleteTreatment={onDeleteTreatment}
             />
           </>
         ) : (

@@ -111,6 +111,7 @@ const translations = {
     harmfulObjects: 'Harmful Objects',
     addPreparation: '+ Add product',
     replacePreparation: 'Replace product',
+    deleteTreatment: 'Delete Treatment',
     searchByNameOrAI: 'Search by name or active ingredient',
     fungicides: 'Fungicides',
     insecticides: 'Insecticides',
@@ -307,6 +308,7 @@ const translations = {
     harmfulObjects: 'Шкідливі об\'єкти',
     addPreparation: '+ Додати препарат',
     replacePreparation: 'Замінити препарат',
+    deleteTreatment: 'Видалити обробку',
     searchByNameOrAI: 'Пошук за назвою або д.р.',
     fungicides: 'Фунгіциди',
     insecticides: 'Інсектициди',
@@ -401,11 +403,11 @@ const translations = {
 const allTranslations: Record<string, typeof translations.en> = {
   ...translations,
   // Keeping other languages same as English for PreCare keys as fallback
-  fr: { ...translations.en, preCareTitle: 'Système PreCare', preCareDescription: 'Produits respectueux de l\'environnement', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéfiques.', preCareBadge: 'PreCare' },
-  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare es un sistema de protección seguro para los insectos beneficiosos.', preCareBadge: 'PreCare' },
-  pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Produtos ecológicos', preCareTooltip: 'PreCare é um sistema de proteção seguro para insetos benéficos.', preCareBadge: 'PreCare' },
-  kk: { ...translations.en, preCareTitle: 'PreCare жүйесі', preCareDescription: 'Экологиялық таза өнімдер', preCareTooltip: 'PreCare — пайдалы жәндіктер үшін қауіпсіз қорғаныс жүйесі.', preCareBadge: 'PreCare' },
-  sw: { ...translations.en, preCareTitle: 'Mfumo wa PreCare', preCareDescription: 'Bidhaa rafiki wa mazingira', preCareTooltip: 'PreCare ni mfumo wa ulinzi salama kwa wadudu wenye faida.', preCareBadge: 'PreCare' },
+  fr: { ...translations.en, preCareTitle: 'Système PreCare', preCareDescription: 'Produits respectueux de l\'environnement', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéfiques.', preCareBadge: 'PreCare', deleteTreatment: 'Supprimer le traitement' },
+  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare es un sistema de protección seguro para los insectos beneficiosos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar tratamiento' },
+  pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Produtos ecológicos', preCareTooltip: 'PreCare é um sistema de proteção seguro para insetos benéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Excluir tratamento' },
+  kk: { ...translations.en, preCareTitle: 'PreCare жүйесі', preCareDescription: 'Экологиялық таза өнімдер', preCareTooltip: 'PreCare — пайдалы жәндіктер үшін қауіпсіз қорғаныс жүйесі.', preCareBadge: 'PreCare', deleteTreatment: 'Емдеуді жою' },
+  sw: { ...translations.en, preCareTitle: 'Mfumo wa PreCare', preCareDescription: 'Bidhaa rafiki wa mazingira', preCareTooltip: 'PreCare ni mfumo wa ulinzi salama kwa wadudu wenye faida.', preCareBadge: 'PreCare', deleteTreatment: 'Futa matibabu' },
 };
 
 export type Language = keyof typeof allTranslations;
@@ -422,7 +424,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 // FIX: Export LanguageProvider to wrap the application.
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<Language>('uk');
+  const [language, setLanguage] = useState<Language>('en');
 
   const t = useCallback((key: TranslationKey, options?: { [key: string]: string | number }) => {
     let translation = (allTranslations[language] as any)[key] || (allTranslations.en as any)[key] || key;

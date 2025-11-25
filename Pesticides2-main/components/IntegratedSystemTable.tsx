@@ -14,9 +14,10 @@ interface IntegratedSystemTableProps {
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   sowingDate?: string;
   onAddTreatment: () => void;
+  onDeleteTreatment: (treatmentIndex: number) => void;
 }
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate, onAddTreatment }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate, onAddTreatment, onDeleteTreatment }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
 
@@ -73,7 +74,18 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                       
                       return (
                           <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
-                              <td className="px-4 py-4 align-top font-bold text-gray-800">{treatment.treatmentNumber}</td>
+                              <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
+                                <div className="flex flex-col items-center gap-2">
+                                    <span>{treatment.treatmentNumber}</span>
+                                    <button
+                                        onClick={() => onDeleteTreatment(treatmentIndex)}
+                                        className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                                        title={t('deleteTreatment')}
+                                    >
+                                        <TrashIcon className="w-4 h-4" />
+                                    </button>
+                                </div>
+                              </td>
                               {showDateColumn && <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">{treatmentDateStr}</td>}
                               <td className="px-4 py-4 align-top">
                                   <ul className="space-y-3">

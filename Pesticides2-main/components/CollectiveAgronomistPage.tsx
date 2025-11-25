@@ -168,6 +168,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIntegratedPlan(newPlan);
   };
 
+  const handleDeleteTreatment = (treatmentIndex: number) => {
+    if (!integratedPlan) return;
+
+    // Create a copy of the current plan
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    
+    // Remove the treatment at the specified index
+    newPlan.splice(treatmentIndex, 1);
+    
+    // Recalculate treatment numbers to ensure continuity
+    const renumberedPlan = newPlan.map((treatment, index) => ({
+        ...treatment,
+        treatmentNumber: index + 1
+    }));
+
+    setIntegratedPlan(renumberedPlan);
+  };
+
   const handleAddTreatment = () => {
     if (!integratedPlan) return;
 
@@ -270,6 +288,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onOpenReplacementModal={handleOpenReplacementModal}
               onDeleteProduct={handleDeleteProduct}
               onAddTreatment={handleAddTreatment}
+              onDeleteTreatment={handleDeleteTreatment}
             />
           );
         }
