@@ -61,6 +61,7 @@ export const pumpkinHerbicides: Herbicide[] = [
 
 export const pumpkinFungicides: Fungicide[] = [
     { activeIngredient: 'азоксистробін', activeIngredientEN: 'azoxystrobin', productName: 'Квадріс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 мл/10л', rateField: '0,6 л/га' },
+    { activeIngredient: 'азоксистробін+дифеноконазол', activeIngredientEN: 'azoxystrobin + difenoconazole', productName: 'Квадріс Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'ципродиніл+флудіоксоніл', activeIngredientEN: 'cyprodinil + fludioxonil', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
     { activeIngredient: 'пенконазол', activeIngredientEN: 'penconazole', productName: 'Топаз 100', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '0,6 мл/10л', rateField: '0,15 л/га' },
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
