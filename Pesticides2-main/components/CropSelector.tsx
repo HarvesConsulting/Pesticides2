@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { CropType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -14,6 +15,10 @@ import { LeekIcon } from './icons/LeekIcon';
 import { DaikonIcon } from './icons/DaikonIcon';
 import { GarlicIcon } from './icons/GarlicIcon';
 import { ListIcon } from './icons/ListIcon';
+import { WatermelonIcon } from './icons/WatermelonIcon';
+import { MelonIcon } from './icons/MelonIcon';
+import { PotatoIcon } from './icons/PotatoIcon';
+import { LettuceIcon } from './icons/LettuceIcon';
 
 interface CropSelectorProps {
   selectedCrop: CropType | null;
@@ -34,6 +39,10 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
     { type: CropType.Eggplant, label: t(CropType.Eggplant), icon: <EggplantIcon />, disabled: false },
     { type: CropType.Beet, label: t(CropType.Beet), icon: <BeetIcon />, disabled: false },
     { type: CropType.Celery, label: t(CropType.Celery), icon: <CeleryIcon />, disabled: false },
+    { type: CropType.Potato, label: t(CropType.Potato), icon: <PotatoIcon />, disabled: true },
+    { type: CropType.Watermelon, label: t(CropType.Watermelon), icon: <WatermelonIcon />, disabled: true },
+    { type: CropType.Melon, label: t(CropType.Melon), icon: <MelonIcon />, disabled: true },
+    { type: CropType.IcebergLettuce, label: t(CropType.IcebergLettuce), icon: <LettuceIcon />, disabled: true },
     { type: CropType.Leek, label: t(CropType.Leek), icon: <LeekIcon />, disabled: true },
     { type: CropType.Daikon, label: t(CropType.Daikon), icon: <DaikonIcon />, disabled: true },
     { type: CropType.Garlic, label: t(CropType.Garlic), icon: <GarlicIcon />, disabled: true },

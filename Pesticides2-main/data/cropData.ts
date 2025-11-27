@@ -16,7 +16,11 @@ import {
   celeryHerbicides, celeryFungicides, celeryInsecticides,
   leekHerbicides, leekFungicides, leekInsecticides,
   daikonHerbicides, daikonFungicides, daikonInsecticides,
-  garlicHerbicides, garlicFungicides, garlicInsecticides
+  garlicHerbicides, garlicFungicides, garlicInsecticides,
+  watermelonHerbicides, watermelonFungicides, watermelonInsecticides,
+  melonHerbicides, melonFungicides, melonInsecticides,
+  potatoHerbicides, potatoFungicides, potatoInsecticides,
+  lettuceHerbicides, lettuceFungicides, lettuceInsecticides
 } from './cropDataPart3';
 
 export const cropData: { [key in CropType]: CropData } = {
@@ -32,4 +36,8 @@ export const cropData: { [key in CropType]: CropData } = {
   [CropType.Leek]: { herbicides: leekHerbicides, fungicides: leekFungicides, insecticides: leekInsecticides },
   [CropType.Daikon]: { herbicides: daikonHerbicides, fungicides: daikonFungicides, insecticides: daikonInsecticides },
   [CropType.Garlic]: { herbicides: garlicHerbicides, fungicides: garlicFungicides, insecticides: garlicInsecticides },
+  [CropType.Watermelon]: { herbicides: watermelonHerbicides, fungicides: watermelonFungicides, insecticides: watermelonInsecticides },
+  [CropType.Melon]: { herbicides: melonHerbicides, fungicides: melonFungicides, insecticides: melonInsecticides },
+  [CropType.Potato]: { herbicides: potatoHerbicides, fungicides: potatoFungicides, insecticides: potatoInsecticides },
+  [CropType.IcebergLettuce]: { herbicides: lettuceHerbicides, fungicides: lettuceFungicides, insecticides: lettuceInsecticides },
 };

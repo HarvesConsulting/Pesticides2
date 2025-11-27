@@ -155,11 +155,11 @@ export const beetInsecticides: Insecticide[] = [
     { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/1л', rateField: '1 л/га' },
     { activeIngredient: 'імідаклоприд', activeIngredientEN: 'imidacloprid', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,02 мл/1л', rateField: '0,2 л/га' },
     { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,1 л/га' },
-    { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,0125 г/1л', rateField: '0,2 кг/га', preCare: true },
-    { activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', productName: 'Теппекі', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га', preCare: true },
+    { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,0125 г/1л', rateField: '0,2 кг/га' },
+    { activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', productName: 'Теппекі', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,03 г/1л', rateField: '0,14 кг/га' },
     { activeIngredient: 'дельтаметрин', activeIngredientEN: 'deltamethrin', productName: 'Децис 100', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,005 мл/1л', rateField: '0,2 л/га' },
     { activeIngredient: 'диметоат', activeIngredientEN: 'dimethoate', productName: 'Бі-58Н', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: true }, rateHome: '1 мл/1л', rateField: '1.0 л/га' },
-    { activeIngredient: 'хлорантраніліпрол', activeIngredientEN: 'chlorantraniliprole', productName: 'Кораген', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,04 мл/1л', rateField: '0,15 л/га', preCare: true },
+    { activeIngredient: 'хлорантраніліпрол', activeIngredientEN: 'chlorantraniliprole', productName: 'Кораген', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,04 мл/1л', rateField: '0,15 л/га' },
     { activeIngredient: 'піримікарб', activeIngredientEN: 'pirimicarb', productName: 'Пірімор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,5 г/1л', rateField: '0,3 кг/га' },
     { activeIngredient: 'циперметрин', activeIngredientEN: 'cypermethrin', productName: 'Арріво', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,2 л/га' },
     { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Балазо', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,3 л/га' },
@@ -371,3 +371,19 @@ export const daikonInsecticides: Insecticide[] = [];
 export const garlicHerbicides: Herbicide[] = [];
 export const garlicFungicides: Fungicide[] = [];
 export const garlicInsecticides: Insecticide[] = [];
+
+export const watermelonHerbicides: Herbicide[] = [];
+export const watermelonFungicides: Fungicide[] = [];
+export const watermelonInsecticides: Insecticide[] = [];
+
+export const melonHerbicides: Herbicide[] = [];
+export const melonFungicides: Fungicide[] = [];
+export const melonInsecticides: Insecticide[] = [];
+
+export const potatoHerbicides: Herbicide[] = [];
+export const potatoFungicides: Fungicide[] = [];
+export const potatoInsecticides: Insecticide[] = [];
+
+export const lettuceHerbicides: Herbicide[] = [];
+export const lettuceFungicides: Fungicide[] = [];
+export const lettuceInsecticides: Insecticide[] = [];

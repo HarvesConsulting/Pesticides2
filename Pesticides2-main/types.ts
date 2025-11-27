@@ -12,6 +12,10 @@ export enum CropType {
   Leek = 'Порей',
   Daikon = 'Дайкон',
   Garlic = 'Часник',
+  Watermelon = 'Кавун',
+  Melon = 'Диня',
+  Potato = 'Картопля',
+  IcebergLettuce = 'Салат Айсберг',
 }
 
 export enum ProblemType {
