@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { PlotType, Plan } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
@@ -15,11 +15,26 @@ interface IntegratedSystemTableProps {
   sowingDate?: string;
   onAddTreatment: () => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
+  onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
 }
 
-const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plotType, area, onOpenReplacementModal, onDeleteProduct, sowingDate, onAddTreatment, onDeleteTreatment }) => {
+const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
+    plan, 
+    plotType, 
+    area, 
+    onOpenReplacementModal, 
+    onDeleteProduct, 
+    sowingDate, 
+    onAddTreatment, 
+    onDeleteTreatment,
+    onUpdateProductRate
+}) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
+    
+    // State to track which rate is being edited. Key format: "treatmentIndex-productIndex"
+    const [editingRateId, setEditingRateId] = useState<string | null>(null);
+    const [editValue, setEditValue] = useState('');
 
     const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
       const baseDate = new Date(baseDateString);
@@ -36,6 +51,24 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
       baseDate.setDate(baseDate.getDate() + daysToAdd);
       return baseDate.toLocaleDateString('uk-UA');
     }
+
+    const startEditing = (tIndex: number, pIndex: number, currentRate: string) => {
+        setEditingRateId(`${tIndex}-${pIndex}`);
+        setEditValue(currentRate || '');
+    };
+
+    const saveRate = (tIndex: number, pIndex: number) => {
+        onUpdateProductRate(tIndex, pIndex, editValue);
+        setEditingRateId(null);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent, tIndex: number, pIndex: number) => {
+        if (e.key === 'Enter') {
+            saveRate(tIndex, pIndex);
+        } else if (e.key === 'Escape') {
+            setEditingRateId(null);
+        }
+    };
 
 
     const targetNameMap: Record<string, string> = {
@@ -95,6 +128,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                           const subHeading = isUkrainian ? p.activeIngredient : '';
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const localizedRate = localizeRate(rate, language);
+                                          
+                                          const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
+
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
                                                   <div className="flex-grow">
@@ -103,7 +139,27 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ plan, plo
                                                       </span>
                                                       {isUkrainian && subHeading && (
                                                           <span className="text-gray-500 text-xs block mt-0.5">
-                                                              {subHeading} <span className="mx-1">•</span> <span className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded">{localizedRate || t('manualReference')}</span>
+                                                              {subHeading} <span className="mx-1">•</span> 
+                                                              {isEditing ? (
+                                                                  <input 
+                                                                    type="text"
+                                                                    value={editValue}
+                                                                    onChange={(e) => setEditValue(e.target.value)}
+                                                                    onBlur={() => saveRate(treatmentIndex, productIndex)}
+                                                                    onKeyDown={(e) => handleKeyDown(e, treatmentIndex, productIndex)}
+                                                                    className="font-semibold text-gray-700 bg-white border border-green-300 px-1 py-0.5 rounded text-xs w-24 focus:outline-none focus:ring-1 focus:ring-green-500"
+                                                                    autoFocus
+                                                                  />
+                                                              ) : (
+                                                                  <span 
+                                                                    onClick={() => startEditing(treatmentIndex, productIndex, rate || '')}
+                                                                    className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded cursor-pointer hover:bg-gray-200 hover:text-green-700 inline-flex items-center gap-1 transition-colors"
+                                                                    title="Натисніть, щоб змінити норму"
+                                                                  >
+                                                                    {localizedRate || t('manualReference')}
+                                                                    <PencilIcon className="w-3 h-3 text-gray-400" />
+                                                                  </span>
+                                                              )}
                                                           </span>
                                                       )}
                                                   </div>

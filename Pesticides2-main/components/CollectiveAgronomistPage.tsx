@@ -145,6 +145,21 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setReplacementContext(null);
   };
 
+  const handleUpdateProductRate = (treatmentIndex: number, productIndex: number, newRate: string) => {
+    if (!integratedPlan || !selectedPlotType) return;
+
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const product = newPlan[treatmentIndex].products[productIndex];
+    
+    if (selectedPlotType === 'home') {
+        product.rateHome = newRate;
+    } else {
+        product.rateField = newRate;
+    }
+
+    setIntegratedPlan(newPlan);
+  };
+
   const handleDeleteProduct = (treatmentIndex: number, productIndex: number) => {
     if (!integratedPlan) return;
 
@@ -289,6 +304,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onDeleteProduct={handleDeleteProduct}
               onAddTreatment={handleAddTreatment}
               onDeleteTreatment={handleDeleteTreatment}
+              onUpdateProductRate={handleUpdateProductRate}
             />
           );
         }
