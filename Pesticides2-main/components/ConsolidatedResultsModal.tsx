@@ -1,5 +1,6 @@
+
 import React, { useState, useEffect } from 'react';
-import { SavedPlan, Product } from '../types';
+import { SavedPlan, Product, CropType } from '../types';
 import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 
@@ -61,7 +62,18 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
             </thead>
             <tbody className="divide-y divide-gray-200">
               {planData.plan.map((treatment, treatmentIndex) => {
-                 const treatmentDateStr = showDateColumn ? calculateTreatmentDate(planData.sowingDate!, treatmentIndex) : '';
+                 const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(planData.sowingDate!, treatmentIndex) : '';
+                 
+                 let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
+                 if (treatment.treatmentNumber === -1) {
+                     if (planData.cropType === CropType.Beet || planData.cropType === CropType.Carrot) {
+                         treatmentLabel = <span className="font-bold text-orange-700">{t('stageSoilApplication')}</span>;
+                     } else {
+                         treatmentLabel = <span className="font-bold text-green-700">{t('stageSeedling')}</span>;
+                     }
+                 } else if (treatment.treatmentNumber === 0) {
+                     treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
+                 }
 
                 return treatment.products.map((p, productIndex) => {
                   const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
@@ -75,7 +87,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                     <tr key={`${treatment.treatmentNumber}-${productIndex}`}>
                       {productIndex === 0 && (
                         <td rowSpan={treatment.products.length || 1} className="px-2 py-2 align-top font-semibold text-gray-800">
-                          {treatment.treatmentNumber}
+                          {treatmentLabel}
                         </td>
                       )}
                        {productIndex === 0 && showDateColumn && (
@@ -152,10 +164,21 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         detailedPlansHtml += '</tr></thead><tbody>';
 
         plan.plan.forEach((treatment, treatmentIndex) => {
-            const treatmentDateStr = showDateColumn ? calculateTreatmentDate(plan.sowingDate!, treatmentIndex) : '';
+            const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, treatmentIndex) : '';
+            
+            let treatmentLabel = treatment.treatmentNumber.toString();
+            if (treatment.treatmentNumber === -1) {
+                if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) {
+                    treatmentLabel = t('stageSoilApplication');
+                } else {
+                    treatmentLabel = t('stageSeedling');
+                }
+            }
+            if (treatment.treatmentNumber === 0) treatmentLabel = t('stageFertigation');
+
             if (treatment.products.length === 0) {
                 const colspan = showDateColumn ? 4 : 3;
-                detailedPlansHtml += `<tr><td>${treatment.treatmentNumber}</td><td colspan="${colspan}">-</td></tr>`;
+                detailedPlansHtml += `<tr><td>${treatmentLabel}</td><td colspan="${colspan}">-</td></tr>`;
             } else {
                 treatment.products.forEach((p, productIndex) => {
                     const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
@@ -167,7 +190,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
                     detailedPlansHtml += '<tr>';
                     if (productIndex === 0) {
-                        detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatment.treatmentNumber}</td>`;
+                        detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatmentLabel}</td>`;
                         if (showDateColumn) {
                           detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatmentDateStr}</td>`;
                         }
@@ -202,7 +225,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             let date: Date | null = plan.sowingDate ? new Date(plan.sowingDate) : null;
             let dateString: string;
 
-            if (date) {
+            if (date && treatment.treatmentNumber > 0) {
                 const treatmentDate = new Date(date.valueOf());
                 let daysToAdd = 0;
                 if (treatmentIndex < 3) {
@@ -214,7 +237,15 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 dateString = treatmentDate.toLocaleDateString('uk-UA');
                 date = treatmentDate;
             } else {
-                dateString = t('treatment', { number: treatment.treatmentNumber });
+                if (treatment.treatmentNumber === -1) {
+                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) {
+                        dateString = t('stageSoilApplication');
+                    } else {
+                        dateString = t('stageSeedling');
+                    }
+                }
+                else if (treatment.treatmentNumber === 0) dateString = t('stageFertigation');
+                else dateString = t('treatment', { number: treatment.treatmentNumber });
             }
             
             treatment.products.forEach(p => {

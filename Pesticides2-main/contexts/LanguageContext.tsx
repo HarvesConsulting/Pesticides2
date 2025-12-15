@@ -204,6 +204,9 @@ const translations = {
     notePlaceholder: 'Add note...',
     moveUp: 'Move Up',
     moveDown: 'Move Down',
+    stageSeedling: 'Seedling Treatment',
+    stageFertigation: 'Fertigation',
+    stageSoilApplication: 'Soil Application',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -405,6 +408,9 @@ const translations = {
     notePlaceholder: 'Додати примітку...',
     moveUp: 'Вгору',
     moveDown: 'Вниз',
+    stageSeedling: 'Обробка розсади',
+    stageFertigation: 'Фертигація',
+    stageSoilApplication: 'Внесення в грунт',
   }
 };
 

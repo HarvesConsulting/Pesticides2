@@ -278,7 +278,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             )}
             <IntegratedSystemTable 
               plan={integratedSystemPlan} 
-              plotType={plotType} 
+              plotType={plotType}
+              cropType={cropType} 
               area={language === 'uk' && numericArea > 0 ? numericArea : undefined}
               onOpenReplacementModal={onOpenReplacementModal}
               onDeleteProduct={onDeleteProduct}

@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { PlotType, Plan } from '../types';
+import { PlotType, Plan, CropType } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -9,6 +9,7 @@ import { TrashIcon } from './icons/TrashIcon';
 interface IntegratedSystemTableProps {
   plan: Plan[];
   plotType: PlotType;
+  cropType?: CropType; // Added cropType prop
   area?: number;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
@@ -21,6 +22,7 @@ interface IntegratedSystemTableProps {
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
     plan, 
     plotType, 
+    cropType,
     area, 
     onOpenReplacementModal, 
     onDeleteProduct, 
@@ -93,7 +95,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
                   <tr>
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-12">№</th>
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">№</th>
                       {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-24">{t('applicationDate')}</th>}
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs">{t('products')}</th>
                       {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('amountPerArea')}</th>}
@@ -103,13 +105,24 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               <tbody className="divide-y divide-gray-100">
                   {plan.map((treatment, treatmentIndex) => {
                       const coveredTargets = Object.keys(targetNameMap).filter(t => !treatment.uncoveredTargets.includes(t));
-                      const treatmentDateStr = showDateColumn ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
+                      const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
                       
+                      let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
+                      if (treatment.treatmentNumber === -1) {
+                          if (cropType === CropType.Beet || cropType === CropType.Carrot) {
+                              treatmentLabel = <span className="text-xs font-bold text-orange-700 uppercase">{t('stageSoilApplication')}</span>;
+                          } else {
+                              treatmentLabel = <span className="text-xs font-bold text-green-700 uppercase">{t('stageSeedling')}</span>;
+                          }
+                      } else if (treatment.treatmentNumber === 0) {
+                          treatmentLabel = <span className="text-xs font-bold text-blue-700 uppercase">{t('stageFertigation')}</span>;
+                      }
+
                       return (
                           <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
                               <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
                                 <div className="flex flex-col items-center gap-2">
-                                    <span>{treatment.treatmentNumber}</span>
+                                    <span>{treatmentLabel}</span>
                                     <button
                                         onClick={() => onDeleteTreatment(treatmentIndex)}
                                         className="text-gray-400 hover:text-red-500 transition-colors p-1"
