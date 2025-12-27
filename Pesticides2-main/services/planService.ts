@@ -1,4 +1,3 @@
-
 import { CropType, PlotType, Fungicide, Insecticide, Product, Plan } from '../types';
 import { cropData } from '../data/cropData';
 
@@ -39,7 +38,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             (plotType === 'home' ? i.rateHome : i.rateField) &&
             !soilInsecticides.includes(i.productName) &&
             i.applicationType === 'foliar' &&
-            (!isPreCare || i.preCare) // Filter by PreCare if enabled
+            (!isPreCare || i.preCare)
         ).map(i => ({ ...i, type: 'insecticide' }));
 
     const numTreatments = Math.max(0, Math.floor((period - 20) / 7));
@@ -55,7 +54,6 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     const isRootCrop = cropType === CropType.Beet || cropType === CropType.Carrot;
 
     if (isRootCrop) {
-        // Specific logic for Beet and Carrot (Soil Application)
         const regent = crop.insecticides.find(i => i.productName === 'Регент');
         if (regent) seedlingProducts.push({ ...regent, type: 'insecticide' });
 
@@ -64,7 +62,6 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             if (verango) seedlingProducts.push({ ...verango, type: 'fungicide' });
         }
     } else {
-        // Standard Seedling Treatment logic for other crops
         const seedlingInsecticide = crop.insecticides.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
         const seedlingFungicide = crop.fungicides.find(f => ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'].includes(f.productName));
 
@@ -79,7 +76,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
 
     if (seedlingProducts.length > 0) {
         plan.push({
-            treatmentNumber: -1, // -1 indicates Seedling Stage or Soil Application depending on crop
+            treatmentNumber: -1,
             products: seedlingProducts,
             uncoveredTargets: [],
         });
@@ -90,7 +87,6 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     }
 
     // --- 2. Fertigation (Treatment # 0) ---
-    // Skip Fertigation for Beet and Carrot
     if (!isRootCrop) {
         const fertigationProducts: Product[] = [];
         const dripFungicide = crop.fungicides.find(f => ['Юніформ', 'Велум'].includes(f.productName));
@@ -101,7 +97,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
 
         if (fertigationProducts.length > 0) {
              plan.push({
-                treatmentNumber: 0, // 0 indicates Fertigation Stage
+                treatmentNumber: 0,
                 products: fertigationProducts,
                 uncoveredTargets: [],
             });
@@ -112,7 +108,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
         }
     }
 
-
+    // --- 3. Foliar Treatments (1..N) ---
     for (let i = 1; i <= numTreatments; i++) {
         const currentMix: Product[] = [];
         const coveredTargets = new Set<string>();
@@ -139,8 +135,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                 return !lastTreatmentProducts.includes(canonicalName) && (productUsage[canonicalName] || 0) < 2;
             });
         }
-       
 
+        // --- Rule: Prioritize broad spectrum systemic fungicide after i > 3 ---
         if (i > 3) {
             let candidates = getFilteredCandidates();
             const broadSpectrum = candidates.find(p => p.type === 'fungicide' && p.category === 2 && p.controls.phytophthora && p.controls.rots);
@@ -158,6 +154,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             }
         }
 
+        // --- Filling the rest of the mix (up to 4 products) ---
         while (currentMix.length < 4) {
             let bestProduct: Product | null = null;
             let bestScore = -Infinity;
@@ -167,21 +164,10 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                 !p.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))
             );
 
-            // FIX: If no insecticide is in the mix yet, prioritize them in the list.
-            // This ensures that if a fungicide and an insecticide have the same score (tie),
-            // the insecticide is chosen first, preventing the mix from filling up with only fungicides.
-            const hasInsecticide = currentMix.some(p => p.type === 'insecticide');
-            if (!hasInsecticide) {
-                candidates.sort((a, b) => {
-                    if (a.type === 'insecticide' && b.type !== 'insecticide') return -1;
-                    if (a.type !== 'insecticide' && b.type === 'insecticide') return 1;
-                    return 0;
-                });
-            }
-
             for (const product of candidates) {
                 let isRuleViolated = false;
                 
+                // Rules: limit insecticides, mixing contact/systemic, rotation
                 if (product.type === 'insecticide' && currentMix.filter(p => p.type === 'insecticide').length >= 2) isRuleViolated = true;
                 
                 const mixHasContact = currentMix.some(p => p.type === 'fungicide' && p.category === 1);
@@ -196,22 +182,18 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                         if (TOP_5_FUNGICIDES.includes(product.productName) || product.category !== 1) {
                              if (product.category === 2) isRuleViolated = true;
                         }
-
                     } else {
                         if (product.category === 1 && !currentMix.some(p => p.type === 'fungicide' && p.category === 2)) isRuleViolated = true;
                     }
 
                     if (isCopperBased(product) && lastTreatmentUsedCopper) isRuleViolated = true;
-
-                } else { // Insecticide
+                } else { // Insecticide rules
                      if (cropType === CropType.Tomato && i < 6 && product.controls.mites && !product.controls.aphids && !product.controls.thrips && !product.controls.whiteflies) {
                         isRuleViolated = true;
                      }
-                      if (product.systemicType === 'контактний') {
-                        if (currentMix.some(p => p.type === 'insecticide' && p.systemicType === 'контактний')) {
-                            isRuleViolated = true;
-                        }
-                    }
+                      if (product.systemicType === 'контактний' && currentMix.some(p => p.type === 'insecticide' && p.systemicType === 'контактний')) {
+                         isRuleViolated = true;
+                      }
                     if (['Ексірель', 'Лірум'].includes(product.productName) && i >= numTreatments - 1) {
                         isRuleViolated = true;
                     }
@@ -219,6 +201,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                 
                 if (isRuleViolated) continue;
 
+                // Scoring
                 let score = 0;
                 let penalty = 0;
                 const productControls = product.controls as Record<string, boolean>;
@@ -229,31 +212,27 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                     }
                 }
                 
-                if (cropType === CropType.Cabbage && product.type === 'insecticide' && product.controls.whiteflies) {
-                    score += 2; // Special priority bonus for whitefly control on cabbage
+                // CRITICAL FIX: Ensure at least one insecticide is picked by boosting its score if the mix has only fungicides.
+                const mixHasInsecticide = currentMix.some(p => p.type === 'insecticide');
+                if (product.type === 'insecticide' && !mixHasInsecticide) {
+                    score += 15; // Massive boost to the first insecticide to outscore broad-spectrum fungicides
                 }
+
+                if (cropType === CropType.Cabbage && product.type === 'insecticide' && product.controls.whiteflies) score += 2;
+                if (cropType === CropType.Eggplant && product.type === 'insecticide' && product.controls.coleoptera) score += 5;
+                if (cropType === CropType.Pumpkin && product.type === 'insecticide' && (product.controls.aphids || product.controls.mites)) score += 5;
 
                 const isMidSeason = i > numTreatments / 3 && i < numTreatments - 1;
-                if (['Ексірель', 'Лірум'].includes(product.productName) && isMidSeason) {
-                    score += 2; // Priority bonus for Exirel/Lirum in mid-season
-                }
+                if (['Ексірель', 'Лірум'].includes(product.productName) && isMidSeason) score += 2;
 
-                if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) {
-                    score += 2; // Priority bonus for TOP 5 products
-                }
-                
-                if (isPreCare && product.type === 'insecticide') {
-                    score += 5; // Huge bonus for available PreCare products when PreCare is active
-                }
+                if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) score += 2;
 
                 if (product.type === 'fungicide' && product.category === 2) {
                     if (product.controls.phytophthora && systemicCoveredTargets.has('phytophthora')) penalty += 10;
                     if (product.controls.rots && systemicCoveredTargets.has('rots')) penalty += 10;
                 }
 
-                if (product.type === 'insecticide' && product.controls.lepidoptera && currentMix.some(p => p.type === 'insecticide' && p.controls.lepidoptera)) {
-                    penalty += 10;
-                }
+                if (product.type === 'insecticide' && product.controls.lepidoptera && currentMix.some(p => p.type === 'insecticide' && p.controls.lepidoptera)) penalty += 10;
 
                 if (score - penalty > bestScore) {
                     bestScore = score - penalty;
@@ -268,6 +247,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             }
         }
         
+        // --- Special Systemic Insecticide Rule after i > 3 ---
         if (i > 3) {
             const hasSystemicInsecticide = currentMix.some(p =>
                 p.type === 'insecticide' &&
@@ -276,7 +256,7 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
 
             if (!hasSystemicInsecticide && currentMix.length < 4) {
                 let bestSystemicInsecticide: Product | null = null;
-                let bestScore = -1;
+                let bScore = -1;
 
                 const systemicCandidates = getFilteredCandidates().filter(p =>
                     p.type === 'insecticide' &&
@@ -286,34 +266,27 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                 );
 
                 for (const candidate of systemicCandidates) {
-                    let score = 0;
-                    const candidateControls = candidate.controls as Record<string, boolean>;
-                    for (const target of Object.keys(candidateControls)) {
-                        if (candidateControls[target] && !coveredTargets.has(target)) {
-                            score++;
-                        }
+                    let sScore = 0;
+                    const cControls = candidate.controls as Record<string, boolean>;
+                    for (const target of Object.keys(cControls)) {
+                        if (cControls[target] && !coveredTargets.has(target)) sScore++;
                     }
-                    if (score > bestScore) {
-                        bestScore = score;
+                    if (sScore > bScore) {
+                        bScore = sScore;
                         bestSystemicInsecticide = candidate;
                     }
                 }
 
-                if (bestSystemicInsecticide) {
-                    addProductToMix(bestSystemicInsecticide);
-                }
+                if (bestSystemicInsecticide) addProductToMix(bestSystemicInsecticide);
             }
         }
-
 
         if (!coveredTargets.has('bacteriosis') && currentMix.length < 4) {
             const candidate = getFilteredCandidates().find(p => p.productName === 'Серенада' && !currentMix.some(m => m.productName === p.productName));
-            if (candidate) {
-              addProductToMix(candidate);
-            }
+            if (candidate) addProductToMix(candidate);
         }
 
-        const allPossibleTargets = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICIDE_TARGETS].filter(t => t !== 'rootRots');
+        const allPossibleTargets = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICIDE_TARGETS];
         const uncoveredTargets = allPossibleTargets.filter(t => !coveredTargets.has(t));
 
         currentMix.forEach(p => {

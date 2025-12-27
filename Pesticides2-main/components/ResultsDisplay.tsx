@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ProblemType, CropType, PlotType, SavedPlan, Plan } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
@@ -24,6 +24,9 @@ interface ResultsDisplayProps {
   onAddTreatment: () => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
+  initialArea?: string;
+  initialSowingDate?: string;
+  initialFieldName?: string;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -38,15 +41,24 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onDeleteProduct,
   onAddTreatment,
   onDeleteTreatment,
-  onUpdateProductRate
+  onUpdateProductRate,
+  initialArea = '',
+  initialSowingDate = '',
+  initialFieldName = ''
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
-  const [area, setArea] = useState('');
-  const [sowingDate, setSowingDate] = useState('');
-  const [fieldName, setFieldName] = useState('');
+  const [area, setArea] = useState(initialArea);
+  const [sowingDate, setSowingDate] = useState(initialSowingDate);
+  const [fieldName, setFieldName] = useState(initialFieldName);
   const { t, language } = useTranslation();
+
+  useEffect(() => {
+    setArea(initialArea);
+    setSowingDate(initialSowingDate);
+    setFieldName(initialFieldName);
+  }, [initialArea, initialSowingDate, initialFieldName]);
 
   const data = cropData[cropType];
 
@@ -157,6 +169,29 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setTimeout(() => setIsPlanSaved(false), 2000);
   };
 
+  const handleExportPlan = () => {
+    if (!integratedSystemPlan) return;
+    
+    const planData: SavedPlan = {
+        id: Date.now().toString(),
+        cropType,
+        plotType,
+        area: numericArea || 0,
+        areaUnit,
+        plan: integratedSystemPlan,
+        sowingDate: sowingDate || undefined,
+        fieldName: fieldName || undefined,
+    };
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(planData, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `protection_plan_${t(cropType)}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+  };
+
   const renderContent = () => {
     switch (problemType) {
       case ProblemType.Weeds:
@@ -207,6 +242,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                       {t('savedPlansButton')} ({savedPlansCount})
                     </button>
                   )}
+                  <button 
+                    onClick={handleExportPlan} 
+                    className="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors flex items-center gap-2"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    {t('exportToFile')}
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4 flex-wrap">

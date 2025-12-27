@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, CropData, ProductListModalData } from '../types';
 import { generateLocalProtectionPlan } from '../services/planService';
 import { cropData } from '../data/cropData';
@@ -26,6 +26,8 @@ interface CollectiveAgronomistPageProps {
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
   savedPlansCount: number;
   onShowConsolidated: () => void;
+  loadPlanRequest: SavedPlan | null;
+  onLoadPlanHandled: () => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -37,12 +39,17 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onBackToLanding, 
   onSavePlan,
   savedPlansCount,
-  onShowConsolidated 
+  onShowConsolidated,
+  loadPlanRequest,
+  onLoadPlanHandled
 }) => {
   const [step, setStep] = useState<Step>('plot');
   const [selectedCrop, setSelectedCrop] = useState<CropType | null>(null);
   const [selectedProblem, setSelectedProblem] = useState<ProblemType | null>(null);
   const [selectedPlotType, setSelectedPlotType] = useState<PlotType | null>(null);
+  const [area, setAreaState] = useState('');
+  const [sowingDate, setSowingDateState] = useState('');
+  const [fieldName, setFieldNameState] = useState('');
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -56,8 +63,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [productListModalData, setProductListModalData] = useState<ProductListModalData[]>([]);
   const [productListModalTitle, setProductListModalTitle] = useState('');
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { t } = useTranslation();
+
+  // Handle load plan from ConsolidatedResultsModal
+  React.useEffect(() => {
+    if (loadPlanRequest) {
+      setSelectedCrop(loadPlanRequest.cropType);
+      setSelectedPlotType(loadPlanRequest.plotType);
+      setSelectedProblem(ProblemType.Integrated);
+      setIntegratedPlan(loadPlanRequest.plan);
+      setAreaState(loadPlanRequest.area.toString());
+      setSowingDateState(loadPlanRequest.sowingDate || '');
+      setFieldNameState(loadPlanRequest.fieldName || '');
+      setStep('results');
+      onLoadPlanHandled();
+    }
+  }, [loadPlanRequest, onLoadPlanHandled]);
 
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
@@ -186,33 +209,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleDeleteTreatment = (treatmentIndex: number) => {
     if (!integratedPlan) return;
 
-    // Create a copy of the current plan
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
-    
-    // Remove the treatment at the specified index
     newPlan.splice(treatmentIndex, 1);
-    
-    // Recalculate treatment numbers to ensure continuity
     const renumberedPlan = newPlan.map((treatment, index) => ({
         ...treatment,
         treatmentNumber: index + 1
     }));
-
     setIntegratedPlan(renumberedPlan);
   };
 
   const handleAddTreatment = () => {
     if (!integratedPlan) return;
-
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     const newTreatmentNumber = newPlan.length > 0 ? Math.max(...newPlan.map(t => t.treatmentNumber)) + 1 : 1;
-    
     newPlan.push({
         treatmentNumber: newTreatmentNumber,
         products: [],
         uncoveredTargets: ALL_POSSIBLE_FOLIAR_TARGETS,
     });
-
     setIntegratedPlan(newPlan);
   };
 
@@ -264,13 +278,67 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedProblem(null);
     setSelectedPlotType(null);
     setIntegratedPlan(null);
+    setAreaState('');
+    setSowingDateState('');
+    setFieldNameState('');
     setError(null);
+  };
+
+  const handleImportPlan = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const importedData = JSON.parse(event.target?.result as string) as SavedPlan;
+        if (importedData && importedData.cropType && importedData.plan) {
+           setSelectedCrop(importedData.cropType);
+           setSelectedPlotType(importedData.plotType);
+           setSelectedProblem(ProblemType.Integrated);
+           setIntegratedPlan(importedData.plan);
+           setAreaState(importedData.area.toString());
+           setSowingDateState(importedData.sowingDate || '');
+           setFieldNameState(importedData.fieldName || '');
+           setStep('results');
+        } else {
+            alert(t('importError'));
+        }
+      } catch (err) {
+        console.error(err);
+        alert(t('importError'));
+      }
+    };
+    reader.readAsText(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const renderStep = () => {
     switch (step) {
       case 'plot':
-        return <PlotTypeSelector onSelectPlotType={handleSelectPlotType} />;
+        return (
+          <div className="animate-fade-in flex flex-col items-center">
+            <PlotTypeSelector onSelectPlotType={handleSelectPlotType} />
+            <div className="mt-8">
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleImportPlan} 
+                accept=".json" 
+                className="hidden" 
+              />
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-2 px-6 py-2.5 bg-white text-gray-700 font-semibold rounded-full hover:bg-gray-50 hover:text-blue-600 transition-all border border-gray-300 shadow-sm hover:shadow-md text-sm"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>{t('importFromFile')}</span>
+              </button>
+            </div>
+          </div>
+        );
       case 'crop':
         return <CropSelector selectedCrop={selectedCrop} onSelectCrop={handleSelectCrop} onShowAllProducts={handleShowAllProducts} />;
       case 'problem':
@@ -305,6 +373,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onAddTreatment={handleAddTreatment}
               onDeleteTreatment={handleDeleteTreatment}
               onUpdateProductRate={handleUpdateProductRate}
+              initialArea={area}
+              initialSowingDate={sowingDate}
+              initialFieldName={fieldName}
             />
           );
         }

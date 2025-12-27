@@ -10,11 +10,18 @@ const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     </svg>
 );
 
+const ExternalLinkIcon: React.FC<{ className?: string }> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+    </svg>
+);
+
 interface ConsolidatedResultsModalProps {
   isOpen: boolean;
   onClose: () => void;
   savedPlans: SavedPlan[];
   onDeletePlan: (planId: string) => void;
+  onLoadPlan: (plan: SavedPlan) => void;
 }
 
 const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
@@ -30,7 +37,7 @@ const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number):
 }
 
 const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
   const { t, language } = useTranslation();
   const showDateColumn = !!planData.sowingDate && language === 'uk';
 
@@ -113,7 +120,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, onDeletePlan }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, onDeletePlan, onLoadPlan }) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
 
@@ -149,7 +156,6 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     const plansToDownload = savedPlans.filter(p => selectedPlanIds.has(p.id));
     if (plansToDownload.length === 0) return;
 
-    // Part 1: Detailed plans HTML
     let detailedPlansHtml = '';
     plansToDownload.forEach(plan => {
         const showDateColumn = !!plan.sowingDate && language === 'uk';
@@ -205,10 +211,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
         detailedPlansHtml += '</tbody></table><br/><br/>';
     });
-
-    // Part 2: Simplified Summary Tables
     
-    // 2a. Create a flat list of all applications for chronological view and totals calculation
     interface FlatApplication {
         product: Product;
         date: Date | null;
@@ -275,8 +278,6 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     });
 
     let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
-
-    // Table 1: Chronological Application Schedule
     summaryTableHtml += `<h3>${t('chronologicalApplicationSchedule')}</h3>`;
     summaryTableHtml += '<table border="1"><thead><tr>';
     summaryTableHtml += `<th>${t('products')}</th>`;
@@ -300,7 +301,6 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     });
     summaryTableHtml += '</tbody></table>';
 
-    // Table 2: Total Product Requirements
     const productTotals = new Map<string, { product: Product; total: number; unit: string }>();
 
     flatApplications.forEach(app => {
@@ -334,17 +334,16 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     });
     summaryTableHtml += '</tbody></table>';
 
-    // Table 3: Monthly Product Requirements
     const applicationsWithDates = flatApplications.filter(app => app.date && app.numericAmount);
     if (applicationsWithDates.length > 0) {
         const monthlyTotals = new Map<string, { product: Product; unit: 'g' | 'ml'; monthlyAmounts: Map<string, number> }>();
-        const monthSet = new Set<string>(); // "YYYY-MM"
+        const monthSet = new Set<string>();
 
         applicationsWithDates.forEach(app => {
             if (!app.date || !app.numericAmount) return;
 
             const year = app.date.getFullYear();
-            const month = app.date.getMonth() + 1; // 1-12
+            const month = app.date.getMonth() + 1;
             const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
             monthSet.add(monthKey);
 
@@ -353,9 +352,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             if (baseUnit === 'kg') { baseValue *= 1000; baseUnit = 'g'; }
             if (baseUnit === 'l') { baseValue *= 1000; baseUnit = 'ml'; }
 
-            if (baseUnit !== 'g' && baseUnit !== 'ml') {
-                return;
-            };
+            if (baseUnit !== 'g' && baseUnit !== 'ml') return;
 
             const productName = app.product.productName;
 
@@ -487,14 +484,24 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             <div className="flex-grow">
                                 <SinglePlanView planData={planData} />
                             </div>
-                            <button
-                                onClick={() => onDeletePlan(planData.id)}
-                                className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-full mt-1 shrink-0 has-tooltip"
-                                aria-label={t('delete')}
-                            >
-                                <TrashIcon className="h-5 w-5" />
-                                <span role="tooltip" className="tooltip font-normal">{t('tooltipDelete')}</span>
-                            </button>
+                            <div className="flex flex-col gap-2 mt-1">
+                                <button
+                                    onClick={() => onLoadPlan(planData)}
+                                    className="p-2 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-full has-tooltip"
+                                    aria-label={t('openInBuilder')}
+                                >
+                                    <ExternalLinkIcon className="h-5 w-5" />
+                                    <span role="tooltip" className="tooltip font-normal">{t('openInBuilder')}</span>
+                                </button>
+                                <button
+                                    onClick={() => onDeletePlan(planData.id)}
+                                    className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-full has-tooltip"
+                                    aria-label={t('delete')}
+                                >
+                                    <TrashIcon className="h-5 w-5" />
+                                    <span role="tooltip" className="tooltip font-normal">{t('tooltipDelete')}</span>
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </>

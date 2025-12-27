@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
@@ -29,6 +30,7 @@ const App: React.FC = () => {
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
+  const [loadPlanRequest, setLoadPlanRequest] = useState<SavedPlan | null>(null);
   
   const { language, t } = useTranslation();
 
@@ -45,7 +47,7 @@ const App: React.FC = () => {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       const chat = ai.chats.create({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3-flash-preview',
         config: {
           systemInstruction: t('aiSystemInstruction'),
         },
@@ -89,6 +91,12 @@ const App: React.FC = () => {
     setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
   };
 
+  const handleLoadPlan = (plan: SavedPlan) => {
+    setLoadPlanRequest(plan);
+    setCurrentPage('builder');
+    setIsConsolidatedModalOpen(false);
+  };
+
 
   const renderCurrentPage = () => {
     switch (currentPage) {
@@ -98,6 +106,8 @@ const App: React.FC = () => {
                   onSavePlan={handleSavePlan}
                   savedPlansCount={savedPlans.length}
                   onShowConsolidated={() => setIsConsolidatedModalOpen(true)}
+                  loadPlanRequest={loadPlanRequest}
+                  onLoadPlanHandled={() => setLoadPlanRequest(null)}
                 />;
       case 'landing':
       default:
@@ -139,6 +149,7 @@ const App: React.FC = () => {
         onClose={() => setIsConsolidatedModalOpen(false)}
         savedPlans={savedPlans}
         onDeletePlan={handleDeletePlan}
+        onLoadPlan={handleLoadPlan}
       />
     </div>
   );

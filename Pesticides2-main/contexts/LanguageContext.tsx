@@ -2,7 +2,6 @@
 import React, { createContext, useState, useContext, ReactNode, useCallback, useMemo } from 'react';
 import { CropType, SystemicType } from '../types';
 
-// FIX: Added missing translation keys for all languages.
 const translations = {
   en: {
     headerTitle: 'Vegetable Protection System',
@@ -123,7 +122,6 @@ const translations = {
     savedCalculations: 'Saved Calculations',
     noSavedCalculations: 'No saved calculations yet.',
     downloadAll: 'Download Summary (XLSX)',
-    // FIX: Added missing translation keys for SavedSystemsModal.
     savedSystemsTitle: 'Saved Systems',
     noSavedSystems: 'No saved systems yet.',
     downloadSystemsButton: 'Download All (TXT)',
@@ -207,6 +205,10 @@ const translations = {
     stageSeedling: 'Seedling Treatment',
     stageFertigation: 'Fertigation',
     stageSoilApplication: 'Soil Application',
+    openInBuilder: 'Open in Builder',
+    exportToFile: 'Export Plan',
+    importFromFile: 'Import Plan',
+    importError: 'Failed to import the plan. Make sure the file is correct.',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -237,7 +239,7 @@ const translations = {
     footerNoteText: 'За більш детальною інформацією звертайтесь на офіційні сайти компаній виробників препаратів та до регіональних представників в Україні. Більшість компаній рекомендує перед широким застосуванням препарату або схеми захисту провести тестування на невеликих ділянках.',
     plotSelectorTitle: 'Оберіть тип вашої ділянки',
     plotHomeTitle: 'Присадибна ділянка',
-    plotHomeDesc: 'Рекомендації та норми для невеликих городів.',
+    plotHomeDesc: 'Рекомендовані норми для невеликих городів.',
     plotFieldTitle: 'Поле',
     plotFieldDesc: 'Професійні системи захисту для фермерських господарств.',
     cropSelectorTitle: 'Оберіть вашу культуру',
@@ -327,7 +329,6 @@ const translations = {
     savedCalculations: 'Збережені розрахунки',
     noSavedCalculations: 'Ще немає збережених розрахунків.',
     downloadAll: 'Завантажити звіт (XLSX)',
-    // FIX: Added missing translation keys for SavedSystemsModal.
     savedSystemsTitle: 'Збережені системи',
     noSavedSystems: 'Ще немає збережених систем.',
     downloadSystemsButton: 'Завантажити все (TXT)',
@@ -358,7 +359,7 @@ const translations = {
     manualH1_B1: 'Побудувати систему',
     manualH1_P1: 'Створюйте індивідуальні плани захисту для різних овочевих культур. Виберіть тип ділянки, культуру та проблему, яку потрібно вирішити (бур\'яни, хвороби, шкідники або комплексний план на весь сезон).',
     manualH1_B2: 'Додаткові інструменти',
-    manualH1_P2: 'Бічне меню надає посилання на інші корисні інструменти, такі як Календар посіву, Калькулятор добрив та Прогноз хвороб.',
+    manualH1_P2: 'Додаткове меню надає посилання на інші корисні інструменти, такі як Календар посіву, Калькулятор добрив та Прогноз хвороб.',
     manualH2: 'Як побудувати план',
     manualH2_P1: 'Виконайте наступні кроки, щоб згенерувати план захисту:',
     manualH2_S1_Title: '1. Оберіть тип ділянки',
@@ -372,7 +373,7 @@ const translations = {
     manualH2_S3_P1: 'Виберіть конкретну проблему, таку як "Бур\'яни", "Хвороби" або "Шкідники", щоб побачити список відповідних препаратів.',
     manualH2_S3_P2: 'Виберіть "Інтегрована система", щоб згенерувати комплексний графік обробок на весь вегетаційний період.',
     manualH2_S4_Title: '4. Перегляньте та збережіть результати',
-    manualH2_S4_P1: 'Додаток відобразить рекомендовані препарати або повний план обробок. Для комплексних планів ви можете вказати свою площу, щоб розрахувати необхідну кількість кожного препарату та зберегти план у вигляді текстового файлу.',
+    manualH2_S4_P1: 'Додаток відобразить рекомендовані препарати або повний план обробок. Для комплексних планів ви можете вказати свою площу, щоб розрахувати необхідну кількість кожного препарату та зберегти план у вигляді файлу.',
     manualReference: 'див. інструкцію',
     productList: 'Перелік препаратів',
     allProducts: 'Загальний перелік препаратів',
@@ -411,21 +412,23 @@ const translations = {
     stageSeedling: 'Обробка розсади',
     stageFertigation: 'Фертигація',
     stageSoilApplication: 'Внесення в грунт',
+    openInBuilder: 'Відкрити в конструкторі',
+    exportToFile: 'Експортувати план',
+    importFromFile: 'Імпортувати план',
+    importError: 'Не вдалося імпортувати план. Переконайтеся, що файл коректний.',
   }
 };
 
 const allTranslations: Record<string, typeof translations.en> = {
   ...translations,
-  // Keeping other languages same as English for PreCare keys as fallback
   fr: { ...translations.en, preCareTitle: 'Système PreCare', preCareDescription: 'Produits respectueux de l\'environnement', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéfiques.', preCareBadge: 'PreCare', deleteTreatment: 'Supprimer le traitement' },
-  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare es un sistema de protección seguro para los insectos beneficiosos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar tratamiento' },
+  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar tratamiento' },
   pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Produtos ecológicos', preCareTooltip: 'PreCare é um sistema de proteção seguro para insetos benéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Excluir tratamento' },
   kk: { ...translations.en, preCareTitle: 'PreCare жүйесі', preCareDescription: 'Экологиялық таза өнімдер', preCareTooltip: 'PreCare — пайдалы жәндіктер үшін қауіпсіз қорғаныс жүйесі.', preCareBadge: 'PreCare', deleteTreatment: 'Емдеуді жою' },
   sw: { ...translations.en, preCareTitle: 'Mfumo wa PreCare', preCareDescription: 'Bidhaa rafiki wa mazingira', preCareTooltip: 'PreCare ni mfumo wa ulinzi salama kwa wadudu wenye faida.', preCareBadge: 'PreCare', deleteTreatment: 'Futa matibabu' },
 };
 
 export type Language = keyof typeof allTranslations;
-// FIX: Export TranslationKey to be used in other components.
 export type TranslationKey = keyof typeof translations['uk'];
 
 interface LanguageContextType {
@@ -436,7 +439,6 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-// FIX: Export LanguageProvider to wrap the application.
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>('en');
 
@@ -459,7 +461,6 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   );
 };
 
-// FIX: Export useTranslation hook for components to consume the context.
 export const useTranslation = () => {
   const context = useContext(LanguageContext);
   if (context === undefined) {
