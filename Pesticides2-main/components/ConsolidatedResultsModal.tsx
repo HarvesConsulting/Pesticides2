@@ -75,6 +75,8 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {planData.plan.map((treatment, treatmentIndex) => {
+                 if (!treatment) return null;
+                 const products = treatment.products || [];
                  const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(planData.sowingDate!, treatmentIndex) : '';
                  
                  let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
@@ -88,7 +90,17 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                      treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
                  }
 
-                return treatment.products.map((p, productIndex) => {
+                if (products.length === 0) {
+                   return (
+                     <tr key={treatmentIndex}>
+                        <td className="px-2 py-2 align-top font-semibold text-gray-800">{treatmentLabel}</td>
+                        {showDateColumn && <td className="px-2 py-2 align-top">-</td>}
+                        <td colSpan={3} className="px-2 py-2 align-top text-gray-400 italic">-</td>
+                     </tr>
+                   );
+                }
+
+                return products.map((p, productIndex) => {
                   const rate = planData.plotType === 'home' ? p.rateHome : p.rateField;
                   const localizedRate = localizeRate(rate, language);
                   const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
@@ -99,12 +111,12 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                   return (
                     <tr key={`${treatment.treatmentNumber}-${productIndex}`}>
                       {productIndex === 0 && (
-                        <td rowSpan={treatment.products.length || 1} className="px-2 py-2 align-top font-semibold text-gray-800">
+                        <td rowSpan={products.length || 1} className="px-2 py-2 align-top font-semibold text-gray-800">
                           {treatmentLabel}
                         </td>
                       )}
                        {productIndex === 0 && showDateColumn && (
-                        <td rowSpan={treatment.products.length || 1} className="px-2 py-2 align-top whitespace-nowrap">
+                        <td rowSpan={products.length || 1} className="px-2 py-2 align-top whitespace-nowrap">
                           {treatmentDateStr}
                         </td>
                       )}
@@ -213,6 +225,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         detailedPlansHtml += '</tr></thead><tbody>';
 
         plan.plan.forEach((treatment, treatmentIndex) => {
+            if (!treatment) return;
             const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, treatmentIndex) : '';
             
             let treatmentLabel = treatment.treatmentNumber.toString();
@@ -225,11 +238,13 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             }
             if (treatment.treatmentNumber === 0) treatmentLabel = t('stageFertigation');
 
-            if (treatment.products.length === 0) {
+            const products = treatment.products || [];
+
+            if (products.length === 0) {
                 const colspan = showDateColumn ? 4 : 3;
                 detailedPlansHtml += `<tr><td>${treatmentLabel}</td><td colspan="${colspan}">-</td></tr>`;
             } else {
-                treatment.products.forEach((p, productIndex) => {
+                products.forEach((p, productIndex) => {
                     const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
                     const localizedRate = localizeRate(rate, language);
                     const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
@@ -239,9 +254,9 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
                     detailedPlansHtml += '<tr>';
                     if (productIndex === 0) {
-                        detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatmentLabel}</td>`;
+                        detailedPlansHtml += `<td rowspan="${products.length}">${treatmentLabel}</td>`;
                         if (showDateColumn) {
-                          detailedPlansHtml += `<td rowspan="${treatment.products.length}">${treatmentDateStr}</td>`;
+                          detailedPlansHtml += `<td rowspan="${products.length}">${treatmentDateStr}</td>`;
                         }
                     }
                     detailedPlansHtml += `<td>${displayName} ${secondaryName}</td>`;
@@ -268,6 +283,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
     plansToDownload.forEach(plan => {
         plan.plan.forEach((treatment, treatmentIndex) => {
+            if (!treatment) return;
             let date: Date | null = plan.sowingDate ? new Date(plan.sowingDate) : null;
             let dateString: string;
 
@@ -294,7 +310,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 else dateString = t('treatment', { number: treatment.treatmentNumber });
             }
             
-            treatment.products.forEach(p => {
+            const products = treatment.products || [];
+            products.forEach(p => {
                 const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
                 const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
                 const numericAmount = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
@@ -320,30 +337,6 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         return a.dateString.localeCompare(b.dateString);
     });
 
-    let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
-    summaryTableHtml += `<h3>${t('chronologicalApplicationSchedule')}</h3>`;
-    summaryTableHtml += '<table border="1"><thead><tr>';
-    summaryTableHtml += `<th>${t('products')}</th>`;
-    summaryTableHtml += `<th>${t('applicationDate')}</th>`;
-    summaryTableHtml += `<th>${t('amountPerArea')}</th>`;
-    summaryTableHtml += `<th>${t('cropSelectorTitle')}</th>`;
-    summaryTableHtml += '</tr></thead><tbody>';
-
-    flatApplications.forEach(app => {
-        const isUkrainian = language === 'uk';
-        const displayName = isUkrainian ? app.product.productName : (app.product.activeIngredientEN || app.product.activeIngredient);
-        const secondaryName = isUkrainian ? `(${app.product.activeIngredient})` : '';
-        const amountValue = app.numericAmount ? app.numericAmount.value.toLocaleString('uk-UA', { minimumFractionDigits: 0, maximumFractionDigits: 3 }) : '-';
-
-        summaryTableHtml += '<tr>';
-        summaryTableHtml += `<td>${displayName} ${secondaryName}</td>`;
-        summaryTableHtml += `<td>${app.dateString}</td>`;
-        summaryTableHtml += `<td>${app.amount}</td>`;
-        summaryTableHtml += `<td>${app.cropInfo}</td>`;
-        summaryTableHtml += '</tr>';
-    });
-    summaryTableHtml += '</tbody></table>';
-
     const productTotals = new Map<string, { product: Product; total: number; unit: string }>();
 
     flatApplications.forEach(app => {
@@ -361,6 +354,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         }
     });
 
+    let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
     summaryTableHtml += `<br/><h3>${t('totalProductRequirements')}</h3>`;
     summaryTableHtml += '<table border="1"><thead><tr>';
     summaryTableHtml += `<th>${t('products')}</th>`;

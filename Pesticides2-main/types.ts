@@ -86,7 +86,10 @@ export interface CropData {
   insecticides: Insecticide[];
 }
 
-export type Product = (Fungicide & { type: 'fungicide' }) | (Insecticide & { type: 'insecticide' });
+export type Product = 
+  | (Fungicide & { type: 'fungicide' }) 
+  | (Insecticide & { type: 'insecticide' }) 
+  | (Herbicide & { type: 'herbicide', rateHome?: string, rateField?: string, controls?: any });
 
 export interface Plan {
     treatmentNumber: number;

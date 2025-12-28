@@ -104,8 +104,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               </thead>
               <tbody className="divide-y divide-gray-100">
                   {plan.map((treatment, treatmentIndex) => {
-                      const coveredTargets = Object.keys(targetNameMap).filter(t => !treatment.uncoveredTargets.includes(t));
-                      const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(sowingDate, treatmentIndex) : '';
+                      if (!treatment) return null;
+                      const uncoveredTargets = treatment.uncoveredTargets || [];
+                      const products = treatment.products || [];
+                      const coveredTargets = Object.keys(targetNameMap).filter(t => !uncoveredTargets.includes(t));
+                      const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
                       
                       let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
                       if (treatment.treatmentNumber === -1) {
@@ -135,7 +138,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               {showDateColumn && <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">{treatmentDateStr}</td>}
                               <td className="px-4 py-4 align-top">
                                   <ul className="space-y-3">
-                                      {treatment.products.map((p, productIndex) => {
+                                      {products.map((p, productIndex) => {
                                           const isUkrainian = language === 'uk';
                                           const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
                                           const subHeading = isUkrainian ? p.activeIngredient : '';
@@ -196,7 +199,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           );
                                       })}
                                   </ul>
-                                  {treatment.products.length < 4 && (
+                                  {products.length < 4 && (
                                       <button
                                         onClick={() => onOpenReplacementModal(treatmentIndex, null)}
                                         className="mt-3 w-full text-center text-xs font-semibold text-green-600 hover:text-green-800 hover:bg-green-50 py-1.5 rounded border border-dashed border-green-300 hover:border-green-500 transition-all"
@@ -208,11 +211,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               {area && (
                                   <td className="px-4 py-4 align-top whitespace-nowrap text-sm font-bold text-gray-800 bg-gray-50/50">
                                       <ul className="space-y-3">
-                                          {treatment.products.map(p => {
+                                          {products.map((p, pIdx) => {
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
                                           return (
-                                              <li key={`${p.productName}-amount`} className="flex items-center min-h-[2.5rem]">
+                                              <li key={`${p.productName}-${pIdx}-amount`} className="flex items-center min-h-[2.5rem]">
                                                   {calculatedAmount}
                                               </li>
                                           );
@@ -227,7 +230,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                               {targetNameMap[target]}
                                           </span>
                                       ))}
-                                      {treatment.uncoveredTargets.length > 0 && treatment.uncoveredTargets.map(target => (
+                                      {uncoveredTargets.length > 0 && uncoveredTargets.map(target => (
                                           <span key={target} className="px-2 py-1 bg-red-50 text-red-700 text-xs font-semibold rounded-md border border-red-200 opacity-75" title="Не знайдено ефективного препарату">
                                               {targetNameMap[target] || target}
                                           </span>

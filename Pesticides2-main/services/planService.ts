@@ -193,11 +193,12 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
                     }
 
                     if (isCopperBased(product) && lastTreatmentUsedCopper) isRuleViolated = true;
-                } else { // Insecticide rules
+                } else if (product.type === 'insecticide') { // Insecticide rules
                      if (cropType === CropType.Tomato && i < 6 && product.controls.mites && !product.controls.aphids && !product.controls.thrips && !product.controls.whiteflies) {
                         isRuleViolated = true;
                      }
-                      if (product.systemicType === 'контактний' && currentMix.some(p => p.type === 'insecticide' && p.systemicType === 'контактний')) {
+                     // FIX: Narrow product to 'insecticide' before checking systemicType.
+                      if (product.systemicType === 'контактний' && currentMix.some(p => p.type === 'insecticide' && (p as Insecticide).systemicType === 'контактний')) {
                          isRuleViolated = true;
                       }
                     if (['Ексірель', 'Лірум'].includes(product.productName) && i >= numTreatments - 1) {

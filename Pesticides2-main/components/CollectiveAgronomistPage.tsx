@@ -93,7 +93,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       .map(f => ({ ...f, type: 'fungicide' as 'fungicide' }));
     const insecticides: Product[] = crop.insecticides
       .map(i => ({ ...i, type: 'insecticide' as 'insecticide' }));
-    return [...fungicides, ...insecticides];
+    const herbicides: Product[] = crop.herbicides
+      .map(h => ({ 
+        ...h, 
+        type: 'herbicide' as 'herbicide',
+        rateHome: h.applicationInfo, // Use applicationInfo as rate for herbicides
+        rateField: h.applicationInfo,
+        controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: false } // Herbicides don't use these tags
+      }));
+    return [...fungicides, ...insecticides, ...herbicides];
   }, [selectedCrop]);
 
   const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean) => {
@@ -148,21 +156,25 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const { treatmentIndex, productIndexToReplace } = replacementContext;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     const treatment = newPlan[treatmentIndex];
+    if (!treatment) return;
     
     if (productIndexToReplace !== null) {
       treatment.products[productIndexToReplace] = newProduct;
     } else {
+      treatment.products = treatment.products || [];
       treatment.products.push(newProduct);
     }
 
     const coveredTargets = new Set<string>();
     treatment.products.forEach((product: Product) => {
         const controls = product.controls as Record<string, boolean>;
-        Object.keys(controls).forEach(target => {
-            if (controls[target]) {
-                coveredTargets.add(target);
-            }
-        });
+        if (controls) {
+            Object.keys(controls).forEach(target => {
+                if (controls[target]) {
+                    coveredTargets.add(target);
+                }
+            });
+        }
     });
 
     treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
@@ -176,7 +188,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     if (!integratedPlan || !selectedPlotType) return;
 
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
-    const product = newPlan[treatmentIndex].products[productIndex];
+    const treatment = newPlan[treatmentIndex];
+    if (!treatment || !treatment.products) return;
+    const product = treatment.products[productIndex];
+    if (!product) return;
     
     if (selectedPlotType === 'home') {
         product.rateHome = newRate;
@@ -192,17 +207,20 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     const treatment = newPlan[treatmentIndex];
+    if (!treatment || !treatment.products) return;
     
     treatment.products.splice(productIndex, 1);
 
     const coveredTargets = new Set<string>();
     treatment.products.forEach((product: Product) => {
         const controls = product.controls as Record<string, boolean>;
-        Object.keys(controls).forEach(target => {
-            if (controls[target]) {
-                coveredTargets.add(target);
-            }
-        });
+        if (controls) {
+            Object.keys(controls).forEach(target => {
+                if (controls[target]) {
+                    coveredTargets.add(target);
+                }
+            });
+        }
     });
 
     treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
@@ -425,7 +443,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onClose={() => setIsReplacementModalOpen(false)}
           onSave={handleUpdatePlan}
           allAvailableProducts={availableProducts}
-          currentProductsInMix={integratedPlan[replacementContext.treatmentIndex].products}
+          currentProductsInMix={integratedPlan[replacementContext.treatmentIndex]?.products || []}
           isAdding={replacementContext.productIndexToReplace === null}
         />
       )}
