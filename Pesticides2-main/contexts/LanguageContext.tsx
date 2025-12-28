@@ -206,9 +206,14 @@ const translations = {
     stageFertigation: 'Fertigation',
     stageSoilApplication: 'Soil Application',
     openInBuilder: 'Open in Builder',
-    exportToFile: 'Export Plan',
-    importFromFile: 'Import Plan',
-    importError: 'Failed to import the plan. Make sure the file is correct.',
+    exportToFile: 'Save Profile (JSON)',
+    importFromFile: 'Load Profile (JSON)',
+    importError: 'Failed to import. Make sure the file is a valid profile.',
+    importCropMismatch: 'Error: The file contains data for {{fileCrop}}, but you selected {{selectedCrop}}.',
+    saveProfileTooltip: 'Save this crop system into a JSON file.',
+    loadProfileTooltip: 'Load a previously saved JSON system for this crop.',
+    exportCurrentSystem: 'Save current system (.json)',
+    loadExistingSystemForCrop: 'Load existing system for {{crop}}',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -250,7 +255,7 @@ const translations = {
     problemIntegrated: 'Інтегрована система',
     problemNoData: 'Немає даних для',
     resultsHerbicides: 'Рекомендовані гербіциди:',
-    resultsFungicides: 'Рекомендовані фунгіциди:',
+    resultsFungicides: 'Recommended Fungicides:',
     resultsPestcides: 'Рекомендовані інсектициди:',
     resultsIntegrated: 'Інтегрована система захисту:',
     noDataForCrop: 'Дані для цієї культури відсутні.',
@@ -413,17 +418,22 @@ const translations = {
     stageFertigation: 'Фертигація',
     stageSoilApplication: 'Внесення в грунт',
     openInBuilder: 'Відкрити в конструкторі',
-    exportToFile: 'Експортувати план',
-    importFromFile: 'Імпортувати план',
-    importError: 'Не вдалося імпортувати план. Переконайтеся, що файл коректний.',
+    exportToFile: 'Зберегти профіль (JSON)',
+    importFromFile: 'Завантажити профіль (JSON)',
+    importError: 'Помилка імпорту. Переконайтеся, що файл є коректним профілем.',
+    importCropMismatch: 'Помилка: Файл містить дані для культури {{fileCrop}}, але ви обрали {{selectedCrop}}.',
+    saveProfileTooltip: 'Зберегти систему цієї культури у JSON файл.',
+    loadProfileTooltip: 'Завантажити раніше збережену JSON систему для цієї культури.',
+    exportCurrentSystem: 'Зберегти поточну систему (.json)',
+    loadExistingSystemForCrop: 'Завантажити систему для {{crop}}',
   }
 };
 
 const allTranslations: Record<string, typeof translations.en> = {
   ...translations,
   fr: { ...translations.en, preCareTitle: 'Système PreCare', preCareDescription: 'Produits respectueux de l\'environnement', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéfiques.', preCareBadge: 'PreCare', deleteTreatment: 'Supprimer le traitement' },
-  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar tratamiento' },
-  pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Produtos ecológicos', preCareTooltip: 'PreCare é um sistema de proteção seguro para insetos benéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Excluir tratamento' },
+  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar traitement' },
+  pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare é um système de protection seguro para insetos benéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Excluir tratamento' },
   kk: { ...translations.en, preCareTitle: 'PreCare жүйесі', preCareDescription: 'Экологиялық таза өнімдер', preCareTooltip: 'PreCare — пайдалы жәндіктер үшін қауіпсіз қорғаныс жүйесі.', preCareBadge: 'PreCare', deleteTreatment: 'Емдеуді жою' },
   sw: { ...translations.en, preCareTitle: 'Mfumo wa PreCare', preCareDescription: 'Bidhaa rafiki wa mazingira', preCareTooltip: 'PreCare ni mfumo wa ulinzi salama kwa wadudu wenye faida.', preCareBadge: 'PreCare', deleteTreatment: 'Futa matibabu' },
 };
@@ -440,7 +450,7 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguage] = useState<Language>('uk');
 
   const t = useCallback((key: TranslationKey, options?: { [key: string]: string | number }) => {
     let translation = (allTranslations[language] as any)[key] || (allTranslations.en as any)[key] || key;
@@ -464,7 +474,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
 export const useTranslation = () => {
   const context = useContext(LanguageContext);
   if (context === undefined) {
-    throw new Error('useTranslation must be used within a LanguageProvider');
+    throw new Error('useTranslation must be within a LanguageProvider');
   }
   return context;
 };

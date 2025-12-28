@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SavedPlan, Product, CropType } from '../types';
 import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -22,6 +22,7 @@ interface ConsolidatedResultsModalProps {
   savedPlans: SavedPlan[];
   onDeletePlan: (planId: string) => void;
   onLoadPlan: (plan: SavedPlan) => void;
+  onImportProfile: (plans: SavedPlan[]) => void;
 }
 
 const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
@@ -42,23 +43,28 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   const showDateColumn = !!planData.sowingDate && language === 'uk';
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
       <button 
-        className="w-full flex justify-between items-center p-3 bg-gray-50 hover:bg-gray-100"
+        className="w-full flex justify-between items-center p-3 bg-gray-50 hover:bg-gray-100 transition-colors"
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
       >
-        <span className="font-bold text-gray-800 text-left">
-          {planData.fieldName || t(planData.cropType)} - {planData.area} {planData.areaUnit}
-        </span>
-        <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div className="flex flex-col items-start">
+            <span className="font-bold text-gray-800 text-left text-lg">
+              {t(planData.cropType)}
+            </span>
+            <span className="text-xs text-gray-500 font-medium">
+                {planData.fieldName ? `${planData.fieldName} • ` : ''}{planData.area} {planData.areaUnit}
+            </span>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
       {isExpanded && (
-        <div className="p-3 text-sm animate-fade-in-down overflow-x-auto">
+        <div className="p-3 text-sm animate-fade-in-down overflow-x-auto bg-white border-t">
           <table className="min-w-full text-sm">
-            <thead className="bg-gray-100">
+            <thead className="bg-gray-50">
               <tr>
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">№</th>
                 {showDateColumn && <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('applicationDate')}</th>}
@@ -67,7 +73,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('amountPerArea')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="divide-y divide-gray-100">
               {planData.plan.map((treatment, treatmentIndex) => {
                  const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(planData.sowingDate!, treatmentIndex) : '';
                  
@@ -106,8 +112,8 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                         <div className="font-semibold text-gray-900">{displayName}</div>
                         <div className="text-gray-500 text-xs">{secondaryName}</div>
                       </td>
-                      <td className="px-2 py-2 align-top whitespace-nowrap">{localizedRate || t('manualReference')}</td>
-                      <td className="px-2 py-2 align-top whitespace-nowrap font-bold">{amount}</td>
+                      <td className="px-2 py-2 align-top whitespace-nowrap text-gray-600">{localizedRate || t('manualReference')}</td>
+                      <td className="px-2 py-2 align-top whitespace-nowrap font-bold text-green-700">{amount}</td>
                     </tr>
                   );
                 })
@@ -120,9 +126,10 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, onDeletePlan, onLoadPlan }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, onDeletePlan, onLoadPlan, onImportProfile }) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -150,6 +157,42 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     } else {
         setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
     }
+  };
+
+  const handleExportProfile = () => {
+    if (savedPlans.length === 0) return;
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(savedPlans, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `pesticide_profile_${new Date().toISOString().split('T')[0]}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+  };
+
+  const handleImportClick = () => fileInputRef.current?.click();
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const importedData = JSON.parse(event.target?.result as string);
+        if (Array.isArray(importedData)) {
+            onImportProfile(importedData);
+        } else if (importedData && importedData.plan) {
+            onImportProfile([importedData]);
+        } else {
+            alert(t('importError'));
+        }
+      } catch (err) {
+        alert(t('importError'));
+      }
+    };
+    reader.readAsText(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleDownload = () => {
@@ -295,7 +338,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         summaryTableHtml += '<tr>';
         summaryTableHtml += `<td>${displayName} ${secondaryName}</td>`;
         summaryTableHtml += `<td>${app.dateString}</td>`;
-        summaryTableHtml += `<td>${amountValue}</td>`;
+        summaryTableHtml += `<td>${app.amount}</td>`;
         summaryTableHtml += `<td>${app.cropInfo}</td>`;
         summaryTableHtml += '</tr>';
     });
@@ -450,12 +493,46 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        <h2 className="text-2xl font-bold text-blue-800 mb-4">{t('savedCalculations')}</h2>
+        
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
+            <div>
+                <h2 className="text-2xl font-bold text-blue-800">{t('savedCalculations')}</h2>
+                <p className="text-xs text-gray-500 mt-1">Ви можете зберегти всі свої розрахунки в один файл або завантажити раніше створений профіль.</p>
+            </div>
+            <div className="flex gap-2">
+                 <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    onChange={handleFileChange} 
+                    accept=".json" 
+                    className="hidden" 
+                />
+                <button
+                    onClick={handleImportClick}
+                    className="flex items-center gap-2 px-4 py-2 bg-white text-indigo-600 font-semibold rounded-lg hover:bg-indigo-50 transition-all border border-indigo-200 text-sm shadow-sm"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    {t('importFromFile')}
+                </button>
+                <button
+                    onClick={handleExportProfile}
+                    disabled={savedPlans.length === 0}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-all text-sm shadow-sm disabled:bg-gray-400"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    {t('exportToFile')}
+                </button>
+            </div>
+        </div>
         
         <div className="flex-grow overflow-y-auto pr-2 space-y-3">
             {savedPlans.length > 0 ? (
                 <>
-                    <div className="flex items-center justify-between p-2 bg-gray-100 rounded-md sticky top-0 z-10">
+                    <div className="flex items-center justify-between p-3 bg-gray-100 rounded-md sticky top-0 z-10 border border-gray-200 shadow-sm">
                         <div className="flex items-center">
                             <input
                                 type="checkbox"
@@ -468,26 +545,26 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                                 {t('selectAll')}
                             </label>
                         </div>
-                        <span className="text-sm text-gray-600">
+                        <span className="text-sm font-medium text-gray-600">
                             {t('selectedForDownload', { count: selectedPlanIds.size, total: savedPlans.length })}
                         </span>
                     </div>
                     {savedPlans.map(planData => (
-                        <div key={planData.id} className="flex items-start gap-2 pt-2">
+                        <div key={planData.id} className="flex items-start gap-2 pt-2 animate-fade-in-up">
                              <input
                                 type="checkbox"
                                 checked={selectedPlanIds.has(planData.id)}
                                 onChange={() => handleToggleSelection(planData.id)}
-                                className="h-5 w-5 mt-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
+                                className="h-5 w-5 mt-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
                                 aria-label={`${t('select')} ${t(planData.cropType)}`}
                             />
                             <div className="flex-grow">
                                 <SinglePlanView planData={planData} />
                             </div>
-                            <div className="flex flex-col gap-2 mt-1">
+                            <div className="flex flex-col gap-1 mt-1">
                                 <button
                                     onClick={() => onLoadPlan(planData)}
-                                    className="p-2 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-full has-tooltip"
+                                    className="p-2.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-full has-tooltip transition-all"
                                     aria-label={t('openInBuilder')}
                                 >
                                     <ExternalLinkIcon className="h-5 w-5" />
@@ -495,7 +572,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                                 </button>
                                 <button
                                     onClick={() => onDeletePlan(planData.id)}
-                                    className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-full has-tooltip"
+                                    className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full has-tooltip transition-all"
                                     aria-label={t('delete')}
                                 >
                                     <TrashIcon className="h-5 w-5" />
@@ -506,15 +583,20 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                     ))}
                 </>
             ) : (
-                <p className="text-center text-gray-500 py-8">{t('noSavedCalculations')}</p>
+                <div className="flex flex-col items-center justify-center py-16 opacity-60">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                    </svg>
+                    <p className="text-center text-gray-500">{t('noSavedCalculations')}</p>
+                </div>
             )}
         </div>
 
-        <div className="mt-6 pt-4 border-t flex justify-between items-center">
+        <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row justify-between items-center gap-4">
             <button 
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-colors"
+                className="w-full sm:w-auto px-6 py-2.5 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors"
             >
                 {t('close')}
             </button>
@@ -522,7 +604,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 type="button"
                 onClick={handleDownload}
                 disabled={selectedPlanIds.size === 0}
-                className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
+                className="w-full sm:w-auto px-8 py-2.5 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
             >
                 {t('downloadAll')}
             </button>

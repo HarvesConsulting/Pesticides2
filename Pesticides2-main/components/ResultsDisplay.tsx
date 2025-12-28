@@ -17,7 +17,7 @@ interface ResultsDisplayProps {
   plotType: PlotType;
   integratedSystemPlan?: Plan[] | null;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
-  savedPlansCount: number;
+  allSavedPlans: SavedPlan[];
   onShowConsolidated: () => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
@@ -35,7 +35,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   plotType, 
   integratedSystemPlan,
   onSavePlan,
-  savedPlansCount,
+  allSavedPlans,
   onShowConsolidated,
   onOpenReplacementModal,
   onDeleteProduct,
@@ -152,7 +152,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const areaUnit: 'соток' | 'га' = plotType === 'home' ? 'соток' : 'га';
   const numericArea = parseFloat(area.replace(',', '.'));
 
-  const handleSave = () => {
+  const handleSaveInternal = () => {
     if (!integratedSystemPlan || !numericArea || numericArea <= 0 || isPlanSaved) return;
 
     const planData: Omit<SavedPlan, 'id'> = {
@@ -169,11 +169,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setTimeout(() => setIsPlanSaved(false), 2000);
   };
 
-  const handleExportPlan = () => {
+  const handleExportToFile = () => {
     if (!integratedSystemPlan) return;
-    
-    const planData: SavedPlan = {
-        id: Date.now().toString(),
+
+    const dataToExport: Omit<SavedPlan, 'id'> = {
         cropType,
         plotType,
         area: numericArea || 0,
@@ -183,10 +182,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         fieldName: fieldName || undefined,
     };
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(planData, null, 2));
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
     const downloadAnchorNode = document.createElement('a');
+    
+    // Обов'язкова назва файлу з культурою
+    const cropLabel = t(cropType).replace(/ /g, '_');
+    const fileName = `${cropLabel}_Система_Захисту.json`;
+    
     downloadAnchorNode.setAttribute("href", dataStr);
-    downloadAnchorNode.setAttribute("download", `protection_plan_${t(cropType)}.json`);
+    downloadAnchorNode.setAttribute("download", fileName);
     document.body.appendChild(downloadAnchorNode);
     downloadAnchorNode.click();
     downloadAnchorNode.remove();
@@ -232,30 +236,29 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         return integratedSystemPlan ? (
           <>
             {language === 'uk' && (
-              <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col sm:flex-row items-center gap-4 flex-wrap justify-between">
+              <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between shadow-sm">
                 <div className="flex items-center gap-2">
-                  {savedPlansCount > 0 && (
-                    <button 
-                      onClick={onShowConsolidated} 
-                      className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors"
-                    >
-                      {t('savedPlansButton')} ({savedPlansCount})
-                    </button>
-                  )}
                   <button 
-                    onClick={handleExportPlan} 
-                    className="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors flex items-center gap-2"
+                    onClick={onShowConsolidated} 
+                    className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors shadow-sm text-sm"
+                  >
+                    {t('savedPlansButton')} ({allSavedPlans.length})
+                  </button>
+                  <button 
+                    onClick={handleExportToFile} 
+                    className="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors flex items-center gap-2 has-tooltip shadow-sm text-sm"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    {t('exportToFile')}
+                    {t('exportCurrentSystem')}
+                    <span className="tooltip">{t('saveProfileTooltip')}</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l pt-4 sm:pt-0 sm:pl-4 flex-wrap">
+                <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-4 flex-wrap">
                    <div className="flex items-center gap-2">
-                       <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                       <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
                            {t('fieldNameLabel')}:
                        </label>
                        <input
@@ -263,12 +266,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                            type="text"
                            value={fieldName}
                            onChange={(e) => setFieldName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32"
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
                            placeholder={t('fieldNamePlaceholder')}
                        />
                    </div>
                    <div className="flex items-center gap-2">
-                      <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                      <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
                           {t('sowingDateLabel')}:
                       </label>
                       <input
@@ -276,12 +279,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                           type="date"
                           value={sowingDate}
                           onChange={(e) => setSowingDate(e.target.value)}
-                          className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm"
+                          className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm bg-white"
                           placeholder={t('sowingDatePlaceholder')}
                       />
                    </div>
                    <div className="flex items-center gap-2">
-                       <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap">
+                       <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
                         {t('areaLabel')} ({areaUnit}):
                       </label>
                       <input
@@ -289,18 +292,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         type="number"
                         value={area}
                         onChange={(e) => setArea(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24"
+                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-20 bg-white"
                         placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
                         min="0"
                       />
                     </div>
                   <button
-                    onClick={handleSave}
+                    onClick={handleSaveInternal}
                     disabled={!numericArea || numericArea <= 0 || isPlanSaved}
-                    className={`px-4 py-2 font-semibold rounded-lg transition-colors flex items-center justify-center ${
+                    className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm ${
                       isPlanSaved 
-                        ? 'bg-teal-500 text-white cursor-default' 
-                        : 'bg-green-600 text-white hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed'
+                        ? 'bg-teal-500 text-white cursor-default scale-100' 
+                        : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
                     }`}
                   >
                     {isPlanSaved ? (
@@ -316,8 +319,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               </div>
             )}
             {language === 'uk' && (
-              <p className="text-left text-gray-600 mb-4 text-sm">
-                <strong>{t('footerNoteTitle')}</strong> {t('noteInterval')}
+              <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
+                <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
+                {t('noteInterval')}
               </p>
             )}
             <IntegratedSystemTable 

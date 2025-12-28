@@ -1,3 +1,4 @@
+
 import { CropType, PlotType, Fungicide, Insecticide, Product, Plan } from '../types';
 import { cropData } from '../data/cropData';
 
@@ -62,7 +63,12 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             if (verango) seedlingProducts.push({ ...verango, type: 'fungicide' });
         }
     } else {
-        const seedlingInsecticide = crop.insecticides.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
+        // Пріоритет Верімарку для капусти та інших не-коренеплодів
+        let seedlingInsecticide = crop.insecticides.find(i => i.productName === 'Верімарк');
+        if (!seedlingInsecticide) {
+            seedlingInsecticide = crop.insecticides.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
+        }
+
         const seedlingFungicide = crop.fungicides.find(f => ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'].includes(f.productName));
 
         if (seedlingInsecticide) seedlingProducts.push({ ...seedlingInsecticide, type: 'insecticide' });

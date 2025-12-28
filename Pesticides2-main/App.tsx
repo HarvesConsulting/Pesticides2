@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
@@ -13,7 +13,6 @@ import { SavedPlan } from './types';
 import AnnouncementTicker from './components/AnnouncementTicker';
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
-import ProductListModal from './components/ProductListModal'; // Import the new modal
 
 type Page = 'landing' | 'builder';
 
@@ -43,7 +42,6 @@ const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.lang = language;
     
-    // Re-initialize chat session when language changes to update system prompt
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       const chat = ai.chats.create({
@@ -83,7 +81,7 @@ const App: React.FC = () => {
   }
   
   const handleSavePlan = (plan: Omit<SavedPlan, 'id'>) => {
-    const newPlan: SavedPlan = { ...plan, id: Date.now().toString() };
+    const newPlan: SavedPlan = { ...plan, id: (Date.now() + Math.random()).toString() };
     setSavedPlans(prev => [...prev, newPlan]);
   };
   
@@ -91,12 +89,26 @@ const App: React.FC = () => {
     setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
   };
 
-  const handleLoadPlan = (plan: SavedPlan) => {
-    setLoadPlanRequest(plan);
+  const handleLoadPlan = useCallback((plan: SavedPlan) => {
+    setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
     setCurrentPage('builder');
     setIsConsolidatedModalOpen(false);
-  };
+  }, []);
 
+  const onLoadPlanHandled = useCallback(() => {
+    setLoadPlanRequest(null);
+  }, []);
+
+  const handleImportMultiplePlans = (plans: SavedPlan[]) => {
+    // Merge with existing plans and ensure new unique IDs to prevent conflicts
+    const newPlansWithUniqueIds = plans.map(p => ({
+        ...p,
+        id: (Date.now() + Math.random()).toString()
+    }));
+    
+    setSavedPlans(prev => [...prev, ...newPlansWithUniqueIds]);
+    setIsConsolidatedModalOpen(true);
+  };
 
   const renderCurrentPage = () => {
     switch (currentPage) {
@@ -104,10 +116,11 @@ const App: React.FC = () => {
         return <CollectiveAgronomistPage 
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onSavePlan={handleSavePlan}
-                  savedPlansCount={savedPlans.length}
+                  savedPlans={savedPlans}
+                  onImportMultiplePlans={handleImportMultiplePlans}
                   onShowConsolidated={() => setIsConsolidatedModalOpen(true)}
                   loadPlanRequest={loadPlanRequest}
-                  onLoadPlanHandled={() => setLoadPlanRequest(null)}
+                  onLoadPlanHandled={onLoadPlanHandled}
                 />;
       case 'landing':
       default:
@@ -137,7 +150,7 @@ const App: React.FC = () => {
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />
       <AskModal
         isOpen={isAskModalOpen}
-        onClose={() => setIsAskModalOpen(false)}
+        onClose={() => setIsAboutModalOpen(false)}
         conversation={conversation}
         isLoading={isAiLoading}
         error={aiError}
@@ -150,6 +163,7 @@ const App: React.FC = () => {
         savedPlans={savedPlans}
         onDeletePlan={handleDeletePlan}
         onLoadPlan={handleLoadPlan}
+        onImportProfile={handleImportMultiplePlans}
       />
     </div>
   );
