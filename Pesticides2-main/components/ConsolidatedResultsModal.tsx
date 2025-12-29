@@ -212,8 +212,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     if (plansToDownload.length === 0) return;
 
     const fontStyle = "font-family: Arial, Helvetica, sans-serif;";
-    const tableStyle = "border-collapse: collapse; width: 100%; border: 1px solid #334155;";
-    const cellStyle = "border: 1px solid #334155; padding: 8px;";
+    const tableStyle = "border-collapse: collapse; width: 100%; border: 1px solid #000000;";
+    const cellStyle = "border: 1px solid #000000; padding: 8px;";
 
     let tablesHtml = `
       <h1 style="color: #1e3a8a; ${fontStyle}">${t('xlsSummaryTitle')}</h1>
@@ -290,7 +290,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       </table>
     `;
 
-    // 3. ПОМІСЯЧНА ПОТРЕБА (ЯКЩО Є ДАТИ)
+    // 3. ПОМІСЯЧНА ПОТРЕБА
     if (applicationsWithDates.length > 0) {
         const monthSet = new Set<string>();
         const monthlyMap = new Map<string, Map<string, number>>();
@@ -335,7 +335,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         `;
     }
 
-    // 4. ДЕТАЛЬНІ ПЛАНИ ПО КУЛЬТУРАХ
+    // 4. ДЕТАЛЬНІ ПЛАНИ
     tablesHtml += `<h2 style="color: #1e3a8a; ${fontStyle}">4. Детальні плани по культурах</h2>`;
     plansToDownload.forEach(plan => {
       const showDates = !!plan.sowingDate && language === 'uk';
@@ -376,33 +376,23 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     });
 
     const finalHtml = `
-      <!DOCTYPE html>
-      <html>
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
       <head>
         <meta charset="UTF-8">
+        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Звіт агронома</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
         <title>Звіт агронома</title>
         <style>
           @media print { .no-print { display: none; } }
-          body { 
-            margin: 20px; 
-            background: #fff; 
-            font-family: Arial, Helvetica, sans-serif; 
-          }
+          body { margin: 20px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
           .container { max-width: 1000px; margin: 0 auto; }
-          table { 
-            font-family: Arial, Helvetica, sans-serif; 
-            border-collapse: collapse; 
-            width: 100%;
-          }
-          th, td {
-            border: 1px solid #334155;
-          }
+          table { font-family: Arial, Helvetica, sans-serif; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+          th, td { border: 1px solid #000; }
         </style>
       </head>
       <body>
-        <div class="no-print" style="background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e2e8f0;">
-          <p style="margin: 0 0 10px 0;"><b>Порада для iPhone:</b> Щоб перетворити це в PDF, натисніть "Поділитися" -> "Друк", а потім розтягніть пальцями попередній перегляд.</p>
-          <button onclick="window.print()" style="padding: 10px 20px; background: #15803d; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">ДРУКУВАТИ / PDF</button>
+        <div class="no-print" style="background: #f0fdf4; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #bbf7d0; font-family: Arial, sans-serif;">
+          <p style="margin: 0 0 10px 0;"><b>Порада:</b> Файл у форматі .html гарантовано відкривається на iPhone. Excel також відкриє його як повноцінну таблицю з усіма даними.</p>
+          <button onclick="window.print()" style="padding: 10px 20px; background: #15803d; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">ДРУКУВАТИ / ЗБЕРЕГТИ В PDF</button>
         </div>
         <div class="container">
           ${tablesHtml}
@@ -411,12 +401,11 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       </html>
     `;
 
-    // Завантажуємо як .html файл. Це надійно для iPhone і відкривається будь-де.
     const blob = new Blob(['\ufeff', finalHtml], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `zvit_agro_${new Date().toISOString().slice(0,10)}.html`;
+    link.download = `agro_report_${new Date().toISOString().slice(0,10)}.html`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
