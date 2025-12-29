@@ -211,31 +211,55 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     const plansToDownload = savedPlans.filter(p => selectedPlanIds.has(p.id));
     if (plansToDownload.length === 0) return;
 
+    // СТАНДАРТНІ ШРИФТИ ДЛЯ ВСІХ ТАБЛИЦЬ
     const fontStyle = "font-family: Arial, Helvetica, sans-serif;";
-    const tableStyle = "border-collapse: collapse; width: 100%; border: 1px solid #000000;";
-    const cellStyle = "border: 1px solid #000000; padding: 8px;";
+    const baseTableFont = "font-size: 13px;";
+    const smallTableFont = "font-size: 11px;";
+    const tableStyle = `border-collapse: collapse; width: 100%; border: 1.5px solid #334155; ${baseTableFont}`;
+    const cellStyle = "border: 1px solid #94a3b8; padding: 8px; vertical-align: top;";
+    const headerCellStyle = "border: 1.5px solid #334155; padding: 8px; background-color: #f1f5f9; font-weight: bold; text-align: left;";
 
     let tablesHtml = `
-      <h1 style="color: #1e3a8a; ${fontStyle}">${t('xlsSummaryTitle')}</h1>
-      <p style="color: #666; ${fontStyle}">Дата створення: ${new Date().toLocaleDateString('uk-UA')}</p>
+      <div style="margin-bottom: 30px; border-bottom: 3px solid #15803d; padding-bottom: 20px; ${fontStyle}">
+        <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border: none;">
+          <tr>
+            <td style="border: none; width: 60%;">
+              <h1 style="margin: 0; color: #15803d; font-size: 28px; letter-spacing: -0.5px;">HarvestConsulting</h1>
+              <p style="margin: 6px 0 0 0; font-size: 16px; font-weight: bold; color: #1e293b;">Лашин Олександр Володимирович</p>
+              <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748b;">Незалежне агрономічне консультування • м. Нова Каховка</p>
+            </td>
+            <td align="right" style="border: none; width: 40%; vertical-align: top; color: #475569; font-size: 13px;">
+              <p style="margin: 0;"><b>Email:</b> <a href="mailto:lashyn.aleksandr@gmail.com" style="color: #15803d; text-decoration: none;">lashyn.aleksandr@gmail.com</a></p>
+              <p style="margin: 6px 0 0 0;"><b>Дата створення:</b> ${new Date().toLocaleDateString('uk-UA')}</p>
+              <p style="margin: 2px 0 0 0;"><b>Документ:</b> Зведений звіт по ЗЗР</p>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <h1 style="color: #1e3a8a; font-size: 24px; text-align: center; margin: 30px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; ${fontStyle}">${t('xlsSummaryTitle')}</h1>
     `;
 
     // 1. ПЕРЕЛІК КУЛЬТУР ТА ПЛОЩ
     tablesHtml += `
-      <h2 style="color: #15803d; ${fontStyle}">1. Об'єкти розрахунку</h2>
-      <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
-        <tr bgcolor="#f1f5f9">
-          <th align="left" style="${cellStyle}"><b>${t('cropSelectorTitle')}</b></th>
-          <th align="left" style="${cellStyle}"><b>${t('fieldNameLabel')}</b></th>
-          <th align="left" style="${cellStyle}"><b>${t('areaLabel')}</b></th>
-        </tr>
-        ${plansToDownload.map(plan => `
-          <tr>
-            <td style="${cellStyle}">${t(plan.cropType)}</td>
-            <td style="${cellStyle}">${plan.fieldName || '-'}</td>
-            <td style="${cellStyle}">${plan.area} ${plan.areaUnit}</td>
+      <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">1. Об'єкти та площі</h2>
+      <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
+        <thead>
+          <tr bgcolor="#f1f5f9">
+            <th style="${headerCellStyle}">${t('cropSelectorTitle')}</th>
+            <th style="${headerCellStyle}">${t('fieldNameLabel')}</th>
+            <th style="${headerCellStyle}">${t('areaLabel')}</th>
           </tr>
-        `).join('')}
+        </thead>
+        <tbody>
+          ${plansToDownload.map((plan, idx) => `
+            <tr ${idx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
+              <td style="${cellStyle}"><b>${t(plan.cropType)}</b></td>
+              <td style="${cellStyle}">${plan.fieldName || '-'}</td>
+              <td style="${cellStyle}">${plan.area} ${plan.areaUnit}</td>
+            </tr>
+          `).join('')}
+        </tbody>
       </table>
     `;
 
@@ -275,22 +299,31 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
     // 2. ЗАГАЛЬНА ПОТРЕБА
     tablesHtml += `
-      <h2 style="color: #15803d; ${fontStyle}">2. Загальна потреба в препаратах</h2>
-      <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
-        <tr bgcolor="#dcfce7">
-          <th align="left" style="${cellStyle}"><b>${t('products')}</b></th>
-          <th align="left" style="${cellStyle}"><b>${t('total')}</b></th>
-        </tr>
-        ${Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([name, data]) => `
-          <tr>
-            <td style="${cellStyle}"><b>${name}</b> <br/><small style="color: #666">(${data.product.activeIngredient})</small></td>
-            <td style="${cellStyle} color: #15803d; font-weight: bold;">${formatAmount(data.total, data.unit, language)}</td>
+      <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">2. Загальна потреба в препаратах</h2>
+      <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
+        <thead>
+          <tr bgcolor="#dcfce7">
+            <th style="${headerCellStyle} color: #14532d;">${t('products')}</th>
+            <th style="${headerCellStyle} color: #14532d; text-align: right;">${t('total')}</th>
           </tr>
-        `).join('')}
+        </thead>
+        <tbody>
+          ${Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([name, data], idx) => `
+            <tr ${idx % 2 === 1 ? 'bgcolor="#f0fdf4"' : ''}>
+              <td style="${cellStyle}">
+                <div style="font-weight: bold;">${name}</div>
+                <div style="color: #64748b; ${smallTableFont} margin-top: 2px;">Діюча речовина: ${data.product.activeIngredient}</div>
+              </td>
+              <td style="${cellStyle} color: #15803d; font-weight: bold; text-align: right; font-size: 14px;">
+                ${formatAmount(data.total, data.unit, language)}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
       </table>
     `;
 
-    // 3. ПОМІСЯЧНА ПОТРЕБА
+    // 3. ПОМІСЯЧНИЙ ГРАФІК
     if (applicationsWithDates.length > 0) {
         const monthSet = new Set<string>();
         const monthlyMap = new Map<string, Map<string, number>>();
@@ -312,65 +345,80 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
 
         const sortedMonths = Array.from(monthSet).sort();
         tablesHtml += `
-          <h2 style="color: #15803d; ${fontStyle}">3. Помісячний графік закупівлі</h2>
-          <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
-            <tr bgcolor="#fef9c3">
-              <th align="left" style="${cellStyle}"><b>${t('products')}</b></th>
-              ${sortedMonths.map(m => {
-                const [y, mm] = m.split('-');
-                const monthName = new Date(parseInt(y), parseInt(mm)-1).toLocaleString('uk-UA', { month: 'long' });
-                return `<th style="${cellStyle}"><b>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></th>`;
-              }).join('')}
-            </tr>
-            ${Array.from(monthlyMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([pName, mData]) => `
-              <tr>
-                <td style="${cellStyle}">${pName}</td>
+          <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">3. Графік закупівлі за місяцями</h2>
+          <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
+            <thead>
+              <tr bgcolor="#fef9c3">
+                <th style="${headerCellStyle}">${t('products')}</th>
                 ${sortedMonths.map(m => {
-                  const val = mData.get(m) || 0;
-                  return `<td align="center" style="${cellStyle}">${val > 0 ? formatAmount(val, productUnits.get(pName)!, language) : '-'}</td>`;
+                  const [y, mm] = m.split('-');
+                  const monthName = new Date(parseInt(y), parseInt(mm)-1).toLocaleString('uk-UA', { month: 'long' });
+                  return `<th style="${headerCellStyle} text-align: center;">${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</th>`;
                 }).join('')}
               </tr>
-            `).join('')}
+            </thead>
+            <tbody>
+              ${Array.from(monthlyMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([pName, mData], idx) => `
+                <tr ${idx % 2 === 1 ? 'bgcolor="#fffbeb"' : ''}>
+                  <td style="${cellStyle}"><b>${pName}</b></td>
+                  ${sortedMonths.map(m => {
+                    const val = mData.get(m) || 0;
+                    return `<td align="right" style="${cellStyle} ${val > 0 ? 'font-weight: bold; color: #b45309;' : 'color: #cbd5e1;'}">
+                      ${val > 0 ? formatAmount(val, productUnits.get(pName)!, language) : '-'}
+                    </td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
           </table>
         `;
     }
 
     // 4. ДЕТАЛЬНІ ПЛАНИ
-    tablesHtml += `<h2 style="color: #1e3a8a; ${fontStyle}">4. Детальні плани по культурах</h2>`;
-    plansToDownload.forEach(plan => {
+    tablesHtml += `<h2 style="color: #1e3a8a; font-size: 18px; margin: 40px 0 15px 0; border-top: 1.5px solid #cbd5e1; padding-top: 15px; ${fontStyle}">4. Детальні технологічні карти</h2>`;
+    
+    plansToDownload.forEach((plan, pIdx) => {
       const showDates = !!plan.sowingDate && language === 'uk';
       tablesHtml += `
-        <div style="margin-bottom: 40px; border-top: 2px solid #1e3a8a; padding-top: 10px;">
-          <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle}">
-            <tr bgcolor="#eff6ff">
-              <td colspan="${showDates ? 5 : 4}" style="${cellStyle} font-size: 16px; font-weight: bold; color: #1e3a8a;">
-                ${t(plan.cropType)} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
-              </td>
-            </tr>
-            <tr bgcolor="#f8fafc">
-              <th width="50" style="${cellStyle}">№</th>
-              ${showDates ? `<th style="${cellStyle}">${t('applicationDate')}</th>` : ''}
-              <th style="${cellStyle}">${t('products')}</th>
-              <th style="${cellStyle}">${t('rate')}</th>
-              <th style="${cellStyle}">${t('amountPerArea')}</th>
-            </tr>
-            ${plan.plan.map((tr, trIdx) => {
-              const dateStr = showDates && tr.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, trIdx) : '';
-              let label = tr.treatmentNumber.toString();
-              if (tr.treatmentNumber === -1) label = (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) ? t('stageSoilApplication') : t('stageSeedling');
-              if (tr.treatmentNumber === 0) label = t('stageFertigation');
+        <div style="margin-bottom: 40px; page-break-before: always; ${fontStyle}">
+          <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle}">
+            <thead>
+              <tr bgcolor="#eff6ff">
+                <th colspan="${showDates ? 5 : 4}" style="${headerCellStyle} font-size: 15px; color: #1e3a8a; text-align: center; border-bottom: 2px solid #1e3a8a;">
+                  ${t(plan.cropType)} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
+                </th>
+              </tr>
+              <tr bgcolor="#f8fafc">
+                <th width="40" style="${headerCellStyle} text-align: center;">№</th>
+                ${showDates ? `<th width="100" style="${headerCellStyle} text-align: center;">${t('applicationDate')}</th>` : ''}
+                <th style="${headerCellStyle}">${t('products')}</th>
+                <th width="120" style="${headerCellStyle} text-align: center;">${t('rate')}</th>
+                <th width="130" style="${headerCellStyle} text-align: center;">${t('amountPerArea')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${plan.plan.map((tr, trIdx) => {
+                const dateStr = showDates && tr.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, trIdx) : '';
+                let label = tr.treatmentNumber.toString();
+                if (tr.treatmentNumber === -1) label = (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) ? t('stageSoilApplication') : t('stageSeedling');
+                if (tr.treatmentNumber === 0) label = t('stageFertigation');
 
-              return tr.products.map((p, pIdx) => `
-                <tr>
-                  ${pIdx === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold;">${label}</td>` : ''}
-                  ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${dateStr}</td>` : ''}
-                  <td style="${cellStyle}"><b>${p.productName}</b><br/><small style="color: #666">(${p.activeIngredient})</small></td>
-                  <td style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
-                  <td style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>
-                </tr>
-              `).join('');
-            }).join('')}
+                return tr.products.map((p, pIdx) => `
+                  <tr ${trIdx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
+                    ${pIdx === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
+                    ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${dateStr}</td>` : ''}
+                    <td style="${cellStyle}">
+                      <div style="font-weight: bold;">${p.productName}</div>
+                      <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>
+                    </td>
+                    <td align="center" style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
+                    <td align="right" style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>
+                  </tr>
+                `).join('');
+              }).join('')}
+            </tbody>
           </table>
+          <p style="${smallTableFont} color: #94a3b8; margin-top: 8px; font-style: italic;">* Технологічна карта сформована автоматично. Перед застосуванням обов'язково перевірте актуальність регламентів на етикетці препарату.</p>
         </div>
       `;
     });
@@ -380,22 +428,27 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       <head>
         <meta charset="UTF-8">
         <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Звіт агронома</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-        <title>Звіт агронома</title>
+        <title>Звіт агронома - HarvestConsulting</title>
         <style>
-          @media print { .no-print { display: none; } }
-          body { margin: 20px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
-          .container { max-width: 1000px; margin: 0 auto; }
-          table { font-family: Arial, Helvetica, sans-serif; border-collapse: collapse; width: 100%; border: 1px solid #000; }
-          th, td { border: 1px solid #000; }
+          @media print { 
+            .no-print { display: none !important; }
+            body { margin: 0; padding: 0; }
+            .container { width: 100%; max-width: none; margin: 0; }
+          }
+          body { margin: 25px; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #334155; line-height: 1.4; }
+          .container { max-width: 1050px; margin: 0 auto; }
+          table { font-family: Arial, Helvetica, sans-serif; border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #94a3b8; }
+          a { color: #15803d; }
         </style>
       </head>
       <body>
-        <div class="no-print" style="background: #f0fdf4; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #bbf7d0; font-family: Arial, sans-serif;">
-          <p style="margin: 0 0 10px 0;"><b>Порада:</b> Файл у форматі .html гарантовано відкривається на iPhone. Excel також відкриє його як повноцінну таблицю з усіма даними.</p>
-          <button onclick="window.print()" style="padding: 10px 20px; background: #15803d; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">ДРУКУВАТИ / ЗБЕРЕГТИ В PDF</button>
-        </div>
         <div class="container">
           ${tablesHtml}
+          
+          <div style="margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 15px; text-align: center; color: #94a3b8; font-size: 11px; ${fontStyle}">
+            <p>© ${new Date().getFullYear()} HarvestConsulting. Всі права захищено. Сформовано через Систему захисту овочевих культур.</p>
+          </div>
         </div>
       </body>
       </html>
