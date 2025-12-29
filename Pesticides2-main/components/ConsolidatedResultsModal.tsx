@@ -211,259 +211,216 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     const plansToDownload = savedPlans.filter(p => selectedPlanIds.has(p.id));
     if (plansToDownload.length === 0) return;
 
-    let detailedPlansHtml = '';
-    plansToDownload.forEach(plan => {
-        const showDateColumn = !!plan.sowingDate && language === 'uk';
-        const planTitle = plan.fieldName ? `${plan.fieldName} (${t(plan.cropType)})` : `${t('resultsIntegrated')} ${t(plan.cropType)}`;
-        detailedPlansHtml += `<h3>${planTitle} - ${plan.area} ${plan.areaUnit}</h3>`;
-        detailedPlansHtml += '<table border="1"><thead><tr>';
-        detailedPlansHtml += `<th>№</th>`;
-        if (showDateColumn) {
-          detailedPlansHtml += `<th>${t('applicationDate')}</th>`;
-        }
-        detailedPlansHtml += `<th>${t('products')}</th><th>${t('rate')}</th><th>${t('amountPerArea')}</th>`;
-        detailedPlansHtml += '</tr></thead><tbody>';
+    const fontStyle = "font-family: Arial, Helvetica, sans-serif;";
+    const tableStyle = "border-collapse: collapse; width: 100%; border: 1px solid #334155;";
+    const cellStyle = "border: 1px solid #334155; padding: 8px;";
 
-        plan.plan.forEach((treatment, treatmentIndex) => {
-            if (!treatment) return;
-            const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, treatmentIndex) : '';
-            
-            let treatmentLabel = treatment.treatmentNumber.toString();
-            if (treatment.treatmentNumber === -1) {
-                if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) {
-                    treatmentLabel = t('stageSoilApplication');
-                } else {
-                    treatmentLabel = t('stageSeedling');
-                }
-            }
-            if (treatment.treatmentNumber === 0) treatmentLabel = t('stageFertigation');
+    let tablesHtml = `
+      <h1 style="color: #1e3a8a; ${fontStyle}">${t('xlsSummaryTitle')}</h1>
+      <p style="color: #666; ${fontStyle}">Дата створення: ${new Date().toLocaleDateString('uk-UA')}</p>
+    `;
 
-            const products = treatment.products || [];
+    // 1. ПЕРЕЛІК КУЛЬТУР ТА ПЛОЩ
+    tablesHtml += `
+      <h2 style="color: #15803d; ${fontStyle}">1. Об'єкти розрахунку</h2>
+      <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
+        <tr bgcolor="#f1f5f9">
+          <th align="left" style="${cellStyle}"><b>${t('cropSelectorTitle')}</b></th>
+          <th align="left" style="${cellStyle}"><b>${t('fieldNameLabel')}</b></th>
+          <th align="left" style="${cellStyle}"><b>${t('areaLabel')}</b></th>
+        </tr>
+        ${plansToDownload.map(plan => `
+          <tr>
+            <td style="${cellStyle}">${t(plan.cropType)}</td>
+            <td style="${cellStyle}">${plan.fieldName || '-'}</td>
+            <td style="${cellStyle}">${plan.area} ${plan.areaUnit}</td>
+          </tr>
+        `).join('')}
+      </table>
+    `;
 
-            if (products.length === 0) {
-                const colspan = showDateColumn ? 4 : 3;
-                detailedPlansHtml += `<tr><td>${treatmentLabel}</td><td colspan="${colspan}">-</td></tr>`;
-            } else {
-                products.forEach((p, productIndex) => {
-                    const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
-                    const localizedRate = localizeRate(rate, language);
-                    const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
-                    const isUkrainian = language === 'uk';
-                    const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                    const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
-
-                    detailedPlansHtml += '<tr>';
-                    if (productIndex === 0) {
-                        detailedPlansHtml += `<td rowspan="${products.length}">${treatmentLabel}</td>`;
-                        if (showDateColumn) {
-                          detailedPlansHtml += `<td rowspan="${products.length}">${treatmentDateStr}</td>`;
-                        }
-                    }
-                    detailedPlansHtml += `<td>${displayName} ${secondaryName}</td>`;
-                    detailedPlansHtml += `<td>${localizedRate || t('manualReference')}</td>`;
-                    detailedPlansHtml += `<td>${amount}</td>`;
-                    detailedPlansHtml += '</tr>';
-                });
-            }
-        });
-
-        detailedPlansHtml += '</tbody></table><br/><br/>';
-    });
-    
-    interface FlatApplication {
-        product: Product;
-        date: Date | null;
-        dateString: string;
-        amount: string;
-        numericAmount: { value: number; unit: string } | null;
-        cropInfo: string;
-    }
-
-    const flatApplications: FlatApplication[] = [];
-
-    plansToDownload.forEach(plan => {
-        plan.plan.forEach((treatment, treatmentIndex) => {
-            if (!treatment) return;
-            let date: Date | null = plan.sowingDate ? new Date(plan.sowingDate) : null;
-            let dateString: string;
-
-            if (date && treatment.treatmentNumber > 0) {
-                const treatmentDate = new Date(date.valueOf());
-                let daysToAdd = 0;
-                if (treatmentIndex < 3) {
-                    daysToAdd = 10 * (treatmentIndex + 1);
-                } else {
-                    daysToAdd = 30 + (treatmentIndex - 2) * 7;
-                }
-                treatmentDate.setDate(treatmentDate.getDate() + daysToAdd);
-                dateString = treatmentDate.toLocaleDateString('uk-UA');
-                date = treatmentDate;
-            } else {
-                if (treatment.treatmentNumber === -1) {
-                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) {
-                        dateString = t('stageSoilApplication');
-                    } else {
-                        dateString = t('stageSeedling');
-                    }
-                }
-                else if (treatment.treatmentNumber === 0) dateString = t('stageFertigation');
-                else dateString = t('treatment', { number: treatment.treatmentNumber });
-            }
-            
-            const products = treatment.products || [];
-            products.forEach(p => {
-                const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
-                const amount = calculateAmountForArea(rate || '', plan.area, plan.plotType, language);
-                const numericAmount = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
-                
-                flatApplications.push({
-                    product: p,
-                    date: date,
-                    dateString: dateString,
-                    amount: amount,
-                    numericAmount: numericAmount,
-                    cropInfo: `${plan.fieldName || t(plan.cropType)} (${plan.area} ${plan.areaUnit})`
-                });
-            });
-        });
-    });
-
-    flatApplications.sort((a, b) => {
-        if (a.date && b.date) {
-            return a.date.getTime() - b.date.getTime();
-        }
-        if (a.date) return -1;
-        if (b.date) return 1;
-        return a.dateString.localeCompare(b.dateString);
-    });
-
+    // РОЗРАХУНОК ДЛЯ ПІДСУМКІВ
     const productTotals = new Map<string, { product: Product; total: number; unit: string }>();
+    const applicationsWithDates: any[] = [];
 
-    flatApplications.forEach(app => {
-        if (app.numericAmount) {
-            let baseValue = app.numericAmount.value;
-            let baseUnit = app.numericAmount.unit;
-            if (baseUnit === 'kg') { baseValue *= 1000; baseUnit = 'g'; }
-            if (baseUnit === 'l') { baseValue *= 1000; baseUnit = 'ml'; }
-
-            if (productTotals.has(app.product.productName)) {
-                productTotals.get(app.product.productName)!.total += baseValue;
-            } else {
-                productTotals.set(app.product.productName, { product: app.product, total: baseValue, unit: baseUnit });
-            }
+    plansToDownload.forEach(plan => {
+      plan.plan.forEach((treatment, treatmentIndex) => {
+        if (!treatment) return;
+        
+        if (plan.sowingDate && treatment.treatmentNumber > 0) {
+            const date = new Date(plan.sowingDate);
+            let daysToAdd = treatmentIndex < 3 ? 10 * (treatmentIndex + 1) : 30 + (treatmentIndex - 2) * 7;
+            date.setDate(date.getDate() + daysToAdd);
+            treatment.products.forEach(p => {
+               const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
+               if (numeric) applicationsWithDates.push({ product: p, date, numeric });
+            });
         }
+
+        treatment.products.forEach(p => {
+          const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
+          const numeric = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
+          if (numeric) {
+            let val = numeric.value;
+            let unit = numeric.unit;
+            if (unit === 'kg') { val *= 1000; unit = 'g'; }
+            if (unit === 'l') { val *= 1000; unit = 'ml'; }
+            const key = p.productName;
+            if (productTotals.has(key)) productTotals.get(key)!.total += val;
+            else productTotals.set(key, { product: p, total: val, unit });
+          }
+        });
+      });
     });
 
-    let summaryTableHtml = `<br/><hr/><br/><h2>${t('xlsSummaryTitle')}</h2>`;
-    summaryTableHtml += `<br/><h3>${t('totalProductRequirements')}</h3>`;
-    summaryTableHtml += '<table border="1"><thead><tr>';
-    summaryTableHtml += `<th>${t('products')}</th>`;
-    summaryTableHtml += `<th>${t('total')}</th>`;
-    summaryTableHtml += '</tr></thead><tbody>';
-    
-    const sortedTotals = Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-    sortedTotals.forEach(([productName, data]) => {
-        const { product, total, unit } = data;
-        const isUkrainian = language === 'uk';
-        const displayName = isUkrainian ? productName : (product.activeIngredientEN || product.activeIngredient);
-        const secondaryName = isUkrainian ? `(${product.activeIngredient})` : '';
-        summaryTableHtml += `<tr><td>${displayName} ${secondaryName}</td><td>${formatAmount(total, unit, language)}</td></tr>`;
-    });
-    summaryTableHtml += '</tbody></table>';
+    // 2. ЗАГАЛЬНА ПОТРЕБА
+    tablesHtml += `
+      <h2 style="color: #15803d; ${fontStyle}">2. Загальна потреба в препаратах</h2>
+      <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
+        <tr bgcolor="#dcfce7">
+          <th align="left" style="${cellStyle}"><b>${t('products')}</b></th>
+          <th align="left" style="${cellStyle}"><b>${t('total')}</b></th>
+        </tr>
+        ${Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([name, data]) => `
+          <tr>
+            <td style="${cellStyle}"><b>${name}</b> <br/><small style="color: #666">(${data.product.activeIngredient})</small></td>
+            <td style="${cellStyle} color: #15803d; font-weight: bold;">${formatAmount(data.total, data.unit, language)}</td>
+          </tr>
+        `).join('')}
+      </table>
+    `;
 
-    const applicationsWithDates = flatApplications.filter(app => app.date && app.numericAmount);
+    // 3. ПОМІСЯЧНА ПОТРЕБА (ЯКЩО Є ДАТИ)
     if (applicationsWithDates.length > 0) {
-        const monthlyTotals = new Map<string, { product: Product; unit: 'g' | 'ml'; monthlyAmounts: Map<string, number> }>();
         const monthSet = new Set<string>();
+        const monthlyMap = new Map<string, Map<string, number>>();
+        const productUnits = new Map<string, string>();
 
         applicationsWithDates.forEach(app => {
-            if (!app.date || !app.numericAmount) return;
-
-            const year = app.date.getFullYear();
-            const month = app.date.getMonth() + 1;
-            const monthKey = `${year}-${month.toString().padStart(2, '0')}`;
-            monthSet.add(monthKey);
-
-            let baseValue = app.numericAmount.value;
-            let baseUnit = app.numericAmount.unit.toLowerCase();
-            if (baseUnit === 'kg') { baseValue *= 1000; baseUnit = 'g'; }
-            if (baseUnit === 'l') { baseValue *= 1000; baseUnit = 'ml'; }
-
-            if (baseUnit !== 'g' && baseUnit !== 'ml') return;
-
-            const productName = app.product.productName;
-
-            if (!monthlyTotals.has(productName)) {
-                monthlyTotals.set(productName, {
-                    product: app.product,
-                    unit: baseUnit as 'g' | 'ml',
-                    monthlyAmounts: new Map<string, number>()
-                });
-            }
-
-            const productData = monthlyTotals.get(productName)!;
-            const currentMonthTotal = productData.monthlyAmounts.get(monthKey) || 0;
-            productData.monthlyAmounts.set(monthKey, currentMonthTotal + baseValue);
+            const mKey = `${app.date.getFullYear()}-${(app.date.getMonth() + 1).toString().padStart(2, '0')}`;
+            monthSet.add(mKey);
+            const pName = app.product.productName;
+            let val = app.numeric.value;
+            let unit = app.numeric.unit;
+            if (unit === 'kg') { val *= 1000; unit = 'g'; }
+            if (unit === 'l') { val *= 1000; unit = 'ml'; }
+            productUnits.set(pName, unit);
+            if (!monthlyMap.has(pName)) monthlyMap.set(pName, new Map());
+            const pMap = monthlyMap.get(pName)!;
+            pMap.set(mKey, (pMap.get(mKey) || 0) + val);
         });
 
         const sortedMonths = Array.from(monthSet).sort();
-        const sortedProducts = Array.from(monthlyTotals.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-        
-        summaryTableHtml += `<br/><h3>${t('monthlyProductRequirements')}</h3>`;
-        summaryTableHtml += '<table border="1"><thead><tr>';
-        summaryTableHtml += `<th>${t('products')}</th>`;
-        
-        sortedMonths.forEach(monthKey => {
-            const [year, month] = monthKey.split('-');
-            const date = new Date(parseInt(year), parseInt(month) - 1);
-            const monthName = date.toLocaleString('uk-UA', { month: 'long', year: 'numeric' });
-            summaryTableHtml += `<th>${monthName}</th>`;
-        });
-        summaryTableHtml += '</tr></thead><tbody>';
-
-        sortedProducts.forEach(([productName, data]) => {
-            const { product, unit, monthlyAmounts } = data;
-            const isUkrainian = language === 'uk';
-            const displayName = isUkrainian ? productName : (product.activeIngredientEN || product.activeIngredient);
-            const secondaryName = isUkrainian ? `(${product.activeIngredient})` : '';
-
-            summaryTableHtml += `<tr><td>${displayName} ${secondaryName}</td>`;
-            sortedMonths.forEach(monthKey => {
-                const total = monthlyAmounts.get(monthKey) || 0;
-                summaryTableHtml += `<td>${total > 0 ? formatAmount(total, unit, language) : '-'}</td>`;
-            });
-            summaryTableHtml += '</tr>';
-        });
-
-        summaryTableHtml += '</tbody></table>';
+        tablesHtml += `
+          <h2 style="color: #15803d; ${fontStyle}">3. Помісячний графік закупівлі</h2>
+          <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 20px;">
+            <tr bgcolor="#fef9c3">
+              <th align="left" style="${cellStyle}"><b>${t('products')}</b></th>
+              ${sortedMonths.map(m => {
+                const [y, mm] = m.split('-');
+                const monthName = new Date(parseInt(y), parseInt(mm)-1).toLocaleString('uk-UA', { month: 'long' });
+                return `<th style="${cellStyle}"><b>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></th>`;
+              }).join('')}
+            </tr>
+            ${Array.from(monthlyMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([pName, mData]) => `
+              <tr>
+                <td style="${cellStyle}">${pName}</td>
+                ${sortedMonths.map(m => {
+                  const val = mData.get(m) || 0;
+                  return `<td align="center" style="${cellStyle}">${val > 0 ? formatAmount(val, productUnits.get(pName)!, language) : '-'}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </table>
+        `;
     }
 
+    // 4. ДЕТАЛЬНІ ПЛАНИ ПО КУЛЬТУРАХ
+    tablesHtml += `<h2 style="color: #1e3a8a; ${fontStyle}">4. Детальні плани по культурах</h2>`;
+    plansToDownload.forEach(plan => {
+      const showDates = !!plan.sowingDate && language === 'uk';
+      tablesHtml += `
+        <div style="margin-bottom: 40px; border-top: 2px solid #1e3a8a; padding-top: 10px;">
+          <table border="1" cellpadding="8" cellspacing="0" style="${tableStyle} ${fontStyle}">
+            <tr bgcolor="#eff6ff">
+              <td colspan="${showDates ? 5 : 4}" style="${cellStyle} font-size: 16px; font-weight: bold; color: #1e3a8a;">
+                ${t(plan.cropType)} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
+              </td>
+            </tr>
+            <tr bgcolor="#f8fafc">
+              <th width="50" style="${cellStyle}">№</th>
+              ${showDates ? `<th style="${cellStyle}">${t('applicationDate')}</th>` : ''}
+              <th style="${cellStyle}">${t('products')}</th>
+              <th style="${cellStyle}">${t('rate')}</th>
+              <th style="${cellStyle}">${t('amountPerArea')}</th>
+            </tr>
+            ${plan.plan.map((tr, trIdx) => {
+              const dateStr = showDates && tr.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, trIdx) : '';
+              let label = tr.treatmentNumber.toString();
+              if (tr.treatmentNumber === -1) label = (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) ? t('stageSoilApplication') : t('stageSeedling');
+              if (tr.treatmentNumber === 0) label = t('stageFertigation');
+
+              return tr.products.map((p, pIdx) => `
+                <tr>
+                  ${pIdx === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold;">${label}</td>` : ''}
+                  ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${dateStr}</td>` : ''}
+                  <td style="${cellStyle}"><b>${p.productName}</b><br/><small style="color: #666">(${p.activeIngredient})</small></td>
+                  <td style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
+                  <td style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>
+                </tr>
+              `).join('');
+            }).join('')}
+          </table>
+        </div>
+      `;
+    });
 
     const finalHtml = `
+      <!DOCTYPE html>
       <html>
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-            table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; mso-number-format:"\\@"; vertical-align: top; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            h2, h3 { color: #333; }
-          </style>
-        </head>
-        <body>
-          ${detailedPlansHtml}
-          ${summaryTableHtml}
-        </body>
-      </html>`;
+      <head>
+        <meta charset="UTF-8">
+        <title>Звіт агронома</title>
+        <style>
+          @media print { .no-print { display: none; } }
+          body { 
+            margin: 20px; 
+            background: #fff; 
+            font-family: Arial, Helvetica, sans-serif; 
+          }
+          .container { max-width: 1000px; margin: 0 auto; }
+          table { 
+            font-family: Arial, Helvetica, sans-serif; 
+            border-collapse: collapse; 
+            width: 100%;
+          }
+          th, td {
+            border: 1px solid #334155;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="no-print" style="background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e2e8f0;">
+          <p style="margin: 0 0 10px 0;"><b>Порада для iPhone:</b> Щоб перетворити це в PDF, натисніть "Поділитися" -> "Друк", а потім розтягніть пальцями попередній перегляд.</p>
+          <button onclick="window.print()" style="padding: 10px 20px; background: #15803d; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">ДРУКУВАТИ / PDF</button>
+        </div>
+        <div class="container">
+          ${tablesHtml}
+        </div>
+      </body>
+      </html>
+    `;
 
-    const uri = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(finalHtml);
+    // Завантажуємо як .html файл. Це надійно для iPhone і відкривається будь-де.
+    const blob = new Blob(['\ufeff', finalHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = uri;
-    link.download = 'protection_plan_summary.xlsx';
+    link.href = url;
+    link.download = `zvit_agro_${new Date().toISOString().slice(0,10)}.html`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -491,7 +448,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
             <div>
                 <h2 className="text-2xl font-bold text-blue-800">{t('savedCalculations')}</h2>
-                <p className="text-xs text-gray-500 mt-1">Ви можете зберегти всі свої розрахунки в один файл або завантажити раніше створений профіль.</p>
+                <p className="text-xs text-gray-500 mt-1">Виберіть розрахунки для вивантаження у спільний звіт.</p>
             </div>
             <div className="flex gap-2">
                  <input 
@@ -540,7 +497,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             </label>
                         </div>
                         <span className="text-sm font-medium text-gray-600">
-                            {t('selectedForDownload', { count: selectedPlanIds.size, total: savedPlans.length })}
+                            Обрано: {selectedPlanIds.size}
                         </span>
                     </div>
                     {savedPlans.map(planData => (
@@ -600,7 +557,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 disabled={selectedPlanIds.size === 0}
                 className="w-full sm:w-auto px-8 py-2.5 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
             >
-                {t('downloadAll')}
+                СКАЧАТИ ЗВІТ (HTML/EXCEL)
             </button>
         </div>
       </div>
