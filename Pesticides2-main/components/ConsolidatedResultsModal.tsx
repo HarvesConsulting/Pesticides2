@@ -83,6 +83,8 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                  if (treatment.treatmentNumber === -1) {
                      if (planData.cropType === CropType.Beet || planData.cropType === CropType.Carrot) {
                          treatmentLabel = <span className="font-bold text-orange-700">{t('stageSoilApplication')}</span>;
+                     } else if (planData.cropType === CropType.Potato) {
+                         treatmentLabel = <span className="font-bold text-indigo-700">{t('stageTuberTreatment')}</span>;
                      } else {
                          treatmentLabel = <span className="font-bold text-green-700">{t('stageSeedling')}</span>;
                      }
@@ -400,7 +402,11 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
               ${plan.plan.map((tr, trIdx) => {
                 const dateStr = showDates && tr.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, trIdx) : '';
                 let label = tr.treatmentNumber.toString();
-                if (tr.treatmentNumber === -1) label = (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) ? t('stageSoilApplication') : t('stageSeedling');
+                if (tr.treatmentNumber === -1) {
+                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) label = t('stageSoilApplication');
+                    else if (plan.cropType === CropType.Potato) label = t('stageTuberTreatment');
+                    else label = t('stageSeedling');
+                }
                 if (tr.treatmentNumber === 0) label = t('stageFertigation');
 
                 return tr.products.map((p, pIdx) => `

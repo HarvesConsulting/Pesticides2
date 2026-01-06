@@ -114,6 +114,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       if (treatment.treatmentNumber === -1) {
                           if (cropType === CropType.Beet || cropType === CropType.Carrot) {
                               treatmentLabel = <span className="text-xs font-bold text-orange-700 uppercase">{t('stageSoilApplication')}</span>;
+                          } else if (cropType === CropType.Potato) {
+                              treatmentLabel = <span className="text-xs font-bold text-indigo-700 uppercase">{t('stageTuberTreatment')}</span>;
                           } else {
                               treatmentLabel = <span className="text-xs font-bold text-green-700 uppercase">{t('stageSeedling')}</span>;
                           }

@@ -1,5 +1,6 @@
 
 import { Herbicide, Fungicide, Insecticide } from '../types';
+import { eggplantFungicides, eggplantInsecticides } from './cropDataPart2';
 
 export const beetHerbicides: Herbicide[] = [
     {
@@ -48,7 +49,7 @@ export const beetHerbicides: Herbicide[] = [
         registrationWorld: '-',
         description: 'Досходовий гербіцид тривалої дії для контролю злакових та деяких дводольних бур’янів. Пригнічує поділ їхніх клітин, блокує синтез білків та нуклеїнових кислот.',
         spectrum: {
-            sensitive: ['бромус (види)', 'вівсюг звичайний', 'волошка синя', 'галінсога (види)', 'гумай', 'зірочник середній', 'кривоцвіт польовий', 'кучерявець Софії', 'лисохвіст мишачохвостий', 'мак (види)', 'метлюг звичайний', 'мишій (види)', 'пажитниця (види)', 'пальчатка (види)', 'просо куряче', 'талабан польовий', 'тонконіг однорічний', 'фіалка польова', 'щириця (види)'],
+            sensitive: ['бромус (види)', 'вівсюг звичайний', 'волошка синя', 'галінсога (види)', 'гумай', 'зірочник середній', 'кривоцвіт польовий', 'кучерявець Софії', 'лисохвіст мишачохвостикий', 'мак (види)', 'метлюг звичайний', 'мишій (види)', 'пажитниця (види)', 'пальчатка (види)', 'просо куряче', 'талабан польовий', 'тонконіг однорічний', 'фіалка польова', 'щириця (види)'],
             moderatelySensitive: ['гірчак', 'грицики', 'лобода біла', 'паслін чорний', 'підмаренник чіпкий', 'ромашка (види)'],
             resistant: ['амброзія полинолиста', 'гібіск трійчастий', 'гірчак берізковидний', 'гірчиця польова', 'дурман звичайний', 'жовтець повзучий', 'канатник Теофраста', 'кропива глуха (види)', 'лутига розлога', 'нетреба звичайна', 'редька дика'],
         },
@@ -226,7 +227,7 @@ export const celeryHerbicides: Herbicide[] = [
         registrationWorld: '+',
         description: 'Селективний гербіцид на основі динітроаніліну. Має найширший спектр контролю бур\'янів. Недоліком є промивання гербіциду опадами, особливо на мінеральних грунтах, що призводить до значної фітотоксичності на культуру.',
         spectrum: {
-          sensitive: ['амброзія полинолиста', 'вероніка (види)', 'волошка синя', 'гірчак (види)', 'гірчиця польова', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'дурман звичайний', 'жабрій звичайний', 'зірочник середній', 'канатник Теофраста', 'кропива глуха пурпурова', 'кропива глуха стеблообгортна', 'кропива жалка', 'курячі очка польові', 'лисохвіст мишохвостиковий', 'лобода (види)', 'лутига (види)', 'мак-самосійка (мак дикий)', 'метлюг звичайний', 'мишій (види)', 'незабудка польова', 'пальчатка (види)', 'портулак городній', 'Празелень звичайна', 'Приворотень польовий', 'Просо куряче (плоскуха)', 'Редька дика', 'Роман польовий', 'ромашка (види)', 'рутка лікарська', 'спориш звичайний', 'сухоребрик (види)', 'тонконіг звичайний', 'тонконіг однорічний', 'ториця польова', 'фіалка польова', 'фіалка триколірна'],
+          sensitive: ['амброзія полинолиста', 'вероніка (види)', 'волошка синя', 'гірчак (види)', 'гірчиця польова', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'дурман звичайний', 'жабрій звичайний', 'зірочник середній', 'канатник Теофраста', 'кропива глуха пурпурова', 'кропива глуха стеблообгортна', 'кропива жалка', 'курячі очка польові', 'лисохвіст мишохвостиковий', 'лобода (види)', 'лутига (види)', 'мак-самосійка (мак дикий)', 'metлюг звичайний', 'мишій (види)', 'незабудка польова', 'пальчатка (види)', 'портулак городній', 'Празелень звичайна', 'Приворотень польовий', 'Просо куряче (плоскуха)', 'Редька дика', 'Роман польовий', 'ромашка (види)', 'рутка лікарська', 'спориш звичайний', 'сухоребрик (види)', 'тонконіг звичайний', 'тонконіг однорічний', 'ториця польова', 'фіалка польова', 'фіалка триколірна'],
           moderatelySensitive: ['жовтозілля звичайне', 'кучерявець Софії', 'паслін чорний', 'підмаренник чіпкий', 'суріпиця звичайна', 'талабан польовий'],
           resistant: [],
         },
@@ -258,7 +259,7 @@ export const celeryHerbicides: Herbicide[] = [
         spectrum: {
           sensitive: ['грицики звичайні', 'лобода (види)', 'мак дикий', 'редька дика', 'зірочник середній', 'гірчиця дика', 'підмаренник чіпкий', 'ромашка (види)', 'гірчак (види)', 'падалиця ріпаку', 'талабан польовий', 'кучерявець Софії', 'жовтозілля звичайне', 'вероніка (види)', 'рутка лікарська', 'жовтушник (види)'],
           moderatelySensitive: ['щириця види', 'канатник Теофраста', 'просо куряче (види)', 'мишій (види)', 'гірчак березкоподібний', 'осот жовтий', 'ромашка лікарська'],
-          resistant: ['вівсюг звичайний', 'амброзія полинолиста', 'нетреба звичайна', 'дурман', 'чорнощир нетреболистий', 'берізка польова', 'паслін чорний'],
+          resistant: ['вівсюг звичайний', 'амброзія полинолиста', 'neтреба звичайна', 'дурман', 'чорнощир нетреболистий', 'берізка польова', 'паслін чорний'],
         },
         applicationInfo: 'Челендж в Євросоюзі рекомендовано для внесення після висадки розсади в нормі 2,5 л/га (тиждень після висадки).',
     },
@@ -380,9 +381,70 @@ export const melonHerbicides: Herbicide[] = [];
 export const melonFungicides: Fungicide[] = [];
 export const melonInsecticides: Insecticide[] = [];
 
-export const potatoHerbicides: Herbicide[] = [];
-export const potatoFungicides: Fungicide[] = [];
-export const potatoInsecticides: Insecticide[] = [];
+export const potatoHerbicides: Herbicide[] = [
+    {
+        activeIngredient: 'прометрин',
+        activeIngredientEN: 'prometryn',
+        productName: 'Прометрекс',
+        applicationTime: 'до',
+        registrationUA: '+',
+        description: 'Селективний гербіцид для контролю однорічних дводольних та деяких злакових бур’янів. Вноситься до сходів картоплі.',
+        spectrum: { sensitive: ['лобода', 'щириця', 'гірчиця польова', 'грицики'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма внесення: 3.0 л/га. Обприскування ґрунту до появи сходів культури.',
+    },
+    {
+        activeIngredient: 'флурохлоридон',
+        activeIngredientEN: 'flurochloridone',
+        productName: 'Рейсер',
+        applicationTime: 'до',
+        registrationUA: '+',
+        description: 'Грунтовий гербіцид для боротьби з широким спектром однорічних бур’янів. Створює тривалий захисний екран.',
+        spectrum: { sensitive: ['амброзія', 'мишій', 'підмаренник чіпкий'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма внесення: 2.0-3.0 л/га. Обприскування ґрунту до появи сходів культури.',
+    },
+    {
+        activeIngredient: 'метрибузин',
+        activeIngredientEN: 'metribuzin',
+        productName: 'Містраль',
+        applicationTime: 'до/після',
+        registrationUA: '+',
+        description: 'Високоселективний гербіцид для контролю дводольних та злакових бур’янів. Має як грунтову, так і листкову дію.',
+        spectrum: { sensitive: ['лобода', 'щириця', 'дикий овес', 'портулак'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма внесення: 0.5-1.1 кг/га. Залежить від типу ґрунту та часу внесення (до сходів або по вегетації до висоти картоплі 10 см).',
+    },
+    {
+        activeIngredient: 'римсульфурон',
+        activeIngredientEN: 'rimsulfuron',
+        productName: 'Тітус',
+        applicationTime: 'після',
+        registrationUA: '+',
+        description: 'Післясходовий гербіцид для контролю злакових та дводольних бур’янів. Вирізняється низькою нормою витрати.',
+        spectrum: { sensitive: ['пирій повзучий', 'мишій', 'гумай', 'щириця'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма внесення: 0.05 кг/га + ПАР. Застосовується по бур’янах у фазі активного росту.',
+    },
+    {
+        activeIngredient: 'пропахізафоп',
+        activeIngredientEN: 'propaquizafop',
+        productName: 'Агіл',
+        applicationTime: 'після',
+        registrationUA: '+',
+        description: 'Швидкодіючий грамініцид для контролю всіх видів злакових бур’янів.',
+        spectrum: { sensitive: ['пирій', 'мишій', 'просо', 'вівсюг'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма внесення: 1.0 л/га. Застосовується незалежно від фази розвитку культури.',
+    },
+];
+
+export const potatoFungicides: Fungicide[] = [
+    { activeIngredient: 'пропамокарб гідрохлорид+фосетил алюмінію', activeIngredientEN: 'propamocarb hydrochloride + fosetyl-aluminium', productName: 'Превікур Енерджі', applicationType: 'soil', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '30 мл/10л', rateField: '3 л/га' },
+    { activeIngredient: 'тіаметоксам+флудіоксоніл+дифеноконазол', activeIngredientEN: 'thiamethoxam+fludioxonil+difenoconazole', productName: 'Селест Топ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '20 мл/30кг бульб', rateField: '0.6 л/т' },
+    ...eggplantFungicides,
+];
+
+export const potatoInsecticides: Insecticide[] = [
+    { activeIngredient: 'фіпроніл', activeIngredientEN: 'fipronil', productName: 'Регент', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '50 г/сотку', rateField: '5 кг/га' },
+    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'soil', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '6 г/30кг бульб', rateField: '0.3 кг/т' },
+    ...eggplantInsecticides,
+];
 
 export const lettuceHerbicides: Herbicide[] = [];
 export const lettuceFungicides: Fungicide[] = [];
