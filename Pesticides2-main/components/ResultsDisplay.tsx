@@ -24,9 +24,11 @@ interface ResultsDisplayProps {
   onAddTreatment: () => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
+  onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
   initialArea?: string;
   initialSowingDate?: string;
   initialFieldName?: string;
+  initialHybridName?: string;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -42,9 +44,11 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onAddTreatment,
   onDeleteTreatment,
   onUpdateProductRate,
+  onUpdateTreatmentInterval,
   initialArea = '',
   initialSowingDate = '',
-  initialFieldName = ''
+  initialFieldName = '',
+  initialHybridName = ''
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
@@ -52,13 +56,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [area, setArea] = useState(initialArea);
   const [sowingDate, setSowingDate] = useState(initialSowingDate);
   const [fieldName, setFieldName] = useState(initialFieldName);
+  const [hybridName, setHybridName] = useState(initialHybridName);
   const { t, language } = useTranslation();
 
   useEffect(() => {
     setArea(initialArea);
     setSowingDate(initialSowingDate);
     setFieldName(initialFieldName);
-  }, [initialArea, initialSowingDate, initialFieldName]);
+    setHybridName(initialHybridName);
+  }, [initialArea, initialSowingDate, initialFieldName, initialHybridName]);
 
   const data = cropData[cropType];
 
@@ -163,6 +169,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         plan: integratedSystemPlan,
         sowingDate: sowingDate || undefined,
         fieldName: fieldName || undefined,
+        hybridName: hybridName || undefined,
     };
     onSavePlan(planData);
     setIsPlanSaved(true);
@@ -180,12 +187,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         plan: integratedSystemPlan,
         sowingDate: sowingDate || undefined,
         fieldName: fieldName || undefined,
+        hybridName: hybridName || undefined,
     };
 
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
     const downloadAnchorNode = document.createElement('a');
     
-    // Обов'язкова назва файлу з культурою
     const cropLabel = t(cropType).replace(/ /g, '_');
     const fileName = `${cropLabel}_Система_Захисту.json`;
     
@@ -266,8 +273,21 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                            type="text"
                            value={fieldName}
                            onChange={(e) => setFieldName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-28 bg-white"
                            placeholder={t('fieldNamePlaceholder')}
+                       />
+                   </div>
+                   <div className="flex items-center gap-2">
+                       <label htmlFor="hybrid-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
+                           {t('hybridNameLabel')}:
+                       </label>
+                       <input
+                           id="hybrid-name-input"
+                           type="text"
+                           value={hybridName}
+                           onChange={(e) => setHybridName(e.target.value)}
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-28 bg-white"
+                           placeholder={t('hybridNamePlaceholder')}
                        />
                    </div>
                    <div className="flex items-center gap-2">
@@ -335,6 +355,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onAddTreatment={onAddTreatment}
               onDeleteTreatment={onDeleteTreatment}
               onUpdateProductRate={onUpdateProductRate}
+              onUpdateTreatmentInterval={onUpdateTreatmentInterval}
             />
           </>
         ) : (

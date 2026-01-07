@@ -20,7 +20,8 @@ import {
   watermelonHerbicides, watermelonFungicides, watermelonInsecticides,
   melonHerbicides, melonFungicides, melonInsecticides,
   potatoHerbicides, potatoFungicides, potatoInsecticides,
-  lettuceHerbicides, lettuceFungicides, lettuceInsecticides
+  lettuceHerbicides, lettuceFungicides, lettuceInsecticides,
+  cornHerbicides, cornFungicides, cornInsecticides
 } from './cropDataPart3';
 
 export const cropData: { [key in CropType]: CropData } = {
@@ -40,4 +41,5 @@ export const cropData: { [key in CropType]: CropData } = {
   [CropType.Melon]: { herbicides: melonHerbicides, fungicides: melonFungicides, insecticides: melonInsecticides },
   [CropType.Potato]: { herbicides: potatoHerbicides, fungicides: potatoFungicides, insecticides: potatoInsecticides },
   [CropType.IcebergLettuce]: { herbicides: lettuceHerbicides, fungicides: lettuceFungicides, insecticides: lettuceInsecticides },
+  [CropType.Corn]: { herbicides: cornHerbicides, fungicides: cornFungicides, insecticides: cornInsecticides },
 };

@@ -1,6 +1,7 @@
 
 import { Herbicide, Fungicide, Insecticide } from '../types';
 import { eggplantFungicides, eggplantInsecticides } from './cropDataPart2';
+import { tomatoFungicides, tomatoInsecticides } from './cropDataPart1';
 
 export const beetHerbicides: Herbicide[] = [
     {
@@ -49,7 +50,7 @@ export const beetHerbicides: Herbicide[] = [
         registrationWorld: '-',
         description: 'Досходовий гербіцид тривалої дії для контролю злакових та деяких дводольних бур’янів. Пригнічує поділ їхніх клітин, блокує синтез білків та нуклеїнових кислот.',
         spectrum: {
-            sensitive: ['бромус (види)', 'вівсюг звичайний', 'волошка синя', 'галінсога (види)', 'гумай', 'зірочник середній', 'кривоцвіт польовий', 'кучерявець Софії', 'лисохвіст мишачохвостикий', 'мак (види)', 'метлюг звичайний', 'мишій (види)', 'пажитниця (види)', 'пальчатка (види)', 'просо куряче', 'талабан польовий', 'тонконіг однорічний', 'фіалка польова', 'щириця (види)'],
+            sensitive: ['бромус (види)', 'вівсюг звичайний', 'волошка синя', 'галінсога (види)', 'гумай', 'зірочник середній', 'кривоцвіт польовий', 'кучерявець Софії', 'лисохвіст мишачохвостикий', 'мак (види)', 'метрилюг звичайний', 'мишій (види)', 'пажитниця (види)', 'пальчатка (види)', 'просо куряче', 'талабан польовий', 'тонконіг однорічний', 'фіалка польова', 'щириця (види)'],
             moderatelySensitive: ['гірчак', 'грицики', 'лобода біла', 'паслін чорний', 'підмаренник чіпкий', 'ромашка (види)'],
             resistant: ['амброзія полинолиста', 'гібіск трійчастий', 'гірчак берізковидний', 'гірчиця польова', 'дурман звичайний', 'жовтець повзучий', 'канатник Теофраста', 'кропива глуха (види)', 'лутига розлога', 'нетреба звичайна', 'редька дика'],
         },
@@ -227,7 +228,7 @@ export const celeryHerbicides: Herbicide[] = [
         registrationWorld: '+',
         description: 'Селективний гербіцид на основі динітроаніліну. Має найширший спектр контролю бур\'янів. Недоліком є промивання гербіциду опадами, особливо на мінеральних грунтах, що призводить до значної фітотоксичності на культуру.',
         spectrum: {
-          sensitive: ['амброзія полинолиста', 'вероніка (види)', 'волошка синя', 'гірчак (види)', 'гірчиця польова', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'дурман звичайний', 'жабрій звичайний', 'зірочник середній', 'канатник Теофраста', 'кропива глуха пурпурова', 'кропива глуха стеблообгортна', 'кропива жалка', 'курячі очка польові', 'лисохвіст мишохвостиковий', 'лобода (види)', 'лутига (види)', 'мак-самосійка (мак дикий)', 'metлюг звичайний', 'мишій (види)', 'незабудка польова', 'пальчатка (види)', 'портулак городній', 'Празелень звичайна', 'Приворотень польовий', 'Просо куряче (плоскуха)', 'Редька дика', 'Роман польовий', 'ромашка (види)', 'рутка лікарська', 'спориш звичайний', 'сухоребрик (види)', 'тонконіг звичайний', 'тонконіг однорічний', 'ториця польова', 'фіалка польова', 'фіалка триколірна'],
+          sensitive: ['амброзія полинолиста', 'вероніка (види)', 'волошка синя', 'гірчак (види)', 'гірчиця польова', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'дурман звичайний', 'жабрій звичайний', 'зірочник середній', 'канатник Теофраста', 'кропива глуха пурпурова', 'кропива глуха стеблообгортна', 'кропива жалка', 'курячі очка польові', 'лисохвіст мишохвостиковий', 'лобода (види)', 'лутига (види)', 'мак-самосійка (мак дикий)', 'метлюг звичайний', 'мишій (види)', 'незабудка польова', 'пальчатка (види)', 'портулак городній', 'Празелень звичайна', 'Приворотень польовий', 'Просо куряче (плоскуха)', 'Редька дика', 'Роман польовий', 'ромашка (види)', 'рутка лікарська', 'спориш звичайний', 'сухоребрик (види)', 'тонконіг звичайний', 'тонконіг однорічний', 'ториця польова', 'фіалка польова', 'фіалка триколірна'],
           moderatelySensitive: ['жовтозілля звичайне', 'кучерявець Софії', 'паслін чорний', 'підмаренник чіпкий', 'суріпиця звичайна', 'талабан польовий'],
           resistant: [],
         },
@@ -259,7 +260,7 @@ export const celeryHerbicides: Herbicide[] = [
         spectrum: {
           sensitive: ['грицики звичайні', 'лобода (види)', 'мак дикий', 'редька дика', 'зірочник середній', 'гірчиця дика', 'підмаренник чіпкий', 'ромашка (види)', 'гірчак (види)', 'падалиця ріпаку', 'талабан польовий', 'кучерявець Софії', 'жовтозілля звичайне', 'вероніка (види)', 'рутка лікарська', 'жовтушник (види)'],
           moderatelySensitive: ['щириця види', 'канатник Теофраста', 'просо куряче (види)', 'мишій (види)', 'гірчак березкоподібний', 'осот жовтий', 'ромашка лікарська'],
-          resistant: ['вівсюг звичайний', 'амброзія полинолиста', 'neтреба звичайна', 'дурман', 'чорнощир нетреболистий', 'берізка польова', 'паслін чорний'],
+          resistant: ['вівсюг звичайний', 'амброзія полинолиста', 'нетреба звичайна', 'дурман', 'чорнощир нетреболистий', 'берізка польова', 'паслін чорний'],
         },
         applicationInfo: 'Челендж в Євросоюзі рекомендовано для внесення після висадки розсади в нормі 2,5 л/га (тиждень після висадки).',
     },
@@ -361,26 +362,6 @@ export const celeryInsecticides: Insecticide[] = [
     }
 ];
 
-export const leekHerbicides: Herbicide[] = [];
-export const leekFungicides: Fungicide[] = [];
-export const leekInsecticides: Insecticide[] = [];
-
-export const daikonHerbicides: Herbicide[] = [];
-export const daikonFungicides: Fungicide[] = [];
-export const daikonInsecticides: Insecticide[] = [];
-
-export const garlicHerbicides: Herbicide[] = [];
-export const garlicFungicides: Fungicide[] = [];
-export const garlicInsecticides: Insecticide[] = [];
-
-export const watermelonHerbicides: Herbicide[] = [];
-export const watermelonFungicides: Fungicide[] = [];
-export const watermelonInsecticides: Insecticide[] = [];
-
-export const melonHerbicides: Herbicide[] = [];
-export const melonFungicides: Fungicide[] = [];
-export const melonInsecticides: Insecticide[] = [];
-
 export const potatoHerbicides: Herbicide[] = [
     {
         activeIngredient: 'прометрин',
@@ -446,6 +427,231 @@ export const potatoInsecticides: Insecticide[] = [
     ...eggplantInsecticides,
 ];
 
+export const cornHerbicides: Herbicide[] = [
+    {
+        activeIngredient: 'гліфосат',
+        activeIngredientEN: 'glyphosate',
+        productName: 'Раундап Макс',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Неселективний гербіцид системної дії для знищення всіх видів бур’янів до посіву кукурудзи.',
+        spectrum: { sensitive: ['всі бур\'яни'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Застосовується по вегетуючих бур’янах до висівання культури.',
+    },
+    {
+        activeIngredient: 'дикват',
+        activeIngredientEN: 'diquat',
+        productName: 'Реглон Супер',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Контактний гербіцид суцільної дії.',
+        spectrum: { sensitive: ['всі однорічні бур\'яни'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Застосовується до висадки або сходів культури.',
+    },
+    {
+        activeIngredient: 's-метолахлор',
+        activeIngredientEN: 's-metolachlor',
+        productName: 'Дуал Голд',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Ґрунтовий гербіцид проти однорічних злакових та деяких дводольних бур’янів.',
+        spectrum: { sensitive: ['мишій', 'тонконіг', 'просо куряче', 'галінсога'], moderatelySensitive: ['лобода', 'щириця'], resistant: [] },
+        applicationInfo: 'Норма: 1.6 л/га. Обприскування ґрунту до появи сходів.',
+    },
+    {
+        activeIngredient: 'ацетохлор',
+        activeIngredientEN: 'acetochlor',
+        productName: 'Харнес',
+        applicationTime: 'до',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Класичний ґрунтовий гербіцид для кукурудзи. Створює захисний екран до 12 тижнів.',
+        spectrum: { sensitive: ['канатник', 'щириця', 'амброзія', 'лобода'], moderatelySensitive: ['плоскуха', 'просо'], resistant: ['мишій', 'гумай'] },
+        applicationInfo: 'Норма: 1.5–3.0 л/га. Вноситься до або відразу після посіву.',
+    },
+    {
+        activeIngredient: 'мезотріон',
+        activeIngredientEN: 'mesotrione',
+        productName: 'Каллісто',
+        applicationTime: 'до/після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Системний гербіцид для контролю широколистих бур’янів.',
+        spectrum: { sensitive: ['амброзія', 'галінсога', 'грицики', 'лобода', 'паслін', 'щириця'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма: 0.2 л/га + ПАР. Фаза від 3 до 8 листків культури.',
+    },
+    {
+        activeIngredient: 'пендиметалін',
+        activeIngredientEN: 'pendimethalin',
+        productName: 'Стомп 330',
+        applicationTime: 'до/після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Селективний гербіцид проти однорічних злакових та дводольних бур’янів.',
+        spectrum: { sensitive: ['мишій', 'тонконіг', 'лобода', 'щириця'], moderatelySensitive: ['паслін', 'підмаренник'], resistant: [] },
+        applicationInfo: 'Норма: 3.0–6.0 л/га до сходів.',
+    },
+    {
+        activeIngredient: 's-метолахлор + атразин',
+        activeIngredientEN: 's-metolachlor + atrazine',
+        productName: 'Примекстра Голд',
+        applicationTime: 'до/після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Комбінований гербіцид для тривалого контролю (6–8 тижнів).',
+        spectrum: { sensitive: ['галінсога', 'гірчиця', 'дурман', 'зірочник', 'лобода', 'паслін'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма: 2.5–3.5 л/га. До сівби або по сходах (3–5 листків).',
+    },
+    {
+        activeIngredient: 'нікосульфурон',
+        activeIngredientEN: 'nicosulfuron',
+        productName: 'Нікофур',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Системний гербіцид проти злакових бур’янів (пирій, гумай).',
+        spectrum: { sensitive: ['пирій повзучий', 'мишій', 'гумай', 'плоскуха'], moderatelySensitive: ['лобода (до 2 листків)'], resistant: ['амброзія', 'паслін'] },
+        applicationInfo: 'Норма: 1.25–1.5 л/га. Фаза 3–10 листків культури.',
+    },
+    {
+        activeIngredient: '2,4 Д',
+        activeIngredientEN: '2,4-D',
+        productName: 'Естет 905',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Ефективний проти берізки та осоту.',
+        spectrum: { sensitive: ['берізка польова', 'осот', 'амброзія', 'лобода', 'соняшник'], moderatelySensitive: [], resistant: ['дурман', 'фіалка'] },
+        applicationInfo: 'Норма: 0.6–0.7 л/га. Фаза 3–5 листків.',
+    },
+    {
+        activeIngredient: 'мезотріон + нікосульфурон',
+        activeIngredientEN: 'mesotrione + nicosulfuron',
+        productName: 'Елюміс',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Комплексне рішення проти злакових та широколистих бур’янів.',
+        spectrum: { sensitive: ['амброзія', 'берізка', 'пирій', 'мишій', 'лобода', 'ваточник сирійський'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма: 1.25–2.0 л/га. Фаза 2–8 (10) листків.',
+    },
+    {
+        activeIngredient: 'піридат',
+        activeIngredientEN: 'pyridate',
+        productName: 'Лентагран',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Контактний селективний гербіцид для складних погодних умов.',
+        spectrum: { sensitive: ['лобода', 'щириця', 'нетреба', 'грицики'], moderatelySensitive: ['рутка', 'амброзія'], resistant: ['хвощ'] },
+        applicationInfo: 'Норма: 1.0–1.5 л/га. Фаза 3–5 листків.',
+    },
+    {
+        activeIngredient: 'бентазон',
+        activeIngredientEN: 'bentazone',
+        productName: 'Базагран',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Високоселективний гербіцид проти дводольних бур’янів.',
+        spectrum: { sensitive: ['волошка', 'гірчиця', 'лобода', 'осот', 'підмаренник'], moderatelySensitive: ['амброзія', 'берізка'], resistant: [] },
+        applicationInfo: 'Норма: 2.0–4.0 л/га. Фаза 3–5 листків.',
+    },
+    {
+        activeIngredient: 'амідосульфурон + йодсульфурон',
+        activeIngredientEN: 'amidosulfuron + iodosulfuron',
+        productName: 'Гроділ Максі',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Інноваційний гербіцид з антидотом для широкого спектру бур’янів.',
+        spectrum: { sensitive: ['підмаренник', 'лобода', 'осот', 'амброзія', 'паділиця соняшнику'], moderatelySensitive: ['берізка'], resistant: [] },
+        applicationInfo: 'Норма: 0.1 л/га. Фаза 3–8 листків.',
+    },
+    {
+        activeIngredient: 'форамсульфурон + тієнкарбазон',
+        activeIngredientEN: 'foramsulfuron + thiencarbazone',
+        productName: 'Майстер Пауер',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Повний контроль широкого спектру однорічних та багаторічних бур’янів.',
+        spectrum: { sensitive: ['пирій', 'мишій', 'гумай', 'берізка', 'підмаренник', 'лобода'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма: 1.25–1.5 л/га. Фаза 3–7 листків.',
+    },
+    {
+        activeIngredient: 'флуроксипір',
+        activeIngredientEN: 'fluroxypyr',
+        productName: 'Старане Преміум',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Спеціалізований гербіцид проти берізки та підмаренника.',
+        spectrum: { sensitive: ['берізка польова', 'підмаренник чіпкий', 'зірочник'], moderatelySensitive: ['лобода', 'щавель'], resistant: ['фіалка'] },
+        applicationInfo: 'Норма: 0.5–0.6 л/га. Фаза 3–7 листків.',
+    },
+    {
+        activeIngredient: 'темботріон',
+        activeIngredientEN: 'tembotrione',
+        productName: 'Лаудіс',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Безпечний для культури гербіцид з широким вікном застосування.',
+        spectrum: { sensitive: ['лобода', 'амброзія', 'щириця', 'просо куряче', 'мишій'], moderatelySensitive: ['ваточник'], resistant: ['пирій', 'гумай'] },
+        applicationInfo: 'Норма: 0.4–0.5 кг/га + Меро. Фаза 2–8 листків.',
+    },
+    {
+        activeIngredient: 'мезотріон + піридат',
+        activeIngredientEN: 'mesotrione + pyridate',
+        productName: 'Ботіга',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Посилений контроль дводольних бур’янів.',
+        spectrum: { sensitive: ['лобода', 'амброзія', 'щириця', 'підмаренник'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Застосовується по вегетації.',
+    },
+    {
+        activeIngredient: 'клопіралід',
+        activeIngredientEN: 'clopyralid',
+        productName: 'Лонтрел Гранд',
+        applicationTime: 'після',
+        registrationUA: '+',
+        registrationWorld: '+',
+        description: 'Спеціаліст проти осотів.',
+        spectrum: { sensitive: ['осот рожевий', 'осот жовтий', 'волошка'], moderatelySensitive: [], resistant: [] },
+        applicationInfo: 'Норма: 0.2 л/га. Фаза розетки осотів.',
+    },
+];
+
+export const cornFungicides: Fungicide[] = [...tomatoFungicides];
+export const cornInsecticides: Insecticide[] = [...tomatoInsecticides];
+
 export const lettuceHerbicides: Herbicide[] = [];
 export const lettuceFungicides: Fungicide[] = [];
 export const lettuceInsecticides: Insecticide[] = [];
+
+// Added missing exports to resolve import errors
+export const leekHerbicides: Herbicide[] = [];
+export const leekFungicides: Fungicide[] = [];
+export const leekInsecticides: Insecticide[] = [];
+
+export const daikonHerbicides: Herbicide[] = [];
+export const daikonFungicides: Fungicide[] = [];
+export const daikonInsecticides: Insecticide[] = [];
+
+export const garlicHerbicides: Herbicide[] = [];
+export const garlicFungicides: Fungicide[] = [];
+export const garlicInsecticides: Insecticide[] = [];
+
+export const watermelonHerbicides: Herbicide[] = [];
+export const watermelonFungicides: Fungicide[] = [];
+export const watermelonInsecticides: Insecticide[] = [];
+
+export const melonHerbicides: Herbicide[] = [];
+export const melonFungicides: Fungicide[] = [];
+export const melonInsecticides: Insecticide[] = [];

@@ -108,6 +108,7 @@ const translations = {
     [CropType.Melon]: 'Melon',
     [CropType.Potato]: 'Potato',
     [CropType.IcebergLettuce]: 'Iceberg Lettuce',
+    [CropType.Corn]: 'Corn',
     filterByAction: 'Filter by action on:',
     amountPerArea: 'Amount per area',
     products: 'Products',
@@ -193,6 +194,8 @@ const translations = {
     monthlyProductRequirements: 'Monthly Product Requirements',
     fieldNameLabel: 'Field name',
     fieldNamePlaceholder: 'e.g., Field #1',
+    hybridNameLabel: 'Hybrid name',
+    hybridNamePlaceholder: 'e.g., Pink Paradise',
     addTreatment: 'Add Treatment',
     preCareTitle: 'PreCare System',
     preCareDescription: 'Only eco-friendly products',
@@ -256,7 +259,7 @@ const translations = {
     problemIntegrated: 'Інтегрована система',
     problemNoData: 'Немає даних для',
     resultsHerbicides: 'Рекомендовані гербіциди:',
-    resultsFungicides: 'Recommended Fungicides:',
+    resultsFungicides: 'Рекомендовані фунгіциди:',
     resultsPestcides: 'Рекомендовані інсектициди:',
     resultsIntegrated: 'Інтегрована система захисту:',
     noDataForCrop: 'Дані для цієї культури відсутні.',
@@ -321,6 +324,7 @@ const translations = {
     [CropType.Melon]: 'Диня',
     [CropType.Potato]: 'Картопля',
     [CropType.IcebergLettuce]: 'Салат Айсберг',
+    [CropType.Corn]: 'Кукурудза',
     filterByAction: 'Фільтрувати за дією на:',
     amountPerArea: 'К-сть на площу',
     products: 'Препарати',
@@ -406,6 +410,8 @@ const translations = {
     monthlyProductRequirements: 'Помісячна потреба в препаратах',
     fieldNameLabel: 'Назва поля',
     fieldNamePlaceholder: 'напр., Поле №1',
+    hybridNameLabel: 'Назва гібриду',
+    hybridNamePlaceholder: 'напр., Пінк Парадайз',
     addTreatment: 'Додати обробку',
     preCareTitle: 'Система PreCare',
     preCareDescription: 'Тільки безпечні для корисних комах препарати',
@@ -431,52 +437,49 @@ const translations = {
   }
 };
 
-const allTranslations: Record<string, typeof translations.en> = {
-  ...translations,
-  fr: { ...translations.en, preCareTitle: 'Système PreCare', preCareDescription: 'Produits respectueux de l\'environnement', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéfiques.', preCareBadge: 'PreCare', deleteTreatment: 'Supprimer le traitement' },
-  es: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare est un système de protection sûr pour les insectes bénéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Eliminar traitement' },
-  pt: { ...translations.en, preCareTitle: 'Sistema PreCare', preCareDescription: 'Productos ecológicos', preCareTooltip: 'PreCare é um système de protection seguro para insetos benéficos.', preCareBadge: 'PreCare', deleteTreatment: 'Excluir tratamento' },
-  kk: { ...translations.en, preCareTitle: 'PreCare жүйесі', preCareDescription: 'Экологиялық таза өнімдер', preCareTooltip: 'PreCare — пайдалы жәндіктер үшін қауіпсіз қорғаныс жүйесі.', preCareBadge: 'PreCare', deleteTreatment: 'Емдеуді жою' },
-  sw: { ...translations.en, preCareTitle: 'Mfumo wa PreCare', preCareDescription: 'Bidhaa rafiki wa mazingira', preCareTooltip: 'PreCare ni mfumo wa ulinzi salama kwa wadudu wenye faida.', preCareBadge: 'PreCare', deleteTreatment: 'Futa matibabu' },
-};
-
-export type Language = keyof typeof allTranslations;
-export type TranslationKey = keyof typeof translations['uk'];
+export type Language = 'uk' | 'en' | 'fr' | 'es' | 'pt' | 'kk' | 'sw';
+export type TranslationKey = keyof typeof translations.en;
 
 interface LanguageContextType {
   language: Language;
-  setLanguage: (language: Language) => void;
-  t: (key: TranslationKey, options?: { [key: string]: string | number }) => string;
+  setLanguage: (lang: Language) => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+export const useTranslation = () => {
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error('useTranslation must be used within a LanguageProvider');
+  }
+  return context;
+};
+
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>('uk');
 
-  const t = useCallback((key: TranslationKey, options?: { [key: string]: string | number }) => {
-    let translation = (allTranslations[language] as any)[key] || (allTranslations.en as any)[key] || key;
-    if (options) {
-      Object.keys(options).forEach(optionKey => {
-        translation = translation.replace(`{{${optionKey}}}`, String(options[optionKey]));
+  const t = useCallback((key: TranslationKey, params?: Record<string, string | number>): string => {
+    let translation = (translations[language] as any)[key] || (translations.en as any)[key] || key;
+    
+    if (params) {
+      Object.entries(params).forEach(([paramKey, value]) => {
+        translation = translation.replace(`{{${paramKey}}}`, String(value));
       });
     }
+    
     return translation;
   }, [language]);
 
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, t]);
+  const value = useMemo(() => ({
+    language,
+    setLanguage,
+    t
+  }), [language, t]);
 
   return (
     <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );
-};
-
-export const useTranslation = () => {
-  const context = useContext(LanguageContext);
-  if (context === undefined) {
-    throw new Error('useTranslation must be within a LanguageProvider');
-  }
-  return context;
 };

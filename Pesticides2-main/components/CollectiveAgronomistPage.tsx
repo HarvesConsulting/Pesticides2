@@ -52,6 +52,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [area, setAreaState] = useState('');
   const [sowingDate, setSowingDateState] = useState('');
   const [fieldName, setFieldNameState] = useState('');
+  const [hybridName, setHybridNameState] = useState('');
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -80,6 +81,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setAreaState(loadPlanRequest.area ? loadPlanRequest.area.toString() : '');
       setSowingDateState(loadPlanRequest.sowingDate || '');
       setFieldNameState(loadPlanRequest.fieldName || '');
+      setHybridNameState(loadPlanRequest.hybridName || '');
       
       setStep('results');
       onLoadPlanHandled();
@@ -202,6 +204,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIntegratedPlan(newPlan);
   };
 
+  const handleUpdateTreatmentInterval = (treatmentIndex: number, newInterval: number) => {
+    if (!integratedPlan) return;
+    const newPlan = [...integratedPlan];
+    newPlan[treatmentIndex] = { ...newPlan[treatmentIndex], interval: newInterval };
+    setIntegratedPlan(newPlan);
+  };
+
   const handleDeleteProduct = (treatmentIndex: number, productIndex: number) => {
     if (!integratedPlan) return;
 
@@ -248,6 +257,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         treatmentNumber: newTreatmentNumber,
         products: [],
         uncoveredTargets: ALL_POSSIBLE_FOLIAR_TARGETS,
+        interval: 7
     });
     setIntegratedPlan(newPlan);
   };
@@ -303,6 +313,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setAreaState('');
     setSowingDateState('');
     setFieldNameState('');
+    setHybridNameState('');
     setError(null);
   };
 
@@ -316,7 +327,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         const planToLoad = Array.isArray(importedData) ? importedData[0] : importedData;
         
         if (planToLoad && planToLoad.plan && planToLoad.cropType) {
-           // Обов'язкова перевірка відповідності обраної культури та культури у файлі
            if (planToLoad.cropType !== selectedCrop) {
                alert(t('importCropMismatch', { 
                    fileCrop: t(planToLoad.cropType), 
@@ -331,6 +341,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            setAreaState(planToLoad.area ? planToLoad.area.toString() : '');
            setSowingDateState(planToLoad.sowingDate || '');
            setFieldNameState(planToLoad.fieldName || '');
+           setHybridNameState(planToLoad.hybridName || '');
            setStep('results');
         } else {
             alert(t('importError'));
@@ -389,9 +400,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onAddTreatment={handleAddTreatment}
               onDeleteTreatment={handleDeleteTreatment}
               onUpdateProductRate={handleUpdateProductRate}
+              onUpdateTreatmentInterval={handleUpdateTreatmentInterval}
               initialArea={area}
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}
+              initialHybridName={hybridName}
             />
           );
         }

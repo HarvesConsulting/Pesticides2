@@ -9,7 +9,7 @@ import { TrashIcon } from './icons/TrashIcon';
 interface IntegratedSystemTableProps {
   plan: Plan[];
   plotType: PlotType;
-  cropType?: CropType; // Added cropType prop
+  cropType?: CropType;
   area?: number;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
@@ -17,6 +17,7 @@ interface IntegratedSystemTableProps {
   onAddTreatment: () => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
+  onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -29,32 +30,28 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     sowingDate, 
     onAddTreatment, 
     onDeleteTreatment,
-    onUpdateProductRate
+    onUpdateProductRate,
+    onUpdateTreatmentInterval
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
     
-    // State to track which rate is being edited. Key format: "treatmentIndex-productIndex"
     const [editingRateId, setEditingRateId] = useState<string | null>(null);
     const [editValue, setEditValue] = useState('');
+    const [editingIntervalIdx, setEditingIntervalIdx] = useState<number | null>(null);
+    const [intervalValue, setIntervalValue] = useState('');
 
-    const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
-      const baseDate = new Date(baseDateString);
-      let daysToAdd = 0;
-      if (treatmentIndex < 3) {
-          // First 3 treatments are +10 days each cumulatively
-          daysToAdd = 10 * (treatmentIndex + 1);
-      } else {
-          // After the 3rd treatment, intervals are 7 days
-          // Total for first 3 is 30 days.
-          // Then add 7 days for each subsequent treatment.
-          daysToAdd = 30 + (treatmentIndex - 2) * 7;
+    const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
+      const date = new Date(baseDateString);
+      let totalDays = 0;
+      for (let j = 0; j <= currentIdx; j++) {
+          totalDays += (plan[j].interval || 0);
       }
-      baseDate.setDate(baseDate.getDate() + daysToAdd);
-      return baseDate.toLocaleDateString('uk-UA');
-    }
+      date.setDate(date.getDate() + totalDays);
+      return date.toLocaleDateString('uk-UA');
+    };
 
-    const startEditing = (tIndex: number, pIndex: number, currentRate: string) => {
+    const startEditingRate = (tIndex: number, pIndex: number, currentRate: string) => {
         setEditingRateId(`${tIndex}-${pIndex}`);
         setEditValue(currentRate || '');
     };
@@ -64,14 +61,28 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         setEditingRateId(null);
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent, tIndex: number, pIndex: number) => {
-        if (e.key === 'Enter') {
-            saveRate(tIndex, pIndex);
-        } else if (e.key === 'Escape') {
-            setEditingRateId(null);
-        }
+    const startEditingInterval = (idx: number, currentVal: number) => {
+        setEditingIntervalIdx(idx);
+        setIntervalValue(currentVal.toString());
     };
 
+    const saveInterval = (idx: number) => {
+        const val = parseInt(intervalValue, 10);
+        if (!isNaN(val)) {
+            onUpdateTreatmentInterval(idx, val);
+        }
+        setEditingIntervalIdx(null);
+    };
+
+    const handleRateKeyDown = (e: React.KeyboardEvent, tIndex: number, pIndex: number) => {
+        if (e.key === 'Enter') saveRate(tIndex, pIndex);
+        else if (e.key === 'Escape') setEditingRateId(null);
+    };
+
+    const handleIntervalKeyDown = (e: React.KeyboardEvent, idx: number) => {
+        if (e.key === 'Enter') saveInterval(idx);
+        else if (e.key === 'Escape') setEditingIntervalIdx(null);
+    };
 
     const targetNameMap: Record<string, string> = {
         phytophthora: t('phytophthora'),
@@ -86,7 +97,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     };
 
     if (!plan || plan.length === 0) {
-        return <p className="text-center text-gray-500 py-6 text-sm">Не вдалося згенерувати план. Можливо, замалий вегетаційний період або недостатньо даних по препаратах.</p>
+        return <p className="text-center text-gray-500 py-6 text-sm">Не вдалося згенерувати план.</p>
     }
 
   return (
@@ -96,7 +107,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               <thead className="bg-gray-100 border-b border-gray-200">
                   <tr>
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">№</th>
-                      {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-24">{t('applicationDate')}</th>}
+                      {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('applicationDate')}</th>}
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs">{t('products')}</th>
                       {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('amountPerArea')}</th>}
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72">{t('harmfulObjects')}</th>
@@ -108,7 +119,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       const uncoveredTargets = treatment.uncoveredTargets || [];
                       const products = treatment.products || [];
                       const coveredTargets = Object.keys(targetNameMap).filter(t => !uncoveredTargets.includes(t));
-                      const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
+                      const treatmentDateStr = showDateColumn ? calculateCumulativeDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
                       
                       let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
                       if (treatment.treatmentNumber === -1) {
@@ -137,7 +148,40 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                     </button>
                                 </div>
                               </td>
-                              {showDateColumn && <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">{treatmentDateStr}</td>}
+                              {showDateColumn && (
+                                <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-bold">{treatmentDateStr}</span>
+                                        {treatmentIndex >= 0 && (
+                                            <div className="mt-1">
+                                                {editingIntervalIdx === treatmentIndex ? (
+                                                    <div className="flex items-center gap-1">
+                                                        <input 
+                                                            type="number"
+                                                            value={intervalValue}
+                                                            onChange={(e) => setIntervalValue(e.target.value)}
+                                                            onBlur={() => saveInterval(treatmentIndex)}
+                                                            onKeyDown={(e) => handleIntervalKeyDown(e, treatmentIndex)}
+                                                            className="w-12 border border-blue-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                                                            autoFocus
+                                                        />
+                                                        <span className="text-[10px] text-gray-400">дн.</span>
+                                                    </div>
+                                                ) : (
+                                                    <button 
+                                                        onClick={() => startEditingInterval(treatmentIndex, treatment.interval || 0)}
+                                                        className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 transition-colors flex items-center gap-1"
+                                                        title="Змінити інтервал"
+                                                    >
+                                                        +{treatment.interval || 0} дн.
+                                                        <PencilIcon className="w-2.5 h-2.5" />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </td>
+                              )}
                               <td className="px-4 py-4 align-top">
                                   <ul className="space-y-3">
                                       {products.map((p, productIndex) => {
@@ -164,13 +208,13 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                                     value={editValue}
                                                                     onChange={(e) => setEditValue(e.target.value)}
                                                                     onBlur={() => saveRate(treatmentIndex, productIndex)}
-                                                                    onKeyDown={(e) => handleKeyDown(e, treatmentIndex, productIndex)}
+                                                                    onKeyDown={(e) => handleRateKeyDown(e, treatmentIndex, productIndex)}
                                                                     className="font-semibold text-gray-700 bg-white border border-green-300 px-1 py-0.5 rounded text-xs w-24 focus:outline-none focus:ring-1 focus:ring-green-500"
                                                                     autoFocus
                                                                   />
                                                               ) : (
                                                                   <span 
-                                                                    onClick={() => startEditing(treatmentIndex, productIndex, rate || '')}
+                                                                    onClick={() => startEditingRate(treatmentIndex, productIndex, rate || '')}
                                                                     className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded cursor-pointer hover:bg-gray-200 hover:text-green-700 inline-flex items-center gap-1 transition-colors"
                                                                     title="Натисніть, щоб змінити норму"
                                                                   >

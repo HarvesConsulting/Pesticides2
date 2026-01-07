@@ -25,22 +25,20 @@ interface ConsolidatedResultsModalProps {
   onImportProfile: (plans: SavedPlan[]) => void;
 }
 
-const calculateTreatmentDate = (baseDateString: string, treatmentIndex: number): string => {
-  const baseDate = new Date(baseDateString);
-  let daysToAdd = 0;
-  if (treatmentIndex < 3) {
-      daysToAdd = 10 * (treatmentIndex + 1);
-  } else {
-      daysToAdd = 30 + (treatmentIndex - 2) * 7;
-  }
-  baseDate.setDate(baseDate.getDate() + daysToAdd);
-  return baseDate.toLocaleDateString('uk-UA');
-}
-
 const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { t, language } = useTranslation();
   const showDateColumn = !!planData.sowingDate && language === 'uk';
+
+  const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
+    const date = new Date(baseDateString);
+    let totalDays = 0;
+    for (let j = 0; j <= currentIdx; j++) {
+        totalDays += (planData.plan[j].interval || 0);
+    }
+    date.setDate(date.getDate() + totalDays);
+    return date.toLocaleDateString('uk-UA');
+  };
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
@@ -51,7 +49,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
       >
         <div className="flex flex-col items-start">
             <span className="font-bold text-gray-800 text-left text-lg">
-              {t(planData.cropType)}
+              {t(planData.cropType)} {planData.hybridName ? `(${planData.hybridName})` : ''}
             </span>
             <span className="text-xs text-gray-500 font-medium">
                 {planData.fieldName ? `${planData.fieldName} • ` : ''}{planData.area} {planData.areaUnit}
@@ -77,7 +75,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
               {planData.plan.map((treatment, treatmentIndex) => {
                  if (!treatment) return null;
                  const products = treatment.products || [];
-                 const treatmentDateStr = showDateColumn && treatment.treatmentNumber > 0 ? calculateTreatmentDate(planData.sowingDate!, treatmentIndex) : '';
+                 const treatmentDateStr = showDateColumn ? calculateCumulativeDate(planData.sowingDate!, treatmentIndex) : '';
                  
                  let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
                  if (treatment.treatmentNumber === -1) {
@@ -249,6 +247,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         <thead>
           <tr bgcolor="#f1f5f9">
             <th style="${headerCellStyle}">${t('cropSelectorTitle')}</th>
+            <th style="${headerCellStyle}">${t('hybridNameLabel')}</th>
             <th style="${headerCellStyle}">${t('fieldNameLabel')}</th>
             <th style="${headerCellStyle}">${t('areaLabel')}</th>
           </tr>
@@ -257,6 +256,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
           ${plansToDownload.map((plan, idx) => `
             <tr ${idx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
               <td style="${cellStyle}"><b>${t(plan.cropType)}</b></td>
+              <td style="${cellStyle}">${plan.hybridName || '-'}</td>
               <td style="${cellStyle}">${plan.fieldName || '-'}</td>
               <td style="${cellStyle}">${plan.area} ${plan.areaUnit}</td>
             </tr>
@@ -273,10 +273,13 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       plan.plan.forEach((treatment, treatmentIndex) => {
         if (!treatment) return;
         
-        if (plan.sowingDate && treatment.treatmentNumber > 0) {
+        if (plan.sowingDate && treatment.treatmentNumber >= -1) {
             const date = new Date(plan.sowingDate);
-            let daysToAdd = treatmentIndex < 3 ? 10 * (treatmentIndex + 1) : 30 + (treatmentIndex - 2) * 7;
-            date.setDate(date.getDate() + daysToAdd);
+            let totalDays = 0;
+            for (let j = 0; j <= treatmentIndex; j++) {
+                totalDays += (plan.plan[j].interval || 0);
+            }
+            date.setDate(date.getDate() + totalDays);
             treatment.products.forEach(p => {
                const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
                if (numeric) applicationsWithDates.push({ product: p, date, numeric });
@@ -387,7 +390,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             <thead>
               <tr bgcolor="#eff6ff">
                 <th colspan="${showDates ? 5 : 4}" style="${headerCellStyle} font-size: 15px; color: #1e3a8a; text-align: center; border-bottom: 2px solid #1e3a8a;">
-                  ${t(plan.cropType)} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
+                  ${t(plan.cropType)} ${plan.hybridName ? `(${plan.hybridName})` : ''} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
                 </th>
               </tr>
               <tr bgcolor="#f8fafc">
@@ -400,7 +403,15 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             </thead>
             <tbody>
               ${plan.plan.map((tr, trIdx) => {
-                const dateStr = showDates && tr.treatmentNumber > 0 ? calculateTreatmentDate(plan.sowingDate!, trIdx) : '';
+                let trDateStr = '';
+                if (showDates) {
+                    const d = new Date(plan.sowingDate!);
+                    let days = 0;
+                    for(let k=0; k<=trIdx; k++) days += (plan.plan[k].interval || 0);
+                    d.setDate(d.getDate() + days);
+                    trDateStr = d.toLocaleDateString('uk-UA');
+                }
+
                 let label = tr.treatmentNumber.toString();
                 if (tr.treatmentNumber === -1) {
                     if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) label = t('stageSoilApplication');
@@ -412,7 +423,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                 return tr.products.map((p, pIdx) => `
                   <tr ${trIdx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
                     ${pIdx === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
-                    ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${dateStr}</td>` : ''}
+                    ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${trDateStr}</td>` : ''}
                     <td style="${cellStyle}">
                       <div style="font-weight: bold;">${p.productName}</div>
                       <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>

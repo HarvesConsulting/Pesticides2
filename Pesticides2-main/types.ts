@@ -16,6 +16,7 @@ export enum CropType {
   Melon = 'Диня',
   Potato = 'Картопля',
   IcebergLettuce = 'Салат Айсберг',
+  Corn = 'Кукурудза',
 }
 
 export enum ProblemType {
@@ -95,6 +96,7 @@ export interface Plan {
     treatmentNumber: number;
     products: Product[];
     uncoveredTargets: string[];
+    interval?: number;
 }
 
 export interface SavedPlan {
@@ -106,6 +108,7 @@ export interface SavedPlan {
   plan: Plan[];
   sowingDate?: string;
   fieldName?: string;
+  hybridName?: string;
 }
 
 export interface IdentificationResult {

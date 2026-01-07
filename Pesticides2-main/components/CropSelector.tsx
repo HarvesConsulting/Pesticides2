@@ -19,6 +19,7 @@ import { WatermelonIcon } from './icons/WatermelonIcon';
 import { MelonIcon } from './icons/MelonIcon';
 import { PotatoIcon } from './icons/PotatoIcon';
 import { LettuceIcon } from './icons/LettuceIcon';
+import { CornIcon } from './icons/CornIcon';
 
 interface CropSelectorProps {
   selectedCrop: CropType | null;
@@ -40,6 +41,7 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
     { type: CropType.Beet, label: t(CropType.Beet), icon: <BeetIcon />, disabled: false },
     { type: CropType.Celery, label: t(CropType.Celery), icon: <CeleryIcon />, disabled: false },
     { type: CropType.Potato, label: t(CropType.Potato), icon: <PotatoIcon />, disabled: false },
+    { type: CropType.Corn, label: t(CropType.Corn), icon: <CornIcon />, disabled: false },
     { type: CropType.Watermelon, label: t(CropType.Watermelon), icon: <WatermelonIcon />, disabled: true },
     { type: CropType.Melon, label: t(CropType.Melon), icon: <MelonIcon />, disabled: true },
     { type: CropType.IcebergLettuce, label: t(CropType.IcebergLettuce), icon: <LettuceIcon />, disabled: true },
