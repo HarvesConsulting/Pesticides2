@@ -105,7 +105,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     }
 
     // --- 2. Fertigation (Treatment # 0) ---
-    const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato || cropType === CropType.Corn;
+    // Remove CropType.Corn from exclusion to allow fertigation for corn
+    const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato;
     if (!isRootCropForFertigation) {
         const fertigationProducts: Product[] = [];
         const dripFungicide = crop.fungicides.find(f => ['Юніформ', 'Велум'].includes(f.productName));

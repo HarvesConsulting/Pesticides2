@@ -154,7 +154,7 @@ export const beetFungicides: Fungicide[] = [
 ];
 
 export const beetInsecticides: Insecticide[] = [
-    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/1л', rateField: '1 л/га' },
+    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '0,2 кг/га' },
     { activeIngredient: 'імідаклоприд', activeIngredientEN: 'imidacloprid', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,02 мл/1л', rateField: '0,2 л/га' },
     { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,1 л/га' },
     { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,0125 г/1л', rateField: '0,2 кг/га' },
@@ -323,7 +323,7 @@ export const celeryInsecticides: Insecticide[] = [
     { activeIngredient: 'спиромезифен+абамектин', activeIngredientEN: 'spiromesifen + abamectin', productName: 'Оберон Рапід', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: false, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1 л/га', preCare: true },
     { activeIngredient: 'флонікамід', activeIngredientEN: 'flonicamid', productName: 'Теппекі', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,3 г/10л', rateField: '0,14 кг/га', preCare: true },
     { activeIngredient: 'сульфоксафлор', activeIngredientEN: 'sulfoxaflor', productName: 'Трансформ', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: '0,2 г/10л', rateField: '0,06 кг/га', preCare: true },
-    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/1л', rateField: '1 л/га' },
+    { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '0,2 кг/га' },
     { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,1 л/га' },
     { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,0125 г/1л', rateField: '0,2 кг/га', preCare: true },
     { activeIngredient: 'спіротетрамат', activeIngredientEN: 'spirotetramat', productName: 'Мовенто', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га', preCare: true },
@@ -418,13 +418,13 @@ export const potatoHerbicides: Herbicide[] = [
 export const potatoFungicides: Fungicide[] = [
     { activeIngredient: 'пропамокарб гідрохлорид+фосетил алюмінію', activeIngredientEN: 'propamocarb hydrochloride + fosetyl-aluminium', productName: 'Превікур Енерджі', applicationType: 'soil', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '30 мл/10л', rateField: '3 л/га' },
     { activeIngredient: 'тіаметоксам+флудіоксоніл+дифеноконазол', activeIngredientEN: 'thiamethoxam+fludioxonil+difenoconazole', productName: 'Селест Топ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: '20 мл/30кг бульб', rateField: '0.6 л/т' },
-    ...eggplantFungicides,
+    ...tomatoFungicides,
 ];
 
 export const potatoInsecticides: Insecticide[] = [
     { activeIngredient: 'фіпроніл', activeIngredientEN: 'fipronil', productName: 'Регент', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '50 г/сотку', rateField: '5 кг/га' },
     { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'soil', systemicType: 'системний', controls: { aphids: true, thrips: false, whiteflies: false, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '6 г/30кг бульб', rateField: '0.3 кг/т' },
-    ...eggplantInsecticides,
+    ...tomatoInsecticides,
 ];
 
 export const cornHerbicides: Herbicide[] = [

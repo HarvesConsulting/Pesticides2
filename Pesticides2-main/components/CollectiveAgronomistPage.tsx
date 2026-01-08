@@ -242,19 +242,34 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     newPlan.splice(treatmentIndex, 1);
-    const renumberedPlan = newPlan.map((treatment, index) => ({
-        ...treatment,
-        treatmentNumber: index + 1
-    }));
+    
+    // Correct renumbering logic: skip stages like seedling (-1) or fertigation (0)
+    let foliarCounter = 1;
+    const renumberedPlan = newPlan.map((treatment) => {
+        if (treatment.treatmentNumber <= 0) {
+            return treatment; // Stages like Seedling (-1) or Fertigation (0) remain as they are
+        } else {
+            return {
+                ...treatment,
+                treatmentNumber: foliarCounter++ // Renumber foliar treatments sequentially starting from 1
+            };
+        }
+    });
     setIntegratedPlan(renumberedPlan);
   };
 
   const handleAddTreatment = () => {
     if (!integratedPlan) return;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
-    const newTreatmentNumber = newPlan.length > 0 ? Math.max(...newPlan.map(t => t.treatmentNumber)) + 1 : 1;
+    
+    // Calculate the number for the next foliar treatment
+    const foliarTreatments = newPlan.filter(t => t.treatmentNumber > 0);
+    const nextFoliarNumber = foliarTreatments.length > 0 
+        ? Math.max(...foliarTreatments.map(t => t.treatmentNumber)) + 1 
+        : 1;
+
     newPlan.push({
-        treatmentNumber: newTreatmentNumber,
+        treatmentNumber: nextFoliarNumber,
         products: [],
         uncoveredTargets: ALL_POSSIBLE_FOLIAR_TARGETS,
         interval: 7
