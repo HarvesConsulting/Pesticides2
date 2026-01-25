@@ -243,37 +243,59 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     newPlan.splice(treatmentIndex, 1);
     
-    // Correct renumbering logic: skip stages like seedling (-1) or fertigation (0)
+    // Correct renumbering logic: skip stages like seedling (-1) or fertigation (0) or herbicides (-2, -3) or soil insecticide (-4)
     let foliarCounter = 1;
     const renumberedPlan = newPlan.map((treatment) => {
         if (treatment.treatmentNumber <= 0) {
-            return treatment; // Stages like Seedling (-1) or Fertigation (0) remain as they are
+            return treatment; 
         } else {
             return {
                 ...treatment,
-                treatmentNumber: foliarCounter++ // Renumber foliar treatments sequentially starting from 1
+                treatmentNumber: foliarCounter++ 
             };
         }
     });
     setIntegratedPlan(renumberedPlan);
   };
 
-  const handleAddTreatment = () => {
+  const handleAddTreatment = (type: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide' = 'foliar') => {
     if (!integratedPlan) return;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
     
-    // Calculate the number for the next foliar treatment
-    const foliarTreatments = newPlan.filter(t => t.treatmentNumber > 0);
-    const nextFoliarNumber = foliarTreatments.length > 0 
-        ? Math.max(...foliarTreatments.map(t => t.treatmentNumber)) + 1 
-        : 1;
+    let treatmentNumber = 1;
+    let interval = 7;
+
+    if (type === 'foliar') {
+        const foliarTreatments = newPlan.filter(t => t.treatmentNumber > 0);
+        treatmentNumber = foliarTreatments.length > 0 
+            ? Math.max(...foliarTreatments.map(t => t.treatmentNumber)) + 1 
+            : 1;
+    } else if (type === 'soilHerbicide') {
+        treatmentNumber = -2;
+        interval = 0;
+    } else if (type === 'postHerbicide') {
+        treatmentNumber = -3;
+        interval = 0;
+    } else if (type === 'soilInsecticide') {
+        treatmentNumber = -4;
+        interval = 0;
+    }
 
     newPlan.push({
-        treatmentNumber: nextFoliarNumber,
+        treatmentNumber: treatmentNumber,
         products: [],
         uncoveredTargets: ALL_POSSIBLE_FOLIAR_TARGETS,
-        interval: 7
+        interval: interval
     });
+    
+    // Sort to keep logical order: seedling (-1), soil herbicide (-2), soil insecticide (-4), post herbicide (-3), fertigation (0), foliar (1..N)
+    newPlan.sort((a, b) => {
+        const order = { '-1': 1, '-2': 2, '-4': 3, '-3': 4, '0': 5 };
+        const valA = a.treatmentNumber <= 0 ? (order[a.treatmentNumber.toString() as keyof typeof order] || 6) : 7 + a.treatmentNumber;
+        const valB = b.treatmentNumber <= 0 ? (order[b.treatmentNumber.toString() as keyof typeof order] || 6) : 7 + b.treatmentNumber;
+        return valA - valB;
+    });
+
     setIntegratedPlan(newPlan);
   };
 

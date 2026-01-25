@@ -14,7 +14,7 @@ interface IntegratedSystemTableProps {
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   sowingDate?: string;
-  onAddTreatment: () => void;
+  onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
@@ -132,12 +132,18 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                           }
                       } else if (treatment.treatmentNumber === 0) {
                           treatmentLabel = <span className="text-xs font-bold text-blue-700 uppercase">{t('stageFertigation')}</span>;
+                      } else if (treatment.treatmentNumber === -2) {
+                          treatmentLabel = <span className="text-xs font-bold text-amber-600 uppercase">{t('stageSoilHerbicide')}</span>;
+                      } else if (treatment.treatmentNumber === -3) {
+                          treatmentLabel = <span className="text-xs font-bold text-amber-800 uppercase">{t('stagePostEmergenceHerbicide')}</span>;
+                      } else if (treatment.treatmentNumber === -4) {
+                          treatmentLabel = <span className="text-xs font-bold text-rose-700 uppercase">{t('stageSoilInsecticide')}</span>;
                       }
 
                       return (
                           <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
                               <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
-                                <div className="flex flex-col items-center gap-2">
+                                <div className="flex flex-col items-center gap-2 text-center">
                                     <span>{treatmentLabel}</span>
                                     <button
                                         onClick={() => onDeleteTreatment(treatmentIndex)}
@@ -152,7 +158,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                 <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">
                                     <div className="flex flex-col">
                                         <span className="text-sm font-bold">{treatmentDateStr}</span>
-                                        {treatmentIndex >= 0 && (
+                                        {treatmentIndex >= 0 && treatment.treatmentNumber > -1 && (
                                             <div className="mt-1">
                                                 {editingIntervalIdx === treatmentIndex ? (
                                                     <div className="flex items-center gap-1">
@@ -289,15 +295,46 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               </tbody>
           </table>
       </div>
-      <div className="mt-4 flex justify-center sm:justify-start">
+      
+      <div className="mt-6 flex flex-wrap gap-3 justify-center sm:justify-start">
           <button
-              onClick={onAddTreatment}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+              onClick={() => onAddTreatment('foliar')}
+              className="flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-sm font-bold rounded-lg hover:bg-green-700 transition-all shadow hover:shadow-md transform hover:-translate-y-0.5"
           >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>{t('addTreatment')}</span>
+          </button>
+          
+          <button
+              onClick={() => onAddTreatment('soilHerbicide')}
+              className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-white text-sm font-bold rounded-lg hover:bg-amber-600 transition-all shadow hover:shadow-md transform hover:-translate-y-0.5"
+          >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+              <span>+ {t('addSoilHerbicide')}</span>
+          </button>
+
+          <button
+              onClick={() => onAddTreatment('soilInsecticide')}
+              className="flex items-center gap-2 px-4 py-2.5 bg-rose-600 text-white text-sm font-bold rounded-lg hover:bg-rose-700 transition-all shadow hover:shadow-md transform hover:-translate-y-0.5"
+          >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+              <span>+ {t('addSoilInsecticide')}</span>
+          </button>
+          
+          <button
+              onClick={() => onAddTreatment('postHerbicide')}
+              className="flex items-center gap-2 px-4 py-2.5 bg-amber-700 text-white text-sm font-bold rounded-lg hover:bg-amber-800 transition-all shadow hover:shadow-md transform hover:-translate-y-0.5"
+          >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+              <span>+ {t('addPostHerbicide')}</span>
           </button>
       </div>
     </>
