@@ -88,6 +88,12 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                      }
                  } else if (treatment.treatmentNumber === 0) {
                      treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
+                 } else if (treatment.treatmentNumber === -2) {
+                     treatmentLabel = <span className="font-bold text-amber-600">{t('stageSoilHerbicide')}</span>;
+                 } else if (treatment.treatmentNumber === -3) {
+                     treatmentLabel = <span className="font-bold text-amber-800">{t('stagePostEmergenceHerbicide')}</span>;
+                 } else if (treatment.treatmentNumber === -4) {
+                     treatmentLabel = <span className="font-bold text-rose-700">{t('stageSoilInsecticide')}</span>;
                  }
 
                 if (products.length === 0) {
@@ -273,7 +279,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       plan.plan.forEach((treatment, treatmentIndex) => {
         if (!treatment) return;
         
-        if (plan.sowingDate && treatment.treatmentNumber >= -1) {
+        if (plan.sowingDate) {
             const date = new Date(plan.sowingDate);
             let totalDays = 0;
             for (let j = 0; j <= treatmentIndex; j++) {
@@ -328,7 +334,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       </table>
     `;
 
-    // 3. ПОМІСЯЧНИЙ ГРАФІК
+    // 3. ПОМІСЯЧНИЙ ГРАФІК (Тільки якщо є дати)
     if (applicationsWithDates.length > 0) {
         const monthSet = new Set<string>();
         const monthlyMap = new Map<string, Map<string, number>>();
@@ -417,13 +423,20 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                     if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) label = t('stageSoilApplication');
                     else if (plan.cropType === CropType.Potato) label = t('stageTuberTreatment');
                     else label = t('stageSeedling');
+                } else if (tr.treatmentNumber === 0) {
+                    label = t('stageFertigation');
+                } else if (tr.treatmentNumber === -2) {
+                    label = t('stageSoilHerbicide');
+                } else if (tr.treatmentNumber === -3) {
+                    label = t('stagePostEmergenceHerbicide');
+                } else if (tr.treatmentNumber === -4) {
+                    label = t('stageSoilInsecticide');
                 }
-                if (tr.treatmentNumber === 0) label = t('stageFertigation');
 
-                return tr.products.map((p, pIdx) => `
+                return tr.products.map((p, productIndex) => `
                   <tr ${trIdx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
-                    ${pIdx === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
-                    ${pIdx === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${trDateStr}</td>` : ''}
+                    ${productIndex === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
+                    ${productIndex === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${trDateStr}</td>` : ''}
                     <td style="${cellStyle}">
                       <div style="font-weight: bold;">${p.productName}</div>
                       <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>

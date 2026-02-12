@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { CropType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { TomatoIcon } from './icons/TomatoIcon';
@@ -25,10 +25,12 @@ interface CropSelectorProps {
   selectedCrop: CropType | null;
   onSelectCrop: (crop: CropType) => void;
   onShowAllProducts: () => void;
+  onImportFromFile: (file: File) => void;
 }
 
-const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts }) => {
+const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts, onImportFromFile }) => {
   const { t, language } = useTranslation();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const options = [
     { type: CropType.Tomato, label: t(CropType.Tomato), icon: <TomatoIcon />, disabled: false },
@@ -49,6 +51,12 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
     { type: CropType.Daikon, label: t(CropType.Daikon), icon: <DaikonIcon />, disabled: true },
     { type: CropType.Garlic, label: t(CropType.Garlic), icon: <GarlicIcon />, disabled: true },
   ];
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onImportFromFile(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   return (
     <div className="animate-fade-in">
@@ -75,8 +83,9 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
             </button>
         ))}
         </div>
-        {language === 'uk' && (
-            <div className="mt-8 text-center">
+        
+        <div className="mt-10 flex flex-col sm:flex-row justify-center items-center gap-4">
+            {language === 'uk' && (
                 <button
                     onClick={onShowAllProducts}
                     className="inline-flex items-center gap-2 px-6 py-2.5 bg-white text-gray-700 font-semibold rounded-full hover:bg-gray-50 hover:text-green-600 transition-all border border-gray-300 shadow-sm hover:shadow-md text-sm"
@@ -84,8 +93,25 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
                     <ListIcon className="h-5 w-5 text-blue-500" />
                     <span>{t('productList')}</span>
                 </button>
-            </div>
-        )}
+            )}
+
+            <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleFileChange} 
+                accept=".json" 
+                className="hidden" 
+            />
+            <button
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-50 text-indigo-700 font-bold rounded-full hover:bg-indigo-100 transition-all border-2 border-indigo-200 shadow-sm hover:shadow-md text-sm"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>{t('importFromFile')}</span>
+            </button>
+        </div>
     </div>
   );
 };

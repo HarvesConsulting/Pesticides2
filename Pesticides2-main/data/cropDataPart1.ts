@@ -303,6 +303,7 @@ export const pepperFungicides: Fungicide[] = [
 
 export const pepperInsecticides: Insecticide[] = [
     { activeIngredient: 'імідаклоприд', activeIngredientEN: 'imidacloprid', productName: 'Конфідор', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,2 мл/10л', rateField: '0,2 л/га' },
+    { activeIngredient: 'флубендіамід', activeIngredientEN: 'flubendiamide', productName: 'Белт', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '0,1 л/га', preCare: true },
     { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', activeIngredientEN: 'flupyradifurone', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га', preCare: true },
     { activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '0,2 кг/га' },{ activeIngredient: 'тіаметоксам', activeIngredientEN: 'thiamethoxam', productName: 'Актара', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '2 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'спинеторам', activeIngredientEN: 'spinetoram', productName: 'Радіант', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: false, thrips: true, whiteflies: false, mites: false, lepidoptera: true, coleoptera: false }, rateHome: '1,7 мл/10л', rateField: '0,5 л/га' },
@@ -434,6 +435,21 @@ export const cabbageHerbicides: Herbicide[] = [
       resistant: ['калачики непомітні', 'канатник Теофраста', 'кропива жалка', 'празелень звичайна', 'свербига східна', 'суріпиця звичайна', 'сухоребрик льозеліїв', 'чистець польовий', 'щавель (види)'],
     },
     applicationInfo: 'Рекомендована норма - 1,5-2,5 л/га. Проводять обприскування ґрунту через 1–7 днів після висадки розсади (з обов’язковим наступним поливом). Також можливе внесення гербіциду до висадки розсади.',
+  },
+  {
+    activeIngredient: 'метазахлор',
+    activeIngredientEN: 'metazachlor',
+    productName: 'Султан',
+    applicationTime: 'до/після',
+    registrationUA: '+',
+    registrationWorld: '+',
+    description: 'Це системний препарат, має виражену грунтову дію, блокує проростання насіння бур’янів. Абсорбується також гіпокотилем та кореневищем. На капустах використовують як до посіву, висадки розсади, так і після сходів чи висадки розсади. Чутливий до грунтової вологи - для ефективної роботи препарату потрібний вологий грунт.',
+    spectrum: {
+      sensitive: ['вероніка (види)', 'галінсога дрібноквіткова', 'гірчак почечуйний', 'горобейник польовий', 'грицики звичайні', 'гусимець Таля', 'жабрій звичайний', 'жовтозілля звичайне', 'зірочник середній', 'кропива глуха пурпурова', 'курячі очка польові', 'кучерявець Софії', 'метлюг звичайний', 'мишій (види)', 'незабудка польова', 'петрушка собача', 'портулак городній', 'плоскуха звичайна', 'роман польовий', 'ромашка (види)', 'тонконіг (види)', 'ториця польова', 'череда трироздільна', 'щириця (види)'],
+      moderatelySensitive: ['амброзія полинолиста', 'бромус (стоколос) (види)', 'вівсюг звичайний', 'волошка синя', 'гірчак березковидний', 'гірчиця польова', 'дурман звичайний', 'латук дикий', 'лобода (види)', 'лутига розлога', 'мак-самосійка (мак дикий)', 'паслін чорний', 'підмаренник чіпкий', 'редька дика', 'спориш звичайний', 'талабан польовий'],
+      resistant: ['калачики непомітні', 'канатник Теофраста', 'кропива жалка', 'празелень звичайна', 'свербига східна', 'суріпиця звичайна', 'сухоребрик льозеліїв', 'чистець польовий', 'щавель (види)'],
+    },
+    applicationInfo: 'Рекомендована норма - 1,5-2,0 л/га. Проводять обприскування ґрунту через 1–7 днів після висадки розсади (з обов’язковим наступним поливом). Також можливе внесення гербіциду до висадки розсади.',
   },
   {
     activeIngredient: 'піридат',

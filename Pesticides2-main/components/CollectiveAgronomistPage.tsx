@@ -355,8 +355,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleImportPlanFromFile = (file: File) => {
-    if (!selectedCrop) return;
-    
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
@@ -364,7 +362,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         const planToLoad = Array.isArray(importedData) ? importedData[0] : importedData;
         
         if (planToLoad && planToLoad.plan && planToLoad.cropType) {
-           if (planToLoad.cropType !== selectedCrop) {
+           // If we are at the 'problem' step, we already have a selected crop, so we check for mismatch
+           if (step === 'problem' && selectedCrop && planToLoad.cropType !== selectedCrop) {
                alert(t('importCropMismatch', { 
                    fileCrop: t(planToLoad.cropType), 
                    selectedCrop: t(selectedCrop) 
@@ -372,6 +371,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                return;
            }
 
+           setSelectedCrop(planToLoad.cropType);
            setSelectedPlotType(planToLoad.plotType);
            setSelectedProblem(ProblemType.Integrated);
            setIntegratedPlan(planToLoad.plan);
@@ -397,7 +397,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           </div>
         );
       case 'crop':
-        return <CropSelector selectedCrop={selectedCrop} onSelectCrop={handleSelectCrop} onShowAllProducts={handleShowAllProducts} />;
+        return (
+            <CropSelector 
+                selectedCrop={selectedCrop} 
+                onSelectCrop={handleSelectCrop} 
+                onShowAllProducts={handleShowAllProducts} 
+                onImportFromFile={handleImportPlanFromFile}
+            />
+        );
       case 'problem':
         return selectedCrop && (
             <ProblemSelector 
@@ -462,7 +469,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 className="inline-flex items-center gap-2 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
                 aria-label={t('back')}
             >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
                 <span>{t('back')}</span>
@@ -474,7 +481,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
              className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
              aria-label={t('newCalculation')}
            >
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
              </svg>
              <span>{t('newCalculation')}</span>
