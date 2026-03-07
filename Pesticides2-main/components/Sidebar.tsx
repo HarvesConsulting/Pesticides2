@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { CloseIcon, ConstructorIcon } from './icons';
+import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
 import { InfoIcon } from './icons/InfoIcon';
@@ -18,9 +18,10 @@ interface SidebarProps {
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
+  onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout, onShowHelp, onShowSupport }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -72,6 +73,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
 
   const handleSmartIrrigationClick = () => {
     window.open('https://smart-irrigation-gules.vercel.app/', '_blank', 'noopener,noreferrer');
+    onClose();
+  };
+
+  const handleLogout = () => {
+    onLogout();
     onClose();
   };
 
@@ -236,6 +242,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onShowAb
                 <span id="tooltip-about" role="tooltip" className="tooltip font-normal">
                   {t('tooltipAbout')}
                 </span>
+              </button>
+            </li>
+            <li className="mt-auto pt-4 border-t">
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center p-3 rounded-lg text-red-600 hover:bg-red-50 transition-colors group"
+              >
+                <LogoutIcon className="w-5 h-5 mr-3" />
+                <span className="font-semibold">Вийти</span>
               </button>
             </li>
           </ul>
