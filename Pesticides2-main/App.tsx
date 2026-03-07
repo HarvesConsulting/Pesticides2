@@ -50,7 +50,13 @@ const App: React.FC = () => {
     document.documentElement.lang = language;
     
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const apiKey = process.env.API_KEY || '';
+      if (!apiKey) {
+        console.warn('Gemini API key is missing');
+        setAiError(t('aiErrorInit'));
+        return;
+      }
+      const ai = new GoogleGenAI({ apiKey });
       const chat = ai.chats.create({
         model: 'gemini-3-flash-preview',
         config: {
@@ -61,7 +67,7 @@ const App: React.FC = () => {
       setConversation([{ role: 'model', text: t('aiWelcome') }]);
       setAiError(null);
     } catch (e) {
-      console.error(e);
+      console.error('AI Init Error:', e);
       setAiError(t('aiErrorInit'));
     }
   }, [language, t, isAuthenticated]);
@@ -83,59 +89,6 @@ const App: React.FC = () => {
     setPasswordInput('');
   };
 
-  if (!isAuthenticated) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-emerald-900 font-sans">
-        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-emerald-100">
-          <div className="flex flex-col items-center mb-8">
-            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
-              <svg className="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-gray-800">Agro-Advisor AI</h1>
-            <p className="text-gray-500 text-sm mt-1">Вхід у систему</p>
-          </div>
-          
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Пароль</label>
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className={`w-full px-4 py-3 rounded-xl border ${loginError ? 'border-red-500 bg-red-50' : 'border-gray-200'} focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all`}
-                placeholder="Введіть пароль..."
-                autoFocus
-              />
-              {loginError && (
-                <p className="text-red-500 text-xs mt-2 flex items-center">
-                  <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                  Невірний пароль. Спробуйте ще раз.
-                </p>
-              )}
-            </div>
-            
-            <button
-              type="submit"
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95"
-            >
-              Увійти
-            </button>
-          </form>
-          
-          <div className="mt-8 pt-6 border-t border-gray-100 text-center">
-            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">
-              Система захисту овочів © 2026
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const handleAskAi = async (question: string) => {
     if (!chatSession || aiError) return;
     
@@ -146,7 +99,7 @@ const App: React.FC = () => {
         const response = await chatSession.sendMessage({ message: question });
         setConversation(prev => [...prev, { role: 'model', text: response.text }]);
     } catch(e) {
-        console.error(e);
+        console.error('AI Response Error:', e);
         setAiError(t('aiErrorResponse'));
     } finally {
         setIsAiLoading(false);
@@ -205,6 +158,59 @@ const App: React.FC = () => {
     }
   };
 
+  if (!isAuthenticated) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-emerald-900 font-sans">
+        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-emerald-100">
+          <div className="flex flex-col items-center mb-8">
+            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
+              <svg className="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h1 className="text-2xl font-bold text-gray-800">Agro-Advisor AI</h1>
+            <p className="text-gray-500 text-sm mt-1">Вхід у систему</p>
+          </div>
+          
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Пароль</label>
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                className={`w-full px-4 py-3 rounded-xl border ${loginError ? 'border-red-500 bg-red-50' : 'border-gray-200'} focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all`}
+                placeholder="Введіть пароль..."
+                autoFocus
+              />
+              {loginError && (
+                <p className="text-red-500 text-xs mt-2 flex items-center">
+                  <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                  Невірний пароль. Спробуйте ще раз.
+                </p>
+              )}
+            </div>
+            
+            <button
+              type="submit"
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95"
+            >
+              Увійти
+            </button>
+          </form>
+          
+          <div className="mt-8 pt-6 border-t border-gray-100 text-center">
+            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">
+              Система захисту овочів © 2026
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
       <Header 
@@ -228,7 +234,7 @@ const App: React.FC = () => {
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />
       <AskModal
         isOpen={isAskModalOpen}
-        onClose={() => setIsAboutModalOpen(false)}
+        onClose={() => setIsAskModalOpen(false)}
         conversation={conversation}
         isLoading={isAiLoading}
         error={aiError}
