@@ -200,6 +200,15 @@ const App: React.FC = () => {
               Увійти
             </button>
           </form>
+
+          <div className="mt-4 text-center">
+            <a 
+              href="mailto:lashyn.aleksandr@gmail.com?subject=Запит на доступ до Agro-Advisor AI" 
+              className="text-emerald-600 hover:text-emerald-700 text-sm font-medium transition-colors"
+            >
+              Отримати доступ
+            </a >
+          </div>
           
           <div className="mt-8 pt-6 border-t border-gray-100 text-center">
             <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">
