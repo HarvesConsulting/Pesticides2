@@ -20,21 +20,36 @@ const isCopperBased = (product: Fungicide): boolean => {
     return copperIngredients.some(ci => product.activeIngredient.toLowerCase().includes(ci));
 };
 
-export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number, isPreCare: boolean = false): Plan[] => {
+const ADAMA_PRODUCTS = [
+    'Агіл', 'Апріорі', 'Бельведер Форте', 'Відблок Плюс', 'Галіган', 'Гліфоган', 'Голтікс Голд', 'Голтікс Титан', 'Евентус', 'Ерроу', 'Каліф', 'Каліф Мега', 'Легато Тріо', 'Містраль', 'Нікоган', 'Пауертвін', 'Пендіган', 'Прометрекс', 'Рейсер', 'Султан', 'Султан Твін', 'Томіган', 'Триггер', 'Трифлурекс',
+    'Бампер', 'Бампер Супер', 'Банджо', 'Банджо Форте', 'Бенелус', 'Екселеріс', 'Карнеоль', 'Кустодія', 'Ліндер', 'Максентіс', 'Меганік', 'Мерпан Платинум', 'Оріус', 'Супрім', 'Сфінкс Екстра', 'Фольпан', 'Фольпан Голд',
+    'Аполло', 'Аркеро', 'Галіл', 'Корморан', 'Косейр', 'Ламдекс', 'Маврік', 'Пірінекс Супер', 'Рімон Фаст', 'Цезар'
+];
+
+export const isAdamaProduct = (productName: string) => {
+    return ADAMA_PRODUCTS.some(adamaName => 
+        productName.toLowerCase().includes(adamaName.toLowerCase())
+    );
+};
+
+export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number, isPreCare: boolean = false, isAdamaOnly: boolean = false): Plan[] => {
     const crop = cropData[cropType];
     if (!crop) return [];
+
+    const fungicidesList = isAdamaOnly ? crop.fungicides.filter(f => isAdamaProduct(f.productName)) : crop.fungicides;
+    const insecticidesList = isAdamaOnly ? crop.insecticides.filter(i => isAdamaProduct(i.productName)) : crop.insecticides;
 
     const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Юніформ', 'Веранго', 'Селест Топ'];
     const soilInsecticides = ['Верімарк', 'Регент', 'Форс', 'Актара'];
 
-    const availableFungicides: Product[] = crop.fungicides
+    const availableFungicides: Product[] = fungicidesList
         .filter(f =>
             (plotType === 'home' ? f.rateHome : f.rateField) &&
             f.applicationType === 'foliar' &&
             !soilFungicides.includes(f.productName)
         ).map(f => ({ ...f, type: 'fungicide' }));
 
-    const availableInsecticides: Product[] = crop.insecticides
+    const availableInsecticides: Product[] = insecticidesList
         .filter(i =>
             (plotType === 'home' ? i.rateHome : i.rateField) &&
             !soilInsecticides.includes(i.productName) &&
@@ -54,38 +69,38 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     const seedlingProducts: Product[] = [];
     
     if (cropType === CropType.Potato) {
-        const selestTop = crop.fungicides.find(f => f.productName === 'Селест Топ');
-        const aktaraSoil = crop.insecticides.find(i => i.productName === 'Актара' && i.applicationType === 'soil');
+        const selestTop = fungicidesList.find(f => f.productName === 'Селест Топ');
+        const aktaraSoil = insecticidesList.find(i => i.productName === 'Актара' && i.applicationType === 'soil');
         
         if (selestTop) seedlingProducts.push({ ...selestTop, type: 'fungicide' });
         if (aktaraSoil) seedlingProducts.push({ ...aktaraSoil, type: 'insecticide' });
     } else if (cropType === CropType.Corn) {
-        const force = crop.insecticides.find(i => i.productName === 'Форс');
+        const force = insecticidesList.find(i => i.productName === 'Форс');
         if (force) seedlingProducts.push({ ...force, type: 'insecticide' });
     } else {
         const isRootCrop = cropType === CropType.Beet || cropType === CropType.Carrot;
 
         if (isRootCrop) {
-            const regent = crop.insecticides.find(i => i.productName === 'Регент');
+            const regent = insecticidesList.find(i => i.productName === 'Регент');
             if (regent) seedlingProducts.push({ ...regent, type: 'insecticide' });
 
             if (cropType === CropType.Carrot) {
-                const verango = crop.fungicides.find(f => f.productName === 'Веранго');
+                const verango = fungicidesList.find(f => f.productName === 'Веранго');
                 if (verango) seedlingProducts.push({ ...verango, type: 'fungicide' });
             }
         } else {
-            let seedlingInsecticide = crop.insecticides.find(i => i.productName === 'Верімарк');
+            let seedlingInsecticide = insecticidesList.find(i => i.productName === 'Верімарк');
             if (!seedlingInsecticide) {
-                seedlingInsecticide = crop.insecticides.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
+                seedlingInsecticide = insecticidesList.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
             }
 
-            const seedlingFungicide = crop.fungicides.find(f => ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'].includes(f.productName));
+            const seedlingFungicide = fungicidesList.find(f => ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'].includes(f.productName));
 
             if (seedlingInsecticide) seedlingProducts.push({ ...seedlingInsecticide, type: 'insecticide' });
             if (seedlingFungicide) {
                  seedlingProducts.push({ ...seedlingFungicide, type: 'fungicide' });
             } else {
-                const genericSoilFungicide = crop.fungicides.find(f => f.applicationType === 'soil' && !['Юніформ'].includes(f.productName));
+                const genericSoilFungicide = fungicidesList.find(f => f.applicationType === 'soil' && !['Юніформ'].includes(f.productName));
                 if (genericSoilFungicide) seedlingProducts.push({ ...genericSoilFungicide, type: 'fungicide' });
             }
         }
@@ -109,8 +124,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
     const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato;
     if (!isRootCropForFertigation) {
         const fertigationProducts: Product[] = [];
-        const dripFungicide = crop.fungicides.find(f => ['Юніформ', 'Велум'].includes(f.productName));
-        const dripInsecticide = crop.insecticides.find(i => ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) && !seedlingProducts.some(sp => sp.productName === i.productName));
+        const dripFungicide = fungicidesList.find(f => ['Юніформ', 'Велум'].includes(f.productName));
+        const dripInsecticide = insecticidesList.find(i => ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) && !seedlingProducts.some(sp => sp.productName === i.productName));
 
         if (dripFungicide) fertigationProducts.push({ ...dripFungicide, type: 'fungicide' });
         if (dripInsecticide) fertigationProducts.push({ ...dripInsecticide, type: 'insecticide' });

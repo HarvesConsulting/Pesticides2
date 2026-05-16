@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData } from '../types';
-import { generateLocalProtectionPlan } from '../services/planService';
+import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
 import ProblemSelector from './ProblemSelector';
@@ -55,6 +55,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [hybridName, setHybridNameState] = useState('');
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
+  const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isIntegratedModalOpen, setIsIntegratedModalOpen] = useState(false);
@@ -78,6 +79,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSelectedPlotType(loadPlanRequest.plotType);
       setSelectedProblem(ProblemType.Integrated);
       setIntegratedPlan(loadPlanRequest.plan);
+      setIsAdamaOnly(false); // Default for loaded plans unless we save this flag too
       setAreaState(loadPlanRequest.area ? loadPlanRequest.area.toString() : '');
       setSowingDateState(loadPlanRequest.sowingDate || '');
       setFieldNameState(loadPlanRequest.fieldName || '');
@@ -91,30 +93,35 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
     const crop = cropData[selectedCrop];
+
     const fungicides: Product[] = crop.fungicides
+      .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
       .map(f => ({ ...f, type: 'fungicide' as 'fungicide' }));
     const insecticides: Product[] = crop.insecticides
+      .filter(i => !isAdamaOnly || isAdamaProduct(i.productName))
       .map(i => ({ ...i, type: 'insecticide' as 'insecticide' }));
     const herbicides: Product[] = crop.herbicides
+      .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
       .map(h => ({ 
         ...h, 
         type: 'herbicide' as 'herbicide',
-        rateHome: h.applicationInfo, // Use applicationInfo as rate for herbicides
+        rateHome: h.applicationInfo,
         rateField: h.applicationInfo,
-        controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: false } // Herbicides don't use these tags
+        controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: false }
       }));
     return [...fungicides, ...insecticides, ...herbicides];
-  }, [selectedCrop]);
+  }, [selectedCrop, isAdamaOnly]);
 
-  const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean) => {
+  const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean, isAdamaOnlyVal: boolean) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
       setIsLoading(true);
       setError(null);
       setIntegratedPlan(null);
+      setIsAdamaOnly(isAdamaOnlyVal);
       
       setTimeout(() => {
-        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCare);
+        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCare, isAdamaOnlyVal);
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
         } else {
@@ -300,23 +307,41 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleShowAllProducts = () => {
-    const allData = Object.entries(cropData).map(([cropName, data]) => ({
-      cropName,
-      ...data
-    }));
+    const allData = Object.entries(cropData).map(([cropName, data]) => {
+      const filteredFungicides = data.fungicides.filter(f => !isAdamaOnly || isAdamaProduct(f.productName));
+      const filteredInsecticides = data.insecticides.filter(i => !isAdamaOnly || isAdamaProduct(i.productName));
+      const filteredHerbicides = data.herbicides.filter(h => !isAdamaOnly || isAdamaProduct(h.productName));
+      
+      return {
+        cropName,
+        ...data,
+        fungicides: filteredFungicides,
+        insecticides: filteredInsecticides,
+        herbicides: filteredHerbicides
+      };
+    }).filter(d => d.fungicides.length > 0 || d.insecticides.length > 0 || d.herbicides.length > 0);
+    
     setProductListModalData(allData);
-    setProductListModalTitle(t('allProducts'));
+    setProductListModalTitle(isAdamaOnly ? `Adama: ${t('allProducts')}` : t('allProducts'));
     setIsProductListModalOpen(true);
   };
 
   const handleShowCropProducts = () => {
     if (!selectedCrop) return;
+    const data = cropData[selectedCrop];
+    const filteredFungicides = data.fungicides.filter(f => !isAdamaOnly || isAdamaProduct(f.productName));
+    const filteredInsecticides = data.insecticides.filter(i => !isAdamaOnly || isAdamaProduct(i.productName));
+    const filteredHerbicides = data.herbicides.filter(h => !isAdamaOnly || isAdamaProduct(h.productName));
+
     const cropProducts = [{
       cropName: t(selectedCrop),
-      ...cropData[selectedCrop]
+      ...data,
+      fungicides: filteredFungicides,
+      insecticides: filteredInsecticides,
+      herbicides: filteredHerbicides
     }];
     setProductListModalData(cropProducts);
-    setProductListModalTitle(t('productsForCrop', { crop: t(selectedCrop) }));
+    setProductListModalTitle(isAdamaOnly ? `Adama: ${t('productsForCrop', { crop: t(selectedCrop) })}` : t('productsForCrop', { crop: t(selectedCrop) }));
     setIsProductListModalOpen(true);
   };
 
@@ -347,6 +372,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedProblem(null);
     setSelectedPlotType(null);
     setIntegratedPlan(null);
+    setIsAdamaOnly(false);
     setAreaState('');
     setSowingDateState('');
     setFieldNameState('');

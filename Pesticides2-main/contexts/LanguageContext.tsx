@@ -224,6 +224,16 @@ const translations = {
     loadProfileTooltip: 'Load a previously saved JSON system for this crop.',
     exportCurrentSystem: 'Save current system (.json)',
     loadExistingSystemForCrop: 'Load existing system for {{crop}}',
+    adamaOnlyTitle: 'Adama System',
+    adamaOnlyDescription: 'Only Adama products',
+    adamaOnlyTooltip: 'The protection system will be built exclusively using Adama products.',
+    manualEntry: 'Manual Entry',
+    productName: 'Product Name',
+    activeIngredient: 'Active Ingredient',
+    productType: 'Product Type',
+    rateHome: 'Rate (Gardens)',
+    rateField: 'Rate (Fields)',
+    add: 'Add',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -446,6 +456,16 @@ const translations = {
     loadProfileTooltip: 'Завантажити раніше збережену JSON систему для цієї культури.',
     exportCurrentSystem: 'Зберегти поточну систему (.json)',
     loadExistingSystemForCrop: 'Завантажити систему для {{crop}}',
+    adamaOnlyTitle: 'Система Adama',
+    adamaOnlyDescription: 'Тільки препарати Adama',
+    adamaOnlyTooltip: 'Система захисту буде побудована виключно на основі препаратів компанії Adama.',
+    manualEntry: 'Ручне введення',
+    productName: 'Назва препарату',
+    activeIngredient: 'Діюча речовина',
+    productType: 'Тип препарату',
+    rateHome: 'Норма (Дім)',
+    rateField: 'Норма (Поле)',
+    add: 'Додати',
   }
 };
 

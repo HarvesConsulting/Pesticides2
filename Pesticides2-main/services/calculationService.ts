@@ -63,7 +63,7 @@ export function getNumericAmountForArea(rateString: string, area: number, plotTy
     const normalizedRate = rateString.replace(',', '.');
 
     if (plotType === 'field') {
-        const match = normalizedRate.match(/([\d.]+)\s*(л|кг|г)\/га/i);
+        const match = normalizedRate.match(/([\d.]+)\s*(л|кг|г)\s*\/\s*га/i);
         if (match) {
             const value = parseFloat(match[1]);
             const unitRaw = match[2].toLowerCase();
@@ -81,7 +81,7 @@ export function getNumericAmountForArea(rateString: string, area: number, plotTy
 
     const waterPerSotka = 10; 
     
-    let match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/([\d.]+)\s*л/i);
+    let match = normalizedRate.match(/([\d.]+)\s*(мл|г)\s*\/\s*([\d.]+)\s*л/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unitRaw = match[2].toLowerCase();
@@ -92,7 +92,7 @@ export function getNumericAmountForArea(rateString: string, area: number, plotTy
         return { value: total, unit: unitStandard };
     }
     
-    match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/сотку/i);
+    match = normalizedRate.match(/([\d.]+)\s*(мл|г)\s*\/\s*сотку/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unitRaw = match[2].toLowerCase();
@@ -101,7 +101,7 @@ export function getNumericAmountForArea(rateString: string, area: number, plotTy
         return { value: total, unit: unitStandard };
     }
     
-    match = normalizedRate.match(/([\d.]+)\s*(мл|г)\/1л/i);
+    match = normalizedRate.match(/([\d.]+)\s*(мл|г)\s*\/\s*1л/i);
     if (match) {
         const value = parseFloat(match[1]);
         const unitRaw = match[2].toLowerCase();

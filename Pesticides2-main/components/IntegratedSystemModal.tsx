@@ -6,18 +6,20 @@ import { LeafIcon, InfoIcon } from './icons';
 interface IntegratedSystemModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (period: number, isPreCare: boolean) => void;
+  onSubmit: (period: number, isPreCare: boolean, isAdamaOnly: boolean) => void;
 }
 
 const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, onClose, onSubmit }) => {
   const [period, setPeriod] = useState<string>('90');
   const [isPreCare, setIsPreCare] = useState(false);
+  const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const { t } = useTranslation();
 
   useEffect(() => {
     if (isOpen) {
       setPeriod('90');
       setIsPreCare(false);
+      setIsAdamaOnly(false);
     }
   }, [isOpen]);
 
@@ -27,7 +29,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
     e.preventDefault();
     const numericPeriod = parseInt(period, 10);
     if (!isNaN(numericPeriod) && numericPeriod > 20 && numericPeriod < 365) {
-      onSubmit(numericPeriod, isPreCare);
+      onSubmit(numericPeriod, isPreCare, isAdamaOnly);
     }
   };
 
@@ -71,7 +73,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
                 <p className="text-xs text-gray-500 mt-1">{t('integratedModalDesc')}</p>
             </div>
 
-            <div className="mb-6 p-3 bg-green-50 rounded-lg border border-green-100">
+            <div className="mb-4 p-3 bg-green-50 rounded-lg border border-green-100">
                 <div className="flex items-center">
                     <input
                         id="precare-checkbox"
@@ -97,6 +99,30 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({ isOpen, o
                     <LeafIcon className="h-4 w-4 mr-1" />
                     <span>Bee-safe</span>
                 </div>
+            </div>
+
+            <div className="mb-6 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                <div className="flex items-center">
+                    <input
+                        id="adama-checkbox"
+                        type="checkbox"
+                        checked={isAdamaOnly}
+                        onChange={(e) => setIsAdamaOnly(e.target.checked)}
+                        className="h-5 w-5 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="adama-checkbox" className="ml-2 block text-gray-900 font-semibold select-none cursor-pointer">
+                        {t('adamaOnlyTitle')}
+                    </label>
+                    <div className="ml-auto has-tooltip">
+                         <InfoIcon className="h-5 w-5 text-blue-600 cursor-help" />
+                         <span className="tooltip multiline w-64">
+                            {t('adamaOnlyTooltip')}
+                         </span>
+                    </div>
+                </div>
+                <p className="text-xs text-gray-600 mt-2 ml-7">
+                    {t('adamaOnlyDescription')}
+                </p>
             </div>
 
             <div className="mt-6 flex justify-end">

@@ -5,6 +5,7 @@ import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { HerbicideIcon } from './icons/HerbicideIcon';
 import { SearchIcon } from './icons/SearchIcon';
+import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface ProductReplacementModalProps {
@@ -16,7 +17,7 @@ interface ProductReplacementModalProps {
   isAdding: boolean;
 }
 
-type Tab = 'fungicides' | 'insecticides' | 'herbicides';
+type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
 
 const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   isOpen,
@@ -28,6 +29,14 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Manual Entry States
+  const [manualName, setManualName] = useState('');
+  const [manualAI, setManualAI] = useState('');
+  const [manualType, setManualType] = useState<'fungicide' | 'insecticide' | 'herbicide'>('fungicide');
+  const [manualRateHome, setManualRateHome] = useState('');
+  const [manualRateField, setManualRateField] = useState('');
+
   const { t, language } = useTranslation();
 
   const filteredProducts = useMemo(() => {
@@ -47,6 +56,72 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       );
   }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm]);
 
+  const handleManualAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualName) return;
+
+    let newProduct: Product;
+
+    if (manualType === 'fungicide') {
+        newProduct = {
+            type: 'fungicide',
+            productName: manualName,
+            activeIngredient: manualAI,
+            category: 1,
+            applicationType: 'foliar',
+            rateHome: manualRateHome,
+            rateField: manualRateField,
+            controls: {
+                bacteriosis: false,
+                phytophthora: false,
+                rots: false,
+                rootRots: false
+            }
+        };
+    } else if (manualType === 'insecticide') {
+        newProduct = {
+            type: 'insecticide',
+            productName: manualName,
+            activeIngredient: manualAI,
+            applicationType: 'foliar',
+            rateHome: manualRateHome,
+            rateField: manualRateField,
+            controls: {
+                aphids: false,
+                thrips: false,
+                whiteflies: false,
+                mites: false,
+                lepidoptera: false,
+                coleoptera: false
+            }
+        };
+    } else {
+        newProduct = {
+            type: 'herbicide',
+            productName: manualName,
+            activeIngredient: manualAI,
+            applicationTime: 'до/після',
+            registrationUA: '+',
+            description: '',
+            applicationInfo: manualRateField || manualRateHome || '',
+            rateHome: manualRateHome,
+            rateField: manualRateField,
+            spectrum: {
+                sensitive: [],
+                moderatelySensitive: [],
+                resistant: []
+            }
+        };
+    }
+
+    onSave(newProduct);
+    // Reset manual states
+    setManualName('');
+    setManualAI('');
+    setManualRateHome('');
+    setManualRateField('');
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -57,7 +132,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       <div
         className="bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
-        style={{ height: '90vh', maxHeight: '700px' }}
+        style={{ height: '90vh', maxHeight: '750px' }}
       >
         <div className="p-4 border-b">
           <h2 className="text-xl font-bold text-gray-800">
@@ -69,59 +144,152 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           <div className="flex border-b mb-4 overflow-x-auto">
             <button 
               onClick={() => setActiveTab('fungicides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap ${activeTab === 'fungicides' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'fungicides' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <FungicideIcon /> {t('fungicides')}
             </button>
             <button 
               onClick={() => setActiveTab('insecticides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap ${activeTab === 'insecticides' ? 'border-b-2 border-red-600 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'insecticides' ? 'border-b-2 border-red-600 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <InsecticideIcon /> {t('insecticides')}
             </button>
             <button 
               onClick={() => setActiveTab('herbicides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap ${activeTab === 'herbicides' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'herbicides' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <HerbicideIcon /> {t('herbicides')}
             </button>
+            <button 
+              onClick={() => setActiveTab('manual')}
+              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'manual' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              <PencilIcon /> {t('manualEntry')}
+            </button>
           </div>
-          <div className="relative">
-             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <SearchIcon className="h-5 w-5 text-gray-400" />
-            </div>
-            <input
-              type="text"
-              placeholder={t('searchByNameOrAI')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
+
+          {activeTab !== 'manual' ? (
+              <div className="relative">
+                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <SearchIcon className="h-5 w-5 text-gray-400" />
+                </div>
+                <input
+                  type="text"
+                  placeholder={t('searchByNameOrAI')}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                />
+              </div>
+          ) : (
+              <p className="text-sm text-gray-600 italic">
+                {t('manualEntry')}
+              </p>
+          )}
         </div>
 
         <div className="flex-grow overflow-y-auto p-4 space-y-2 bg-gray-50">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map(product => {
-              const isUkrainian = language === 'uk';
-              const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
-              const subHeading = isUkrainian ? product.activeIngredient : '';
-
-              return (
-                <button
-                  key={product.productName}
-                  onClick={() => onSave(product)}
-                  className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
-                >
-                  <p className="font-bold text-gray-800">
-                    {displayName}
-                  </p>
-                  {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
-                </button>
-              );
-            })
+          {activeTab === 'manual' ? (
+              <form onSubmit={handleManualAdd} className="space-y-4 bg-white p-6 rounded-lg border shadow-sm">
+                  <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">{t('productName')} *</label>
+                      <input 
+                        type="text" 
+                        required
+                        value={manualName}
+                        onChange={(e) => setManualName(e.target.value)}
+                        className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                        placeholder="напр. Актара"
+                      />
+                  </div>
+                  <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">{t('activeIngredient')}</label>
+                      <input 
+                        type="text" 
+                        value={manualAI}
+                        onChange={(e) => setManualAI(e.target.value)}
+                        className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                        placeholder="напр. Тіаметоксам"
+                      />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('productType')}</label>
+                        <select 
+                            value={manualType}
+                            onChange={(e) => setManualType(e.target.value as any)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 bg-white"
+                        >
+                            <option value="fungicide">{t('fungicides')}</option>
+                            <option value="insecticide">{t('insecticides')}</option>
+                            <option value="herbicide">{t('herbicides')}</option>
+                        </select>
+                      </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('rateHome')}</label>
+                        <input 
+                            type="text" 
+                            value={manualRateHome}
+                            onChange={(e) => setManualRateHome(e.target.value)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                            placeholder="напр. 2г / 10л"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('rateField')}</label>
+                        <input 
+                            type="text" 
+                            value={manualRateField}
+                            onChange={(e) => setManualRateField(e.target.value)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
+                            placeholder="напр. 0.1кг / га"
+                        />
+                      </div>
+                  </div>
+                  <div className="pt-4">
+                    <button 
+                        type="submit"
+                        className="w-full py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-colors shadow-md"
+                    >
+                        {t('add')}
+                    </button>
+                  </div>
+              </form>
           ) : (
-            <p className="text-center text-gray-500 pt-8">{t('noAvailableProducts')}</p>
+              <>
+                {filteredProducts.length > 0 ? (
+                    filteredProducts.map(product => {
+                    const isUkrainian = language === 'uk';
+                    const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
+                    const subHeading = isUkrainian ? product.activeIngredient : '';
+
+                    return (
+                        <button
+                        key={product.productName}
+                        onClick={() => onSave(product)}
+                        className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
+                        >
+                        <p className="font-bold text-gray-800">
+                            {displayName}
+                        </p>
+                        {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
+                        </button>
+                    );
+                    })
+                ) : (
+                    <div className="text-center pt-8">
+                        <p className="text-gray-500 mb-4">{t('noAvailableProducts')}</p>
+                        <button 
+                            onClick={() => setActiveTab('manual')}
+                            className="text-green-600 font-semibold hover:underline"
+                        >
+                            {t('manualEntry')} →
+                        </button>
+                    </div>
+                )}
+              </>
           )}
         </div>
 
