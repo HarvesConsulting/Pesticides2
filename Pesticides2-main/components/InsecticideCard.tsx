@@ -3,6 +3,7 @@ import { Insecticide, PlotType, SystemicType } from '../types';
 import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { LeafIcon } from './icons';
+import { getManufacturer } from '../data/manufacturers';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -39,6 +40,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
     ? insecticide.productName
     : (insecticide.activeIngredientEN || insecticide.activeIngredient);
   const subHeading = isUkrainian ? insecticide.activeIngredient : '';
+  const manufacturer = getManufacturer(insecticide.productName);
 
   const controls = [
     { label: t('aphids'), controlled: insecticide.controls.aphids },
@@ -76,6 +78,7 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
         <div className="flex-1 mb-4 sm:mb-0">
           <div className="pr-16"> {/* Added padding-right to avoid overlap with badge */}
             <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+            <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>
             {subHeading && (
               <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
             )}

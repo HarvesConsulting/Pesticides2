@@ -5,6 +5,7 @@ import { calculateAmountForArea, localizeRate } from '../services/calculationSer
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { TrashIcon } from './icons/TrashIcon';
+import { getManufacturer } from '../data/manufacturers';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -196,6 +197,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           const subHeading = isUkrainian ? p.activeIngredient : '';
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const localizedRate = localizeRate(rate, language);
+                                          const manufacturer = getManufacturer(p.productName);
                                           
                                           const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
 
@@ -205,6 +207,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                       <span className="font-bold text-gray-900 text-base block">
                                                           {displayName}
                                                       </span>
+                                                      <div className="text-[10px] text-blue-600 font-medium leading-none mb-1">{manufacturer}</div>
                                                       {isUkrainian && subHeading && (
                                                           <span className="text-gray-500 text-xs block mt-0.5">
                                                               {subHeading} <span className="mx-1">•</span> 

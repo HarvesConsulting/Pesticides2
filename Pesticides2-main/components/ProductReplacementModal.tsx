@@ -260,14 +260,14 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           ) : (
               <>
                 {filteredProducts.length > 0 ? (
-                    filteredProducts.map(product => {
+                    filteredProducts.map((product, index) => {
                     const isUkrainian = language === 'uk';
                     const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
                     const subHeading = isUkrainian ? product.activeIngredient : '';
 
                     return (
                         <button
-                        key={product.productName}
+                        key={`${product.productName}-${index}`}
                         onClick={() => onSave(product)}
                         className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
                         >

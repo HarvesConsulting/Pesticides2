@@ -30,6 +30,7 @@ export type PlotType = 'home' | 'field';
 
 export interface Herbicide {
   productName: string;
+  manufacturer?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   applicationTime: 'до' | 'після' | 'до/після';
@@ -46,6 +47,7 @@ export interface Herbicide {
 
 export interface Fungicide {
   productName: string;
+  manufacturer?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   category: 1 | 2 | 3; // 1: contact, 2: systemic, 3: biological
@@ -64,6 +66,7 @@ export type SystemicType = 'системний' | 'контактний' | 'си
 
 export interface Insecticide {
   productName: string;
+  manufacturer?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   applicationType: 'soil' | 'foliar';

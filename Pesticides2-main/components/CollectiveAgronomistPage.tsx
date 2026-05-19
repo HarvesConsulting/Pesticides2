@@ -109,7 +109,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         rateField: h.applicationInfo,
         controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: false }
       }));
-    return [...fungicides, ...insecticides, ...herbicides];
+    const all = [...fungicides, ...insecticides, ...herbicides];
+    const seen = new Set<string>();
+    return all.filter(p => {
+      if (seen.has(p.productName)) return false;
+      seen.add(p.productName);
+      return true;
+    });
   }, [selectedCrop, isAdamaOnly]);
 
   const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean, isAdamaOnlyVal: boolean) => {

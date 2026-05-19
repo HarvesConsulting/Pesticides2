@@ -2,6 +2,7 @@ import React from 'react';
 import { Fungicide, PlotType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
+import { getManufacturer } from '../data/manufacturers';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -29,6 +30,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
     ? fungicide.productName
     : (fungicide.activeIngredientEN || fungicide.activeIngredient);
   const subHeading = isUkrainian ? fungicide.activeIngredient : '';
+  const manufacturer = getManufacturer(fungicide.productName);
 
 
   const controls = [
@@ -53,6 +55,7 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
           <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+          <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>
           {subHeading && (
             <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
           )}

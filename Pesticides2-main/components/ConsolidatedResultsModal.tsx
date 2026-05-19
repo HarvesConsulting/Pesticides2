@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { SavedPlan, Product, CropType } from '../types';
 import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
+import { getManufacturer } from '../data/manufacturers';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -113,6 +114,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                   const isUkrainian = language === 'uk';
                   const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
                   const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
+                  const manufacturer = getManufacturer(p.productName);
 
                   return (
                     <tr key={`${treatment.treatmentNumber}-${productIndex}`}>
@@ -129,6 +131,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                       <td className="px-2 py-2 align-top">
                         <div className="font-semibold text-gray-900">{displayName}</div>
                         <div className="text-gray-500 text-xs">{secondaryName}</div>
+                        <div className="text-[10px] text-blue-600 font-medium mt-0.5">{manufacturer}</div>
                       </td>
                       <td className="px-2 py-2 align-top whitespace-nowrap text-gray-600">{localizedRate || t('manualReference')}</td>
                       <td className="px-2 py-2 align-top whitespace-nowrap font-bold text-green-700">{amount}</td>
@@ -272,7 +275,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
     `;
 
     // РОЗРАХУНОК ДЛЯ ПІДСУМКІВ
-    const productTotals = new Map<string, { product: Product; total: number; unit: string }>();
+    const productTotals = new Map<string, { product: Product; total: number; unit: string; manufacturer: string }>();
     const applicationsWithDates: any[] = [];
 
     plansToDownload.forEach(plan => {
@@ -302,10 +305,19 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             if (unit === 'l') { val *= 1000; unit = 'ml'; }
             const key = p.productName;
             if (productTotals.has(key)) productTotals.get(key)!.total += val;
-            else productTotals.set(key, { product: p, total: val, unit });
+            else productTotals.set(key, { product: p, total: val, unit, manufacturer: getManufacturer(p.productName) });
           }
         });
       });
+    });
+
+    // ГРУПУВАННЯ ПО ФІРМАХ ВИРОБНИКАХ
+    const totalsByManufacturer = new Map<string, Array<{ name: string; data: any }>>();
+    productTotals.forEach((data, name) => {
+        if (!totalsByManufacturer.has(data.manufacturer)) {
+            totalsByManufacturer.set(data.manufacturer, []);
+        }
+        totalsByManufacturer.get(data.manufacturer)!.push({ name, data });
     });
 
     // 2. ЗАГАЛЬНА ПОТРЕБА
@@ -319,16 +331,23 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
           </tr>
         </thead>
         <tbody>
-          ${Array.from(productTotals.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([name, data], idx) => `
-            <tr ${idx % 2 === 1 ? 'bgcolor="#f0fdf4"' : ''}>
-              <td style="${cellStyle}">
-                <div style="font-weight: bold;">${name}</div>
-                <div style="color: #64748b; ${smallTableFont} margin-top: 2px;">Діюча речовина: ${data.product.activeIngredient}</div>
-              </td>
-              <td style="${cellStyle} color: #15803d; font-weight: bold; text-align: right; font-size: 14px;">
-                ${formatAmount(data.total, data.unit, language)}
-              </td>
+          ${Array.from(totalsByManufacturer.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([manufacturer, items]) => `
+            <tr bgcolor="#f1f5f9">
+                <td colspan="2" style="${cellStyle} font-weight: bold; background-color: #f1f5f9; color: #1e3a8a;">
+                    ${manufacturer}
+                </td>
             </tr>
+            ${items.sort((a,b) => a.name.localeCompare(b.name)).map((item, idx) => `
+                <tr>
+                  <td style="${cellStyle}">
+                    <div style="font-weight: bold;">${item.name}</div>
+                    <div style="color: #64748b; ${smallTableFont} margin-top: 2px;">Діюча речовина: ${item.data.product.activeIngredient}</div>
+                  </td>
+                  <td style="${cellStyle} color: #15803d; font-weight: bold; text-align: right; font-size: 14px;">
+                    ${formatAmount(item.data.total, item.data.unit, language)}
+                  </td>
+                </tr>
+            `).join('')}
           `).join('')}
         </tbody>
       </table>
@@ -440,6 +459,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                     <td style="${cellStyle}">
                       <div style="font-weight: bold;">${p.productName}</div>
                       <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>
+                      <div style="color: #1e3a8a; font-size: 10px; margin-top: 2px;">${getManufacturer(p.productName)}</div>
                     </td>
                     <td align="center" style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
                     <td align="right" style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>

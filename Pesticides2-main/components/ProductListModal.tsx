@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Herbicide, Fungicide, Insecticide, ProductListModalData } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { FilterOption } from './FilterControls';
+import { getManufacturer } from '../data/manufacturers';
 
 interface ProductListModalProps {
   isOpen: boolean;
@@ -110,7 +111,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
         if (cropData.herbicides.length > 0) {
             content += `${t('herbicides')}:\n`;
             cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Herbicide) => {
-                content += `  - ${p.productName} (${p.activeIngredient})\n`;
+                content += `  - ${p.productName} (${getManufacturer(p.productName)}) (${p.activeIngredient})\n`;
                 content += `    Норма: ${p.applicationInfo}\n`;
             });
             content += `\n`;
@@ -119,7 +120,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
         if (cropData.fungicides.length > 0) {
             content += `${t('fungicides')}:\n`;
             cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Fungicide) => {
-                content += `  - ${p.productName} (${p.activeIngredient})\n`;
+                content += `  - ${p.productName} (${getManufacturer(p.productName)}) (${p.activeIngredient})\n`;
                 content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
@@ -129,7 +130,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
         if (cropData.insecticides.length > 0) {
             content += `${t('insecticides')}:\n`;
             cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Insecticide) => {
-                content += `  - ${p.productName} (${p.activeIngredient})\n`;
+                content += `  - ${p.productName} (${getManufacturer(p.productName)}) (${p.activeIngredient})\n`;
                 content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
@@ -228,7 +229,11 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                             <div className="mb-4">
                                 <h4 className="font-semibold text-lg text-yellow-800 mb-2">{t('herbicides')}</h4>
                                 <ul className="list-disc list-inside space-y-1 text-sm">
-                                    {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>{p.applicationInfo}</i></li>)}
+                                    {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide, idx: number) => (
+                                        <li key={`${p.productName}-${idx}`}>
+                                            <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span> ({p.activeIngredient}) - <i>{p.applicationInfo}</i>
+                                        </li>
+                                    ))}
                                 </ul>
                             </div>
                         )}
@@ -236,7 +241,11 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                             <div className="mb-4">
                                 <h4 className="font-semibold text-lg text-blue-800 mb-2">{t('fungicides')}</h4>
                                 <ul className="list-disc list-inside space-y-1 text-sm">
-                                    {cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Fungicide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
+                                    {cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Fungicide, idx: number) => (
+                                        <li key={`${p.productName}-${idx}`}>
+                                            <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                        </li>
+                                    ))}
                                 </ul>
                             </div>
                         )}
@@ -244,7 +253,11 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                             <div>
                                 <h4 className="font-semibold text-lg text-red-800 mb-2">{t('insecticides')}</h4>
                                 <ul className="list-disc list-inside space-y-1 text-sm">
-                                    {cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Insecticide) => <li key={p.productName}><strong>{p.productName}</strong> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i></li>)}
+                                    {cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Insecticide, idx: number) => (
+                                        <li key={`${p.productName}-${idx}`}>
+                                            <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span> ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                        </li>
+                                    ))}
                                 </ul>
                             </div>
                         )}

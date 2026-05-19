@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Herbicide } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
+import { getManufacturer } from '../data/manufacturers';
 
 interface HerbicideCardProps {
   herbicide: Herbicide;
@@ -22,6 +23,7 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
     ? herbicide.productName
     : (herbicide.activeIngredientEN || herbicide.activeIngredient);
   const subHeading = isUkrainian ? herbicide.activeIngredient : '';
+  const manufacturer = getManufacturer(herbicide.productName);
     
   const hasSpectrum = herbicide.spectrum.sensitive.length > 0 || herbicide.spectrum.moderatelySensitive.length > 0 || herbicide.spectrum.resistant.length > 0;
 
@@ -33,6 +35,7 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
         <div className="flex flex-col sm:flex-row justify-between sm:items-center">
             <div>
                 <h4 className="text-lg font-bold text-green-800 leading-tight">{displayName}</h4>
+                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>
                 {subHeading && (
                   <p className="text-sm text-gray-600 mt-1">{subHeading}</p>
                 )}
