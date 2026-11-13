@@ -532,7 +532,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onClose={() => setIsReplacementModalOpen(false)}
           onSave={handleUpdatePlan}
           allAvailableProducts={availableProducts}
-          currentProductsInMix={integratedPlan[replacementContext.treatmentIndex]?.products || []}
+          currentProductsInMix={(integratedPlan[replacementContext.treatmentIndex]?.products || []).filter(
+            (_, idx) => idx !== replacementContext.productIndexToReplace
+          )}
+          adjacentProducts={[
+            ...(integratedPlan[replacementContext.treatmentIndex - 1]?.products || []),
+            ...(integratedPlan[replacementContext.treatmentIndex + 1]?.products || []),
+          ]}
           isAdding={replacementContext.productIndexToReplace === null}
         />
       )}

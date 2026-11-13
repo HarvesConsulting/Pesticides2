@@ -1,11 +1,12 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { PlotType, Plan, CropType } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { TrashIcon } from './icons/TrashIcon';
 import { getManufacturer } from '../data/manufacturers';
+import { analyzePlanResistance, getProductResistanceSummary } from '../services/resistanceService';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -41,6 +42,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [editValue, setEditValue] = useState('');
     const [editingIntervalIdx, setEditingIntervalIdx] = useState<number | null>(null);
     const [intervalValue, setIntervalValue] = useState('');
+    const [showResistanceBreakdown, setShowResistanceBreakdown] = useState(false);
+
+    const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
 
     const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
       const date = new Date(baseDateString);
@@ -103,6 +107,82 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
 
   return (
     <>
+      <div
+        className={`mb-4 rounded-lg border p-3.5 text-sm ${
+          resistanceReport.issues.length === 0
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            : resistanceReport.isCompliant
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-red-50 border-red-200 text-red-900'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-bold">
+            <span>{t('resistanceControlTitle')}:</span>
+            <span className="font-medium">
+              {resistanceReport.issues.length === 0
+                ? t('resistanceCompliant')
+                : t('resistanceConflictsFound', { count: resistanceReport.issues.length })}
+            </span>
+          </div>
+          {(resistanceReport.fracUsage.length > 0 || resistanceReport.iracUsage.length > 0) && (
+            <button
+              type="button"
+              onClick={() => setShowResistanceBreakdown((prev) => !prev)}
+              className="text-xs font-semibold underline hover:opacity-80"
+            >
+              {t('resistanceSeasonalSummary')} {showResistanceBreakdown ? '▲' : '▼'}
+            </button>
+          )}
+        </div>
+        {resistanceReport.issues.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
+            {resistanceReport.issues.map((issue, idx) => (
+              <li key={idx}>
+                <span className="font-bold">[{issue.system} {issue.code}]</span>{' '}
+                {language === 'uk' ? issue.messageUK : issue.messageEN}
+              </li>
+            ))}
+          </ul>
+        )}
+        {showResistanceBreakdown && (
+          <div className="mt-3 pt-3 border-t border-black/10 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {resistanceReport.fracUsage.length > 0 && (
+              <div>
+                <p className="font-bold text-indigo-900 mb-1.5">FRAC ({t('fungicides')}):</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {resistanceReport.fracUsage.map((item) => (
+                    <span
+                      key={item.code}
+                      title={language === 'uk' ? item.meta.groupNameUK : item.meta.groupNameEN}
+                      className="px-2 py-0.5 rounded bg-white/90 border border-indigo-200 text-indigo-900 font-semibold"
+                    >
+                      FRAC {item.code}: {item.count}×
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {resistanceReport.iracUsage.length > 0 && (
+              <div>
+                <p className="font-bold text-rose-900 mb-1.5">IRAC ({t('insecticides')}):</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {resistanceReport.iracUsage.map((item) => (
+                    <span
+                      key={item.code}
+                      title={language === 'uk' ? item.meta.groupNameUK : item.meta.groupNameEN}
+                      className="px-2 py-0.5 rounded bg-white/90 border border-rose-200 text-rose-900 font-semibold"
+                    >
+                      IRAC {item.code}: {item.count}×
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
@@ -198,16 +278,34 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           const rate = plotType === 'home' ? p.rateHome : p.rateField;
                                           const localizedRate = localizeRate(rate, language);
                                           const manufacturer = getManufacturer(p.productName);
+                                          const resistance = getProductResistanceSummary(p);
+                                          const groupTitle = resistance.codes
+                                            .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
+                                            .join(' + ');
                                           
                                           const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
 
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
                                                   <div className="flex-grow">
-                                                      <span className="font-bold text-gray-900 text-base block">
-                                                          {displayName}
-                                                      </span>
-                                                      <div className="text-[10px] text-blue-600 font-medium leading-none mb-1">{manufacturer}</div>
+                                                      <div className="flex flex-wrap items-center gap-1.5">
+                                                          <span className="font-bold text-gray-900 text-base">
+                                                              {displayName}
+                                                          </span>
+                                                          {resistance.displayBadge && (
+                                                            <span
+                                                              title={groupTitle}
+                                                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${
+                                                                resistance.system === 'FRAC'
+                                                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                              }`}
+                                                            >
+                                                              {resistance.displayBadge}
+                                                            </span>
+                                                          )}
+                                                      </div>
+                                                      <div className="text-[10px] text-blue-600 font-medium leading-none mb-1 mt-0.5">{manufacturer}</div>
                                                       {isUkrainian && subHeading && (
                                                           <span className="text-gray-500 text-xs block mt-0.5">
                                                               {subHeading} <span className="mx-1">•</span> 
@@ -291,6 +389,22 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           </span>
                                       ))}
                                   </div>
+                                  {resistanceReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
+                                    <div className="mt-2 space-y-1">
+                                      {resistanceReport.issuesByTreatment[treatmentIndex].map((issue, iIdx) => (
+                                        <div
+                                          key={iIdx}
+                                          className={`text-[11px] px-2 py-1 rounded border font-medium ${
+                                            issue.severity === 'error'
+                                              ? 'bg-red-50 text-red-700 border-red-200'
+                                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                                          }`}
+                                        >
+                                          {language === 'uk' ? issue.messageUK : issue.messageEN}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
                               </td>
                           </tr>
                       );

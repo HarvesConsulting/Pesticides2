@@ -3,6 +3,7 @@ import { Fungicide, PlotType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { getManufacturer } from '../data/manufacturers';
+import { getProductResistanceSummary } from '../services/resistanceService';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -31,6 +32,10 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
     : (fungicide.activeIngredientEN || fungicide.activeIngredient);
   const subHeading = isUkrainian ? fungicide.activeIngredient : '';
   const manufacturer = getManufacturer(fungicide.productName);
+  const resistance = getProductResistanceSummary({ ...fungicide, type: 'fungicide' });
+  const groupDescription = resistance.codes
+    .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
+    .join(' + ');
 
 
   const controls = [
@@ -54,10 +59,23 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
       <div className="flex flex-col sm:flex-row sm:gap-6">
         {/* --- Left Column --- */}
         <div className="flex-1 mb-4 sm:mb-0">
-          <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+            {resistance.displayBadge && (
+              <span
+                className="px-2 py-0.5 text-xs font-bold rounded bg-indigo-100 text-indigo-800 border border-indigo-200"
+                title={groupDescription}
+              >
+                {resistance.displayBadge}
+              </span>
+            )}
+          </div>
           <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>
           {subHeading && (
-            <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
+            <p className="text-sm text-gray-500 italic mb-1">{subHeading}</p>
+          )}
+          {groupDescription && (
+            <p className="text-xs text-indigo-700 font-medium mb-2">{groupDescription}</p>
           )}
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-2">

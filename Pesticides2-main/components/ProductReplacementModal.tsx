@@ -7,6 +7,7 @@ import { HerbicideIcon } from './icons/HerbicideIcon';
 import { SearchIcon } from './icons/SearchIcon';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
+import { getProductResistanceSummary } from '../services/resistanceService';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ interface ProductReplacementModalProps {
   onSave: (product: Product) => void;
   allAvailableProducts: Product[];
   currentProductsInMix: Product[];
+  adjacentProducts?: Product[];
   isAdding: boolean;
 }
 
@@ -25,6 +27,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   onSave,
   allAvailableProducts,
   currentProductsInMix,
+  adjacentProducts = [],
   isAdding
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
@@ -39,8 +42,45 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
 
   const { t, language } = useTranslation();
 
+  const mixSingleSiteFrac = useMemo(() => {
+    const s = new Set<string>();
+    currentProductsInMix.forEach(p => {
+      const res = getProductResistanceSummary(p);
+      if (res.system === 'FRAC') res.singleSiteCodes.forEach(c => s.add(c));
+    });
+    return s;
+  }, [currentProductsInMix]);
+
+  const mixIrac = useMemo(() => {
+    const s = new Set<string>();
+    currentProductsInMix.forEach(p => {
+      const res = getProductResistanceSummary(p);
+      if (res.system === 'IRAC') res.codeStrings.forEach(c => s.add(c));
+    });
+    return s;
+  }, [currentProductsInMix]);
+
+  const adjacentSingleSiteFrac = useMemo(() => {
+    const s = new Set<string>();
+    adjacentProducts.forEach(p => {
+      const res = getProductResistanceSummary(p);
+      if (res.system === 'FRAC') res.singleSiteCodes.forEach(c => s.add(c));
+    });
+    return s;
+  }, [adjacentProducts]);
+
+  const adjacentIrac = useMemo(() => {
+    const s = new Set<string>();
+    adjacentProducts.forEach(p => {
+      const res = getProductResistanceSummary(p);
+      if (res.system === 'IRAC') res.codeStrings.forEach(c => s.add(c));
+    });
+    return s;
+  }, [adjacentProducts]);
+
   const filteredProducts = useMemo(() => {
     const currentProductNames = new Set(currentProductsInMix.map(p => p.productName));
+    const q = searchTerm.toLowerCase().trim();
     return allAvailableProducts
       .filter(p => !currentProductNames.has(p.productName))
       .filter(p => {
@@ -49,11 +89,16 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
         if (activeTab === 'herbicides') return p.type === 'herbicide';
         return false;
       })
-      .filter(p => 
-        p.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.activeIngredient.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(searchTerm.toLowerCase()))
-      );
+      .filter(p => {
+        if (!q) return true;
+        const res = getProductResistanceSummary(p);
+        return (
+          p.productName.toLowerCase().includes(q) ||
+          p.activeIngredient.toLowerCase().includes(q) ||
+          (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(q)) ||
+          res.displayBadge.toLowerCase().includes(q)
+        );
+      });
   }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm]);
 
   const handleManualAdd = (e: React.FormEvent) => {
@@ -264,16 +309,50 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     const isUkrainian = language === 'uk';
                     const displayName = isUkrainian ? product.productName : (product.activeIngredientEN || product.activeIngredient);
                     const subHeading = isUkrainian ? product.activeIngredient : '';
+                    const res = getProductResistanceSummary(product);
+                    const hasMixConflict =
+                      (res.system === 'FRAC' && res.singleSiteCodes.some(c => mixSingleSiteFrac.has(c))) ||
+                      (res.system === 'IRAC' && res.codeStrings.some(c => mixIrac.has(c)));
+                    const hasAdjacentConflict =
+                      (res.system === 'FRAC' && res.singleSiteCodes.some(c => adjacentSingleSiteFrac.has(c))) ||
+                      (res.system === 'IRAC' && res.codeStrings.some(c => adjacentIrac.has(c)));
 
                     return (
                         <button
                         key={`${product.productName}-${index}`}
                         onClick={() => onSave(product)}
-                        className="w-full text-left p-3 bg-white rounded-lg border hover:bg-green-50 hover:border-green-400 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
+                        className={`w-full text-left p-3 bg-white rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 ${
+                          hasMixConflict || hasAdjacentConflict
+                            ? 'border-amber-200 hover:bg-amber-50 hover:border-amber-400'
+                            : 'hover:bg-green-50 hover:border-green-400'
+                        }`}
                         >
-                        <p className="font-bold text-gray-800">
-                            {displayName}
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-gray-800">{displayName}</span>
+                            {res.displayBadge && (
+                              <span
+                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${
+                                  res.system === 'FRAC'
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                {res.displayBadge}
+                              </span>
+                            )}
+                          </div>
+                          {hasMixConflict && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                              {t('resistanceMixConflict')}
+                            </span>
+                          )}
+                          {!hasMixConflict && hasAdjacentConflict && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                              {t('resistanceAdjacentConflict')}
+                            </span>
+                          )}
+                        </div>
                         {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
                         </button>
                     );

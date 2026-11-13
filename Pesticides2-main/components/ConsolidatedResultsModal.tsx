@@ -4,6 +4,7 @@ import { SavedPlan, Product, CropType } from '../types';
 import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
+import { getProductResistanceSummary } from '../services/resistanceService';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -115,6 +116,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                   const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
                   const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
                   const manufacturer = getManufacturer(p.productName);
+                  const res = getProductResistanceSummary(p);
 
                   return (
                     <tr key={`${treatment.treatmentNumber}-${productIndex}`}>
@@ -129,7 +131,14 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                         </td>
                       )}
                       <td className="px-2 py-2 align-top">
-                        <div className="font-semibold text-gray-900">{displayName}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-gray-900">{displayName}</span>
+                          {res.displayBadge && (
+                            <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${res.system === 'FRAC' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                              {res.displayBadge}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-gray-500 text-xs">{secondaryName}</div>
                         <div className="text-[10px] text-blue-600 font-medium mt-0.5">{manufacturer}</div>
                       </td>
@@ -452,19 +461,22 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                     label = t('stageSoilInsecticide');
                 }
 
-                return tr.products.map((p, productIndex) => `
+                return tr.products.map((p, productIndex) => {
+                  const res = getProductResistanceSummary(p);
+                  return `
                   <tr ${trIdx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
                     ${productIndex === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
                     ${productIndex === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${trDateStr}</td>` : ''}
                     <td style="${cellStyle}">
-                      <div style="font-weight: bold;">${p.productName}</div>
+                      <div style="font-weight: bold;">${p.productName}${res.displayBadge ? ` <span style="font-size: 10px; color: ${res.system === 'FRAC' ? '#4338ca' : '#be123c'};">[${res.displayBadge}]</span>` : ''}</div>
                       <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>
                       <div style="color: #1e3a8a; font-size: 10px; margin-top: 2px;">${getManufacturer(p.productName)}</div>
                     </td>
                     <td align="center" style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
                     <td align="right" style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>
                   </tr>
-                `).join('');
+                `;
+                }).join('');
               }).join('')}
             </tbody>
           </table>

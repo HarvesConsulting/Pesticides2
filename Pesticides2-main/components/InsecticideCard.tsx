@@ -4,6 +4,7 @@ import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { LeafIcon } from './icons';
 import { getManufacturer } from '../data/manufacturers';
+import { getProductResistanceSummary } from '../services/resistanceService';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -41,6 +42,10 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
     : (insecticide.activeIngredientEN || insecticide.activeIngredient);
   const subHeading = isUkrainian ? insecticide.activeIngredient : '';
   const manufacturer = getManufacturer(insecticide.productName);
+  const resistance = getProductResistanceSummary({ ...insecticide, type: 'insecticide' });
+  const groupDescription = resistance.codes
+    .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
+    .join(' + ');
 
   const controls = [
     { label: t('aphids'), controlled: insecticide.controls.aphids },
@@ -77,10 +82,23 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
       <div className="flex flex-col sm:flex-row sm:gap-6">
         <div className="flex-1 mb-4 sm:mb-0">
           <div className="pr-16"> {/* Added padding-right to avoid overlap with badge */}
-            <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
+              {resistance.displayBadge && (
+                <span
+                  className="px-2 py-0.5 text-xs font-bold rounded bg-rose-100 text-rose-800 border border-rose-200"
+                  title={groupDescription}
+                >
+                  {resistance.displayBadge}
+                </span>
+              )}
+            </div>
             <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>
             {subHeading && (
-              <p className="text-sm text-gray-500 italic mb-3">{subHeading}</p>
+              <p className="text-sm text-gray-500 italic mb-1">{subHeading}</p>
+            )}
+            {groupDescription && (
+              <p className="text-xs text-rose-700 font-medium mb-2">{groupDescription}</p>
             )}
           </div>
           

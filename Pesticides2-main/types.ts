@@ -50,6 +50,7 @@ export interface Fungicide {
   manufacturer?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
+  fracCode?: string;
   category: 1 | 2 | 3; // 1: contact, 2: systemic, 3: biological
   applicationType: 'soil' | 'foliar';
   rateHome?: string;
@@ -69,6 +70,7 @@ export interface Insecticide {
   manufacturer?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
+  iracCode?: string;
   applicationType: 'soil' | 'foliar';
   systemicType?: SystemicType;
   rateHome?: string;

@@ -10,6 +10,8 @@ import FilterControls, { FilterOption } from './FilterControls';
 import { calculateAmountForArea } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 import { CheckCircleIcon } from './icons';
+import { getFungicideFracInfos, getInsecticideIracInfos } from '../services/resistanceService';
+import { FRAC_CLASSES, IRAC_CLASSES } from '../data/resistanceClasses';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -53,6 +55,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
+  const [fracFilters, setFracFilters] = useState<Record<string, boolean>>({});
+  const [iracFilters, setIracFilters] = useState<Record<string, boolean>>({});
+  const [groupByClass, setGroupByClass] = useState(false);
   const [area, setArea] = useState(initialArea);
   const [sowingDate, setSowingDate] = useState(initialSowingDate);
   const [fieldName, setFieldName] = useState(initialFieldName);
@@ -103,15 +108,25 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     return Array.from(availableOptions).map(key => ({ key, label: fungicideControlLabels[key as keyof typeof fungicideControlLabels] }));
   }, [fungicides, problemType, t]);
 
-  const filteredFungicides = useMemo(() => {
-    const activeFilters = Object.keys(fungicideFilters).filter(key => fungicideFilters[key]);
-    if (activeFilters.length === 0) {
-      return fungicides;
-    }
-    return fungicides.filter(f => {
-      return activeFilters.some(filterKey => f.controls[filterKey as keyof typeof f.controls]);
+  const availableFracCodes = useMemo(() => {
+    if (problemType !== ProblemType.Diseases) return [];
+    const codeSet = new Set<string>();
+    fungicides.forEach(f => {
+      getFungicideFracInfos(f.activeIngredient, f.fracCode).forEach(info => codeSet.add(info.code));
     });
-  }, [fungicides, fungicideFilters]);
+    return Array.from(codeSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [fungicides, problemType]);
+
+  const filteredFungicides = useMemo(() => {
+    const activeTargetFilters = Object.keys(fungicideFilters).filter(key => fungicideFilters[key]);
+    const activeFracFilters = Object.keys(fracFilters).filter(key => fracFilters[key]);
+    return fungicides.filter(f => {
+      const matchesTarget = activeTargetFilters.length === 0 || activeTargetFilters.some(filterKey => f.controls[filterKey as keyof typeof f.controls]);
+      const fCodes = getFungicideFracInfos(f.activeIngredient, f.fracCode).map(c => c.code);
+      const matchesFrac = activeFracFilters.length === 0 || activeFracFilters.some(code => fCodes.includes(code));
+      return matchesTarget && matchesFrac;
+    });
+  }, [fungicides, fungicideFilters, fracFilters]);
 
   const insecticideOptions: FilterOption[] = useMemo(() => {
     if (problemType !== ProblemType.Pests) return [];
@@ -126,15 +141,25 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     return Array.from(availableOptions).map(key => ({ key, label: insecticideControlLabels[key as keyof typeof insecticideControlLabels] }));
   }, [insecticides, problemType, t]);
 
-  const filteredInsecticides = useMemo(() => {
-    const activeFilters = Object.keys(insecticideFilters).filter(key => insecticideFilters[key]);
-    if (activeFilters.length === 0) {
-      return insecticides;
-    }
-    return insecticides.filter(i => {
-      return activeFilters.some(filterKey => i.controls[filterKey as keyof typeof i.controls]);
+  const availableIracCodes = useMemo(() => {
+    if (problemType !== ProblemType.Pests) return [];
+    const codeSet = new Set<string>();
+    insecticides.forEach(i => {
+      getInsecticideIracInfos(i.activeIngredient, i.iracCode).forEach(info => codeSet.add(info.code));
     });
-  }, [insecticides, insecticideFilters]);
+    return Array.from(codeSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [insecticides, problemType]);
+
+  const filteredInsecticides = useMemo(() => {
+    const activeTargetFilters = Object.keys(insecticideFilters).filter(key => insecticideFilters[key]);
+    const activeIracFilters = Object.keys(iracFilters).filter(key => iracFilters[key]);
+    return insecticides.filter(i => {
+      const matchesTarget = activeTargetFilters.length === 0 || activeTargetFilters.some(filterKey => i.controls[filterKey as keyof typeof i.controls]);
+      const iCodes = getInsecticideIracInfos(i.activeIngredient, i.iracCode).map(c => c.code);
+      const matchesIrac = activeIracFilters.length === 0 || activeIracFilters.some(code => iCodes.includes(code));
+      return matchesTarget && matchesIrac;
+    });
+  }, [insecticides, insecticideFilters, iracFilters]);
 
   const handleFungicideFilterChange = (key: string) => {
     setFungicideFilters(prev => ({...prev, [key]: !prev[key]}));
@@ -142,6 +167,14 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   
   const handleInsecticideFilterChange = (key: string) => {
     setInsecticideFilters(prev => ({...prev, [key]: !prev[key]}));
+  };
+
+  const handleFracFilterChange = (code: string) => {
+    setFracFilters(prev => ({ ...prev, [code]: !prev[code] }));
+  };
+
+  const handleIracFilterChange = (code: string) => {
+    setIracFilters(prev => ({ ...prev, [code]: !prev[code] }));
   };
   
   const getTitle = () => {
@@ -213,32 +246,172 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         ) : (
           <p className="text-center text-gray-500 py-4">{t('noDataForCrop')}</p>
         );
-      case ProblemType.Diseases:
+      case ProblemType.Diseases: {
+        const groupedByFrac = availableFracCodes
+          .map(code => ({
+            code,
+            meta: FRAC_CLASSES[code],
+            items: filteredFungicides.filter(f =>
+              getFungicideFracInfos(f.activeIngredient, f.fracCode).some(c => c.code === code)
+            ),
+          }))
+          .filter(g => g.items.length > 0);
+
         return (
           <>
             <FilterControls options={fungicideOptions} activeFilters={fungicideFilters} onFilterChange={handleFungicideFilterChange} />
-            {filteredFungicides.length > 0 ? (
-              <div className="space-y-4">
-                {filteredFungicides.map((f, index) => <FungicideCard key={index} fungicide={f} plotType={plotType} />)}
+            {availableFracCodes.length > 0 && (
+              <div className="mb-6 bg-indigo-50/70 p-4 rounded-lg border border-indigo-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h4 className="font-semibold text-indigo-900">{t('filterByFrac')}</h4>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-800 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={groupByClass}
+                      onChange={(e) => setGroupByClass(e.target.checked)}
+                      className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    {t('groupByFrac')}
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availableFracCodes.map(code => {
+                    const meta = FRAC_CLASSES[code];
+                    const isActive = !!fracFilters[code];
+                    return (
+                      <button
+                        key={code}
+                        onClick={() => handleFracFilterChange(code)}
+                        title={language === 'uk' ? meta?.groupNameUK : meta?.groupNameEN}
+                        className={`px-3 py-1 rounded-full text-xs font-bold transition-colors border ${
+                          isActive
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                        }`}
+                      >
+                        FRAC {code}{meta ? ` • ${language === 'uk' ? meta.groupNameUK.split('(')[0].trim() : meta.groupNameEN.split('(')[0].trim()}` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-             ) : (
-               <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
-             )}
+            )}
+            {filteredFungicides.length > 0 ? (
+              groupByClass ? (
+                <div className="space-y-6">
+                  {groupedByFrac.map(group => (
+                    <div key={group.code} className="space-y-3">
+                      <div className="flex items-center gap-2 border-b border-indigo-200 pb-1.5">
+                        <span className="px-2.5 py-0.5 bg-indigo-600 text-white text-xs font-bold rounded">
+                          FRAC {group.code}
+                        </span>
+                        <h4 className="font-bold text-gray-800 text-sm">
+                          {language === 'uk' ? group.meta?.groupNameUK : group.meta?.groupNameEN}
+                        </h4>
+                        <span className="text-xs text-gray-400">({group.items.length})</span>
+                      </div>
+                      <div className="space-y-3">
+                        {group.items.map((f, idx) => (
+                          <FungicideCard key={`${group.code}-${f.productName}-${idx}`} fungicide={f} plotType={plotType} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredFungicides.map((f, index) => <FungicideCard key={index} fungicide={f} plotType={plotType} />)}
+                </div>
+              )
+            ) : (
+              <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
+            )}
           </>
         );
-      case ProblemType.Pests:
+      }
+      case ProblemType.Pests: {
+        const groupedByIrac = availableIracCodes
+          .map(code => ({
+            code,
+            meta: IRAC_CLASSES[code],
+            items: filteredInsecticides.filter(i =>
+              getInsecticideIracInfos(i.activeIngredient, i.iracCode).some(c => c.code === code)
+            ),
+          }))
+          .filter(g => g.items.length > 0);
+
         return (
           <>
             <FilterControls options={insecticideOptions} activeFilters={insecticideFilters} onFilterChange={handleInsecticideFilterChange} />
-             {filteredInsecticides.length > 0 ? (
-              <div className="space-y-4">
-                {filteredInsecticides.map((i, index) => <InsecticideCard key={index} insecticide={i} plotType={plotType} />)}
+            {availableIracCodes.length > 0 && (
+              <div className="mb-6 bg-rose-50/70 p-4 rounded-lg border border-rose-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h4 className="font-semibold text-rose-900">{t('filterByIrac')}</h4>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-rose-800 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={groupByClass}
+                      onChange={(e) => setGroupByClass(e.target.checked)}
+                      className="rounded border-rose-300 text-rose-600 focus:ring-rose-500"
+                    />
+                    {t('groupByIrac')}
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availableIracCodes.map(code => {
+                    const meta = IRAC_CLASSES[code];
+                    const isActive = !!iracFilters[code];
+                    return (
+                      <button
+                        key={code}
+                        onClick={() => handleIracFilterChange(code)}
+                        title={language === 'uk' ? meta?.groupNameUK : meta?.groupNameEN}
+                        className={`px-3 py-1 rounded-full text-xs font-bold transition-colors border ${
+                          isActive
+                            ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                            : 'bg-white text-rose-800 border-rose-200 hover:bg-rose-100'
+                        }`}
+                      >
+                        IRAC {code}{meta ? ` • ${language === 'uk' ? meta.groupNameUK.split('(')[0].trim() : meta.groupNameEN.split('(')[0].trim()}` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-             ) : (
-               <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
-             )}
+            )}
+            {filteredInsecticides.length > 0 ? (
+              groupByClass ? (
+                <div className="space-y-6">
+                  {groupedByIrac.map(group => (
+                    <div key={group.code} className="space-y-3">
+                      <div className="flex items-center gap-2 border-b border-rose-200 pb-1.5">
+                        <span className="px-2.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded">
+                          IRAC {group.code}
+                        </span>
+                        <h4 className="font-bold text-gray-800 text-sm">
+                          {language === 'uk' ? group.meta?.groupNameUK : group.meta?.groupNameEN}
+                        </h4>
+                        <span className="text-xs text-gray-400">({group.items.length})</span>
+                      </div>
+                      <div className="space-y-3">
+                        {group.items.map((i, idx) => (
+                          <InsecticideCard key={`${group.code}-${i.productName}-${idx}`} insecticide={i} plotType={plotType} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredInsecticides.map((i, index) => <InsecticideCard key={index} insecticide={i} plotType={plotType} />)}
+                </div>
+              )
+            ) : (
+              <p className="text-center text-gray-500 py-4">{t('noFilteredProducts')}</p>
+            )}
           </>
         );
+      }
       case ProblemType.Integrated:
         return integratedSystemPlan ? (
           <>
