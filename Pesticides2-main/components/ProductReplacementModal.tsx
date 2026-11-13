@@ -8,6 +8,7 @@ import { SearchIcon } from './icons/SearchIcon';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getProductResistanceSummary } from '../services/resistanceService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -330,16 +331,13 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-gray-800">{displayName}</span>
-                            {res.displayBadge && (
-                              <span
-                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${
-                                  res.system === 'FRAC'
-                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                                }`}
-                              >
-                                {res.displayBadge}
-                              </span>
+                            {res.displayBadge && res.system && (
+                              <ResistanceClassBadge
+                                system={res.system}
+                                codes={res.codes}
+                                label={res.displayBadge}
+                                stopPropagation={true}
+                              />
                             )}
                           </div>
                           {hasMixConflict && (

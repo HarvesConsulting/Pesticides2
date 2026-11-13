@@ -5,6 +5,7 @@ import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAm
 import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -133,10 +134,12 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
                       <td className="px-2 py-2 align-top">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-gray-900">{displayName}</span>
-                          {res.displayBadge && (
-                            <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${res.system === 'FRAC' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
-                              {res.displayBadge}
-                            </span>
+                          {res.displayBadge && res.system && (
+                            <ResistanceClassBadge
+                              system={res.system}
+                              codes={res.codes}
+                              label={res.displayBadge}
+                            />
                           )}
                         </div>
                         <div className="text-gray-500 text-xs">{secondaryName}</div>

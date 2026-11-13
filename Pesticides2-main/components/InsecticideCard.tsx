@@ -5,6 +5,7 @@ import { localizeRate } from '../services/calculationService';
 import { LeafIcon } from './icons';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -84,13 +85,13 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
           <div className="pr-16"> {/* Added padding-right to avoid overlap with badge */}
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-lg font-bold text-gray-800 leading-tight">{displayName}</h4>
-              {resistance.displayBadge && (
-                <span
-                  className="px-2 py-0.5 text-xs font-bold rounded bg-rose-100 text-rose-800 border border-rose-200"
-                  title={groupDescription}
-                >
-                  {resistance.displayBadge}
-                </span>
+              {resistance.displayBadge && resistance.system && (
+                <ResistanceClassBadge
+                  system={resistance.system}
+                  codes={resistance.codes}
+                  label={resistance.displayBadge}
+                  className="px-2 py-0.5 text-xs font-bold rounded bg-rose-100 text-rose-800 border border-rose-200 hover:bg-rose-200"
+                />
               )}
             </div>
             <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">{manufacturer}</div>

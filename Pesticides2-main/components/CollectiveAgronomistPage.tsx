@@ -55,6 +55,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [hybridName, setHybridNameState] = useState('');
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
+  const [growingPeriod, setGrowingPeriod] = useState<number>(90);
+  const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +71,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const { t } = useTranslation();
 
+  const estimatePeriodFromPlan = (plan: Plan[]): number => {
+    const foliar = (plan || []).filter(t => t.treatmentNumber > 0);
+    if (foliar.length === 0) return 90;
+    const sumIntervals = foliar.reduce((acc, t) => acc + (t.interval || 7), 0);
+    return Math.max(21, 20 + sumIntervals);
+  };
+
   // Robust loading from SavedPlan request
   React.useEffect(() => {
     if (loadPlanRequest) {
@@ -79,7 +88,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSelectedPlotType(loadPlanRequest.plotType);
       setSelectedProblem(ProblemType.Integrated);
       setIntegratedPlan(loadPlanRequest.plan);
-      setIsAdamaOnly(false); // Default for loaded plans unless we save this flag too
+      setGrowingPeriod(loadPlanRequest.period || estimatePeriodFromPlan(loadPlanRequest.plan));
+      setIsPreCare(!!loadPlanRequest.isPreCare);
+      setIsAdamaOnly(!!loadPlanRequest.isAdamaOnly);
       setAreaState(loadPlanRequest.area ? loadPlanRequest.area.toString() : '');
       setSowingDateState(loadPlanRequest.sowingDate || '');
       setFieldNameState(loadPlanRequest.fieldName || '');
@@ -118,16 +129,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     });
   }, [selectedCrop, isAdamaOnly]);
 
-  const handleGenerateIntegratedPlan = (period: number, isPreCare: boolean, isAdamaOnlyVal: boolean) => {
+  const handleGenerateIntegratedPlan = (period: number, isPreCareVal: boolean, isAdamaOnlyVal: boolean) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
       setIsLoading(true);
       setError(null);
       setIntegratedPlan(null);
+      setGrowingPeriod(period);
+      setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
       
       setTimeout(() => {
-        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCare, isAdamaOnlyVal);
+        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCareVal, isAdamaOnlyVal);
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
         } else {
@@ -218,10 +231,52 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleUpdateTreatmentInterval = (treatmentIndex: number, newInterval: number) => {
-    if (!integratedPlan) return;
-    const newPlan = [...integratedPlan];
-    newPlan[treatmentIndex] = { ...newPlan[treatmentIndex], interval: newInterval };
-    setIntegratedPlan(newPlan);
+    setIntegratedPlan(prev => {
+      if (!prev) return prev;
+      const newPlan = [...prev];
+      newPlan[treatmentIndex] = { ...newPlan[treatmentIndex], interval: newInterval };
+      return newPlan;
+    });
+  };
+
+  const handleUpdateAllTreatmentIntervals = (newInterval: number) => {
+    if (!selectedCrop || !selectedPlotType) {
+      setIntegratedPlan(prev => {
+        if (!prev) return prev;
+        return prev.map(item =>
+          item.treatmentNumber > 0 ? { ...item, interval: newInterval } : item
+        );
+      });
+      return;
+    }
+
+    setIntegratedPlan(prev => {
+      if (!prev) return prev;
+      const regenerated = generateLocalProtectionPlan(
+        selectedCrop,
+        selectedPlotType,
+        growingPeriod,
+        isPreCare,
+        isAdamaOnly,
+        newInterval
+      );
+      if (regenerated.length === 0) {
+        return prev.map(item =>
+          item.treatmentNumber > 0 ? { ...item, interval: newInterval } : item
+        );
+      }
+
+      // Preserve any manually added herbicide/soil-insecticide stages (-2, -3, -4)
+      const manualExtraStages = prev.filter(item => [-2, -3, -4].includes(item.treatmentNumber));
+      const merged = [...regenerated, ...manualExtraStages];
+      merged.sort((a, b) => {
+        const order = { '-1': 1, '-2': 2, '-4': 3, '-3': 4, '0': 5 };
+        const valA = a.treatmentNumber <= 0 ? (order[a.treatmentNumber.toString() as keyof typeof order] || 6) : 7 + a.treatmentNumber;
+        const valB = b.treatmentNumber <= 0 ? (order[b.treatmentNumber.toString() as keyof typeof order] || 6) : 7 + b.treatmentNumber;
+        return valA - valB;
+      });
+      return merged;
+    });
   };
 
   const handleDeleteProduct = (treatmentIndex: number, productIndex: number) => {
@@ -378,6 +433,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedProblem(null);
     setSelectedPlotType(null);
     setIntegratedPlan(null);
+    setGrowingPeriod(90);
+    setIsPreCare(false);
     setIsAdamaOnly(false);
     setAreaState('');
     setSowingDateState('');
@@ -407,6 +464,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            setSelectedPlotType(planToLoad.plotType);
            setSelectedProblem(ProblemType.Integrated);
            setIntegratedPlan(planToLoad.plan);
+           setGrowingPeriod(planToLoad.period || estimatePeriodFromPlan(planToLoad.plan));
+           setIsPreCare(!!planToLoad.isPreCare);
+           setIsAdamaOnly(!!planToLoad.isAdamaOnly);
            setAreaState(planToLoad.area ? planToLoad.area.toString() : '');
            setSowingDateState(planToLoad.sowingDate || '');
            setFieldNameState(planToLoad.fieldName || '');
@@ -477,6 +537,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onDeleteTreatment={handleDeleteTreatment}
               onUpdateProductRate={handleUpdateProductRate}
               onUpdateTreatmentInterval={handleUpdateTreatmentInterval}
+              onUpdateAllTreatmentIntervals={handleUpdateAllTreatmentIntervals}
+              growingPeriod={growingPeriod}
+              isPreCare={isPreCare}
+              isAdamaOnly={isAdamaOnly}
               initialArea={area}
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}

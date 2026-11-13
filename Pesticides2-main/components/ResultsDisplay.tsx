@@ -12,6 +12,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { CheckCircleIcon } from './icons';
 import { getFungicideFracInfos, getInsecticideIracInfos } from '../services/resistanceService';
 import { FRAC_CLASSES, IRAC_CLASSES } from '../data/resistanceClasses';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -27,6 +28,10 @@ interface ResultsDisplayProps {
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
+  onUpdateAllTreatmentIntervals?: (newInterval: number) => void;
+  growingPeriod?: number;
+  isPreCare?: boolean;
+  isAdamaOnly?: boolean;
   initialArea?: string;
   initialSowingDate?: string;
   initialFieldName?: string;
@@ -47,6 +52,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onDeleteTreatment,
   onUpdateProductRate,
   onUpdateTreatmentInterval,
+  onUpdateAllTreatmentIntervals,
+  growingPeriod,
+  isPreCare,
+  isAdamaOnly,
   initialArea = '',
   initialSowingDate = '',
   initialFieldName = '',
@@ -203,6 +212,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         sowingDate: sowingDate || undefined,
         fieldName: fieldName || undefined,
         hybridName: hybridName || undefined,
+        period: growingPeriod,
+        isPreCare,
+        isAdamaOnly,
     };
     onSavePlan(planData);
     setIsPlanSaved(true);
@@ -221,6 +233,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         sowingDate: sowingDate || undefined,
         fieldName: fieldName || undefined,
         hybridName: hybridName || undefined,
+        period: growingPeriod,
+        isPreCare,
+        isAdamaOnly,
     };
 
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
@@ -302,9 +317,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   {groupedByFrac.map(group => (
                     <div key={group.code} className="space-y-3">
                       <div className="flex items-center gap-2 border-b border-indigo-200 pb-1.5">
-                        <span className="px-2.5 py-0.5 bg-indigo-600 text-white text-xs font-bold rounded">
-                          FRAC {group.code}
-                        </span>
+                        {group.meta ? (
+                          <ResistanceClassBadge
+                            system="FRAC"
+                            codes={[group.meta]}
+                            label={`FRAC ${group.code}`}
+                            className="px-2.5 py-0.5 bg-indigo-600 text-white text-xs font-bold rounded hover:bg-indigo-700"
+                          />
+                        ) : (
+                          <span className="px-2.5 py-0.5 bg-indigo-600 text-white text-xs font-bold rounded">
+                            FRAC {group.code}
+                          </span>
+                        )}
                         <h4 className="font-bold text-gray-800 text-sm">
                           {language === 'uk' ? group.meta?.groupNameUK : group.meta?.groupNameEN}
                         </h4>
@@ -385,9 +409,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   {groupedByIrac.map(group => (
                     <div key={group.code} className="space-y-3">
                       <div className="flex items-center gap-2 border-b border-rose-200 pb-1.5">
-                        <span className="px-2.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded">
-                          IRAC {group.code}
-                        </span>
+                        {group.meta ? (
+                          <ResistanceClassBadge
+                            system="IRAC"
+                            codes={[group.meta]}
+                            label={`IRAC ${group.code}`}
+                            className="px-2.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded hover:bg-rose-700"
+                          />
+                        ) : (
+                          <span className="px-2.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded">
+                            IRAC {group.code}
+                          </span>
+                        )}
                         <h4 className="font-bold text-gray-800 text-sm">
                           {language === 'uk' ? group.meta?.groupNameUK : group.meta?.groupNameEN}
                         </h4>
@@ -529,6 +562,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onDeleteTreatment={onDeleteTreatment}
               onUpdateProductRate={onUpdateProductRate}
               onUpdateTreatmentInterval={onUpdateTreatmentInterval}
+              onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
+              growingPeriod={growingPeriod}
             />
           </>
         ) : (

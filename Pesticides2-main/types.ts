@@ -114,6 +114,9 @@ export interface SavedPlan {
   sowingDate?: string;
   fieldName?: string;
   hybridName?: string;
+  period?: number;
+  isPreCare?: boolean;
+  isAdamaOnly?: boolean;
 }
 
 export interface IdentificationResult {

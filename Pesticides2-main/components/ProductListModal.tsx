@@ -4,6 +4,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { FilterOption } from './FilterControls';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface ProductListModalProps {
   isOpen: boolean;
@@ -248,7 +249,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                                         const res = getProductResistanceSummary({ ...p, type: 'fungicide' });
                                         return (
                                             <li key={`${p.productName}-${idx}`}>
-                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800">{res.displayBadge}</span>} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800 border border-indigo-200 hover:bg-indigo-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
                                             </li>
                                         );
                                     })}
@@ -263,7 +264,7 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                                         const res = getProductResistanceSummary({ ...p, type: 'insecticide' });
                                         return (
                                             <li key={`${p.productName}-${idx}`}>
-                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800">{res.displayBadge}</span>} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800 border border-rose-200 hover:bg-rose-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
                                             </li>
                                         );
                                     })}

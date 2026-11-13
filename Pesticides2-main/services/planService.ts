@@ -34,7 +34,14 @@ export const isAdamaProduct = (productName: string) => {
     );
 };
 
-export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotType, period: number, isPreCare: boolean = false, isAdamaOnly: boolean = false): Plan[] => {
+export const generateLocalProtectionPlan = (
+    cropType: CropType,
+    plotType: PlotType,
+    period: number,
+    isPreCare: boolean = false,
+    isAdamaOnly: boolean = false,
+    customInterval?: number
+): Plan[] => {
     const crop = cropData[cropType];
     if (!crop) return [];
 
@@ -59,7 +66,10 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
             (!isPreCare || i.preCare)
         ).map(i => ({ ...i, type: 'insecticide' }));
 
-    const numTreatments = Math.max(0, Math.floor((period - 20) / 7));
+    const effectiveStep = customInterval && customInterval >= 1 ? customInterval : 7;
+    const numTreatments = period > 20
+        ? Math.max(1, Math.floor((period - 20) / effectiveStep))
+        : 0;
     if (numTreatments === 0) return [];
 
     const plan: Plan[] = [];
@@ -590,8 +600,8 @@ export const generateLocalProtectionPlan = (cropType: CropType, plotType: PlotTy
         prev2TreatmentIrac = lastTreatmentIrac;
         lastTreatmentIrac = nextIrac;
 
-        // Default intervals: 10 days for first 3 foliar treatments, 7 days after that
-        const defaultInterval = i <= 3 ? 10 : 7;
+        // Default intervals: customInterval if specified, otherwise 10 days for first 3 foliar treatments and 7 days after that
+        const defaultInterval = customInterval && customInterval >= 1 ? customInterval : (i <= 3 ? 10 : 7);
 
         plan.push({
             treatmentNumber: i,

@@ -7,6 +7,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { TrashIcon } from './icons/TrashIcon';
 import { getManufacturer } from '../data/manufacturers';
 import { analyzePlanResistance, getProductResistanceSummary } from '../services/resistanceService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -20,6 +21,8 @@ interface IntegratedSystemTableProps {
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
+  onUpdateAllTreatmentIntervals?: (newInterval: number) => void;
+  growingPeriod?: number;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -33,7 +36,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onAddTreatment, 
     onDeleteTreatment,
     onUpdateProductRate,
-    onUpdateTreatmentInterval
+    onUpdateTreatmentInterval,
+    onUpdateAllTreatmentIntervals,
+    growingPeriod
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate && language === 'uk';
@@ -42,9 +47,35 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [editValue, setEditValue] = useState('');
     const [editingIntervalIdx, setEditingIntervalIdx] = useState<number | null>(null);
     const [intervalValue, setIntervalValue] = useState('');
+    const [isCustomIntervalOpen, setIsCustomIntervalOpen] = useState(false);
+    const [customIntervalInput, setCustomIntervalInput] = useState('');
     const [showResistanceBreakdown, setShowResistanceBreakdown] = useState(false);
 
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
+
+    const foliarTreatments = useMemo(
+      () => (plan || []).filter((tr) => tr && tr.treatmentNumber > 0),
+      [plan]
+    );
+
+    const activeUniformInterval = useMemo(() => {
+      if (foliarTreatments.length === 0) return null;
+      const first = foliarTreatments[0].interval;
+      return foliarTreatments.every((tr) => tr.interval === first) ? first : null;
+    }, [foliarTreatments]);
+
+    const applyBulkInterval = (days: number) => {
+      if (!onUpdateAllTreatmentIntervals || isNaN(days) || days < 1) return;
+      onUpdateAllTreatmentIntervals(days);
+      setIsCustomIntervalOpen(false);
+    };
+
+    const handleApplyCustomInterval = () => {
+      const parsed = parseInt(customIntervalInput, 10);
+      if (!isNaN(parsed) && parsed >= 1) {
+        applyBulkInterval(parsed);
+      }
+    };
 
     const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
       const date = new Date(baseDateString);
@@ -105,6 +136,87 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         return <p className="text-center text-gray-500 py-6 text-sm">Не вдалося згенерувати план.</p>
     }
 
+    const renderIntervalHeaderControls = () => {
+        if (!onUpdateAllTreatmentIntervals || foliarTreatments.length === 0) return null;
+
+        if (isCustomIntervalOpen) {
+            return (
+                <div className="flex items-center gap-1 normal-case font-medium">
+                    <input
+                        type="number"
+                        min={1}
+                        max={90}
+                        value={customIntervalInput}
+                        onChange={(e) => setCustomIntervalInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleApplyCustomInterval();
+                            else if (e.key === 'Escape') setIsCustomIntervalOpen(false);
+                        }}
+                        placeholder={language === 'uk' ? 'дн.' : 'days'}
+                        className="w-12 px-1.5 py-0.5 text-[11px] font-semibold bg-white border border-green-400 rounded focus:outline-none focus:ring-1 focus:ring-green-500 text-gray-800"
+                        autoFocus
+                    />
+                    <button
+                        type="button"
+                        onClick={handleApplyCustomInterval}
+                        className="px-1.5 py-0.5 text-[11px] font-bold rounded bg-green-600 text-white hover:bg-green-700"
+                        title={language === 'uk' ? 'Застосувати' : 'Apply'}
+                    >
+                        ✓
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsCustomIntervalOpen(false)}
+                        className="px-1.5 py-0.5 text-[11px] font-bold rounded bg-gray-200 text-gray-700 hover:bg-gray-300"
+                        title={language === 'uk' ? 'Скасувати' : 'Cancel'}
+                    >
+                        ✕
+                    </button>
+                </div>
+            );
+        }
+
+        const isCustomActive = activeUniformInterval !== null && ![5, 7, 10].includes(activeUniformInterval);
+
+        return (
+            <div className="flex flex-wrap items-center gap-1 normal-case font-medium">
+                {[5, 7, 10].map((days) => {
+                    const isActive = activeUniformInterval === days;
+                    return (
+                        <button
+                            key={days}
+                            type="button"
+                            onClick={() => applyBulkInterval(days)}
+                            className={`px-1.5 py-0.5 text-[11px] font-bold rounded border transition-colors ${
+                                isActive
+                                    ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-green-50 hover:border-green-400 hover:text-green-800'
+                            }`}
+                            title={language === 'uk' ? `Інтервал ${days} дн. між обробками` : `Set ${days}-day interval`}
+                        >
+                            {days} {language === 'uk' ? 'дн' : 'd'}
+                        </button>
+                    );
+                })}
+                <button
+                    type="button"
+                    onClick={() => {
+                        setCustomIntervalInput(isCustomActive ? String(activeUniformInterval) : '');
+                        setIsCustomIntervalOpen(true);
+                    }}
+                    className={`px-1.5 py-0.5 text-[11px] font-bold rounded border transition-colors ${
+                        isCustomActive
+                            ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                            : 'bg-white text-gray-700 border-gray-300 hover:bg-green-50 hover:border-green-400 hover:text-green-800'
+                    }`}
+                    title={language === 'uk' ? 'Задати свій інтервал у днях' : 'Set custom interval'}
+                >
+                    {isCustomActive ? `${activeUniformInterval} ${language === 'uk' ? 'дн' : 'd'}` : (language === 'uk' ? 'Свій' : 'Custom')}
+                </button>
+            </div>
+        );
+    };
+
   return (
     <>
       <div
@@ -152,13 +264,13 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                 <p className="font-bold text-indigo-900 mb-1.5">FRAC ({t('fungicides')}):</p>
                 <div className="flex flex-wrap gap-1.5">
                   {resistanceReport.fracUsage.map((item) => (
-                    <span
+                    <ResistanceClassBadge
                       key={item.code}
-                      title={language === 'uk' ? item.meta.groupNameUK : item.meta.groupNameEN}
-                      className="px-2 py-0.5 rounded bg-white/90 border border-indigo-200 text-indigo-900 font-semibold"
-                    >
-                      FRAC {item.code}: {item.count}×
-                    </span>
+                      system="FRAC"
+                      codes={[item.meta]}
+                      label={`FRAC ${item.code}: ${item.count}×`}
+                      className="px-2 py-0.5 rounded bg-white/90 border border-indigo-200 text-indigo-900 font-semibold hover:bg-indigo-100"
+                    />
                   ))}
                 </div>
               </div>
@@ -168,13 +280,13 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                 <p className="font-bold text-rose-900 mb-1.5">IRAC ({t('insecticides')}):</p>
                 <div className="flex flex-wrap gap-1.5">
                   {resistanceReport.iracUsage.map((item) => (
-                    <span
+                    <ResistanceClassBadge
                       key={item.code}
-                      title={language === 'uk' ? item.meta.groupNameUK : item.meta.groupNameEN}
-                      className="px-2 py-0.5 rounded bg-white/90 border border-rose-200 text-rose-900 font-semibold"
-                    >
-                      IRAC {item.code}: {item.count}×
-                    </span>
+                      system="IRAC"
+                      codes={[item.meta]}
+                      label={`IRAC ${item.code}: ${item.count}×`}
+                      className="px-2 py-0.5 rounded bg-white/90 border border-rose-200 text-rose-900 font-semibold hover:bg-rose-100"
+                    />
                   ))}
                 </div>
               </div>
@@ -187,11 +299,38 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
                   <tr>
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">№</th>
-                      {showDateColumn && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('applicationDate')}</th>}
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs">{t('products')}</th>
-                      {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32">{t('amountPerArea')}</th>}
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72">{t('harmfulObjects')}</th>
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">№</th>
+                      {showDateColumn && (
+                        <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs min-w-[180px] align-top">
+                          <div>{t('applicationDate')}</div>
+                          <div className="mt-1.5">{renderIntervalHeaderControls()}</div>
+                          {growingPeriod && foliarTreatments.length > 0 && (
+                            <div className="mt-1 text-[10px] font-medium text-gray-500 normal-case">
+                              {foliarTreatments.length} обр. / {growingPeriod} дн.
+                            </div>
+                          )}
+                        </th>
+                      )}
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs align-top">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>{t('products')}</span>
+                          {!showDateColumn && onUpdateAllTreatmentIntervals && foliarTreatments.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-gray-500 normal-case">
+                                {language === 'uk' ? 'Інтервал:' : 'Interval:'}
+                              </span>
+                              {renderIntervalHeaderControls()}
+                              {growingPeriod && (
+                                <span className="text-[10px] font-medium text-gray-500 normal-case">
+                                  ({foliarTreatments.length} {language === 'uk' ? `обр. / ${growingPeriod} дн.` : `sprays / ${growingPeriod} d`})
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </th>
+                      {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">{t('amountPerArea')}</th>}
+                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72 align-top">{t('harmfulObjects')}</th>
                   </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -292,17 +431,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           <span className="font-bold text-gray-900 text-base">
                                                               {displayName}
                                                           </span>
-                                                          {resistance.displayBadge && (
-                                                            <span
-                                                              title={groupTitle}
-                                                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${
-                                                                resistance.system === 'FRAC'
-                                                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                                                  : 'bg-rose-50 text-rose-700 border-rose-200'
-                                                              }`}
-                                                            >
-                                                              {resistance.displayBadge}
-                                                            </span>
+                                                          {resistance.displayBadge && resistance.system && (
+                                                            <ResistanceClassBadge
+                                                              system={resistance.system}
+                                                              codes={resistance.codes}
+                                                              label={resistance.displayBadge}
+                                                            />
                                                           )}
                                                       </div>
                                                       <div className="text-[10px] text-blue-600 font-medium leading-none mb-1 mt-0.5">{manufacturer}</div>
