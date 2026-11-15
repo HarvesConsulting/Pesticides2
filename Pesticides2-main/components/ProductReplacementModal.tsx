@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { Product } from '../types';
+import { Product, TankMixCompatibilityDatabase } from '../types';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { HerbicideIcon } from './icons/HerbicideIcon';
@@ -9,6 +9,7 @@ import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { checkCandidateAgainstMix, getFormulationLabel, getProductFormulation, STANDARD_FORMULATIONS } from '../services/compatibilityService';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ interface ProductReplacementModalProps {
   allAvailableProducts: Product[];
   currentProductsInMix: Product[];
   adjacentProducts?: Product[];
+  compatibilityDb?: TankMixCompatibilityDatabase;
   isAdding: boolean;
 }
 
@@ -29,6 +31,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   allAvailableProducts,
   currentProductsInMix,
   adjacentProducts = [],
+  compatibilityDb,
   isAdding
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
@@ -38,6 +41,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   const [manualName, setManualName] = useState('');
   const [manualAI, setManualAI] = useState('');
   const [manualType, setManualType] = useState<'fungicide' | 'insecticide' | 'herbicide'>('fungicide');
+  const [manualFormulation, setManualFormulation] = useState('');
   const [manualRateHome, setManualRateHome] = useState('');
   const [manualRateField, setManualRateField] = useState('');
 
@@ -93,14 +97,16 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       .filter(p => {
         if (!q) return true;
         const res = getProductResistanceSummary(p);
+        const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
         return (
           p.productName.toLowerCase().includes(q) ||
           p.activeIngredient.toLowerCase().includes(q) ||
           (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(q)) ||
-          res.displayBadge.toLowerCase().includes(q)
+          res.displayBadge.toLowerCase().includes(q) ||
+          form.toLowerCase().includes(q)
         );
       });
-  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm]);
+  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,6 +119,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             type: 'fungicide',
             productName: manualName,
             activeIngredient: manualAI,
+            formulation: manualFormulation.trim() || undefined,
             category: 1,
             applicationType: 'foliar',
             rateHome: manualRateHome,
@@ -129,6 +136,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             type: 'insecticide',
             productName: manualName,
             activeIngredient: manualAI,
+            formulation: manualFormulation.trim() || undefined,
             applicationType: 'foliar',
             rateHome: manualRateHome,
             rateField: manualRateField,
@@ -146,6 +154,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             type: 'herbicide',
             productName: manualName,
             activeIngredient: manualAI,
+            formulation: manualFormulation.trim() || undefined,
             applicationTime: 'до/після',
             registrationUA: '+',
             description: '',
@@ -164,6 +173,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     // Reset manual states
     setManualName('');
     setManualAI('');
+    setManualFormulation('');
     setManualRateHome('');
     setManualRateField('');
   };
@@ -271,6 +281,21 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                             <option value="herbicide">{t('herbicides')}</option>
                         </select>
                       </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('formulationLabel')}</label>
+                        <select
+                            value={manualFormulation}
+                            onChange={(e) => setManualFormulation(e.target.value)}
+                            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 bg-white"
+                        >
+                            <option value="">{t('compatUnassignedFormulation')}</option>
+                            {STANDARD_FORMULATIONS.map((f) => (
+                                <option key={f.code} value={f.code}>
+                                    {language === 'uk' ? f.nameUK : f.nameEN}
+                                </option>
+                            ))}
+                        </select>
+                      </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -318,19 +343,35 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                       (res.system === 'FRAC' && res.singleSiteCodes.some(c => adjacentSingleSiteFrac.has(c))) ||
                       (res.system === 'IRAC' && res.codeStrings.some(c => adjacentIrac.has(c)));
 
+                    const compatRes = checkCandidateAgainstMix(product, currentProductsInMix, compatibilityDb);
+                    const isIncompatible = compatRes.status === 'incompatible';
+                    const isConditional = compatRes.status === 'conditional';
+                    const formulation = getProductFormulation(product.productName, compatibilityDb, product.formulation);
+                    const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
+
                     return (
                         <button
                         key={`${product.productName}-${index}`}
                         onClick={() => onSave(product)}
                         className={`w-full text-left p-3 bg-white rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 ${
-                          hasMixConflict || hasAdjacentConflict
-                            ? 'border-amber-200 hover:bg-amber-50 hover:border-amber-400'
-                            : 'hover:bg-green-50 hover:border-green-400'
+                          isIncompatible
+                            ? 'border-red-300 bg-red-50/40 hover:bg-red-50 hover:border-red-400'
+                            : isConditional || hasMixConflict || hasAdjacentConflict
+                              ? 'border-amber-200 hover:bg-amber-50 hover:border-amber-400'
+                              : 'hover:bg-green-50 hover:border-green-400'
                         }`}
                         >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-gray-800">{displayName}</span>
+                            {formulation && (
+                              <span
+                                className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold border border-violet-200"
+                                title={formulationFull || t('formulationLabel')}
+                              >
+                                {formulation}
+                              </span>
+                            )}
                             {res.displayBadge && res.system && (
                               <ResistanceClassBadge
                                 system={res.system}
@@ -340,18 +381,45 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                               />
                             )}
                           </div>
-                          {hasMixConflict && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                              {t('resistanceMixConflict')}
-                            </span>
-                          )}
-                          {!hasMixConflict && hasAdjacentConflict && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                              {t('resistanceAdjacentConflict')}
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1">
+                            {isIncompatible && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                                {t('compatMixIncompatibleBadge')}
+                              </span>
+                            )}
+                            {isConditional && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                {t('compatMixConditionalBadge')}
+                              </span>
+                            )}
+                            {hasMixConflict && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                                {t('resistanceMixConflict')}
+                              </span>
+                            )}
+                            {!hasMixConflict && hasAdjacentConflict && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                {t('resistanceAdjacentConflict')}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
+                        {compatRes.issues.length > 0 && (
+                          <div className="mt-1 space-y-0.5">
+                            {compatRes.issues.map((issue, iIdx) => (
+                              <p
+                                key={`${issue.ruleId}-${iIdx}`}
+                                className={`text-[11px] font-medium ${
+                                  issue.status === 'incompatible' ? 'text-red-700' : 'text-amber-800'
+                                }`}
+                              >
+                                • [{issue.direction === 'formulation' ? t('compatDirectionFormulation') : t('compatDirectionAi')}: {issue.matchedA} + {issue.matchedB}]
+                                {issue.note ? ` — ${issue.note}` : ''}
+                              </p>
+                            ))}
+                          </div>
+                        )}
                         </button>
                     );
                     })

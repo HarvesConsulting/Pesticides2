@@ -31,6 +31,7 @@ export type PlotType = 'home' | 'field';
 export interface Herbicide {
   productName: string;
   manufacturer?: string;
+  formulation?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   applicationTime: 'до' | 'після' | 'до/після';
@@ -48,6 +49,7 @@ export interface Herbicide {
 export interface Fungicide {
   productName: string;
   manufacturer?: string;
+  formulation?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   fracCode?: string;
@@ -68,6 +70,7 @@ export type SystemicType = 'системний' | 'контактний' | 'си
 export interface Insecticide {
   productName: string;
   manufacturer?: string;
+  formulation?: string;
   activeIngredient: string;
   activeIngredientEN?: string;
   iracCode?: string;
@@ -133,3 +136,27 @@ export interface ProductListModalData {
   fungicides: any[];
   insecticides: any[];
 }
+
+export type CompatibilityRuleType = 'formulation' | 'active_ingredient';
+export type CompatibilityStatus = 'incompatible' | 'conditional' | 'compatible';
+
+export interface CompatibilityRule {
+  id: string;
+  ruleType: CompatibilityRuleType;
+  itemA: string;
+  itemB: string;
+  status: CompatibilityStatus;
+  note?: string;
+}
+
+export interface ProductFormulationMapping {
+  id: string;
+  productName: string;
+  formulation: string;
+}
+
+export interface TankMixCompatibilityDatabase {
+  rules: CompatibilityRule[];
+  productFormulations: ProductFormulationMapping[];
+}
+

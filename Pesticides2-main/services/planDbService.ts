@@ -1,0 +1,196 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  where,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import { CropType, Plan, PlotType, SavedPlan } from '../types';
+import { getTodayDateISO } from './weeklyScheduleService';
+
+const COLLECTION_NAME = 'protection_plans';
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    Object.entries(value as Record<string, unknown>).forEach(([key, val]) => {
+      if (val !== undefined) {
+        result[key] = stripUndefinedDeep(val);
+      }
+    });
+    return result as T;
+  }
+  return value;
+}
+
+function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
+  const numericArea = Number(input.area);
+  if (!Number.isFinite(numericArea) || numericArea <= 0 || numericArea > 1000000) {
+    throw new Error('Area must be greater than 0 and at most 1,000,000.');
+  }
+
+  const cropTypeStr = String(input.cropType || '').trim().slice(0, 80);
+  if (!cropTypeStr) {
+    throw new Error('Crop type is required.');
+  }
+
+  const plotType: PlotType = input.plotType === 'home' ? 'home' : 'field';
+  const areaUnit: 'соток' | 'га' = input.areaUnit === 'соток' ? 'соток' : 'га';
+
+  const rawFieldName = (input.fieldName || '').trim();
+  const fieldName = (rawFieldName || cropTypeStr).slice(0, 120);
+
+  const rawSowingDate = (input.sowingDate || '').trim();
+  const sowingDate = /^\d{4}-\d{2}-\d{2}$/.test(rawSowingDate)
+    ? rawSowingDate
+    : getTodayDateISO();
+
+  const sanitizedTreatments: Plan[] = (input.plan || []).slice(0, 60).map((t) =>
+    stripUndefinedDeep({
+      treatmentNumber: Number(t.treatmentNumber),
+      products: (t.products || []).map((p) => stripUndefinedDeep(p)),
+      uncoveredTargets: Array.isArray(t.uncoveredTargets)
+        ? t.uncoveredTargets.map((target) => String(target))
+        : [],
+      interval: typeof t.interval === 'number' && Number.isFinite(t.interval) ? t.interval : 0,
+    })
+  );
+
+  if (sanitizedTreatments.length === 0) {
+    throw new Error('Protection plan must include at least one treatment.');
+  }
+
+  const payload: Record<string, unknown> = {
+    ownerId: uid,
+    cropType: cropTypeStr,
+    plotType,
+    fieldName,
+    sowingDate,
+    area: numericArea,
+    areaUnit,
+    isPreCare: Boolean(input.isPreCare),
+    isAdamaOnly: Boolean(input.isAdamaOnly),
+    plan: sanitizedTreatments,
+  };
+
+  const trimmedHybrid = (input.hybridName || '').trim().slice(0, 120);
+  if (trimmedHybrid) {
+    payload.hybridName = trimmedHybrid;
+  }
+
+  if (typeof input.period === 'number' && Number.isFinite(input.period)) {
+    payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
+  }
+
+  return payload;
+}
+
+function getTimestampMillis(ts: unknown): number {
+  if (ts instanceof Timestamp) {
+    return ts.toMillis();
+  }
+  if (ts && typeof ts === 'object' && 'toMillis' in ts && typeof (ts as { toMillis: unknown }).toMillis === 'function') {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function subscribeProtectionPlans(
+  uid: string,
+  onData: (plans: SavedPlan[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const plansQuery = query(collection(db, COLLECTION_NAME), where('ownerId', '==', uid));
+
+  return onSnapshot(
+    plansQuery,
+    (snapshot) => {
+      const docsWithMeta = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        const plan: SavedPlan = {
+          id: docSnap.id,
+          cropType: data.cropType as CropType,
+          plotType: data.plotType === 'home' ? 'home' : 'field',
+          area: Number(data.area) || 0,
+          areaUnit: data.areaUnit === 'соток' ? 'соток' : 'га',
+          plan: Array.isArray(data.plan) ? (data.plan as Plan[]) : [],
+          sowingDate: typeof data.sowingDate === 'string' ? data.sowingDate : undefined,
+          fieldName: typeof data.fieldName === 'string' ? data.fieldName : undefined,
+          hybridName: typeof data.hybridName === 'string' ? data.hybridName : undefined,
+          period: typeof data.period === 'number' ? data.period : undefined,
+          isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
+          isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
+        };
+        return {
+          plan,
+          createdAtMs: getTimestampMillis(data.createdAt),
+        };
+      });
+
+      docsWithMeta.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onData(docsWithMeta.map((item) => item.plan));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, COLLECTION_NAME);
+      } catch (wrappedError) {
+        if (onError) {
+          onError(wrappedError);
+        }
+      }
+    }
+  );
+}
+
+export async function createProtectionPlan(
+  uid: string,
+  planData: Omit<SavedPlan, 'id'>
+): Promise<SavedPlan> {
+  const planId = `plan_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const docPath = `${COLLECTION_NAME}/${planId}`;
+  const sanitized = sanitizePlanPayload(uid, planData);
+
+  try {
+    await setDoc(doc(db, COLLECTION_NAME, planId), {
+      ...sanitized,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      id: planId,
+      cropType: sanitized.cropType as CropType,
+      plotType: sanitized.plotType as PlotType,
+      area: sanitized.area as number,
+      areaUnit: sanitized.areaUnit as 'соток' | 'га',
+      plan: sanitized.plan as Plan[],
+      sowingDate: sanitized.sowingDate as string,
+      fieldName: sanitized.fieldName as string,
+      hybridName: sanitized.hybridName as string | undefined,
+      period: sanitized.period as number | undefined,
+      isPreCare: sanitized.isPreCare as boolean,
+      isAdamaOnly: sanitized.isAdamaOnly as boolean,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function deleteProtectionPlan(planId: string): Promise<void> {
+  const docPath = `${COLLECTION_NAME}/${planId}`;
+  try {
+    await deleteDoc(doc(db, COLLECTION_NAME, planId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}

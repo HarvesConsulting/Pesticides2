@@ -1,15 +1,17 @@
 import React from 'react';
-import { Insecticide, PlotType, SystemicType } from '../types';
+import { Insecticide, PlotType, SystemicType, TankMixCompatibilityDatabase } from '../types';
 import { TranslationKey, useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { LeafIcon } from './icons';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
   plotType: PlotType;
+  compatibilityDb?: TankMixCompatibilityDatabase;
 }
 
 const CheckIcon = () => (
@@ -34,7 +36,7 @@ const systemicTypeToTranslationKey: Record<SystemicType, TranslationKey> = {
   'грунтовий': 'грунтовий',
 };
 
-const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType }) => {
+const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType, compatibilityDb }) => {
   const { language, t } = useTranslation();
   const isUkrainian = language === 'uk';
 
@@ -43,6 +45,8 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
     : (insecticide.activeIngredientEN || insecticide.activeIngredient);
   const subHeading = isUkrainian ? insecticide.activeIngredient : '';
   const manufacturer = getManufacturer(insecticide.productName);
+  const formulation = getProductFormulation(insecticide.productName, compatibilityDb, insecticide.formulation);
+  const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
   const resistance = getProductResistanceSummary({ ...insecticide, type: 'insecticide' });
   const groupDescription = resistance.codes
     .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
@@ -110,10 +114,18 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
                 <span className="text-gray-800 font-bold text-base">{localizedRate}</span>
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border border-transparent ${typeInfo.className}`}>
                 {typeInfo.label}
               </span>
+              {formulation && (
+                <span
+                  className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-800 border border-slate-200"
+                  title={formulationFull}
+                >
+                  {t('formulationLabel')}: <span className="font-bold">{formulation}</span>
+                </span>
+              )}
                {insecticide.applicationType === 'soil' && (
                 <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 border border-orange-200">
                   {t('soil')}

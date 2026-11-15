@@ -17,16 +17,38 @@ const FieldIcon = () => (
     </svg>
 );
 
+const CalendarScheduleIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+    </svg>
+);
+
+const FlaskCompatibilityIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
+  onOpenWeeklySchedules: () => void;
+  onOpenCompatibilityDb: () => void;
+  savedPlansCount?: number;
+  compatibilityRulesCount?: number;
 }
 
 
-const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({ onSelectPlotType }) => {
+const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
+  onSelectPlotType,
+  onOpenWeeklySchedules,
+  onOpenCompatibilityDb,
+  savedPlansCount = 0,
+  compatibilityRulesCount = 0,
+}) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col items-center justify-center p-4 animate-fade-in">
+    <div className="flex flex-col items-center justify-center p-4 animate-fade-in w-full">
         <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-8 text-center">{t('plotSelectorTitle')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
             <button
@@ -45,6 +67,68 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({ onSelectPlotType })
                 <span className="text-xl font-bold text-gray-800 mb-2">{t('plotFieldTitle')}</span>
                 <p className="text-gray-500 text-sm">{t('plotFieldDesc')}</p>
             </button>
+        </div>
+
+        {/* Separate block for Weekly Spray Schedules */}
+        <div className="w-full max-w-2xl mt-8 p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-teal-100/80 border border-teal-200 flex-shrink-0">
+                        <CalendarScheduleIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('weeklySchedulesBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs font-bold border border-teal-200">
+                                {t('savedSystemsCountLabel')}: {savedPlansCount}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('weeklySchedulesBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenWeeklySchedules}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('weeklySchedulesButton')}
+                </button>
+            </div>
+        </div>
+
+        {/* Separate block for Tank-Mix Compatibility Database */}
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50 border-2 border-indigo-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-indigo-100/80 border border-indigo-200 flex-shrink-0">
+                        <FlaskCompatibilityIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('compatDbBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-xs font-bold border border-indigo-200">
+                                {t('compatRulesCountBadge', { count: compatibilityRulesCount })}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('compatDbBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenCompatibilityDb}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('compatDbButton')}
+                </button>
+            </div>
         </div>
     </div>
   );

@@ -1,20 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { Herbicide, Fungicide, Insecticide, ProductListModalData } from '../types';
+import { Herbicide, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { FilterOption } from './FilterControls';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 
 interface ProductListModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   data: ProductListModalData[];
+  compatibilityDb?: TankMixCompatibilityDatabase;
 }
 
-const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, title, data }) => {
-  const { t } = useTranslation();
+const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, title, data, compatibilityDb }) => {
+  const { t, language } = useTranslation();
   const [activeFilters, setActiveFilters] = useState<Record<string, boolean>>({});
 
   const filterOptions: FilterOption[] = [
@@ -113,7 +115,8 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
         if (cropData.herbicides.length > 0) {
             content += `${t('herbicides')}:\n`;
             cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Herbicide) => {
-                content += `  - ${p.productName} (${getManufacturer(p.productName)}) (${p.activeIngredient})\n`;
+                const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                content += `  - ${p.productName}${form ? ` [${form}]` : ''} (${getManufacturer(p.productName)}) (${p.activeIngredient})\n`;
                 content += `    Норма: ${p.applicationInfo}\n`;
             });
             content += `\n`;
@@ -123,7 +126,8 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
             content += `${t('fungicides')}:\n`;
             cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Fungicide) => {
                 const res = getProductResistanceSummary({ ...p, type: 'fungicide' });
-                content += `  - ${p.productName} (${getManufacturer(p.productName)})${res.displayBadge ? ` [${res.displayBadge}]` : ''} (${p.activeIngredient})\n`;
+                const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                content += `  - ${p.productName}${form ? ` [${form}]` : ''} (${getManufacturer(p.productName)})${res.displayBadge ? ` [${res.displayBadge}]` : ''} (${p.activeIngredient})\n`;
                 content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
@@ -134,7 +138,8 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
             content += `${t('insecticides')}:\n`;
             cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).forEach((p: Insecticide) => {
                 const res = getProductResistanceSummary({ ...p, type: 'insecticide' });
-                content += `  - ${p.productName} (${getManufacturer(p.productName)})${res.displayBadge ? ` [${res.displayBadge}]` : ''} (${p.activeIngredient})\n`;
+                const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                content += `  - ${p.productName}${form ? ` [${form}]` : ''} (${getManufacturer(p.productName)})${res.displayBadge ? ` [${res.displayBadge}]` : ''} (${p.activeIngredient})\n`;
                 content += `    Норма (дім): ${convertRateToPerLiter(p.rateHome)}\n`;
                 content += `    Норма (поле): ${p.rateField || '-'}\n`;
             });
@@ -233,11 +238,14 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                             <div className="mb-4">
                                 <h4 className="font-semibold text-lg text-yellow-800 mb-2">{t('herbicides')}</h4>
                                 <ul className="list-disc list-inside space-y-1 text-sm">
-                                    {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide, idx: number) => (
-                                        <li key={`${p.productName}-${idx}`}>
-                                            <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span> ({p.activeIngredient}) - <i>{p.applicationInfo}</i>
-                                        </li>
-                                    ))}
+                                    {cropData.herbicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Herbicide, idx: number) => {
+                                        const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                                        return (
+                                            <li key={`${p.productName}-${idx}`}>
+                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{form && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 border border-slate-200" title={getFormulationLabel(form, language)}>{form}</span>} ({p.activeIngredient}) - <i>{p.applicationInfo}</i>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </div>
                         )}
@@ -247,9 +255,10 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                                 <ul className="list-disc list-inside space-y-1 text-sm">
                                     {cropData.fungicides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Fungicide, idx: number) => {
                                         const res = getProductResistanceSummary({ ...p, type: 'fungicide' });
+                                        const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
                                         return (
                                             <li key={`${p.productName}-${idx}`}>
-                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800 border border-indigo-200 hover:bg-indigo-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{form && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 border border-slate-200" title={getFormulationLabel(form, language)}>{form}</span>}{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800 border border-indigo-200 hover:bg-indigo-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
                                             </li>
                                         );
                                     })}
@@ -262,9 +271,10 @@ const ProductListModal: React.FC<ProductListModalProps> = ({ isOpen, onClose, ti
                                 <ul className="list-disc list-inside space-y-1 text-sm">
                                     {cropData.insecticides.slice().sort((a, b) => a.productName.localeCompare(b.productName)).map((p: Insecticide, idx: number) => {
                                         const res = getProductResistanceSummary({ ...p, type: 'insecticide' });
+                                        const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
                                         return (
                                             <li key={`${p.productName}-${idx}`}>
-                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800 border border-rose-200 hover:bg-rose-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
+                                                <strong>{p.productName}</strong> <span className="text-[10px] text-blue-600 font-bold uppercase ml-1">({getManufacturer(p.productName)})</span>{form && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 border border-slate-200" title={getFormulationLabel(form, language)}>{form}</span>}{res.displayBadge && res.system && <ResistanceClassBadge system={res.system} codes={res.codes} label={res.displayBadge} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800 border border-rose-200 hover:bg-rose-200" />} ({p.activeIngredient}) - <i>Дім: {convertRateToPerLiter(p.rateHome)}, Поле: {p.rateField || '-'}</i>
                                             </li>
                                         );
                                     })}

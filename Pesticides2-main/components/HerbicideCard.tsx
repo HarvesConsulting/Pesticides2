@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Herbicide } from '../types';
+import { Herbicide, TankMixCompatibilityDatabase } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { getManufacturer } from '../data/manufacturers';
+import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 
 interface HerbicideCardProps {
   herbicide: Herbicide;
+  compatibilityDb?: TankMixCompatibilityDatabase;
 }
 
 const ChevronDownIcon = () => (
@@ -14,7 +16,7 @@ const ChevronDownIcon = () => (
     </svg>
 );
 
-const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
+const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide, compatibilityDb }) => {
   const [isOpen, setIsOpen] = useState(false);
   const { language, t } = useTranslation();
   
@@ -24,6 +26,8 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
     : (herbicide.activeIngredientEN || herbicide.activeIngredient);
   const subHeading = isUkrainian ? herbicide.activeIngredient : '';
   const manufacturer = getManufacturer(herbicide.productName);
+  const formulation = getProductFormulation(herbicide.productName, compatibilityDb, herbicide.formulation);
+  const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
     
   const hasSpectrum = herbicide.spectrum.sensitive.length > 0 || herbicide.spectrum.moderatelySensitive.length > 0 || herbicide.spectrum.resistant.length > 0;
 
@@ -39,10 +43,18 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide }) => {
                 {subHeading && (
                   <p className="text-sm text-gray-600 mt-1">{subHeading}</p>
                 )}
-                <div className="mt-2 flex items-center space-x-3 text-sm">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     <span className={`px-2.5 py-0.5 rounded-full text-white font-medium text-xs ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : 'bg-orange-500'}`}>
                         {herbicide.applicationTime === 'до' ? t('preEmergence') : t('postEmergence')}
                     </span>
+                    {formulation && (
+                      <span
+                        className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-800 border border-slate-200"
+                        title={formulationFull}
+                      >
+                        {t('formulationLabel')}: <span className="font-bold">{formulation}</span>
+                      </span>
+                    )}
                     <span className="text-gray-500">{t('uaRegistration')} <span className={`font-semibold ${herbicide.registrationUA === '+' ? 'text-green-600' : 'text-red-500'}`}>{herbicide.registrationUA}</span></span>
                 </div>
             </div>

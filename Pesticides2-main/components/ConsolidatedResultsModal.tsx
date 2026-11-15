@@ -6,6 +6,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -34,12 +35,8 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   const showDateColumn = !!planData.sowingDate && language === 'uk';
 
   const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
-    const date = new Date(baseDateString);
-    let totalDays = 0;
-    for (let j = 0; j <= currentIdx; j++) {
-        totalDays += (planData.plan[j].interval || 0);
-    }
-    date.setDate(date.getDate() + totalDays);
+    const date = getCumulativeTreatmentDate(baseDateString, planData.plan, currentIdx);
+    if (!date) return '';
     return date.toLocaleDateString('uk-UA');
   };
 
@@ -295,16 +292,13 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         if (!treatment) return;
         
         if (plan.sowingDate) {
-            const date = new Date(plan.sowingDate);
-            let totalDays = 0;
-            for (let j = 0; j <= treatmentIndex; j++) {
-                totalDays += (plan.plan[j].interval || 0);
+            const date = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex);
+            if (date) {
+              treatment.products.forEach(p => {
+                 const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
+                 if (numeric) applicationsWithDates.push({ product: p, date, numeric });
+              });
             }
-            date.setDate(date.getDate() + totalDays);
-            treatment.products.forEach(p => {
-               const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
-               if (numeric) applicationsWithDates.push({ product: p, date, numeric });
-            });
         }
 
         treatment.products.forEach(p => {
@@ -442,11 +436,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
               ${plan.plan.map((tr, trIdx) => {
                 let trDateStr = '';
                 if (showDates) {
-                    const d = new Date(plan.sowingDate!);
-                    let days = 0;
-                    for(let k=0; k<=trIdx; k++) days += (plan.plan[k].interval || 0);
-                    d.setDate(d.getDate() + days);
-                    trDateStr = d.toLocaleDateString('uk-UA');
+                    const d = getCumulativeTreatmentDate(plan.sowingDate!, plan.plan, trIdx);
+                    trDateStr = d ? d.toLocaleDateString('uk-UA') : '';
                 }
 
                 let label = tr.treatmentNumber.toString();

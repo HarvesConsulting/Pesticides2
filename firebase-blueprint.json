@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "ProtectionPlan": {
+      "title": "ProtectionPlan",
+      "description": "Saved integrated vegetable crop protection schedule with field metadata, sowing date, area, and weekly spray treatments.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this plan.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Vegetable crop name from CropType enum.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "plotType": {
+          "type": "string",
+          "description": "Plot scale type: home or field.",
+          "enum": ["home", "field"]
+        },
+        "fieldName": {
+          "type": "string",
+          "description": "Field or plot label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hybridName": {
+          "type": "string",
+          "description": "Optional cultivar or hybrid name.",
+          "maxLength": 120
+        },
+        "sowingDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Base sowing or transplanting date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "area": {
+          "type": "number",
+          "description": "Treated area size (greater than 0)."
+        },
+        "areaUnit": {
+          "type": "string",
+          "description": "Area measurement unit.",
+          "enum": ["соток", "га"]
+        },
+        "period": {
+          "type": "number",
+          "description": "Growing period duration in days."
+        },
+        "isPreCare": {
+          "type": "boolean",
+          "description": "Whether bee-safe PreCare filter was enabled."
+        },
+        "isAdamaOnly": {
+          "type": "boolean",
+          "description": "Whether ADAMA-only portfolio mode was enabled."
+        },
+        "plan": {
+          "type": "array",
+          "description": "Ordered list of treatments with intervals, targets, and tank-mix products."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "cropType",
+        "plotType",
+        "fieldName",
+        "sowingDate",
+        "area",
+        "areaUnit",
+        "plan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompatibilityRule": {
+      "title": "CompatibilityRule",
+      "description": "User-defined tank-mix compatibility rule evaluated by formulation pair or active ingredient pair.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who created this rule.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ruleType": {
+          "type": "string",
+          "description": "Compatibility check axis: formulation or active_ingredient.",
+          "enum": ["formulation", "active_ingredient"]
+        },
+        "itemA": {
+          "type": "string",
+          "description": "First formulation code or active ingredient name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "itemB": {
+          "type": "string",
+          "description": "Second formulation code or active ingredient name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "description": "Tank-mix compatibility verdict.",
+          "enum": ["incompatible", "conditional", "compatible"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional agronomic note explaining incompatibility or mixing precautions.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ruleType",
+        "itemA",
+        "itemB",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductFormulation": {
+      "title": "ProductFormulation",
+      "description": "Maps a pesticide commercial product name to its formulation type for tank-mix compatibility checks.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this formulation mapping.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Commercial product name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "formulation": {
+          "type": "string",
+          "description": "Formulation code (e.g. КС, КЕ, ВГ, ЗП, МКС).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "formulation",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/protection_plans/{planId}": {
+      "schema": {
+        "$ref": "#/entities/ProtectionPlan"
+      },
+      "description": "Stores saved field protection systems per authenticated agronomist for consolidated reporting and weekly spray schedules."
+    },
+    "/compatibility_rules/{ruleId}": {
+      "schema": {
+        "$ref": "#/entities/CompatibilityRule"
+      },
+      "description": "Stores user-curated tank-mix compatibility rules by formulation pairs and active ingredient pairs."
+    },
+    "/product_formulations/{mappingId}": {
+      "schema": {
+        "$ref": "#/entities/ProductFormulation"
+      },
+      "description": "Stores user-assigned formulation types per pesticide product for formulation-based tank-mix compatibility checking."
+    }
+  }
+}

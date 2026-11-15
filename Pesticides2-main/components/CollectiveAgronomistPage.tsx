@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo, useCallback } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
@@ -13,8 +13,13 @@ import ProductReplacementModal from './ProductReplacementModal';
 import { SparklesIcon } from './icons';
 import { useTranslation } from '../contexts/LanguageContext';
 import ProductListModal from './ProductListModal';
+import WeeklySchedulesView from './WeeklySchedulesView';
+import CompatibilityDatabaseView from './CompatibilityDatabaseView';
+import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
+import { getEffectiveCompatibilityRules } from '../services/compatibilityService';
+import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -23,12 +28,28 @@ interface ReplacementContext {
 
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
-  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
+  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   savedPlans: SavedPlan[];
   onImportMultiplePlans: (plans: SavedPlan[]) => void;
   onShowConsolidated: () => void;
   loadPlanRequest: SavedPlan | null;
   onLoadPlanHandled: () => void;
+  onLoadPlan: (plan: SavedPlan) => void;
+  onDeletePlan: (planId: string) => Promise<void> | void;
+  firebaseUser: User | null;
+  isDbLoading: boolean;
+  dbError: string | null;
+  onSignInGoogle: () => Promise<User | null>;
+  compatibilityDb: TankMixCompatibilityDatabase;
+  isCompatLoading: boolean;
+  compatError: string | null;
+  onSaveCompatibilityRule: (input: SaveCompatibilityRuleInput) => Promise<void>;
+  onSeedFormulationMatrix: (overwriteExisting?: boolean) => Promise<number>;
+  onDeleteCompatibilityRule: (ruleId: string) => Promise<void>;
+  onSaveProductFormulation: (productName: string, formulation: string) => Promise<void>;
+  onDeleteProductFormulation: (mappingId: string) => Promise<void>;
+  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | null;
+  onRequestedSectionHandled?: () => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -43,7 +64,23 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onImportMultiplePlans,
   onShowConsolidated,
   loadPlanRequest,
-  onLoadPlanHandled
+  onLoadPlanHandled,
+  onLoadPlan,
+  onDeletePlan,
+  firebaseUser,
+  isDbLoading,
+  dbError,
+  onSignInGoogle,
+  compatibilityDb,
+  isCompatLoading,
+  compatError,
+  onSaveCompatibilityRule,
+  onSeedFormulationMatrix,
+  onDeleteCompatibilityRule,
+  onSaveProductFormulation,
+  onDeleteProductFormulation,
+  requestedSection,
+  onRequestedSectionHandled
 }) => {
   const [step, setStep] = useState<Step>('plot');
   const [selectedCrop, setSelectedCrop] = useState<CropType | null>(null);
@@ -101,6 +138,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   }, [loadPlanRequest, onLoadPlanHandled]);
 
+  useEffect(() => {
+    if (requestedSection) {
+      setStep(requestedSection);
+      onRequestedSectionHandled?.();
+    }
+  }, [requestedSection, onRequestedSectionHandled]);
+
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
     const crop = cropData[selectedCrop];
@@ -140,7 +184,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIsAdamaOnly(isAdamaOnlyVal);
       
       setTimeout(() => {
-        const result = generateLocalProtectionPlan(selectedCrop, selectedPlotType, period, isPreCareVal, isAdamaOnlyVal);
+        const result = generateLocalProtectionPlan(
+          selectedCrop,
+          selectedPlotType,
+          period,
+          isPreCareVal,
+          isAdamaOnlyVal,
+          undefined,
+          compatibilityDb
+        );
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
         } else {
@@ -258,7 +310,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         growingPeriod,
         isPreCare,
         isAdamaOnly,
-        newInterval
+        newInterval,
+        compatibilityDb
       );
       if (regenerated.length === 0) {
         return prev.map(item =>
@@ -409,6 +462,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleBack = () => {
     setError(null);
     switch (step) {
+      case 'weeklySchedules':
+      case 'compatibilityDb':
+        setStep('plot');
+        break;
       case 'results':
         setIntegratedPlan(null);
         setStep('problem');
@@ -485,8 +542,42 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'plot':
         return (
           <div className="animate-fade-in flex flex-col items-center">
-            <PlotTypeSelector onSelectPlotType={handleSelectPlotType} />
+            <PlotTypeSelector
+              onSelectPlotType={handleSelectPlotType}
+              onOpenWeeklySchedules={() => setStep('weeklySchedules')}
+              onOpenCompatibilityDb={() => setStep('compatibilityDb')}
+              savedPlansCount={savedPlans.length}
+              compatibilityRulesCount={getEffectiveCompatibilityRules(compatibilityDb).length}
+            />
           </div>
+        );
+      case 'weeklySchedules':
+        return (
+          <WeeklySchedulesView
+            savedPlans={savedPlans}
+            firebaseUser={firebaseUser}
+            isDbLoading={isDbLoading}
+            dbError={dbError}
+            onSignInGoogle={onSignInGoogle}
+            onLoadPlan={onLoadPlan}
+            onDeletePlan={onDeletePlan}
+            onCreateNewPlan={() => setStep('plot')}
+          />
+        );
+      case 'compatibilityDb':
+        return (
+          <CompatibilityDatabaseView
+            compatibilityDb={compatibilityDb}
+            firebaseUser={firebaseUser}
+            isLoading={isCompatLoading}
+            dbError={compatError}
+            onSignInGoogle={onSignInGoogle}
+            onSaveRule={onSaveCompatibilityRule}
+            onSeedFormulationMatrix={onSeedFormulationMatrix}
+            onDeleteRule={onDeleteCompatibilityRule}
+            onSaveProductFormulation={onSaveProductFormulation}
+            onDeleteProductFormulation={onDeleteProductFormulation}
+          />
         );
       case 'crop':
         return (
@@ -531,6 +622,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onSavePlan={onSavePlan}
               allSavedPlans={savedPlans}
               onShowConsolidated={onShowConsolidated}
+              onOpenWeeklySchedules={() => setStep('weeklySchedules')}
+              compatibilityDb={compatibilityDb}
+              onOpenCompatibilityDb={() => setStep('compatibilityDb')}
               onOpenReplacementModal={handleOpenReplacementModal}
               onDeleteProduct={handleDeleteProduct}
               onAddTreatment={handleAddTreatment}
@@ -603,6 +697,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             ...(integratedPlan[replacementContext.treatmentIndex - 1]?.products || []),
             ...(integratedPlan[replacementContext.treatmentIndex + 1]?.products || []),
           ]}
+          compatibilityDb={compatibilityDb}
           isAdding={replacementContext.productIndexToReplace === null}
         />
       )}
@@ -611,6 +706,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         onClose={() => setIsProductListModalOpen(false)}
         title={productListModalTitle}
         data={productListModalData}
+        compatibilityDb={compatibilityDb}
       />
     </div>
   );

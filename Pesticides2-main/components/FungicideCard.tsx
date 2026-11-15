@@ -1,14 +1,16 @@
 import React from 'react';
-import { Fungicide, PlotType } from '../types';
+import { Fungicide, PlotType, TankMixCompatibilityDatabase } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
   plotType: PlotType;
+  compatibilityDb?: TankMixCompatibilityDatabase;
 }
 
 const CheckIcon = () => (
@@ -24,7 +26,7 @@ const XIcon = () => (
 );
 
 
-const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) => {
+const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, compatibilityDb }) => {
   const { language, t } = useTranslation();
   const isUkrainian = language === 'uk';
 
@@ -33,6 +35,8 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
     : (fungicide.activeIngredientEN || fungicide.activeIngredient);
   const subHeading = isUkrainian ? fungicide.activeIngredient : '';
   const manufacturer = getManufacturer(fungicide.productName);
+  const formulation = getProductFormulation(fungicide.productName, compatibilityDb, fungicide.formulation);
+  const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
   const resistance = getProductResistanceSummary({ ...fungicide, type: 'fungicide' });
   const groupDescription = resistance.codes
     .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
@@ -86,10 +90,18 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType }) =>
                 <span className="text-gray-800 font-bold text-base">{localizedRate}</span>
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border border-transparent ${categoryInfo[fungicide.category].className}`}>
                 {categoryInfo[fungicide.category].label}
               </span>
+              {formulation && (
+                <span
+                  className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-800 border border-slate-200"
+                  title={formulationFull}
+                >
+                  {t('formulationLabel')}: <span className="font-bold">{formulation}</span>
+                </span>
+              )}
               {fungicide.applicationType === 'soil' && (
                 <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 border border-orange-200">
                   {t('soil')}

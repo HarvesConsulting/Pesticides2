@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { PlotType, Plan, CropType } from '../types';
+import { PlotType, Plan, CropType, TankMixCompatibilityDatabase } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -8,6 +8,8 @@ import { TrashIcon } from './icons/TrashIcon';
 import { getManufacturer } from '../data/manufacturers';
 import { analyzePlanResistance, getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
+import { analyzePlanCompatibility, getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -23,6 +25,8 @@ interface IntegratedSystemTableProps {
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
   onUpdateAllTreatmentIntervals?: (newInterval: number) => void;
   growingPeriod?: number;
+  compatibilityDb?: TankMixCompatibilityDatabase;
+  onOpenCompatibilityDb?: () => void;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -38,10 +42,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onUpdateProductRate,
     onUpdateTreatmentInterval,
     onUpdateAllTreatmentIntervals,
-    growingPeriod
+    growingPeriod,
+    compatibilityDb,
+    onOpenCompatibilityDb
 }) => {
     const { t, language } = useTranslation();
-    const showDateColumn = !!sowingDate && language === 'uk';
+    const showDateColumn = !!sowingDate;
     
     const [editingRateId, setEditingRateId] = useState<string | null>(null);
     const [editValue, setEditValue] = useState('');
@@ -52,6 +58,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [showResistanceBreakdown, setShowResistanceBreakdown] = useState(false);
 
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
+    const compatibilityReport = useMemo(
+      () => analyzePlanCompatibility(plan || [], compatibilityDb),
+      [plan, compatibilityDb]
+    );
 
     const foliarTreatments = useMemo(
       () => (plan || []).filter((tr) => tr && tr.treatmentNumber > 0),
@@ -78,13 +88,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     };
 
     const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
-      const date = new Date(baseDateString);
-      let totalDays = 0;
-      for (let j = 0; j <= currentIdx; j++) {
-          totalDays += (plan[j].interval || 0);
-      }
-      date.setDate(date.getDate() + totalDays);
-      return date.toLocaleDateString('uk-UA');
+      const date = getCumulativeTreatmentDate(baseDateString, plan, currentIdx);
+      if (!date) return '';
+      return date.toLocaleDateString(language === 'uk' ? 'uk-UA' : 'en-US');
     };
 
     const startEditingRate = (tIndex: number, pIndex: number, currentRate: string) => {
@@ -295,6 +301,58 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         )}
       </div>
 
+      <div
+        className={`mb-4 rounded-lg border p-3.5 text-sm ${
+          compatibilityReport.errorCount > 0
+            ? 'bg-red-50 border-red-200 text-red-900'
+            : compatibilityReport.warningCount > 0
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold">{t('compatPlanControlTitle')}:</span>
+            <span className="font-medium">
+              {compatibilityReport.allIssues.length === 0
+                ? t('compatPlanCompliant')
+                : t('compatPlanIssuesFound', { count: compatibilityReport.allIssues.length })}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/80 border border-black/10">
+              {t('compatRulesCountBadge', { count: compatibilityReport.activeRulesCount })}
+            </span>
+            {onOpenCompatibilityDb && (
+              <button
+                type="button"
+                onClick={onOpenCompatibilityDb}
+                className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 transition-colors"
+              >
+                {t('compatManageDbLink')}
+              </button>
+            )}
+          </div>
+        </div>
+        {compatibilityReport.allIssues.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
+            {compatibilityReport.allIssues.map((issue, idx) => (
+              <li key={`${issue.ruleId}-${issue.treatmentIndex}-${idx}`}>
+                <span className="font-bold">
+                  [{issue.treatmentNumber > 0 ? `#${issue.treatmentNumber}` : t('stageSoilApplication')} •{' '}
+                  {issue.direction === 'formulation' ? t('compatDirectionFormulation') : t('compatDirectionAi')}]
+                </span>{' '}
+                <span className="font-semibold">
+                  {issue.productAName} + {issue.productBName}
+                </span>{' '}
+                ({issue.matchedA} + {issue.matchedB})
+                {issue.note ? ` — ${issue.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
@@ -418,6 +476,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           const localizedRate = localizeRate(rate, language);
                                           const manufacturer = getManufacturer(p.productName);
                                           const resistance = getProductResistanceSummary(p);
+                                          const formulation = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                                          const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
                                           const groupTitle = resistance.codes
                                             .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
                                             .join(' + ');
@@ -437,6 +497,14 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                               codes={resistance.codes}
                                                               label={resistance.displayBadge}
                                                             />
+                                                          )}
+                                                          {formulation && (
+                                                            <span
+                                                              className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 border border-slate-200"
+                                                              title={formulationFull || t('compatDirectionFormulation')}
+                                                            >
+                                                              {formulation}
+                                                            </span>
                                                           )}
                                                       </div>
                                                       <div className="text-[10px] text-blue-600 font-medium leading-none mb-1 mt-0.5">{manufacturer}</div>
@@ -535,6 +603,29 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                           }`}
                                         >
                                           {language === 'uk' ? issue.messageUK : issue.messageEN}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {compatibilityReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
+                                    <div className="mt-2 space-y-1">
+                                      {compatibilityReport.issuesByTreatment[treatmentIndex].map((issue, cIdx) => (
+                                        <div
+                                          key={`${issue.ruleId}-${cIdx}`}
+                                          className={`text-[11px] px-2 py-1 rounded border font-medium ${
+                                            issue.status === 'incompatible'
+                                              ? 'bg-red-50 text-red-700 border-red-200'
+                                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                                          }`}
+                                        >
+                                          <span className="font-bold">
+                                            {issue.status === 'incompatible'
+                                              ? t('compatMixIncompatibleBadge')
+                                              : t('compatMixConditionalBadge')}
+                                            :
+                                          </span>{' '}
+                                          {issue.productAName} + {issue.productBName} ({issue.matchedA} + {issue.matchedB})
+                                          {issue.note ? ` — ${issue.note}` : ''}
                                         </div>
                                       ))}
                                     </div>

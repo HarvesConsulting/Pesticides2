@@ -1,0 +1,371 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  CompatibilityRule,
+  CompatibilityRuleType,
+  CompatibilityStatus,
+  ProductFormulationMapping,
+} from '../types';
+import {
+  DEFAULT_FORMULATION_MATRIX_ENTRIES,
+  buildFormulationPairKey,
+  getFirestoreMatrixRuleId,
+  isBuiltInMatrixRuleId,
+} from '../data/formulationMatrix';
+import { normalizeFormulationCode } from './compatibilityService';
+
+const RULES_COLLECTION = 'compatibility_rules';
+const FORMULATIONS_COLLECTION = 'product_formulations';
+
+function getTimestampMillis(ts: unknown): number {
+  if (ts instanceof Timestamp) return ts.toMillis();
+  if (
+    ts &&
+    typeof ts === 'object' &&
+    'toMillis' in ts &&
+    typeof (ts as { toMillis: unknown }).toMillis === 'function'
+  ) {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function subscribeCompatibilityRules(
+  uid: string,
+  onData: (rules: CompatibilityRule[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const rulesQuery = query(collection(db, RULES_COLLECTION), where('ownerId', '==', uid));
+
+  return onSnapshot(
+    rulesQuery,
+    (snapshot) => {
+      const items = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        const rule: CompatibilityRule = {
+          id: docSnap.id,
+          ruleType:
+            data.ruleType === 'formulation' ? 'formulation' : 'active_ingredient',
+          itemA: String(data.itemA || ''),
+          itemB: String(data.itemB || ''),
+          status:
+            data.status === 'incompatible' || data.status === 'conditional'
+              ? data.status
+              : 'compatible',
+          note: typeof data.note === 'string' && data.note.trim() ? data.note : undefined,
+        };
+        return {
+          rule,
+          createdAtMs: getTimestampMillis(data.createdAt),
+        };
+      });
+
+      items.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onData(items.map((x) => x.rule));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, RULES_COLLECTION);
+      } catch (wrapped) {
+        if (onError) onError(wrapped);
+      }
+    }
+  );
+}
+
+export interface SaveCompatibilityRuleInput {
+  id?: string;
+  ruleType: CompatibilityRuleType;
+  itemA: string;
+  itemB: string;
+  status: CompatibilityStatus;
+  note?: string;
+}
+
+export async function saveCompatibilityRule(
+  uid: string,
+  input: SaveCompatibilityRuleInput
+): Promise<CompatibilityRule> {
+  const itemA = input.itemA.trim().slice(0, 160);
+  const itemB = input.itemB.trim().slice(0, 160);
+
+  if (!itemA || !itemB) {
+    throw new Error('Обидва компоненти правила мають бути заповнені.');
+  }
+
+  const note = (input.note || '').trim().slice(0, 400);
+  const ruleType: CompatibilityRuleType =
+    input.ruleType === 'formulation' ? 'formulation' : 'active_ingredient';
+  const status: CompatibilityStatus =
+    input.status === 'incompatible' || input.status === 'conditional'
+      ? input.status
+      : 'compatible';
+
+  if (input.id && !isBuiltInMatrixRuleId(input.id)) {
+    const docPath = `${RULES_COLLECTION}/${input.id}`;
+    const updatePayload: Record<string, unknown> = {
+      ruleType,
+      itemA,
+      itemB,
+      status,
+      note,
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      await updateDoc(doc(db, RULES_COLLECTION, input.id), updatePayload);
+      return {
+        id: input.id,
+        ruleType,
+        itemA,
+        itemB,
+        status,
+        note: note || undefined,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+  }
+
+  const ruleId = `rule_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const docPath = `${RULES_COLLECTION}/${ruleId}`;
+
+  const createPayload: Record<string, unknown> = {
+    ownerId: uid,
+    ruleType,
+    itemA,
+    itemB,
+    status,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (note) {
+    createPayload.note = note;
+  }
+
+  try {
+    await setDoc(doc(db, RULES_COLLECTION, ruleId), createPayload);
+    return {
+      id: ruleId,
+      ruleType,
+      itemA,
+      itemB,
+      status,
+      note: note || undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function seedFormulationMatrixRules(
+  uid: string,
+  existingRules: CompatibilityRule[],
+  overwriteExisting: boolean = false
+): Promise<number> {
+  const existingFormulationByPair = new Map<string, CompatibilityRule[]>();
+  existingRules
+    .filter((r) => r.ruleType === 'formulation')
+    .forEach((r) => {
+      const normA = normalizeFormulationCode(r.itemA) || r.itemA.trim().toUpperCase();
+      const normB = normalizeFormulationCode(r.itemB) || r.itemB.trim().toUpperCase();
+      const pairKey = buildFormulationPairKey(normA, normB);
+      const list = existingFormulationByPair.get(pairKey) || [];
+      list.push(r);
+      existingFormulationByPair.set(pairKey, list);
+    });
+
+  const existingById = new Set(existingRules.map((r) => r.id));
+
+  let batch = writeBatch(db);
+  let opsInBatch = 0;
+  let writtenCount = 0;
+
+  const commitAndResetBatch = async () => {
+    if (opsInBatch === 0) return;
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, RULES_COLLECTION);
+    }
+    batch = writeBatch(db);
+    opsInBatch = 0;
+  };
+
+  const ensureBatchSpace = async (needed: number) => {
+    if (opsInBatch + needed > 400) {
+      await commitAndResetBatch();
+    }
+  };
+
+  for (const entry of DEFAULT_FORMULATION_MATRIX_ENTRIES) {
+    const pairKey = buildFormulationPairKey(entry.rule.itemA, entry.rule.itemB);
+    const existingForPair = existingFormulationByPair.get(pairKey) || [];
+    const targetDocId = getFirestoreMatrixRuleId(uid, entry.asciiA, entry.asciiB);
+
+    if (!overwriteExisting && existingForPair.length > 0) {
+      continue;
+    }
+
+    if (overwriteExisting && existingForPair.length > 0) {
+      // Remove any custom-ID duplicates that are not the canonical deterministic matrix doc ID
+      for (const oldRule of existingForPair) {
+        if (oldRule.id !== targetDocId) {
+          await ensureBatchSpace(1);
+          batch.delete(doc(db, RULES_COLLECTION, oldRule.id));
+          opsInBatch += 1;
+        }
+      }
+    }
+
+    if (existingById.has(targetDocId)) {
+      await ensureBatchSpace(1);
+      batch.update(doc(db, RULES_COLLECTION, targetDocId), {
+        ruleType: 'formulation',
+        itemA: entry.rule.itemA,
+        itemB: entry.rule.itemB,
+        status: entry.rule.status,
+        note: entry.rule.note || '',
+        updatedAt: serverTimestamp(),
+      });
+      opsInBatch += 1;
+      writtenCount += 1;
+    } else {
+      await ensureBatchSpace(1);
+      const createPayload: Record<string, unknown> = {
+        ownerId: uid,
+        ruleType: 'formulation',
+        itemA: entry.rule.itemA,
+        itemB: entry.rule.itemB,
+        status: entry.rule.status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (entry.rule.note) {
+        createPayload.note = entry.rule.note;
+      }
+      batch.set(doc(db, RULES_COLLECTION, targetDocId), createPayload);
+      opsInBatch += 1;
+      writtenCount += 1;
+    }
+  }
+
+  await commitAndResetBatch();
+  return writtenCount;
+}
+
+export async function deleteCompatibilityRule(ruleId: string): Promise<void> {
+  const docPath = `${RULES_COLLECTION}/${ruleId}`;
+  try {
+    await deleteDoc(doc(db, RULES_COLLECTION, ruleId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}
+
+export function subscribeProductFormulations(
+  uid: string,
+  onData: (mappings: ProductFormulationMapping[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const formulationsQuery = query(
+    collection(db, FORMULATIONS_COLLECTION),
+    where('ownerId', '==', uid)
+  );
+
+  return onSnapshot(
+    formulationsQuery,
+    (snapshot) => {
+      const mappings: ProductFormulationMapping[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          productName: String(data.productName || ''),
+          formulation: String(data.formulation || ''),
+        };
+      });
+      mappings.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      onData(mappings);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, FORMULATIONS_COLLECTION);
+      } catch (wrapped) {
+        if (onError) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function saveProductFormulation(
+  uid: string,
+  productName: string,
+  formulation: string,
+  existingMappingId?: string
+): Promise<ProductFormulationMapping> {
+  const cleanName = productName.trim().slice(0, 160);
+  const cleanFormulation = formulation.trim().slice(0, 40);
+
+  if (!cleanName || !cleanFormulation) {
+    throw new Error('Назва препарату та формуляція обов’язкові.');
+  }
+
+  if (existingMappingId) {
+    const docPath = `${FORMULATIONS_COLLECTION}/${existingMappingId}`;
+    try {
+      await updateDoc(doc(db, FORMULATIONS_COLLECTION, existingMappingId), {
+        productName: cleanName,
+        formulation: cleanFormulation,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        id: existingMappingId,
+        productName: cleanName,
+        formulation: cleanFormulation,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+  }
+
+  const mappingId = `pf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const docPath = `${FORMULATIONS_COLLECTION}/${mappingId}`;
+
+  try {
+    await setDoc(doc(db, FORMULATIONS_COLLECTION, mappingId), {
+      ownerId: uid,
+      productName: cleanName,
+      formulation: cleanFormulation,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id: mappingId,
+      productName: cleanName,
+      formulation: cleanFormulation,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function deleteProductFormulation(mappingId: string): Promise<void> {
+  const docPath = `${FORMULATIONS_COLLECTION}/${mappingId}`;
+  try {
+    await deleteDoc(doc(db, FORMULATIONS_COLLECTION, mappingId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}

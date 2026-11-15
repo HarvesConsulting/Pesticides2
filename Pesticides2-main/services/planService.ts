@@ -1,6 +1,7 @@
-import { CropType, PlotType, Fungicide, Insecticide, Product, Plan } from '../types';
+import { CropType, PlotType, Fungicide, Insecticide, Product, Plan, TankMixCompatibilityDatabase } from '../types';
 import { cropData } from '../data/cropData';
 import { getProductResistanceSummary } from './resistanceService';
+import { checkCandidateAgainstMix } from './compatibilityService';
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
@@ -40,7 +41,8 @@ export const generateLocalProtectionPlan = (
     period: number,
     isPreCare: boolean = false,
     isAdamaOnly: boolean = false,
-    customInterval?: number
+    customInterval?: number,
+    compatibilityDb?: TankMixCompatibilityDatabase
 ): Plan[] => {
     const crop = cropData[cropType];
     if (!crop) return [];
@@ -94,7 +96,12 @@ export const generateLocalProtectionPlan = (
         const aktaraSoil = insecticidesList.find(i => i.productName === 'Актара' && i.applicationType === 'soil');
         
         if (selestTop) seedlingProducts.push({ ...selestTop, type: 'fungicide' });
-        if (aktaraSoil) seedlingProducts.push({ ...aktaraSoil, type: 'insecticide' });
+        if (aktaraSoil) {
+            const aktProd: Product = { ...aktaraSoil, type: 'insecticide' };
+            if (checkCandidateAgainstMix(aktProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
+                seedlingProducts.push(aktProd);
+            }
+        }
     } else if (cropType === CropType.Corn) {
         const force = insecticidesList.find(i => i.productName === 'Форс');
         if (force) seedlingProducts.push({ ...force, type: 'insecticide' });
@@ -102,12 +109,14 @@ export const generateLocalProtectionPlan = (
         const isRootCrop = cropType === CropType.Beet || cropType === CropType.Carrot;
 
         if (isRootCrop) {
-            const regent = insecticidesList.find(i => i.productName === 'Регент');
-            if (regent) seedlingProducts.push({ ...regent, type: 'insecticide' });
-
             if (cropType === CropType.Carrot) {
                 const verango = fungicidesList.find(f => f.productName === 'Веранго');
-                if (verango) seedlingProducts.push({ ...verango, type: 'fungicide' });
+                if (verango) {
+                    seedlingProducts.push({ ...verango, type: 'fungicide' });
+                }
+            } else {
+                const regent = insecticidesList.find(i => i.productName === 'Регент');
+                if (regent) seedlingProducts.push({ ...regent, type: 'insecticide' });
             }
         } else {
             let seedlingInsecticide = insecticidesList.find(i => i.productName === 'Верімарк');
@@ -119,10 +128,18 @@ export const generateLocalProtectionPlan = (
 
             if (seedlingInsecticide) seedlingProducts.push({ ...seedlingInsecticide, type: 'insecticide' });
             if (seedlingFungicide) {
-                 seedlingProducts.push({ ...seedlingFungicide, type: 'fungicide' });
+                 const sfProd: Product = { ...seedlingFungicide, type: 'fungicide' };
+                 if (checkCandidateAgainstMix(sfProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
+                    seedlingProducts.push(sfProd);
+                 }
             } else {
                 const genericSoilFungicide = fungicidesList.find(f => f.applicationType === 'soil' && !['Юніформ'].includes(f.productName));
-                if (genericSoilFungicide) seedlingProducts.push({ ...genericSoilFungicide, type: 'fungicide' });
+                if (genericSoilFungicide) {
+                    const gfProd: Product = { ...genericSoilFungicide, type: 'fungicide' };
+                    if (checkCandidateAgainstMix(gfProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
+                        seedlingProducts.push(gfProd);
+                    }
+                }
             }
         }
     }
@@ -140,6 +157,21 @@ export const generateLocalProtectionPlan = (
         });
     }
 
+    if (cropType === CropType.Carrot) {
+        const regent = insecticidesList.find(i => i.productName === 'Регент');
+        if (regent) {
+            const regProd: Product = { ...regent, type: 'insecticide' };
+            plan.push({
+                treatmentNumber: -4,
+                products: [regProd],
+                uncoveredTargets: [],
+                interval: 0
+            });
+            const canonicalName = getCanonicalName(regProd.productName);
+            productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
+        }
+    }
+
     // --- 2. Fertigation (Treatment # 0) ---
     const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato;
     if (!isRootCropForFertigation) {
@@ -148,7 +180,12 @@ export const generateLocalProtectionPlan = (
         const dripInsecticide = insecticidesList.find(i => ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) && !seedlingProducts.some(sp => sp.productName === i.productName));
 
         if (dripFungicide) fertigationProducts.push({ ...dripFungicide, type: 'fungicide' });
-        if (dripInsecticide) fertigationProducts.push({ ...dripInsecticide, type: 'insecticide' });
+        if (dripInsecticide) {
+            const diProd: Product = { ...dripInsecticide, type: 'insecticide' };
+            if (checkCandidateAgainstMix(diProd, fertigationProducts, compatibilityDb).status !== 'incompatible') {
+                fertigationProducts.push(diProd);
+            }
+        }
 
         if (fertigationProducts.length > 0) {
              plan.push({
@@ -230,6 +267,11 @@ export const generateLocalProtectionPlan = (
 
             // Never duplicate active ingredient within same tank mix
             if (product.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))) {
+                return false;
+            }
+
+            // Enforce user-defined Tank-Mix Compatibility DB (formulations + active ingredients)
+            if (checkCandidateAgainstMix(product, currentMix, compatibilityDb).status === 'incompatible') {
                 return false;
             }
 
@@ -487,6 +529,12 @@ export const generateLocalProtectionPlan = (
                     if (iracOverlapCount > 0) {
                         penalty += iracOverlapCount * 50;
                     }
+                }
+
+                // Tank-mix conditional compatibility penalty (prefer fully compatible partners first)
+                const mixCompatibility = checkCandidateAgainstMix(product, currentMix, compatibilityDb);
+                if (mixCompatibility.status === 'conditional') {
+                    penalty += 25;
                 }
 
                 if (score - penalty > bestScore) {

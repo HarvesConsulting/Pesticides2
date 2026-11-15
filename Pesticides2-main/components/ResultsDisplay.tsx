@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan, Plan } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
 import FungicideCard from './FungicideCard';
@@ -13,18 +13,22 @@ import { CheckCircleIcon } from './icons';
 import { getFungicideFracInfos, getInsecticideIracInfos } from '../services/resistanceService';
 import { FRAC_CLASSES, IRAC_CLASSES } from '../data/resistanceClasses';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import { getTodayDateISO } from '../services/weeklyScheduleService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
   cropType: CropType;
   plotType: PlotType;
   integratedSystemPlan?: Plan[] | null;
-  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => void;
+  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   allSavedPlans: SavedPlan[];
   onShowConsolidated: () => void;
+  onOpenWeeklySchedules?: () => void;
+  compatibilityDb?: TankMixCompatibilityDatabase;
+  onOpenCompatibilityDb?: () => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
-  onAddTreatment: () => void;
+  onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
   onDeleteTreatment: (treatmentIndex: number) => void;
   onUpdateProductRate: (treatmentIndex: number, productIndex: number, newRate: string) => void;
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
@@ -46,6 +50,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onSavePlan,
   allSavedPlans,
   onShowConsolidated,
+  onOpenWeeklySchedules,
+  compatibilityDb,
+  onOpenCompatibilityDb,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -62,6 +69,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   initialHybridName = ''
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [hasSavedThisSession, setHasSavedThisSession] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [fracFilters, setFracFilters] = useState<Record<string, boolean>>({});
@@ -200,8 +210,21 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const areaUnit: 'соток' | 'га' = plotType === 'home' ? 'соток' : 'га';
   const numericArea = parseFloat(area.replace(',', '.'));
 
-  const handleSaveInternal = () => {
-    if (!integratedSystemPlan || !numericArea || numericArea <= 0 || isPlanSaved) return;
+  const handleSaveInternal = async () => {
+    if (!integratedSystemPlan || isPlanSaved || isSaving) return;
+
+    if (!numericArea || numericArea <= 0) {
+      setSaveError(t('areaValidationHint'));
+      const areaEl = document.getElementById('area-input');
+      areaEl?.focus();
+      return;
+    }
+
+    const effectiveFieldName = fieldName.trim() || t(cropType);
+    const effectiveSowingDate = sowingDate || getTodayDateISO();
+
+    if (!fieldName.trim()) setFieldName(effectiveFieldName);
+    if (!sowingDate) setSowingDate(effectiveSowingDate);
 
     const planData: Omit<SavedPlan, 'id'> = {
         cropType,
@@ -209,16 +232,32 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         area: numericArea,
         areaUnit,
         plan: integratedSystemPlan,
-        sowingDate: sowingDate || undefined,
-        fieldName: fieldName || undefined,
-        hybridName: hybridName || undefined,
+        sowingDate: effectiveSowingDate,
+        fieldName: effectiveFieldName,
+        hybridName: hybridName.trim() || undefined,
         period: growingPeriod,
         isPreCare,
         isAdamaOnly,
     };
-    onSavePlan(planData);
-    setIsPlanSaved(true);
-    setTimeout(() => setIsPlanSaved(false), 2000);
+
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onSavePlan(planData);
+      setIsPlanSaved(true);
+      setHasSavedThisSession(true);
+      setTimeout(() => setIsPlanSaved(false), 3000);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : language === 'uk'
+            ? 'Помилка збереження в базу даних.'
+            : 'Failed to save to database.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleExportToFile = () => {
@@ -256,7 +295,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       case ProblemType.Weeds:
         return data.herbicides.length > 0 ? (
           <div className="space-y-4">
-            {data.herbicides.map((h, index) => <HerbicideCard key={index} herbicide={h} />)}
+            {data.herbicides.map((h, index) => <HerbicideCard key={index} herbicide={h} compatibilityDb={compatibilityDb} />)}
           </div>
         ) : (
           <p className="text-center text-gray-500 py-4">{t('noDataForCrop')}</p>
@@ -336,7 +375,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                       </div>
                       <div className="space-y-3">
                         {group.items.map((f, idx) => (
-                          <FungicideCard key={`${group.code}-${f.productName}-${idx}`} fungicide={f} plotType={plotType} />
+                          <FungicideCard key={`${group.code}-${f.productName}-${idx}`} fungicide={f} plotType={plotType} compatibilityDb={compatibilityDb} />
                         ))}
                       </div>
                     </div>
@@ -344,7 +383,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {filteredFungicides.map((f, index) => <FungicideCard key={index} fungicide={f} plotType={plotType} />)}
+                  {filteredFungicides.map((f, index) => <FungicideCard key={index} fungicide={f} plotType={plotType} compatibilityDb={compatibilityDb} />)}
                 </div>
               )
             ) : (
@@ -428,7 +467,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                       </div>
                       <div className="space-y-3">
                         {group.items.map((i, idx) => (
-                          <InsecticideCard key={`${group.code}-${i.productName}-${idx}`} insecticide={i} plotType={plotType} />
+                          <InsecticideCard key={`${group.code}-${i.productName}-${idx}`} insecticide={i} plotType={plotType} compatibilityDb={compatibilityDb} />
                         ))}
                       </div>
                     </div>
@@ -436,7 +475,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {filteredInsecticides.map((i, index) => <InsecticideCard key={index} insecticide={i} plotType={plotType} />)}
+                  {filteredInsecticides.map((i, index) => <InsecticideCard key={index} insecticide={i} plotType={plotType} compatibilityDb={compatibilityDb} />)}
                 </div>
               )
             ) : (
@@ -448,9 +487,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       case ProblemType.Integrated:
         return integratedSystemPlan ? (
           <>
-            {language === 'uk' && (
-              <div className="my-6 p-4 bg-gray-50 rounded-lg border flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between shadow-sm">
-                <div className="flex items-center gap-2">
+            <div className="my-6 p-4 bg-gray-50 rounded-lg border shadow-sm space-y-3">
+              <div className="flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between">
+                <div className="flex flex-wrap items-center gap-2">
                   <button 
                     onClick={onShowConsolidated} 
                     className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors shadow-sm text-sm"
@@ -467,6 +506,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     {t('exportCurrentSystem')}
                     <span className="tooltip">{t('saveProfileTooltip')}</span>
                   </button>
+                  {onOpenWeeklySchedules && (
+                    <button
+                      type="button"
+                      onClick={onOpenWeeklySchedules}
+                      className="px-4 py-2 bg-teal-600 text-white font-semibold rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm"
+                    >
+                      {t('weeklySchedulesButton')}
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-4 flex-wrap">
@@ -479,7 +527,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                            type="text"
                            value={fieldName}
                            onChange={(e) => setFieldName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-28 bg-white"
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
                            placeholder={t('fieldNamePlaceholder')}
                        />
                    </div>
@@ -492,7 +540,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                            type="text"
                            value={hybridName}
                            onChange={(e) => setHybridName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-28 bg-white"
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
                            placeholder={t('hybridNamePlaceholder')}
                        />
                    </div>
@@ -517,44 +565,68 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         id="area-input"
                         type="number"
                         value={area}
-                        onChange={(e) => setArea(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-20 bg-white"
+                        onChange={(e) => {
+                          setArea(e.target.value);
+                          if (saveError) setSaveError(null);
+                        }}
+                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24 bg-white"
                         placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
                         min="0"
+                        step="any"
                       />
                     </div>
                   <button
+                    type="button"
                     onClick={handleSaveInternal}
-                    disabled={!numericArea || numericArea <= 0 || isPlanSaved}
+                    disabled={isPlanSaved || isSaving}
                     className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm ${
                       isPlanSaved 
-                        ? 'bg-teal-500 text-white cursor-default scale-100' 
+                        ? 'bg-teal-600 text-white cursor-default scale-100' 
                         : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
                     }`}
                   >
-                    {isPlanSaved ? (
+                    {isSaving ? (
+                        <span>{t('savingToDb')}</span>
+                    ) : isPlanSaved ? (
                         <>
                             <CheckCircleIcon className="w-5 h-5 mr-2"/>
-                            {t('savedButtonText')} 
+                            {t('savedToDbSuccess')} 
                         </>
                     ) : (
-                        t('saveForAreaButton')
+                        t('saveCurrentSystemDb')
                     )}
                   </button>
                 </div>
               </div>
-            )}
-            {language === 'uk' && (
-              <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
-                <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
-                {t('noteInterval')}
-              </p>
-            )}
+
+              {saveError && (
+                <div className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                  {saveError}
+                </div>
+              )}
+
+              {hasSavedThisSession && !saveError && onOpenWeeklySchedules && (
+                <div className="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                  <span>{t('savedToDbSuccess')}</span>
+                  <button
+                    type="button"
+                    onClick={onOpenWeeklySchedules}
+                    className="font-bold underline hover:text-teal-950"
+                  >
+                    {t('openWeeklySchedulesLink')} →
+                  </button>
+                </div>
+              )}
+            </div>
+            <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
+              <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
+              {t('noteInterval')}
+            </p>
             <IntegratedSystemTable 
               plan={integratedSystemPlan} 
               plotType={plotType}
               cropType={cropType} 
-              area={language === 'uk' && numericArea > 0 ? numericArea : undefined}
+              area={numericArea > 0 ? numericArea : undefined}
               onOpenReplacementModal={onOpenReplacementModal}
               onDeleteProduct={onDeleteProduct}
               sowingDate={sowingDate}
@@ -564,6 +636,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onUpdateTreatmentInterval={onUpdateTreatmentInterval}
               onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
               growingPeriod={growingPeriod}
+              compatibilityDb={compatibilityDb}
+              onOpenCompatibilityDb={onOpenCompatibilityDb}
             />
           </>
         ) : (

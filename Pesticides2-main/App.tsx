@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
@@ -9,10 +9,34 @@ import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
-import { SavedPlan } from './types';
+import {
+  CompatibilityRule,
+  ProductFormulationMapping,
+  SavedPlan,
+  TankMixCompatibilityDatabase,
+} from './types';
 import AnnouncementTicker from './components/AnnouncementTicker';
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { auth, googleProvider } from './firebase';
+import {
+  createProtectionPlan,
+  deleteProtectionPlan,
+  subscribeProtectionPlans,
+} from './services/planDbService';
+import {
+  deleteCompatibilityRule,
+  deleteProductFormulation,
+  saveCompatibilityRule,
+  SaveCompatibilityRuleInput,
+  saveProductFormulation,
+  seedFormulationMatrixRules,
+  subscribeCompatibilityRules,
+  subscribeProductFormulations,
+} from './services/compatibilityDbService';
+import { getFormulationPairKey } from './services/compatibilityService';
+import { isBuiltInMatrixRuleId } from './data/formulationMatrix';
 
 type Page = 'landing' | 'builder';
 
@@ -27,6 +51,14 @@ const App: React.FC = () => {
   });
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState(false);
+  const [emailCopied, setEmailCopied] = useState(false);
+
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
+  const [isDbLoading, setIsDbLoading] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const [currentPage, setCurrentPage] = useState<Page>('landing');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -36,6 +68,14 @@ const App: React.FC = () => {
   const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
   const [loadPlanRequest, setLoadPlanRequest] = useState<SavedPlan | null>(null);
+  const [compatibilityRules, setCompatibilityRules] = useState<CompatibilityRule[]>([]);
+  const [productFormulations, setProductFormulations] = useState<ProductFormulationMapping[]>([]);
+  const [isCompatLoading, setIsCompatLoading] = useState(false);
+  const [compatError, setCompatError] = useState<string | null>(null);
+  const [requestedBuilderSection, setRequestedBuilderSection] = useState<
+    'compatibilityDb' | 'weeklySchedules' | null
+  >(null);
+  const autoSeededUsersRef = useRef<Set<string>>(new Set());
   
   const { language, t } = useTranslation();
 
@@ -72,6 +112,130 @@ const App: React.FC = () => {
     }
   }, [language, t, isAuthenticated]);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setIsAuthReady(true);
+      if (user) {
+        setIsAuthenticated(true);
+        localStorage.setItem('is_auth', 'true');
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthReady) return;
+    if (!firebaseUser || !firebaseUser.emailVerified) {
+      setSavedPlans([]);
+      setCompatibilityRules([]);
+      setProductFormulations([]);
+      setIsDbLoading(false);
+      setIsCompatLoading(false);
+      return;
+    }
+
+    setIsDbLoading(true);
+    setDbError(null);
+    setIsCompatLoading(true);
+    setCompatError(null);
+
+    let rulesReady = false;
+    let formulationsReady = false;
+    const markCompatLoaded = () => {
+      if (rulesReady && formulationsReady) {
+        setIsCompatLoading(false);
+      }
+    };
+
+    const unsubscribePlans = subscribeProtectionPlans(
+      firebaseUser.uid,
+      (plans) => {
+        setSavedPlans(plans);
+        setIsDbLoading(false);
+        setDbError(null);
+      },
+      (err) => {
+        setIsDbLoading(false);
+        setDbError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження систем захисту з бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeRules = subscribeCompatibilityRules(
+      firebaseUser.uid,
+      (rules) => {
+        setCompatibilityRules(rules);
+        rulesReady = true;
+        markCompatLoaded();
+        setCompatError(null);
+
+        const hasFormulationRules = rules.some((r) => r.ruleType === 'formulation');
+        if (!hasFormulationRules && !autoSeededUsersRef.current.has(firebaseUser.uid)) {
+          autoSeededUsersRef.current.add(firebaseUser.uid);
+          void seedFormulationMatrixRules(firebaseUser.uid, rules, false).catch((err) => {
+            console.error('Auto-seed formulation matrix error:', err);
+          });
+        }
+      },
+      (err) => {
+        rulesReady = true;
+        markCompatLoaded();
+        setCompatError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження правил сумісності з бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeFormulations = subscribeProductFormulations(
+      firebaseUser.uid,
+      (mappings) => {
+        setProductFormulations(mappings);
+        formulationsReady = true;
+        markCompatLoaded();
+      },
+      (err) => {
+        formulationsReady = true;
+        markCompatLoaded();
+        setCompatError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження формуляцій препаратів з бази даних.'
+        );
+      }
+    );
+
+    return () => {
+      unsubscribePlans();
+      unsubscribeRules();
+      unsubscribeFormulations();
+    };
+  }, [isAuthReady, firebaseUser]);
+
+  const handleSignInWithGoogle = useCallback(async (): Promise<User | null> => {
+    setIsGoogleSigningIn(true);
+    setGoogleAuthError(null);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      setFirebaseUser(result.user);
+      setIsAuthenticated(true);
+      localStorage.setItem('is_auth', 'true');
+      return result.user;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося увійти через Google.';
+      setGoogleAuthError(message);
+      throw err;
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  }, []);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordInput === 'admin') {
@@ -83,7 +247,18 @@ const App: React.FC = () => {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      if (auth.currentUser) {
+        await signOut(auth);
+      }
+    } catch (e) {
+      console.error('Sign out error:', e);
+    }
+    setFirebaseUser(null);
+    setSavedPlans([]);
+    setCompatibilityRules([]);
+    setProductFormulations([]);
     setIsAuthenticated(false);
     localStorage.removeItem('is_auth');
     setPasswordInput('');
@@ -110,14 +285,24 @@ const App: React.FC = () => {
     setCurrentPage(page);
   }
   
-  const handleSavePlan = (plan: Omit<SavedPlan, 'id'>) => {
-    const newPlan: SavedPlan = { ...plan, id: (Date.now() + Math.random()).toString() };
-    setSavedPlans(prev => [...prev, newPlan]);
-  };
+  const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>) => {
+    let activeUser = firebaseUser || auth.currentUser;
+    if (!activeUser) {
+      activeUser = await handleSignInWithGoogle();
+    }
+    if (!activeUser) {
+      throw new Error('Для збереження системи в базу даних увійдіть через Google.');
+    }
+    await createProtectionPlan(activeUser.uid, plan);
+  }, [firebaseUser, handleSignInWithGoogle]);
   
-  const handleDeletePlan = (planId: string) => {
-    setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
-  };
+  const handleDeletePlan = useCallback(async (planId: string) => {
+    if (firebaseUser || auth.currentUser) {
+      await deleteProtectionPlan(planId);
+    } else {
+      setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
+    }
+  }, [firebaseUser]);
 
   const handleLoadPlan = useCallback((plan: SavedPlan) => {
     setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
@@ -129,16 +314,116 @@ const App: React.FC = () => {
     setLoadPlanRequest(null);
   }, []);
 
-  const handleImportMultiplePlans = (plans: SavedPlan[]) => {
-    // Merge with existing plans and ensure new unique IDs to prevent conflicts
-    const newPlansWithUniqueIds = plans.map(p => ({
+  const handleImportMultiplePlans = useCallback(async (plans: SavedPlan[]) => {
+    let activeUser = firebaseUser || auth.currentUser;
+    if (!activeUser) {
+      activeUser = await handleSignInWithGoogle();
+    }
+    if (activeUser) {
+      await Promise.all(
+        plans.map((p) => {
+          const { id: _ignored, ...rest } = p;
+          return createProtectionPlan(activeUser!.uid, rest);
+        })
+      );
+    } else {
+      const newPlansWithUniqueIds = plans.map(p => ({
         ...p,
         id: (Date.now() + Math.random()).toString()
-    }));
-    
-    setSavedPlans(prev => [...prev, ...newPlansWithUniqueIds]);
+      }));
+      setSavedPlans(prev => [...prev, ...newPlansWithUniqueIds]);
+    }
     setIsConsolidatedModalOpen(true);
-  };
+  }, [firebaseUser, handleSignInWithGoogle]);
+
+  const compatibilityDb = useMemo<TankMixCompatibilityDatabase>(
+    () => ({
+      rules: compatibilityRules,
+      productFormulations,
+    }),
+    [compatibilityRules, productFormulations]
+  );
+
+  const handleSaveCompatibilityRule = useCallback(
+    async (input: SaveCompatibilityRuleInput) => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для збереження правил сумісності увійдіть через Google.');
+      }
+
+      let targetId = input.id;
+      if (targetId && isBuiltInMatrixRuleId(targetId)) {
+        targetId = undefined;
+      }
+
+      if (!targetId && input.ruleType === 'formulation') {
+        const pairKey = getFormulationPairKey(input.itemA, input.itemB);
+        const existingInDb = compatibilityRules.find(
+          (r) =>
+            r.ruleType === 'formulation' &&
+            getFormulationPairKey(r.itemA, r.itemB) === pairKey
+        );
+        if (existingInDb) {
+          targetId = existingInDb.id;
+        }
+      }
+
+      await saveCompatibilityRule(activeUser.uid, { ...input, id: targetId });
+    },
+    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+  );
+
+  const handleSeedFormulationMatrix = useCallback(
+    async (overwriteExisting: boolean = false): Promise<number> => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для запису матриці в базу даних увійдіть через Google.');
+      }
+      return seedFormulationMatrixRules(activeUser.uid, compatibilityRules, overwriteExisting);
+    },
+    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+  );
+
+  const handleDeleteCompatibilityRule = useCallback(async (ruleId: string) => {
+    if (isBuiltInMatrixRuleId(ruleId)) return;
+    await deleteCompatibilityRule(ruleId);
+  }, []);
+
+  const handleSaveProductFormulation = useCallback(
+    async (productName: string, formulation: string) => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для збереження формуляції увійдіть через Google.');
+      }
+      const existing = productFormulations.find(
+        (m) => m.productName.trim().toLowerCase() === productName.trim().toLowerCase()
+      );
+      await saveProductFormulation(activeUser.uid, productName, formulation, existing?.id);
+    },
+    [firebaseUser, handleSignInWithGoogle, productFormulations]
+  );
+
+  const handleDeleteProductFormulation = useCallback(async (mappingId: string) => {
+    await deleteProductFormulation(mappingId);
+  }, []);
+
+  const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
+    setRequestedBuilderSection('compatibilityDb');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleRequestedSectionHandled = useCallback(() => {
+    setRequestedBuilderSection(null);
+  }, []);
 
   const renderCurrentPage = () => {
     switch (currentPage) {
@@ -151,6 +436,22 @@ const App: React.FC = () => {
                   onShowConsolidated={() => setIsConsolidatedModalOpen(true)}
                   loadPlanRequest={loadPlanRequest}
                   onLoadPlanHandled={onLoadPlanHandled}
+                  onLoadPlan={handleLoadPlan}
+                  onDeletePlan={handleDeletePlan}
+                  firebaseUser={firebaseUser}
+                  isDbLoading={isDbLoading}
+                  dbError={dbError}
+                  onSignInGoogle={handleSignInWithGoogle}
+                  compatibilityDb={compatibilityDb}
+                  isCompatLoading={isCompatLoading}
+                  compatError={compatError}
+                  onSaveCompatibilityRule={handleSaveCompatibilityRule}
+                  onSeedFormulationMatrix={handleSeedFormulationMatrix}
+                  onDeleteCompatibilityRule={handleDeleteCompatibilityRule}
+                  onSaveProductFormulation={handleSaveProductFormulation}
+                  onDeleteProductFormulation={handleDeleteProductFormulation}
+                  requestedSection={requestedBuilderSection}
+                  onRequestedSectionHandled={handleRequestedSectionHandled}
                 />;
       case 'landing':
       default:
@@ -172,6 +473,31 @@ const App: React.FC = () => {
             <p className="text-gray-500 text-sm mt-1">Вхід у систему</p>
           </div>
           
+          <div className="space-y-4 mb-6">
+            <button
+              type="button"
+              onClick={() => void handleSignInWithGoogle().catch(() => {})}
+              disabled={isGoogleSigningIn}
+              className="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-800 font-semibold py-3 px-4 rounded-xl border border-gray-300 shadow-sm transition-all active:scale-95 disabled:opacity-60"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
+                <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
+                <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
+              </svg>
+              <span>{isGoogleSigningIn ? 'Вхід...' : 'Увійти через Google (з БД)'}</span>
+            </button>
+            {googleAuthError && (
+              <p className="text-red-500 text-xs text-center">{googleAuthError}</p>
+            )}
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-gray-200"></div>
+              <span className="flex-shrink mx-3 text-xs text-gray-400">або за паролем</span>
+              <div className="flex-grow border-t border-gray-200"></div>
+            </div>
+          </div>
+
           <form onSubmit={handleLogin} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Пароль</label>
@@ -181,7 +507,6 @@ const App: React.FC = () => {
                 onChange={(e) => setPasswordInput(e.target.value)}
                 className={`w-full px-4 py-3 rounded-xl border ${loginError ? 'border-red-500 bg-red-50' : 'border-gray-200'} focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all`}
                 placeholder="Введіть пароль..."
-                autoFocus
               />
               {loginError && (
                 <p className="text-red-500 text-xs mt-2 flex items-center">
@@ -217,7 +542,8 @@ const App: React.FC = () => {
                 <button 
                   onClick={() => {
                     navigator.clipboard.writeText("lashyn.aleksandr@gmail.com");
-                    alert("Пошту скопійовано!");
+                    setEmailCopied(true);
+                    setTimeout(() => setEmailCopied(false), 2000);
                   }}
                   className="p-1 hover:bg-emerald-50 rounded transition-colors"
                   title="Скопіювати"
@@ -226,6 +552,7 @@ const App: React.FC = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                   </svg>
                 </button>
+                {emailCopied && <span className="text-[10px] text-emerald-600 font-semibold">Скопійовано</span>}
               </div>
             </div>
           </div>
@@ -251,6 +578,7 @@ const App: React.FC = () => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
+        onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
