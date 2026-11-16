@@ -22,9 +22,18 @@ import {
   DEFAULT_FORMULATION_MATRIX_ENTRIES,
   buildFormulationPairKey,
   getFirestoreMatrixRuleId,
-  isBuiltInMatrixRuleId,
 } from '../data/formulationMatrix';
-import { normalizeFormulationCode } from './compatibilityService';
+import {
+  DEFAULT_ACTIVE_INGREDIENT_ENTRIES,
+  ParsedCompatibilityCsvRule,
+  getFirestoreAiRuleId,
+  hashActiveIngredientPair,
+  isBuiltInCompatibilityRuleId,
+} from '../data/activeIngredientRules';
+import {
+  getActiveIngredientPairKey,
+  normalizeFormulationCode,
+} from './compatibilityService';
 
 const RULES_COLLECTION = 'compatibility_rules';
 const FORMULATIONS_COLLECTION = 'product_formulations';
@@ -113,7 +122,7 @@ export async function saveCompatibilityRule(
       ? input.status
       : 'compatible';
 
-  if (input.id && !isBuiltInMatrixRuleId(input.id)) {
+  if (input.id && !isBuiltInCompatibilityRuleId(input.id)) {
     const docPath = `${RULES_COLLECTION}/${input.id}`;
     const updatePayload: Record<string, unknown> = {
       ruleType,
@@ -260,6 +269,183 @@ export async function seedFormulationMatrixRules(
       opsInBatch += 1;
       writtenCount += 1;
     }
+  }
+
+  await commitAndResetBatch();
+  return writtenCount;
+}
+
+export async function seedActiveIngredientRules(
+  uid: string,
+  existingRules: CompatibilityRule[],
+  overwriteExisting: boolean = false
+): Promise<number> {
+  const existingAiByPair = new Map<string, CompatibilityRule[]>();
+  existingRules
+    .filter((r) => r.ruleType === 'active_ingredient')
+    .forEach((r) => {
+      const pairKey = getActiveIngredientPairKey(r.itemA, r.itemB);
+      const list = existingAiByPair.get(pairKey) || [];
+      list.push(r);
+      existingAiByPair.set(pairKey, list);
+    });
+
+  const existingById = new Set(existingRules.map((r) => r.id));
+
+  let batch = writeBatch(db);
+  let opsInBatch = 0;
+  let writtenCount = 0;
+
+  const commitAndResetBatch = async () => {
+    if (opsInBatch === 0) return;
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, RULES_COLLECTION);
+    }
+    batch = writeBatch(db);
+    opsInBatch = 0;
+  };
+
+  const ensureBatchSpace = async (needed: number) => {
+    if (opsInBatch + needed > 400) {
+      await commitAndResetBatch();
+    }
+  };
+
+  for (const entry of DEFAULT_ACTIVE_INGREDIENT_ENTRIES) {
+    const pairKey = getActiveIngredientPairKey(entry.rule.itemA, entry.rule.itemB);
+    const existingForPair = existingAiByPair.get(pairKey) || [];
+    const targetDocId = getFirestoreAiRuleId(uid, entry.pairHash);
+
+    if (!overwriteExisting && existingForPair.length > 0) {
+      continue;
+    }
+
+    if (overwriteExisting && existingForPair.length > 0) {
+      for (const oldRule of existingForPair) {
+        if (oldRule.id !== targetDocId) {
+          await ensureBatchSpace(1);
+          batch.delete(doc(db, RULES_COLLECTION, oldRule.id));
+          opsInBatch += 1;
+        }
+      }
+    }
+
+    if (existingById.has(targetDocId)) {
+      await ensureBatchSpace(1);
+      batch.update(doc(db, RULES_COLLECTION, targetDocId), {
+        ruleType: 'active_ingredient',
+        itemA: entry.rule.itemA.slice(0, 160),
+        itemB: entry.rule.itemB.slice(0, 160),
+        status: entry.rule.status,
+        note: (entry.rule.note || '').slice(0, 400),
+        updatedAt: serverTimestamp(),
+      });
+      opsInBatch += 1;
+      writtenCount += 1;
+    } else {
+      await ensureBatchSpace(1);
+      const createPayload: Record<string, unknown> = {
+        ownerId: uid,
+        ruleType: 'active_ingredient',
+        itemA: entry.rule.itemA.slice(0, 160),
+        itemB: entry.rule.itemB.slice(0, 160),
+        status: entry.rule.status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (entry.rule.note) {
+        createPayload.note = entry.rule.note.slice(0, 400);
+      }
+      batch.set(doc(db, RULES_COLLECTION, targetDocId), createPayload);
+      opsInBatch += 1;
+      writtenCount += 1;
+    }
+  }
+
+  await commitAndResetBatch();
+  return writtenCount;
+}
+
+export async function importActiveIngredientRulesBatch(
+  uid: string,
+  existingRules: CompatibilityRule[],
+  parsedRules: ParsedCompatibilityCsvRule[]
+): Promise<number> {
+  if (parsedRules.length === 0) return 0;
+
+  const existingByPair = new Map<string, CompatibilityRule>();
+  existingRules
+    .filter((r) => r.ruleType === 'active_ingredient')
+    .forEach((r) => {
+      existingByPair.set(getActiveIngredientPairKey(r.itemA, r.itemB), r);
+    });
+
+  let batch = writeBatch(db);
+  let opsInBatch = 0;
+  let writtenCount = 0;
+
+  const commitAndResetBatch = async () => {
+    if (opsInBatch === 0) return;
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, RULES_COLLECTION);
+    }
+    batch = writeBatch(db);
+    opsInBatch = 0;
+  };
+
+  const ensureBatchSpace = async (needed: number) => {
+    if (opsInBatch + needed > 400) {
+      await commitAndResetBatch();
+    }
+  };
+
+  const seenPairsInBatch = new Set<string>();
+
+  for (const row of parsedRules) {
+    const itemA = row.itemA.trim().slice(0, 160);
+    const itemB = row.itemB.trim().slice(0, 160);
+    if (!itemA || !itemB) continue;
+
+    const pairKey = getActiveIngredientPairKey(itemA, itemB);
+    if (seenPairsInBatch.has(pairKey)) continue;
+    seenPairsInBatch.add(pairKey);
+
+    const existing = existingByPair.get(pairKey);
+    const note = (row.note || '').trim().slice(0, 400);
+
+    await ensureBatchSpace(1);
+    if (existing && !isBuiltInCompatibilityRuleId(existing.id)) {
+      batch.update(doc(db, RULES_COLLECTION, existing.id), {
+        ruleType: 'active_ingredient',
+        itemA,
+        itemB,
+        status: row.status,
+        note,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const pairHash = hashActiveIngredientPair(itemA, itemB);
+      const targetDocId = getFirestoreAiRuleId(uid, pairHash);
+      const createPayload: Record<string, unknown> = {
+        ownerId: uid,
+        ruleType: 'active_ingredient',
+        itemA,
+        itemB,
+        status: row.status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (note) {
+        createPayload.note = note;
+      }
+      batch.set(doc(db, RULES_COLLECTION, targetDocId), createPayload);
+    }
+    opsInBatch += 1;
+    writtenCount += 1;
   }
 
   await commitAndResetBatch();

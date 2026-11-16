@@ -16,6 +16,7 @@ import ProductListModal from './ProductListModal';
 import WeeklySchedulesView from './WeeklySchedulesView';
 import CompatibilityDatabaseView from './CompatibilityDatabaseView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
+import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
@@ -45,6 +46,8 @@ interface CollectiveAgronomistPageProps {
   compatError: string | null;
   onSaveCompatibilityRule: (input: SaveCompatibilityRuleInput) => Promise<void>;
   onSeedFormulationMatrix: (overwriteExisting?: boolean) => Promise<number>;
+  onSeedActiveIngredientRules: (overwriteExisting?: boolean) => Promise<number>;
+  onImportActiveIngredientCsv: (rules: ParsedCompatibilityCsvRule[]) => Promise<number>;
   onDeleteCompatibilityRule: (ruleId: string) => Promise<void>;
   onSaveProductFormulation: (productName: string, formulation: string) => Promise<void>;
   onDeleteProductFormulation: (mappingId: string) => Promise<void>;
@@ -76,6 +79,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   compatError,
   onSaveCompatibilityRule,
   onSeedFormulationMatrix,
+  onSeedActiveIngredientRules,
+  onImportActiveIngredientCsv,
   onDeleteCompatibilityRule,
   onSaveProductFormulation,
   onDeleteProductFormulation,
@@ -574,6 +579,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onSignInGoogle={onSignInGoogle}
             onSaveRule={onSaveCompatibilityRule}
             onSeedFormulationMatrix={onSeedFormulationMatrix}
+            onSeedActiveIngredientRules={onSeedActiveIngredientRules}
+            onImportActiveIngredientCsv={onImportActiveIngredientCsv}
             onDeleteRule={onDeleteCompatibilityRule}
             onSaveProductFormulation={onSaveProductFormulation}
             onDeleteProductFormulation={onDeleteProductFormulation}

@@ -14,7 +14,13 @@ import {
   DEFAULT_FORMULATION_MATRIX_RULES,
   buildFormulationPairKey,
 } from '../data/formulationMatrix';
-import { splitActiveIngredients } from './resistanceService';
+import { DEFAULT_ACTIVE_INGREDIENT_RULES } from '../data/activeIngredientRules';
+import { ResistanceClassMeta } from '../data/resistanceClasses';
+import {
+  getFungicideFracInfos,
+  getInsecticideIracInfos,
+  splitActiveIngredients,
+} from './resistanceService';
 
 export interface FormulationOption {
   code: string;
@@ -73,6 +79,20 @@ export interface CatalogProductEntry {
   type: 'fungicide' | 'insecticide' | 'herbicide';
   manufacturer: string;
   product: Product;
+}
+
+export interface CatalogActiveIngredientEntry {
+  name: string;
+  normalized: string;
+  nameEN?: string;
+  types: Array<'fungicide' | 'insecticide' | 'herbicide'>;
+  fracCodes: ResistanceClassMeta[];
+  iracCodes: ResistanceClassMeta[];
+  products: Array<{
+    productName: string;
+    type: 'fungicide' | 'insecticide' | 'herbicide';
+    formulation: string;
+  }>;
 }
 
 export interface CompatibilityIssueDetail {
@@ -137,7 +157,7 @@ function getProductActiveIngredientTokens(product: Product): Array<{ raw: string
   return tokens;
 }
 
-function activeIngredientMatchesRuleItem(productToken: string, ruleItem: string): boolean {
+export function activeIngredientMatchesRuleItem(productToken: string, ruleItem: string): boolean {
   const normToken = normalizeActiveIngredientToken(productToken);
   const normRule = normalizeActiveIngredientToken(ruleItem);
   if (!normToken || !normRule) return false;
@@ -206,18 +226,28 @@ export function getFormulationPairKey(itemA: string, itemB: string): string {
   return buildFormulationPairKey(normA, normB);
 }
 
+export function getActiveIngredientPairKey(itemA: string, itemB: string): string {
+  const normA = normalizeActiveIngredientToken(itemA) || itemA.trim().toLowerCase();
+  const normB = normalizeActiveIngredientToken(itemB) || itemB.trim().toLowerCase();
+  return normA <= normB ? `${normA}::${normB}` : `${normB}::${normA}`;
+}
+
 export function getEffectiveCompatibilityRules(
   db?: TankMixCompatibilityDatabase
 ): CompatibilityRule[] {
   const userRules = db?.rules || [];
   const formulationPairMap = new Map<string, CompatibilityRule>();
+  const aiPairMap = new Map<string, CompatibilityRule>();
 
   DEFAULT_FORMULATION_MATRIX_RULES.forEach((rule) => {
     const key = getFormulationPairKey(rule.itemA, rule.itemB);
     formulationPairMap.set(key, rule);
   });
 
-  const aiRules: CompatibilityRule[] = [];
+  DEFAULT_ACTIVE_INGREDIENT_RULES.forEach((rule) => {
+    const key = getActiveIngredientPairKey(rule.itemA, rule.itemB);
+    aiPairMap.set(key, rule);
+  });
 
   userRules.forEach((rule) => {
     if (rule.ruleType === 'formulation') {
@@ -226,11 +256,14 @@ export function getEffectiveCompatibilityRules(
         formulationPairMap.set(key, rule);
       }
     } else if (rule.ruleType === 'active_ingredient') {
-      aiRules.push(rule);
+      const key = getActiveIngredientPairKey(rule.itemA, rule.itemB);
+      if (key) {
+        aiPairMap.set(key, rule);
+      }
     }
   });
 
-  return [...aiRules, ...Array.from(formulationPairMap.values())];
+  return [...Array.from(aiPairMap.values()), ...Array.from(formulationPairMap.values())];
 }
 
 export function isNotApplicableGranularRule(rule: CompatibilityRule): boolean {
@@ -464,21 +497,106 @@ export function analyzePlanCompatibility(
 let cachedCatalogSummary: {
   allProducts: CatalogProductEntry[];
   allActiveIngredients: string[];
+  allActiveIngredientEntries: CatalogActiveIngredientEntry[];
 } | null = null;
 
 export function getCatalogCompatibilityMetadata(): {
   allProducts: CatalogProductEntry[];
   allActiveIngredients: string[];
+  allActiveIngredientEntries: CatalogActiveIngredientEntry[];
 } {
   if (cachedCatalogSummary) return cachedCatalogSummary;
 
   const productMap = new Map<string, CatalogProductEntry>();
   const aiMap = new Map<string, string>();
+  const aiEntryMap = new Map<
+    string,
+    {
+      name: string;
+      normalized: string;
+      nameEN?: string;
+      types: Set<'fungicide' | 'insecticide' | 'herbicide'>;
+      fracMap: Map<string, ResistanceClassMeta>;
+      iracMap: Map<string, ResistanceClassMeta>;
+      productsMap: Map<
+        string,
+        {
+          productName: string;
+          type: 'fungicide' | 'insecticide' | 'herbicide';
+          formulation: string;
+        }
+      >;
+    }
+  >();
+
+  const registerAiFromProduct = (
+    productName: string,
+    activeIngredient: string,
+    activeIngredientEN: string | undefined,
+    type: 'fungicide' | 'insecticide' | 'herbicide',
+    formulation: string,
+    explicitCode?: string
+  ) => {
+    const ukParts = splitActiveIngredients(activeIngredient);
+    const enParts = activeIngredientEN ? splitActiveIngredients(activeIngredientEN) : [];
+    const alignedEn = ukParts.length === enParts.length;
+
+    ukParts.forEach((part, idx) => {
+      const norm = normalizeActiveIngredientToken(part);
+      if (!norm) return;
+      if (!aiMap.has(norm)) {
+        aiMap.set(norm, part.trim());
+      }
+
+      let entry = aiEntryMap.get(norm);
+      if (!entry) {
+        entry = {
+          name: part.trim(),
+          normalized: norm,
+          nameEN: alignedEn ? enParts[idx]?.trim() : undefined,
+          types: new Set(),
+          fracMap: new Map(),
+          iracMap: new Map(),
+          productsMap: new Map(),
+        };
+        aiEntryMap.set(norm, entry);
+      } else if (!entry.nameEN && alignedEn && enParts[idx]) {
+        entry.nameEN = enParts[idx].trim();
+      }
+
+      entry.types.add(type);
+      if (!entry.productsMap.has(productName)) {
+        entry.productsMap.set(productName, {
+          productName,
+          type,
+          formulation,
+        });
+      }
+
+      if (type === 'fungicide') {
+        getFungicideFracInfos(part, ukParts.length === 1 ? explicitCode : undefined).forEach(
+          (meta) => {
+            if (!entry!.fracMap.has(meta.code)) {
+              entry!.fracMap.set(meta.code, meta);
+            }
+          }
+        );
+      } else if (type === 'insecticide') {
+        getInsecticideIracInfos(part, ukParts.length === 1 ? explicitCode : undefined).forEach(
+          (meta) => {
+            if (!entry!.iracMap.has(meta.code)) {
+              entry!.iracMap.set(meta.code, meta);
+            }
+          }
+        );
+      }
+    });
+  };
 
   Object.values(cropData).forEach((data: CropData) => {
     data.fungicides.forEach((f) => {
+      const defaultForm = f.formulation || getDefaultFormulation(f.productName);
       if (!productMap.has(f.productName)) {
-        const defaultForm = f.formulation || getDefaultFormulation(f.productName);
         productMap.set(f.productName, {
           productName: f.productName,
           activeIngredient: f.activeIngredient,
@@ -489,17 +607,19 @@ export function getCatalogCompatibilityMetadata(): {
           product: { ...f, formulation: defaultForm, type: 'fungicide' },
         });
       }
-      splitActiveIngredients(f.activeIngredient).forEach((part) => {
-        const norm = normalizeActiveIngredientToken(part);
-        if (norm && !aiMap.has(norm)) {
-          aiMap.set(norm, part.trim());
-        }
-      });
+      registerAiFromProduct(
+        f.productName,
+        f.activeIngredient,
+        f.activeIngredientEN,
+        'fungicide',
+        defaultForm,
+        f.fracCode
+      );
     });
 
     data.insecticides.forEach((i) => {
+      const defaultForm = i.formulation || getDefaultFormulation(i.productName);
       if (!productMap.has(i.productName)) {
-        const defaultForm = i.formulation || getDefaultFormulation(i.productName);
         productMap.set(i.productName, {
           productName: i.productName,
           activeIngredient: i.activeIngredient,
@@ -510,18 +630,20 @@ export function getCatalogCompatibilityMetadata(): {
           product: { ...i, formulation: defaultForm, type: 'insecticide' },
         });
       }
-      splitActiveIngredients(i.activeIngredient).forEach((part) => {
-        const norm = normalizeActiveIngredientToken(part);
-        if (norm && !aiMap.has(norm)) {
-          aiMap.set(norm, part.trim());
-        }
-      });
+      registerAiFromProduct(
+        i.productName,
+        i.activeIngredient,
+        i.activeIngredientEN,
+        'insecticide',
+        defaultForm,
+        i.iracCode
+      );
     });
 
     data.herbicides.forEach((h) => {
       if (!h.productName.trim()) return;
+      const defaultForm = h.formulation || getDefaultFormulation(h.productName);
       if (!productMap.has(h.productName)) {
-        const defaultForm = h.formulation || getDefaultFormulation(h.productName);
         productMap.set(h.productName, {
           productName: h.productName,
           activeIngredient: h.activeIngredient,
@@ -539,12 +661,13 @@ export function getCatalogCompatibilityMetadata(): {
           },
         });
       }
-      splitActiveIngredients(h.activeIngredient).forEach((part) => {
-        const norm = normalizeActiveIngredientToken(part);
-        if (norm && !aiMap.has(norm)) {
-          aiMap.set(norm, part.trim());
-        }
-      });
+      registerAiFromProduct(
+        h.productName,
+        h.activeIngredient,
+        h.activeIngredientEN,
+        'herbicide',
+        defaultForm
+      );
     });
   });
 
@@ -554,7 +677,26 @@ export function getCatalogCompatibilityMetadata(): {
   const allActiveIngredients = Array.from(aiMap.values()).sort((a, b) =>
     a.localeCompare(b, 'uk')
   );
+  const allActiveIngredientEntries: CatalogActiveIngredientEntry[] = Array.from(
+    aiEntryMap.values()
+  )
+    .map((item) => ({
+      name: item.name,
+      normalized: item.normalized,
+      nameEN: item.nameEN,
+      types: Array.from(item.types),
+      fracCodes: Array.from(item.fracMap.values()),
+      iracCodes: Array.from(item.iracMap.values()),
+      products: Array.from(item.productsMap.values()).sort((a, b) =>
+        a.productName.localeCompare(b.productName, 'uk')
+      ),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
 
-  cachedCatalogSummary = { allProducts, allActiveIngredients };
+  cachedCatalogSummary = {
+    allProducts,
+    allActiveIngredients,
+    allActiveIngredientEntries,
+  };
   return cachedCatalogSummary;
 }

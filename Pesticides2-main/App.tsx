@@ -28,15 +28,23 @@ import {
 import {
   deleteCompatibilityRule,
   deleteProductFormulation,
+  importActiveIngredientRulesBatch,
   saveCompatibilityRule,
   SaveCompatibilityRuleInput,
   saveProductFormulation,
+  seedActiveIngredientRules,
   seedFormulationMatrixRules,
   subscribeCompatibilityRules,
   subscribeProductFormulations,
 } from './services/compatibilityDbService';
-import { getFormulationPairKey } from './services/compatibilityService';
-import { isBuiltInMatrixRuleId } from './data/formulationMatrix';
+import {
+  getActiveIngredientPairKey,
+  getFormulationPairKey,
+} from './services/compatibilityService';
+import {
+  isBuiltInCompatibilityRuleId,
+  ParsedCompatibilityCsvRule,
+} from './data/activeIngredientRules';
 
 type Page = 'landing' | 'builder';
 
@@ -75,7 +83,8 @@ const App: React.FC = () => {
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
     'compatibilityDb' | 'weeklySchedules' | null
   >(null);
-  const autoSeededUsersRef = useRef<Set<string>>(new Set());
+  const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
+  const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
   
   const { language, t } = useTranslation();
 
@@ -174,10 +183,18 @@ const App: React.FC = () => {
         setCompatError(null);
 
         const hasFormulationRules = rules.some((r) => r.ruleType === 'formulation');
-        if (!hasFormulationRules && !autoSeededUsersRef.current.has(firebaseUser.uid)) {
-          autoSeededUsersRef.current.add(firebaseUser.uid);
+        if (!hasFormulationRules && !autoSeededMatrixUsersRef.current.has(firebaseUser.uid)) {
+          autoSeededMatrixUsersRef.current.add(firebaseUser.uid);
           void seedFormulationMatrixRules(firebaseUser.uid, rules, false).catch((err) => {
             console.error('Auto-seed formulation matrix error:', err);
+          });
+        }
+
+        const hasAiRules = rules.some((r) => r.ruleType === 'active_ingredient');
+        if (!hasAiRules && !autoSeededAiUsersRef.current.has(firebaseUser.uid)) {
+          autoSeededAiUsersRef.current.add(firebaseUser.uid);
+          void seedActiveIngredientRules(firebaseUser.uid, rules, false).catch((err) => {
+            console.error('Auto-seed active ingredient rules error:', err);
           });
         }
       },
@@ -355,7 +372,7 @@ const App: React.FC = () => {
       }
 
       let targetId = input.id;
-      if (targetId && isBuiltInMatrixRuleId(targetId)) {
+      if (targetId && isBuiltInCompatibilityRuleId(targetId)) {
         targetId = undefined;
       }
 
@@ -365,6 +382,16 @@ const App: React.FC = () => {
           (r) =>
             r.ruleType === 'formulation' &&
             getFormulationPairKey(r.itemA, r.itemB) === pairKey
+        );
+        if (existingInDb) {
+          targetId = existingInDb.id;
+        }
+      } else if (!targetId && input.ruleType === 'active_ingredient') {
+        const pairKey = getActiveIngredientPairKey(input.itemA, input.itemB);
+        const existingInDb = compatibilityRules.find(
+          (r) =>
+            r.ruleType === 'active_ingredient' &&
+            getActiveIngredientPairKey(r.itemA, r.itemB) === pairKey
         );
         if (existingInDb) {
           targetId = existingInDb.id;
@@ -390,8 +417,36 @@ const App: React.FC = () => {
     [firebaseUser, handleSignInWithGoogle, compatibilityRules]
   );
 
+  const handleSeedActiveIngredientRules = useCallback(
+    async (overwriteExisting: boolean = false): Promise<number> => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для запису правил діючих речовин у базу даних увійдіть через Google.');
+      }
+      return seedActiveIngredientRules(activeUser.uid, compatibilityRules, overwriteExisting);
+    },
+    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+  );
+
+  const handleImportActiveIngredientCsv = useCallback(
+    async (parsedRules: ParsedCompatibilityCsvRule[]): Promise<number> => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для імпорту правил у базу даних увійдіть через Google.');
+      }
+      return importActiveIngredientRulesBatch(activeUser.uid, compatibilityRules, parsedRules);
+    },
+    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+  );
+
   const handleDeleteCompatibilityRule = useCallback(async (ruleId: string) => {
-    if (isBuiltInMatrixRuleId(ruleId)) return;
+    if (isBuiltInCompatibilityRuleId(ruleId)) return;
     await deleteCompatibilityRule(ruleId);
   }, []);
 
@@ -447,6 +502,8 @@ const App: React.FC = () => {
                   compatError={compatError}
                   onSaveCompatibilityRule={handleSaveCompatibilityRule}
                   onSeedFormulationMatrix={handleSeedFormulationMatrix}
+                  onSeedActiveIngredientRules={handleSeedActiveIngredientRules}
+                  onImportActiveIngredientCsv={handleImportActiveIngredientCsv}
                   onDeleteCompatibilityRule={handleDeleteCompatibilityRule}
                   onSaveProductFormulation={handleSaveProductFormulation}
                   onDeleteProductFormulation={handleDeleteProductFormulation}

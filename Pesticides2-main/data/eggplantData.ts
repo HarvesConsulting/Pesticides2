@@ -75,7 +75,7 @@ export const eggplantFungicides: Fungicide[] = [
     { activeIngredient: 'тебуконазол+трифлоксістробін', activeIngredientEN: 'tebuconazole + trifloxystrobin', productName: 'Натіво', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,4 кг/га' },
     { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
     { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '2 л/га' },
-    { activeIngredient: 'Bacillus amyloliquefaciens', activeIngredientEN: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
+    { activeIngredient: 'Bacillus amyloliquefaciens', activeIngredientEN: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: false, rots: true, rootRots: true }, rateHome: null, rateField: '3 л/га' },
 ];
 
 export const eggplantInsecticides: Insecticide[] = [

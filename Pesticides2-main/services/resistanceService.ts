@@ -105,7 +105,7 @@ const EN_IRAC_FALLBACK: Record<string, string> = {
 export const splitActiveIngredients = (aiString: string): string[] => {
   if (!aiString) return [];
   return aiString
-    .split(/[+,]/)
+    .split(/\+|,(?!\d)/)
     .map((part) => part.trim().toLowerCase().replace(/\s+/g, ' '))
     .filter(Boolean);
 };

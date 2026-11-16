@@ -9,6 +9,8 @@ import {
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
+  activeIngredientMatchesRuleItem,
+  CatalogActiveIngredientEntry,
   checkMultiProductMixCompatibility,
   getCatalogCompatibilityMetadata,
   getEffectiveCompatibilityRules,
@@ -21,8 +23,14 @@ import {
 import {
   DEFAULT_FORMULATION_MATRIX_RULES,
   FORMULATION_MATRIX_ORDER,
-  isBuiltInMatrixRuleId,
 } from '../data/formulationMatrix';
+import {
+  DEFAULT_ACTIVE_INGREDIENT_RULES,
+  isBuiltInCompatibilityRuleId,
+  isBuiltInAiRuleId,
+  parseActiveIngredientCsv,
+  ParsedCompatibilityCsvRule,
+} from '../data/activeIngredientRules';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
@@ -35,12 +43,14 @@ interface CompatibilityDatabaseViewProps {
   onSignInGoogle: () => Promise<User | null>;
   onSaveRule: (input: SaveCompatibilityRuleInput) => Promise<void>;
   onSeedFormulationMatrix: (overwriteExisting?: boolean) => Promise<number>;
+  onSeedActiveIngredientRules: (overwriteExisting?: boolean) => Promise<number>;
+  onImportActiveIngredientCsv: (rules: ParsedCompatibilityCsvRule[]) => Promise<number>;
   onDeleteRule: (ruleId: string) => Promise<void>;
   onSaveProductFormulation: (productName: string, formulation: string) => Promise<void>;
   onDeleteProductFormulation: (mappingId: string) => Promise<void>;
 }
 
-type DbTab = 'active_ingredient' | 'formulation' | 'products' | 'checker';
+type DbTab = 'active_ingredient' | 'all_ai' | 'formulation' | 'products' | 'checker';
 
 const STATUS_BADGE_MAP: Record<
   CompatibilityStatus,
@@ -71,6 +81,8 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   onSignInGoogle,
   onSaveRule,
   onSeedFormulationMatrix,
+  onSeedActiveIngredientRules,
+  onImportActiveIngredientCsv,
   onDeleteRule,
   onSaveProductFormulation,
   onDeleteProductFormulation,
@@ -88,6 +100,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   const [note, setNote] = useState('');
   const [isSavingRule, setIsSavingRule] = useState(false);
   const [isSyncingMatrix, setIsSyncingMatrix] = useState(false);
+  const [isSyncingAi, setIsSyncingAi] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
@@ -107,9 +120,13 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   const [selectedMixProductNames, setSelectedMixProductNames] = useState<string[]>([]);
   const [checkerSearch, setCheckerSearch] = useState('');
 
+  // All Active Ingredients Directory Tab State
+  const [aiCatalogSearch, setAiCatalogSearch] = useState('');
+  const [aiCatalogTypeFilter, setAiCatalogTypeFilter] = useState<'ALL' | 'fungicide' | 'insecticide' | 'herbicide'>('ALL');
+
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  const { allProducts, allActiveIngredients } = useMemo(
+  const { allProducts, allActiveIngredients, allActiveIngredientEntries } = useMemo(
     () => getCatalogCompatibilityMetadata(),
     []
   );
@@ -149,6 +166,31 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
     return count;
   }, [firestoreFormulationRuleByPair]);
 
+  const firestoreAiRulePairs = useMemo(() => {
+    const set = new Set<string>();
+    compatibilityDb.rules
+      .filter((r) => r.ruleType === 'active_ingredient')
+      .forEach((r) => {
+        const normA = r.itemA.trim().toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+        const normB = r.itemB.trim().toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+        set.add(normA <= normB ? `${normA}::${normB}` : `${normB}::${normA}`);
+      });
+    return set;
+  }, [compatibilityDb.rules]);
+
+  const syncedAiPairsCount = useMemo(() => {
+    let count = 0;
+    DEFAULT_ACTIVE_INGREDIENT_RULES.forEach((rule) => {
+      const normA = rule.itemA.trim().toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+      const normB = rule.itemB.trim().toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+      const key = normA <= normB ? `${normA}::${normB}` : `${normB}::${normA}`;
+      if (firestoreAiRulePairs.has(key)) {
+        count += 1;
+      }
+    });
+    return count;
+  }, [firestoreAiRulePairs]);
+
   const aiRulesCount = useMemo(
     () => effectiveRules.filter((r) => r.ruleType === 'active_ingredient').length,
     [effectiveRules]
@@ -175,14 +217,30 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   }, [allProducts, formulationMappingByProduct]);
 
   const handleTabChange = (tab: DbTab) => {
+    const isAiPairNav =
+      (activeTab === 'active_ingredient' && tab === 'all_ai') ||
+      (activeTab === 'all_ai' && tab === 'active_ingredient');
     setActiveTab(tab);
-    setItemA('');
-    setItemB('');
-    setNote('');
+    if (!isAiPairNav) {
+      setItemA('');
+      setItemB('');
+      setNote('');
+    }
     setFormError(null);
     setFormSuccess(null);
     setRuleSearch('');
     setStatusFilter('ALL');
+  };
+
+  const handlePrefillAiRule = (aiName: string, slot: 'itemA' | 'itemB') => {
+    if (slot === 'itemA') {
+      setItemA(aiName);
+    } else {
+      setItemB(aiName);
+    }
+    setActiveTab('active_ingredient');
+    setFormError(null);
+    setFormSuccess(null);
   };
 
   const handleGoogleSignIn = async () => {
@@ -241,7 +299,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   const handleToggleRuleStatus = async (rule: CompatibilityRule, nextStatus: CompatibilityStatus) => {
     setFormError(null);
     try {
-      const isBuiltIn = isBuiltInMatrixRuleId(rule.id);
+      const isBuiltIn = isBuiltInCompatibilityRuleId(rule.id);
       await onSaveRule({
         id: isBuiltIn ? undefined : rule.id,
         ruleType: rule.ruleType,
@@ -274,6 +332,50 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
     }
   };
 
+  const handleSeedOrResetAiRules = async (overwriteExisting: boolean) => {
+    setFormError(null);
+    setFormSuccess(null);
+    setIsSyncingAi(true);
+    try {
+      const writtenCount = await onSeedActiveIngredientRules(overwriteExisting);
+      setFormSuccess(
+        overwriteExisting
+          ? t('compatAiResetSuccess')
+          : t('compatAiSyncedSuccess', { count: writtenCount })
+      );
+      setTimeout(() => setFormSuccess(null), 3500);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Помилка запису правил у БД.');
+    } finally {
+      setIsSyncingAi(false);
+    }
+  };
+
+  const handleCsvFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setFormError(null);
+    setFormSuccess(null);
+    setIsSyncingAi(true);
+    try {
+      const text = await file.text();
+      const parsed = parseActiveIngredientCsv(text);
+      if (parsed.length === 0) {
+        setFormError(t('compatCsvImportEmpty'));
+        return;
+      }
+      const writtenCount = await onImportActiveIngredientCsv(parsed);
+      setFormSuccess(t('compatCsvImportedSuccess', { count: writtenCount }));
+      setTimeout(() => setFormSuccess(null), 4000);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Помилка імпорту CSV у БД.');
+    } finally {
+      setIsSyncingAi(false);
+    }
+  };
+
   const handleSelectMatrixCell = (codeA: string, codeB: string) => {
     const existingRule = effectiveFormulationRuleByPair.get(getFormulationPairKey(codeA, codeB));
     setItemA(codeA);
@@ -285,7 +387,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   };
 
   const handleDeleteRuleClick = async (ruleId: string) => {
-    if (isBuiltInMatrixRuleId(ruleId)) return;
+    if (isBuiltInCompatibilityRuleId(ruleId)) return;
     setDeletingRuleId(ruleId);
     try {
       await onDeleteRule(ruleId);
@@ -381,6 +483,73 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
     });
   }, [allProducts, productSearch, productTypeFilter, formulationFilter, formulationMappingByProduct]);
 
+  const aiRulesList = useMemo(
+    () => effectiveRules.filter((r) => r.ruleType === 'active_ingredient'),
+    [effectiveRules]
+  );
+
+  const aiRuleCountByNormalized = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (aiRulesList.length === 0) return counts;
+    allActiveIngredientEntries.forEach((entry: CatalogActiveIngredientEntry) => {
+      let count = 0;
+      aiRulesList.forEach((rule) => {
+        const matchesName =
+          activeIngredientMatchesRuleItem(entry.name, rule.itemA) ||
+          activeIngredientMatchesRuleItem(entry.name, rule.itemB);
+        const matchesNameEn = entry.nameEN
+          ? activeIngredientMatchesRuleItem(entry.nameEN, rule.itemA) ||
+            activeIngredientMatchesRuleItem(entry.nameEN, rule.itemB)
+          : false;
+        if (matchesName || matchesNameEn) {
+          count += 1;
+        }
+      });
+      if (count > 0) {
+        counts.set(entry.normalized, count);
+      }
+    });
+    return counts;
+  }, [allActiveIngredientEntries, aiRulesList]);
+
+  const filteredCatalogActiveIngredients = useMemo(() => {
+    const q = aiCatalogSearch.trim().toLowerCase();
+    return allActiveIngredientEntries.filter((entry) => {
+      if (aiCatalogTypeFilter !== 'ALL' && !entry.types.includes(aiCatalogTypeFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      if (
+        entry.name.toLowerCase().includes(q) ||
+        entry.normalized.includes(q) ||
+        (entry.nameEN && entry.nameEN.toLowerCase().includes(q))
+      ) {
+        return true;
+      }
+      if (
+        entry.fracCodes.some(
+          (c) =>
+            c.code.toLowerCase().includes(q) ||
+            c.groupNameUK.toLowerCase().includes(q) ||
+            c.groupNameEN.toLowerCase().includes(q)
+        )
+      ) {
+        return true;
+      }
+      if (
+        entry.iracCodes.some(
+          (c) =>
+            c.code.toLowerCase().includes(q) ||
+            c.groupNameUK.toLowerCase().includes(q) ||
+            c.groupNameEN.toLowerCase().includes(q)
+        )
+      ) {
+        return true;
+      }
+      return entry.products.some((p) => p.productName.toLowerCase().includes(q));
+    });
+  }, [allActiveIngredientEntries, aiCatalogSearch, aiCatalogTypeFilter]);
+
   const checkerAvailableProducts = useMemo(() => {
     const q = checkerSearch.trim().toLowerCase();
     return allProducts.filter((p) => {
@@ -473,10 +642,16 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
         </div>
 
         {/* Summary Metrics */}
-        <div className="mt-5 pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="mt-5 pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-indigo-50/70 rounded-xl p-3 border border-indigo-100">
             <div className="text-xs text-indigo-700 font-medium">{t('compatStatAiRules')}</div>
             <div className="text-xl font-bold text-indigo-900 mt-0.5">{aiRulesCount}</div>
+          </div>
+          <div className="bg-sky-50/70 rounded-xl p-3 border border-sky-100">
+            <div className="text-xs text-sky-700 font-medium">{t('compatStatCatalogAi')}</div>
+            <div className="text-xl font-bold text-sky-900 mt-0.5">
+              {allActiveIngredientEntries.length}
+            </div>
           </div>
           <div className="bg-violet-50/70 rounded-xl p-3 border border-violet-100">
             <div className="text-xs text-violet-700 font-medium">
@@ -531,6 +706,17 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
             }`}
           >
             {t('compatTabAi')} ({aiRulesCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('all_ai')}
+            className={`px-5 py-3.5 text-sm font-bold whitespace-nowrap transition-colors border-b-2 ${
+              activeTab === 'all_ai'
+                ? 'border-indigo-600 text-indigo-700 bg-white'
+                : 'border-transparent text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            {t('compatTabAllAi')} ({allActiveIngredientEntries.length})
           </button>
           <button
             type="button"
@@ -713,6 +899,65 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   </button>
                 </div>
               </form>
+
+              {/* Active Ingredient PPDB Sync & CSV Import Controls */}
+              {activeTab === 'active_ingredient' && (
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-gray-900 text-base">
+                          {t('compatAiBaseTitle')}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">
+                          {t('compatFirestoreSyncedLabel', {
+                            synced: syncedAiPairsCount,
+                            total: DEFAULT_ACTIVE_INGREDIENT_RULES.length,
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1">{t('compatAiBaseDesc')}</p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {syncedAiPairsCount < DEFAULT_ACTIVE_INGREDIENT_RULES.length && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSeedOrResetAiRules(false)}
+                          disabled={isSyncingAi}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+                        >
+                          {isSyncingAi
+                            ? t('compatSyncingAi')
+                            : `${t('compatSyncAiBtn')} (${DEFAULT_ACTIVE_INGREDIENT_RULES.length})`}
+                        </button>
+                      )}
+
+                      {firebaseUser && syncedAiPairsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSeedOrResetAiRules(true)}
+                          disabled={isSyncingAi}
+                          className="px-3 py-2 rounded-lg bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-xs font-semibold transition-colors disabled:opacity-60"
+                        >
+                          {isSyncingAi ? t('compatSyncingAi') : t('compatResetAiBtn')}
+                        </button>
+                      )}
+
+                      <label className="px-3 py-2 rounded-lg bg-white hover:bg-gray-50 border border-indigo-300 text-indigo-700 text-xs font-bold cursor-pointer transition-colors">
+                        <span>{t('compatImportCsvBtn')}</span>
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          onChange={(e) => void handleCsvFileSelected(e)}
+                          disabled={isSyncingAi}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Formulation Matrix Sync Controls & View Toggle */}
               {activeTab === 'formulation' && (
@@ -926,7 +1171,8 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                     <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden max-h-[540px] overflow-y-auto">
                       {visibleRules.map((rule) => {
                         const badge = STATUS_BADGE_MAP[rule.status];
-                        const isBuiltIn = isBuiltInMatrixRuleId(rule.id);
+                        const isBuiltIn = isBuiltInCompatibilityRuleId(rule.id);
+                        const isBuiltInAi = isBuiltInAiRuleId(rule.id);
                         const isNotApplicable = isNotApplicableGranularRule(rule);
                         return (
                           <div
@@ -958,7 +1204,11 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                                       : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   }`}
                                 >
-                                  {isBuiltIn ? t('compatSourceBuiltIn') : t('compatSourceFirestore')}
+                                  {isBuiltIn
+                                    ? isBuiltInAi
+                                      ? t('compatSourceBase')
+                                      : t('compatSourceBuiltIn')
+                                    : t('compatSourceFirestore')}
                                 </span>
                               </div>
                               {rule.note && (
@@ -1189,6 +1439,153 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* TAB 2B: All Active Ingredients Directory */}
+          {activeTab === 'all_ai' && (
+            <div className="space-y-4">
+              <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 text-xs text-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>{t('compatAllAiHelp')}</span>
+                <span className="px-2.5 py-1 rounded-md bg-white border border-indigo-200 text-indigo-800 font-bold whitespace-nowrap self-start sm:self-auto">
+                  {filteredCatalogActiveIngredients.length} / {allActiveIngredientEntries.length}
+                </span>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-3">
+                <input
+                  type="text"
+                  value={aiCatalogSearch}
+                  onChange={(e) => setAiCatalogSearch(e.target.value)}
+                  placeholder={t('compatAllAiSearchPlaceholder')}
+                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 flex-grow"
+                />
+                <select
+                  value={aiCatalogTypeFilter}
+                  onChange={(e) =>
+                    setAiCatalogTypeFilter(
+                      e.target.value as 'ALL' | 'fungicide' | 'insecticide' | 'herbicide'
+                    )
+                  }
+                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                >
+                  <option value="ALL">{t('compatAllProductTypes')}</option>
+                  <option value="fungicide">{t('fungicides')}</option>
+                  <option value="insecticide">{t('insecticides')}</option>
+                  <option value="herbicide">{t('herbicides')}</option>
+                </select>
+              </div>
+
+              {filteredCatalogActiveIngredients.length === 0 ? (
+                <div className="py-10 text-center bg-gray-50 rounded-xl border border-dashed border-gray-300 text-gray-500 text-sm px-4">
+                  {t('compatNoCatalogAiFound')}
+                </div>
+              ) : (
+                <div className="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100 max-h-[540px] overflow-y-auto">
+                  {filteredCatalogActiveIngredients.map((entry) => {
+                    const displayName =
+                      entry.name.charAt(0).toUpperCase() + entry.name.slice(1);
+                    const ruleCount = aiRuleCountByNormalized.get(entry.normalized) || 0;
+
+                    return (
+                      <div
+                        key={entry.normalized}
+                        className="p-4 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-gray-50/70"
+                      >
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-gray-900 text-sm">
+                              {displayName}
+                            </span>
+                            {entry.nameEN && (
+                              <span className="text-xs text-gray-500 font-medium">
+                                ({entry.nameEN})
+                              </span>
+                            )}
+                            {entry.types.map((type) => (
+                              <span
+                                key={type}
+                                className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                  type === 'fungicide'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : type === 'insecticide'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                              >
+                                {type === 'fungicide'
+                                  ? t('fungicides')
+                                  : type === 'insecticide'
+                                    ? t('insecticides')
+                                    : t('herbicides')}
+                              </span>
+                            ))}
+                            {entry.fracCodes.length > 0 && (
+                              <ResistanceClassBadge
+                                system="FRAC"
+                                codes={entry.fracCodes.map((c) => c.code)}
+                                label={`FRAC ${entry.fracCodes.map((c) => c.code).join(' + ')}`}
+                              />
+                            )}
+                            {entry.iracCodes.length > 0 && (
+                              <ResistanceClassBadge
+                                system="IRAC"
+                                codes={entry.iracCodes.map((c) => c.code)}
+                                label={`IRAC ${entry.iracCodes.map((c) => c.code).join(' + ')}`}
+                              />
+                            )}
+                            {ruleCount > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                                {t('compatHasRulesBadge', { count: ruleCount })}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {entry.products.map((prod) => {
+                              const effectiveForm = getProductFormulation(
+                                prod.productName,
+                                compatibilityDb,
+                                prod.formulation
+                              );
+                              return (
+                                <span
+                                  key={`${entry.normalized}-${prod.productName}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-medium"
+                                >
+                                  <span>{prod.productName}</span>
+                                  {effectiveForm && (
+                                    <span className="text-[10px] font-bold text-violet-700">
+                                      ({effectiveForm})
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handlePrefillAiRule(entry.name, 'itemA')}
+                            className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors whitespace-nowrap"
+                          >
+                            {t('compatUseAsAi1')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePrefillAiRule(entry.name, 'itemB')}
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 text-xs font-bold transition-colors whitespace-nowrap"
+                          >
+                            {t('compatUseAsAi2')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
