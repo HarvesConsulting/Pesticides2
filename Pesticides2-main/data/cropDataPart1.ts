@@ -261,6 +261,7 @@ export const tomatoInsecticides: Insecticide[] = [
         rateField: '1 л/га',
         preCare: true
     },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];
 
 export const pepperHerbicides: Herbicide[] = [
@@ -350,6 +351,7 @@ export const pepperInsecticides: Insecticide[] = [
         preCare: true
     },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];
 
 export const cabbageHerbicides: Herbicide[] = [
@@ -574,6 +576,7 @@ export const cabbageInsecticides: Insecticide[] = [
         rateField: '0,5 л/га' 
     },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];
 
 export const onionHerbicides: Herbicide[] = [
@@ -777,4 +780,5 @@ export const onionInsecticides: Insecticide[] = [
     { activeIngredient: 'біфентрин', activeIngredientEN: 'bifenthrin', productName: 'Балазо', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,05 мл/1л', rateField: '0,3 л/га' },
     { productName: 'Сіванто Прайм', activeIngredient: 'флупірадифурон', activeIngredientEN: 'flupyradifurone', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: false }, rateHome: null, rateField: '1 л/га', preCare: true },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];

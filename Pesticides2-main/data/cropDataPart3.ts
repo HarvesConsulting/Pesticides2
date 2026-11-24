@@ -190,6 +190,7 @@ export const beetInsecticides: Insecticide[] = [
     },
     { activeIngredient: 'фіпроніл', activeIngredientEN: 'fipronil', productName: 'Регент', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: false, thrips: false, whiteflies: false, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '5 кг/га' },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];
 
 export const celeryHerbicides: Herbicide[] = [
@@ -368,6 +369,7 @@ export const celeryInsecticides: Insecticide[] = [
         rateField: '5 кг/га'
     },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
+    { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },
 ];
 
 export const potatoHerbicides: Herbicide[] = [

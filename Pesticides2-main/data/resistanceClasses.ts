@@ -470,6 +470,7 @@ export const INSECTICIDE_AI_TO_IRAC: Record<string, string> = {
   // IRAC 1B - Organophosphates
   'диметоат': '1B',
   'піриміфос-метил': '1B',
+  'хлорпірифос': '1B',
 
   // IRAC 2B - Phenylpyrazoles
   'фіпроніл': '2B',

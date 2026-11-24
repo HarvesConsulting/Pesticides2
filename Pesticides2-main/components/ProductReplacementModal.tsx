@@ -30,6 +30,7 @@ interface ProductReplacementModalProps {
   isAdding: boolean;
   isPreCare?: boolean;
   isSeedlingTreatment?: boolean;
+  isFertigationTreatment?: boolean;
   planProductUsageCounts?: Record<string, number>;
 }
 
@@ -38,6 +39,11 @@ type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
 const isAktaraProductName = (name: string) => {
   const n = name.trim().toLowerCase();
   return n === 'актара' || n.startsWith('актара ');
+};
+
+const isPirinexProductName = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return n === 'пірінекс супер' || n === 'пірінекс' || n.startsWith('пірінекс ');
 };
 
 const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
@@ -51,6 +57,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   isAdding,
   isPreCare = false,
   isSeedlingTreatment = false,
+  isFertigationTreatment = false,
   planProductUsageCounts = {}
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
@@ -90,20 +97,25 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
 
   const normalizedManualName = manualName.trim().toLowerCase();
   const manualIsAktara = isAktaraProductName(normalizedManualName);
+  const manualIsPirinex = isPirinexProductName(normalizedManualName);
   const manualAllowedAsAktaraSeedling = isPreCare && manualType === 'insecticide' && isSeedlingTreatment && manualIsAktara;
   const manualBlockedAsAktaraNonSeedling = isPreCare && manualType === 'insecticide' && !isSeedlingTreatment && manualIsAktara;
+  const manualAllowedAsPirinexFertigation = manualType === 'insecticide' && isFertigationTreatment && manualIsPirinex;
+  const manualBlockedAsPirinexNonFertigation = manualType === 'insecticide' && !isFertigationTreatment && manualIsPirinex;
   const manualMatchesPreCareCatalog = isPreCare && manualType === 'insecticide' && knownPreCareNames.has(normalizedManualName);
   const manualMatchesNonPreCareCatalog =
     isPreCare &&
     manualType === 'insecticide' &&
     knownNonPreCareNames.has(normalizedManualName) &&
-    !manualAllowedAsAktaraSeedling;
+    !manualAllowedAsAktaraSeedling &&
+    !manualAllowedAsPirinexFertigation;
   const isManualInsecticideBlocked =
-    isPreCare &&
-    manualType === 'insecticide' &&
-    (manualBlockedAsAktaraNonSeedling ||
-      manualMatchesNonPreCareCatalog ||
-      (!manualMatchesPreCareCatalog && !manualAllowedAsAktaraSeedling && !manualPreCareConfirmed));
+    manualBlockedAsPirinexNonFertigation ||
+    (isPreCare &&
+      manualType === 'insecticide' &&
+      (manualBlockedAsAktaraNonSeedling ||
+        manualMatchesNonPreCareCatalog ||
+        (!manualMatchesPreCareCatalog && !manualAllowedAsAktaraSeedling && !manualAllowedAsPirinexFertigation && !manualPreCareConfirmed)));
 
   const manualUsageCount = normalizedManualName ? (planProductUsageCounts[normalizedManualName] || 0) : 0;
   const manualMaxApplications = normalizedManualName
@@ -152,7 +164,13 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     const q = searchTerm.toLowerCase().trim();
     return allAvailableProducts
       .filter(p => !currentProductNames.has(p.productName))
-      .filter(p => !isPreCare || p.type !== 'insecticide' || !!p.preCare || (isSeedlingTreatment && isAktaraProductName(p.productName)))
+      .filter(p =>
+        !isPreCare ||
+        p.type !== 'insecticide' ||
+        !!p.preCare ||
+        (isSeedlingTreatment && isAktaraProductName(p.productName)) ||
+        (isFertigationTreatment && isPirinexProductName(p.productName))
+      )
       .filter(p => {
         if (activeTab === 'fungicides') return p.type === 'fungicide';
         if (activeTab === 'insecticides') return p.type === 'insecticide';
@@ -171,7 +189,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           form.toLowerCase().includes(q)
         );
       });
-  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb, isPreCare, isSeedlingTreatment]);
+  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,7 +224,9 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             applicationType: 'foliar',
             rateHome: manualRateHome,
             rateField: manualRateField,
-            preCare: manualAllowedAsAktaraSeedling ? undefined : (isPreCare || manualMatchesPreCareCatalog ? true : undefined),
+            preCare: (manualAllowedAsAktaraSeedling || (isPreCare && manualAllowedAsPirinexFertigation))
+              ? undefined
+              : (isPreCare || manualMatchesPreCareCatalog ? true : undefined),
             controls: {
                 aphids: false,
                 thrips: false,
@@ -273,7 +293,13 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           {isPreCare && (
             <div className="mt-2.5 px-3 py-2 rounded-md bg-green-50 border border-green-200 text-green-900 text-xs font-medium flex items-center gap-2">
               <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
-              <span>{isSeedlingTreatment ? t('preCareModalNoticeSeedling') : t('preCareModalNotice')}</span>
+              <span>
+                {isSeedlingTreatment
+                  ? t('preCareModalNoticeSeedling')
+                  : isFertigationTreatment
+                    ? t('preCareModalNoticeFertigation')
+                    : t('preCareModalNotice')}
+              </span>
             </div>
           )}
         </div>
@@ -412,13 +438,17 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         />
                       </div>
                   </div>
-                  {isPreCare && manualType === 'insecticide' && (
+                  {((isPreCare && manualType === 'insecticide') || manualBlockedAsPirinexNonFertigation) && (
                     <div className={`p-3 rounded-lg border text-xs ${
-                      manualBlockedAsAktaraNonSeedling || manualMatchesNonPreCareCatalog
+                      manualBlockedAsPirinexNonFertigation || manualBlockedAsAktaraNonSeedling || manualMatchesNonPreCareCatalog
                         ? 'bg-red-50 border-red-200 text-red-800'
                         : 'bg-green-50 border-green-200 text-green-900'
                     }`}>
-                      {manualBlockedAsAktaraNonSeedling ? (
+                      {manualBlockedAsPirinexNonFertigation ? (
+                        <p className="font-semibold">
+                          {t('pirinexFertigationOnlyError')}
+                        </p>
+                      ) : manualBlockedAsAktaraNonSeedling ? (
                         <p className="font-semibold">
                           {t('preCareAktaraSeedlingOnlyError')}
                         </p>
@@ -426,6 +456,11 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         <p className="font-semibold">
                           {t('preCareManualBlockedProduct', { name: manualName.trim() })}
                         </p>
+                      ) : manualAllowedAsPirinexFertigation ? (
+                        <div className="flex items-center gap-2 font-semibold text-green-800">
+                          <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
+                          <span>{t('preCarePirinexFertigationBadge')}: {manualName.trim()}</span>
+                        </div>
                       ) : manualAllowedAsAktaraSeedling ? (
                         <div className="flex items-center gap-2 font-semibold text-green-800">
                           <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
@@ -514,6 +549,15 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                               >
                                 <LeafIcon className="h-3 w-3" />
                                 {t('preCareAktaraSeedlingBadge')}
+                              </span>
+                            )}
+                            {isPreCare && isFertigationTreatment && product.type === 'insecticide' && !product.preCare && isPirinexProductName(product.productName) && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200"
+                                title={t('preCareTooltip')}
+                              >
+                                <LeafIcon className="h-3 w-3" />
+                                {t('preCarePirinexFertigationBadge')}
                               </span>
                             )}
                             {formulation && (

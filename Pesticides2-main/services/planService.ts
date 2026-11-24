@@ -54,7 +54,7 @@ export const generateLocalProtectionPlan = (
     const insecticidesList = isAdamaOnly ? crop.insecticides.filter(i => isAdamaProduct(i.productName)) : crop.insecticides;
 
     const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Юніформ', 'Веранго', 'Селест Топ'];
-    const soilInsecticides = ['Верімарк', 'Регент', 'Форс', 'Актара'];
+    const soilInsecticides = ['Верімарк', 'Регент', 'Форс', 'Актара', 'Пірінекс Супер'];
 
     const availableFungicides: Product[] = fungicidesList
         .filter(f =>
@@ -191,12 +191,16 @@ export const generateLocalProtectionPlan = (
     if (!isRootCropForFertigation) {
         const fertigationProducts: Product[] = [];
         const dripFungicide = fungicidesList.find(f => ['Юніформ', 'Велум'].includes(f.productName));
-        const dripInsecticide = insecticidesList.find(
-            i =>
-                ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) &&
-                (!isPreCare || i.productName !== 'Актара') &&
-                !seedlingProducts.some(sp => sp.productName === i.productName)
-        );
+        const dripInsecticide =
+            insecticidesList.find(
+                i =>
+                    ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) &&
+                    (!isPreCare || i.productName !== 'Актара') &&
+                    !seedlingProducts.some(sp => sp.productName === i.productName)
+            ) ||
+            (plotType === 'field'
+                ? insecticidesList.find(i => i.productName === 'Пірінекс Супер')
+                : undefined);
 
         if (dripFungicide) fertigationProducts.push({ ...dripFungicide, type: 'fungicide' });
         if (dripInsecticide) {

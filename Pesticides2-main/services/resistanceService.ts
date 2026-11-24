@@ -82,6 +82,7 @@ const EN_IRAC_FALLBACK: Record<string, string> = {
   'hexythiazox': '10A',
   'dimethoate': '1B',
   'pirimiphos-methyl': '1B',
+  'chlorpyrifos': '1B',
   'indoxacarb': '22A',
   'lufenuron': '15',
   'teflubenzuron': '15',

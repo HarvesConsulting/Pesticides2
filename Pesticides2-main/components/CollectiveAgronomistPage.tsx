@@ -229,9 +229,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const insecticides: Product[] = crop.insecticides
       .filter(i => {
         if (isAdamaOnly && !isAdamaProduct(i.productName)) return false;
+        const normalized = i.productName.trim().toLowerCase();
+        const isPirinex = normalized === 'пірінекс супер' || normalized === 'пірінекс' || normalized.startsWith('пірінекс ');
+        if (isPirinex && !isFertigationTreatment) return false;
         if (!isPreCare) return true;
         if (i.preCare) return true;
-        return isSeedlingTreatment && i.productName.trim().toLowerCase() === 'актара';
+        if (isSeedlingTreatment && normalized === 'актара') return true;
+        return isFertigationTreatment && isPirinex;
       })
       .map(i => ({
         ...i,
@@ -321,9 +325,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleUpdatePlan = (newProduct: Product) => {
     if (!integratedPlan || !replacementContext) return;
     const normalizedName = newProduct.productName.trim().toLowerCase();
+    const isPirinex = normalizedName === 'пірінекс супер' || normalizedName === 'пірінекс' || normalizedName.startsWith('пірінекс ');
+    if (isPirinex && !isFertigationTreatment) return;
     const isAllowedAktaraSeedling =
       isSeedlingTreatment && (normalizedName === 'актара' || normalizedName.startsWith('актара '));
-    if (isPreCare && newProduct.type === 'insecticide' && !newProduct.preCare && !isAllowedAktaraSeedling) return;
+    const isAllowedPirinexFertigation = isFertigationTreatment && isPirinex;
+    if (isPreCare && newProduct.type === 'insecticide' && !newProduct.preCare && !isAllowedAktaraSeedling && !isAllowedPirinexFertigation) return;
 
     const { treatmentIndex, productIndexToReplace } = replacementContext;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
@@ -858,6 +865,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isAdding={replacementContext.productIndexToReplace === null}
           isPreCare={isPreCare}
           isSeedlingTreatment={isSeedlingTreatment}
+          isFertigationTreatment={isFertigationTreatment}
           planProductUsageCounts={planProductUsageCountsForModal}
         />
       )}

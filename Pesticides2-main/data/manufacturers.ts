@@ -124,6 +124,7 @@ export const PRODUCT_MANUFACTURERS: Record<string, string> = {
   'Пропульс 250': 'BAYER',
   'Протеус': 'BAYER',
   'Пірімор': 'ADAMA',
+  'Пірінекс Супер': 'ADAMA',
   'Радіант': 'CORTEVA',
   'Ранман Топ': 'SAMMIT-AGRO',
   'Раундап': 'BAYER',

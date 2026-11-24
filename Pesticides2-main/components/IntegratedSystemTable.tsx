@@ -595,6 +595,21 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                               {t('preCareAktaraSeedlingBadge')}
                                                             </span>
                                                           )}
+                                                          {isPreCare &&
+                                                            p.type === 'insecticide' &&
+                                                            !p.preCare &&
+                                                            treatment.treatmentNumber === 0 &&
+                                                            (p.productName.trim().toLowerCase() === 'пірінекс супер' ||
+                                                              p.productName.trim().toLowerCase() === 'пірінекс' ||
+                                                              p.productName.trim().toLowerCase().startsWith('пірінекс ')) && (
+                                                            <span
+                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                                              title={t('preCareTooltip')}
+                                                            >
+                                                              <LeafIcon className="h-3 w-3" />
+                                                              {t('preCarePirinexFertigationBadge')}
+                                                            </span>
+                                                          )}
                                                           {isRotationExceeded && (
                                                             <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 border border-red-200">
                                                               {t('rotationProductExceededBadge', {
