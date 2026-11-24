@@ -190,6 +190,116 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProtectionTemplate": {
+      "title": "ProtectionTemplate",
+      "description": "Reusable integrated vegetable crop protection system template saved by an agronomist without field-specific area or sowing date requirements.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this template.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "templateName": {
+          "type": "string",
+          "description": "Human-readable name of the protection system template.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional agronomic note or usage context for this template.",
+          "maxLength": 400
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Vegetable crop name from CropType enum.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "plotType": {
+          "type": "string",
+          "description": "Plot scale type: home or field.",
+          "enum": ["home", "field"]
+        },
+        "period": {
+          "type": "number",
+          "description": "Growing period duration in days."
+        },
+        "isPreCare": {
+          "type": "boolean",
+          "description": "Whether bee-safe PreCare filter was enabled."
+        },
+        "isAdamaOnly": {
+          "type": "boolean",
+          "description": "Whether ADAMA-only portfolio mode was enabled."
+        },
+        "plan": {
+          "type": "array",
+          "description": "Ordered list of treatments with intervals, targets, and tank-mix products."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "templateName",
+        "cropType",
+        "plotType",
+        "plan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductRotationLimit": {
+      "title": "ProductRotationLimit",
+      "description": "Stores per-product maximum allowed applications per crop rotation (defaults to 2 across all products when not customized).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this rotation limit.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Commercial product name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "maxApplications": {
+          "type": "number",
+          "description": "Maximum allowed applications per rotation/season (integer 1..50, default 2)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "maxApplications",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -210,6 +320,18 @@
         "$ref": "#/entities/ProductFormulation"
       },
       "description": "Stores user-assigned formulation types per pesticide product for formulation-based tank-mix compatibility checking."
+    },
+    "/product_rotation_limits/{limitId}": {
+      "schema": {
+        "$ref": "#/entities/ProductRotationLimit"
+      },
+      "description": "Stores per-product maximum allowed applications per crop rotation (defaults to 2 when absent)."
+    },
+    "/protection_templates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/ProtectionTemplate"
+      },
+      "description": "Stores reusable integrated crop protection templates per authenticated agronomist for quick application to new fields."
     }
   }
 }

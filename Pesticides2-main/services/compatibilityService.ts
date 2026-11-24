@@ -22,6 +22,9 @@ import {
   splitActiveIngredients,
 } from './resistanceService';
 
+export const DEFAULT_MAX_APPLICATIONS_PER_ROTATION = 2;
+export const MAX_ALLOWED_APPLICATIONS_LIMIT = 50;
+
 export interface FormulationOption {
   code: string;
   nameUK: string;
@@ -200,6 +203,107 @@ export function getProductFormulation(
     return explicitFormulation.trim();
   }
   return getDefaultFormulation(productName);
+}
+
+export function getProductMaxApplications(
+  productName: string,
+  db?: TankMixCompatibilityDatabase
+): number {
+  const key = productName.trim().toLowerCase();
+  if (key && db && db.productRotationLimits && db.productRotationLimits.length > 0) {
+    const match = db.productRotationLimits.find(
+      (m) => m.productName.trim().toLowerCase() === key
+    );
+    if (match && Number.isFinite(match.maxApplications) && match.maxApplications >= 1) {
+      return Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(match.maxApplications));
+    }
+  }
+  return DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+}
+
+export interface ProductRotationViolation {
+  productName: string;
+  count: number;
+  maxAllowed: number;
+  treatmentIndices: number[];
+}
+
+export interface PlanRotationAnalysis {
+  isCompliant: boolean;
+  countsByProduct: Record<string, number>;
+  exceededProducts: ProductRotationViolation[];
+  exceededByTreatment: Record<number, Array<{ productName: string; count: number; maxAllowed: number }>>;
+}
+
+export function getPlanProductUsageCounts(plan: Plan[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  (plan || []).forEach((treatment) => {
+    if (!treatment || !treatment.products) return;
+    treatment.products.forEach((p) => {
+      const key = p.productName.trim().toLowerCase();
+      if (key) {
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+  });
+  return counts;
+}
+
+export function analyzePlanRotationLimits(
+  plan: Plan[],
+  db?: TankMixCompatibilityDatabase
+): PlanRotationAnalysis {
+  const countsByProduct: Record<string, number> = {};
+  const displayNameByKey: Record<string, string> = {};
+  const treatmentIndicesByKey: Record<string, number[]> = {};
+
+  (plan || []).forEach((treatment, treatmentIndex) => {
+    if (!treatment || !treatment.products) return;
+    treatment.products.forEach((p) => {
+      const key = p.productName.trim().toLowerCase();
+      if (!key) return;
+      countsByProduct[key] = (countsByProduct[key] || 0) + 1;
+      if (!displayNameByKey[key]) {
+        displayNameByKey[key] = p.productName;
+      }
+      if (!treatmentIndicesByKey[key]) {
+        treatmentIndicesByKey[key] = [];
+      }
+      if (!treatmentIndicesByKey[key].includes(treatmentIndex)) {
+        treatmentIndicesByKey[key].push(treatmentIndex);
+      }
+    });
+  });
+
+  const exceededProducts: ProductRotationViolation[] = [];
+  const exceededByTreatment: Record<number, Array<{ productName: string; count: number; maxAllowed: number }>> = {};
+
+  Object.entries(countsByProduct).forEach(([key, count]) => {
+    const productName = displayNameByKey[key];
+    const maxAllowed = getProductMaxApplications(productName, db);
+    if (count > maxAllowed) {
+      const indices = treatmentIndicesByKey[key] || [];
+      exceededProducts.push({
+        productName,
+        count,
+        maxAllowed,
+        treatmentIndices: indices,
+      });
+      indices.forEach((tIdx) => {
+        if (!exceededByTreatment[tIdx]) {
+          exceededByTreatment[tIdx] = [];
+        }
+        exceededByTreatment[tIdx].push({ productName, count, maxAllowed });
+      });
+    }
+  });
+
+  return {
+    isCompliant: exceededProducts.length === 0,
+    countsByProduct,
+    exceededProducts,
+    exceededByTreatment,
+  };
 }
 
 export function getFormulationLabel(code: string, language: string = 'uk'): string {

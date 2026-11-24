@@ -146,10 +146,11 @@ export const carrotHerbicides: Herbicide[] = [
 ];
 
 export const carrotFungicides: Fungicide[] = [
+    { activeIngredient: 'фосфат міді', activeIngredientEN: 'copper phosphate', productName: 'Блу Голд', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '30 мл/1л', rateField: '1 л/га' },
     { activeIngredient: 'хлороталоніл', activeIngredientEN: 'chlorothalonil', productName: 'Фезан Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '2,5 л/га' },
      { activeIngredient: 'азоксистробін', activeIngredientEN: 'azoxystrobin', productName: 'Квадріс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 мл/10л', rateField: '0,6 л/га' },
      { activeIngredient: 'адепідин', activeIngredientEN: 'pydiflumetofen', productName: 'Міравіс 200 SC', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '0,3 мл/10л', rateField: '0,5 л/га' },
-    { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,5 л/га' },
+    { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,2 кг/га' },
     { activeIngredient: 'трифлоксістробін+піриметаніл', activeIngredientEN: 'trifloxystrobin + pyrimethanil', productName: 'Флінт Стар', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,5 л/га' },
     { activeIngredient: 'піраклостробін', activeIngredientEN: 'pyraclostrobin', productName: 'Ретенго', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: null, rateField: '0,6 л/га' },
     { activeIngredient: 'ципродиніл+флудіоксоніл', activeIngredientEN: 'cyprodinil + fludioxonil', productName: 'Світч', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '1 г/10л', rateField: '1 кг/га' },
@@ -160,10 +161,10 @@ export const carrotFungicides: Fungicide[] = [
     { activeIngredient: 'пентіопірад+ципроконазол', activeIngredientEN: 'penthiopyrad + cyproconazole', productName: 'Абруста', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,3 л/га' },
     { activeIngredient: 'флуопірам+тебуконазол', activeIngredientEN: 'fluopyram + tebuconazole', productName: 'Луна Експірієнс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 мл/10л', rateField: '0,75 л/га' },
     { activeIngredient: 'піраклостробін+боскалід', activeIngredientEN: 'pyraclostrobin + boscalid', productName: 'Белліс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: '2,5 г/10л', rateField: '0,8 кг/га' },
-    { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,5 л/га' },
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
     { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '2 л/га' },
     { activeIngredient: 'флуопірам', activeIngredientEN: 'fluopyram', productName: 'Веранго', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: true }, rateHome: '6 мл/10л', rateField: '0,625 л/га' },
+    { activeIngredient: 'адепідин+флудіоксоніл', activeIngredientEN: 'pydiflumetofen + fludioxonil', productName: 'МІРАВІС® ПРАЙМ 400 SC, к. с.', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,8 л/га' },
 ];
 
 export const carrotInsecticides: Insecticide[] = [
@@ -276,6 +277,7 @@ export const pumpkinHerbicides: Herbicide[] = [
 ];
 
 export const pumpkinFungicides: Fungicide[] = [
+    { activeIngredient: 'фосфат міді', activeIngredientEN: 'copper phosphate', productName: 'Блу Голд', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '30 мл/1л', rateField: '1 л/га' },
     { activeIngredient: 'азоксистробін', activeIngredientEN: 'azoxystrobin', productName: 'Квадріс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 мл/10л', rateField: '0,6 л/га' },
     { activeIngredient: 'азоксистробін+тебуконазол', activeIngredientEN: 'azoxystrobin + tebuconazole', productName: 'Кустодія', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '3,5 мл/10л', rateField: '1 л/га' },
     { activeIngredient: 'пропамокарб гідрохлорид+фосетил алюмінію', activeIngredientEN: 'propamocarb hydrochloride + fosetyl-aluminium', productName: 'Превікур Енерджі', applicationType: 'soil', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '9 мл/10л', rateField: '2,5 л/га' },
@@ -309,6 +311,8 @@ export const pumpkinFungicides: Fungicide[] = [
     { activeIngredient: 'цимоксаніл+фамоксадон', activeIngredientEN: 'cymoxanil + famoxadone', productName: 'Танос', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '2 г/10л', rateField: '0,6 кг/га' },
     { activeIngredient: 'ціазофамід', activeIngredientEN: 'cyazofamid', productName: 'Ранман Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: false, rootRots: false }, rateHome: '1,7 мл/10л', rateField: '0,5 л/га' },
     { activeIngredient: 'мандіпропамід+дифеноконазол', activeIngredientEN: 'mandipropamid + difenoconazole', productName: 'Ревус Топ', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: true, rots: true, rootRots: false }, rateHome: '1,2 мл/10л', rateField: '0,6 л/га' },
+    { activeIngredient: 'адепідин+флудіоксоніл', activeIngredientEN: 'pydiflumetofen + fludioxonil', productName: 'МІРАВІС® ПРАЙМ 400 SC, к. с.', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,8 л/га' },
+    { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,2 кг/га' },
 ];
 
 export const pumpkinInsecticides: Insecticide[] = [
@@ -399,6 +403,7 @@ export const eggplantHerbicides: Herbicide[] = [
 ];
 
 export const eggplantFungicides: Fungicide[] = [
+    { activeIngredient: 'фосфат міді', activeIngredientEN: 'copper phosphate', productName: 'Блу Голд', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '30 мл/1л', rateField: '1 л/га' },
     { activeIngredient: 'хлорокис міді', activeIngredientEN: 'copper oxychloride', productName: 'Медян Екстра', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '7 мл/10л', rateField: '2 л/га' },
     { activeIngredient: 'пропамокарб гідрохлорид+фосетил алюмінію', activeIngredientEN: 'propamocarb hydrochloride + fosetyl-aluminium', productName: 'Превікур Енерджі', applicationType: 'soil', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '9 мл/10л', rateField: '2,5 л/га' },
     { activeIngredient: 'металаксил-м+азоксистробін', activeIngredientEN: 'metalaxyl-m + azoxystrobin', productName: 'Юніформ', applicationType: 'soil', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: true }, rateHome: 'За рекомендацією', rateField: '1,5 л/га' },
@@ -417,6 +422,8 @@ export const eggplantFungicides: Fungicide[] = [
     { productName: 'Курзат Р', activeIngredient: 'цимоксаніл + хлорокис міді', activeIngredientEN: 'cymoxanil + copper oxychloride', applicationType: 'foliar', category: 2, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '50 г/10л', rateField: '2,5 кг/га' },
     { activeIngredient: 'алюмінію фосфіт+фосфориста кислота', activeIngredientEN: 'aluminum phosphide + phosphorous acid', productName: 'Фітал', applicationType: 'foliar', category: 1, controls: { bacteriosis: true, phytophthora: true, rots: true, rootRots: false }, rateHome: '4 мл/10л', rateField: '2 л/га' },
     { activeIngredient: 'Bacillus amyloliquefaciens', activeIngredientEN: 'Bacillus amyloliquefaciens', productName: 'Серенада', applicationType: 'foliar', category: 3, controls: { bacteriosis: true, phytophthora: false, rots: true, rootRots: true }, rateHome: '3 мл/1л', rateField: '3 л/га' },
+    { activeIngredient: 'адепідин+флудіоксоніл', activeIngredientEN: 'pydiflumetofen + fludioxonil', productName: 'МІРАВІС® ПРАЙМ 400 SC, к. с.', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '0,8 л/га' },
+    { activeIngredient: 'флуксапіроксад+дифеноконазол', activeIngredientEN: 'fluxapyroxad + difenoconazole', productName: 'Серкадіс Плюс', applicationType: 'foliar', category: 2, controls: { bacteriosis: false, phytophthora: false, rots: true, rootRots: false }, rateHome: null, rateField: '1,2 кг/га' },
 ];
 
 export const eggplantInsecticides: Insecticide[] = [
@@ -458,4 +465,5 @@ export const eggplantInsecticides: Insecticide[] = [
         rateField: '1 л/га',
         preCare: true
     },
+    { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
 ];

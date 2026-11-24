@@ -12,6 +12,8 @@ import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import {
   CompatibilityRule,
   ProductFormulationMapping,
+  ProductRotationLimitMapping,
+  ProtectionTemplate,
   SavedPlan,
   TankMixCompatibilityDatabase,
 } from './types';
@@ -26,16 +28,26 @@ import {
   subscribeProtectionPlans,
 } from './services/planDbService';
 import {
+  createProtectionTemplate,
+  CreateProtectionTemplateInput,
+  deleteProtectionTemplate,
+  subscribeProtectionTemplates,
+  updateProtectionTemplateMetadata,
+} from './services/templateDbService';
+import {
   deleteCompatibilityRule,
   deleteProductFormulation,
+  deleteProductRotationLimit,
   importActiveIngredientRulesBatch,
   saveCompatibilityRule,
   SaveCompatibilityRuleInput,
   saveProductFormulation,
+  saveProductRotationLimit,
   seedActiveIngredientRules,
   seedFormulationMatrixRules,
   subscribeCompatibilityRules,
   subscribeProductFormulations,
+  subscribeProductRotationLimits,
 } from './services/compatibilityDbService';
 import {
   getActiveIngredientPairKey,
@@ -75,13 +87,17 @@ const App: React.FC = () => {
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
+  const [savedTemplates, setSavedTemplates] = useState<ProtectionTemplate[]>([]);
+  const [isTemplatesLoading, setIsTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState<string | null>(null);
   const [loadPlanRequest, setLoadPlanRequest] = useState<SavedPlan | null>(null);
   const [compatibilityRules, setCompatibilityRules] = useState<CompatibilityRule[]>([]);
   const [productFormulations, setProductFormulations] = useState<ProductFormulationMapping[]>([]);
+  const [productRotationLimits, setProductRotationLimits] = useState<ProductRotationLimitMapping[]>([]);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'compatibilityDb' | 'weeklySchedules' | null
+    'compatibilityDb' | 'weeklySchedules' | 'templates' | null
   >(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
@@ -137,22 +153,28 @@ const App: React.FC = () => {
     if (!isAuthReady) return;
     if (!firebaseUser || !firebaseUser.emailVerified) {
       setSavedPlans([]);
+      setSavedTemplates([]);
       setCompatibilityRules([]);
       setProductFormulations([]);
+      setProductRotationLimits([]);
       setIsDbLoading(false);
+      setIsTemplatesLoading(false);
       setIsCompatLoading(false);
       return;
     }
 
     setIsDbLoading(true);
     setDbError(null);
+    setIsTemplatesLoading(true);
+    setTemplatesError(null);
     setIsCompatLoading(true);
     setCompatError(null);
 
     let rulesReady = false;
     let formulationsReady = false;
+    let rotationLimitsReady = false;
     const markCompatLoaded = () => {
-      if (rulesReady && formulationsReady) {
+      if (rulesReady && formulationsReady && rotationLimitsReady) {
         setIsCompatLoading(false);
       }
     };
@@ -227,10 +249,47 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribeRotationLimits = subscribeProductRotationLimits(
+      firebaseUser.uid,
+      (limits) => {
+        setProductRotationLimits(limits);
+        rotationLimitsReady = true;
+        markCompatLoaded();
+      },
+      (err) => {
+        rotationLimitsReady = true;
+        markCompatLoaded();
+        setCompatError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження лімітів ротації препаратів з бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeTemplates = subscribeProtectionTemplates(
+      firebaseUser.uid,
+      (templates) => {
+        setSavedTemplates(templates);
+        setIsTemplatesLoading(false);
+        setTemplatesError(null);
+      },
+      (err) => {
+        setIsTemplatesLoading(false);
+        setTemplatesError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження шаблонів із бази даних.'
+        );
+      }
+    );
+
     return () => {
       unsubscribePlans();
+      unsubscribeTemplates();
       unsubscribeRules();
       unsubscribeFormulations();
+      unsubscribeRotationLimits();
     };
   }, [isAuthReady, firebaseUser]);
 
@@ -274,8 +333,10 @@ const App: React.FC = () => {
     }
     setFirebaseUser(null);
     setSavedPlans([]);
+    setSavedTemplates([]);
     setCompatibilityRules([]);
     setProductFormulations([]);
+    setProductRotationLimits([]);
     setIsAuthenticated(false);
     localStorage.removeItem('is_auth');
     setPasswordInput('');
@@ -321,6 +382,31 @@ const App: React.FC = () => {
     }
   }, [firebaseUser]);
 
+  const handleSaveTemplate = useCallback(
+    async (input: CreateProtectionTemplateInput) => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для збереження шаблону в базу даних увійдіть через Google.');
+      }
+      await createProtectionTemplate(activeUser.uid, input);
+    },
+    [firebaseUser, handleSignInWithGoogle]
+  );
+
+  const handleUpdateTemplate = useCallback(
+    async (templateId: string, templateName: string, description?: string) => {
+      await updateProtectionTemplateMetadata(templateId, templateName, description);
+    },
+    []
+  );
+
+  const handleDeleteTemplate = useCallback(async (templateId: string) => {
+    await deleteProtectionTemplate(templateId);
+  }, []);
+
   const handleLoadPlan = useCallback((plan: SavedPlan) => {
     setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
     setCurrentPage('builder');
@@ -357,8 +443,9 @@ const App: React.FC = () => {
     () => ({
       rules: compatibilityRules,
       productFormulations,
+      productRotationLimits,
     }),
-    [compatibilityRules, productFormulations]
+    [compatibilityRules, productFormulations, productRotationLimits]
   );
 
   const handleSaveCompatibilityRule = useCallback(
@@ -471,8 +558,34 @@ const App: React.FC = () => {
     await deleteProductFormulation(mappingId);
   }, []);
 
+  const handleSaveProductRotationLimit = useCallback(
+    async (productName: string, maxApplications: number) => {
+      let activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await handleSignInWithGoogle();
+      }
+      if (!activeUser) {
+        throw new Error('Для збереження ліміту ротації увійдіть через Google.');
+      }
+      const existing = productRotationLimits.find(
+        (m) => m.productName.trim().toLowerCase() === productName.trim().toLowerCase()
+      );
+      await saveProductRotationLimit(activeUser.uid, productName, maxApplications, existing?.id);
+    },
+    [firebaseUser, handleSignInWithGoogle, productRotationLimits]
+  );
+
+  const handleDeleteProductRotationLimit = useCallback(async (limitId: string) => {
+    await deleteProductRotationLimit(limitId);
+  }, []);
+
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
     setRequestedBuilderSection('compatibilityDb');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleOpenTemplatesFromSidebar = useCallback(() => {
+    setRequestedBuilderSection('templates');
     setCurrentPage('builder');
   }, []);
 
@@ -487,6 +600,12 @@ const App: React.FC = () => {
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onSavePlan={handleSavePlan}
                   savedPlans={savedPlans}
+                  savedTemplates={savedTemplates}
+                  isTemplatesLoading={isTemplatesLoading}
+                  templatesError={templatesError}
+                  onSaveTemplate={handleSaveTemplate}
+                  onUpdateTemplate={handleUpdateTemplate}
+                  onDeleteTemplate={handleDeleteTemplate}
                   onImportMultiplePlans={handleImportMultiplePlans}
                   onShowConsolidated={() => setIsConsolidatedModalOpen(true)}
                   loadPlanRequest={loadPlanRequest}
@@ -507,6 +626,8 @@ const App: React.FC = () => {
                   onDeleteCompatibilityRule={handleDeleteCompatibilityRule}
                   onSaveProductFormulation={handleSaveProductFormulation}
                   onDeleteProductFormulation={handleDeleteProductFormulation}
+                  onSaveProductRotationLimit={handleSaveProductRotationLimit}
+                  onDeleteProductRotationLimit={handleDeleteProductRotationLimit}
                   requestedSection={requestedBuilderSection}
                   onRequestedSectionHandled={handleRequestedSectionHandled}
                 />;
@@ -635,6 +756,7 @@ const App: React.FC = () => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
+        onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}

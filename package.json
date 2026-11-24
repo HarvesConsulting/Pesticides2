@@ -19,8 +19,10 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@types/node": "^22.10.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^10.15.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.1"
   }

@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase } from '../types';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { cropData } from '../data/cropData';
 import CropSelector from './CropSelector';
@@ -9,18 +9,20 @@ import PlotTypeSelector from './PlotTypeSelector';
 import ResultsDisplay from './ResultsDisplay';
 import BackButton from './BackButton';
 import IntegratedSystemModal from './IntegratedSystemModal';
+import IntegratedPlanLoader from './IntegratedPlanLoader';
 import ProductReplacementModal from './ProductReplacementModal';
-import { SparklesIcon } from './icons';
 import { useTranslation } from '../contexts/LanguageContext';
 import ProductListModal from './ProductListModal';
 import WeeklySchedulesView from './WeeklySchedulesView';
 import CompatibilityDatabaseView from './CompatibilityDatabaseView';
+import TemplatesView from './TemplatesView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
+import { CreateProtectionTemplateInput } from '../services/templateDbService';
 import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
-import { getEffectiveCompatibilityRules } from '../services/compatibilityService';
+import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -31,6 +33,12 @@ interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   savedPlans: SavedPlan[];
+  savedTemplates: ProtectionTemplate[];
+  isTemplatesLoading: boolean;
+  templatesError: string | null;
+  onSaveTemplate: (input: CreateProtectionTemplateInput) => Promise<void>;
+  onUpdateTemplate: (templateId: string, templateName: string, description?: string) => Promise<void>;
+  onDeleteTemplate: (templateId: string) => Promise<void>;
   onImportMultiplePlans: (plans: SavedPlan[]) => void;
   onShowConsolidated: () => void;
   loadPlanRequest: SavedPlan | null;
@@ -51,7 +59,9 @@ interface CollectiveAgronomistPageProps {
   onDeleteCompatibilityRule: (ruleId: string) => Promise<void>;
   onSaveProductFormulation: (productName: string, formulation: string) => Promise<void>;
   onDeleteProductFormulation: (mappingId: string) => Promise<void>;
-  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | null;
+  onSaveProductRotationLimit: (productName: string, maxApplications: number) => Promise<void>;
+  onDeleteProductRotationLimit: (limitId: string) => Promise<void>;
+  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | 'templates' | null;
   onRequestedSectionHandled?: () => void;
 }
 
@@ -64,6 +74,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onBackToLanding, 
   onSavePlan,
   savedPlans,
+  savedTemplates,
+  isTemplatesLoading,
+  templatesError,
+  onSaveTemplate,
+  onUpdateTemplate,
+  onDeleteTemplate,
   onImportMultiplePlans,
   onShowConsolidated,
   loadPlanRequest,
@@ -84,6 +100,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onDeleteCompatibilityRule,
   onSaveProductFormulation,
   onDeleteProductFormulation,
+  onSaveProductRotationLimit,
+  onDeleteProductRotationLimit,
   requestedSection,
   onRequestedSectionHandled
 }) => {
@@ -110,8 +128,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [isProductListModalOpen, setIsProductListModalOpen] = useState(false);
   const [productListModalData, setProductListModalData] = useState<ProductListModalData[]>([]);
   const [productListModalTitle, setProductListModalTitle] = useState('');
+  const [templateCropFilter, setTemplateCropFilter] = useState<CropType | 'ALL'>('ALL');
+  const [activeTemplateName, setActiveTemplateName] = useState<string | null>(null);
+  const generationTimerRef = useRef<number | null>(null);
 
   const { t } = useTranslation();
+
+  useEffect(() => {
+    return () => {
+      if (generationTimerRef.current !== null) {
+        window.clearTimeout(generationTimerRef.current);
+      }
+    };
+  }, []);
 
   const estimatePeriodFromPlan = (plan: Plan[]): number => {
     const foliar = (plan || []).filter(t => t.treatmentNumber > 0);
@@ -137,6 +166,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSowingDateState(loadPlanRequest.sowingDate || '');
       setFieldNameState(loadPlanRequest.fieldName || '');
       setHybridNameState(loadPlanRequest.hybridName || '');
+      setActiveTemplateName(null);
       
       setStep('results');
       onLoadPlanHandled();
@@ -145,10 +175,45 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   useEffect(() => {
     if (requestedSection) {
+      if (requestedSection === 'templates') {
+        setTemplateCropFilter('ALL');
+      }
       setStep(requestedSection);
       onRequestedSectionHandled?.();
     }
   }, [requestedSection, onRequestedSectionHandled]);
+
+  const isSeedlingTreatment = useMemo(() => {
+    if (!replacementContext || !integratedPlan) return false;
+    const treatment = integratedPlan[replacementContext.treatmentIndex];
+    return (
+      !!treatment &&
+      treatment.treatmentNumber === -1 &&
+      selectedCrop !== CropType.Potato &&
+      selectedCrop !== CropType.Beet &&
+      selectedCrop !== CropType.Carrot
+    );
+  }, [replacementContext, integratedPlan, selectedCrop]);
+
+  const isFertigationTreatment = useMemo(() => {
+    if (!replacementContext || !integratedPlan) return false;
+    const treatment = integratedPlan[replacementContext.treatmentIndex];
+    return !!treatment && treatment.treatmentNumber === 0;
+  }, [replacementContext, integratedPlan]);
+
+  const planProductUsageCountsForModal = useMemo(() => {
+    if (!integratedPlan || !replacementContext) return {};
+    const sanitizedPlan = integratedPlan.map((tr, tIdx) => {
+      if (tIdx !== replacementContext.treatmentIndex || replacementContext.productIndexToReplace === null) {
+        return tr;
+      }
+      return {
+        ...tr,
+        products: (tr.products || []).filter((_, pIdx) => pIdx !== replacementContext.productIndexToReplace),
+      };
+    });
+    return getPlanProductUsageCounts(sanitizedPlan);
+  }, [integratedPlan, replacementContext]);
 
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
@@ -156,10 +221,23 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
     const fungicides: Product[] = crop.fungicides
       .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
-      .map(f => ({ ...f, type: 'fungicide' as 'fungicide' }));
+      .map(f => ({
+        ...f,
+        type: 'fungicide' as 'fungicide',
+        ...(isSeedlingTreatment && f.productName === 'Превікур Енерджі' ? { rateField: '0,5 л/га' } : {})
+      }));
     const insecticides: Product[] = crop.insecticides
-      .filter(i => !isAdamaOnly || isAdamaProduct(i.productName))
-      .map(i => ({ ...i, type: 'insecticide' as 'insecticide' }));
+      .filter(i => {
+        if (isAdamaOnly && !isAdamaProduct(i.productName)) return false;
+        if (!isPreCare) return true;
+        if (i.preCare) return true;
+        return isSeedlingTreatment && i.productName.trim().toLowerCase() === 'актара';
+      })
+      .map(i => ({
+        ...i,
+        type: 'insecticide' as 'insecticide',
+        ...(isFertigationTreatment && i.productName === 'Конфідор' ? { rateField: '1 л/га' } : {})
+      }));
     const herbicides: Product[] = crop.herbicides
       .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
       .map(h => ({ 
@@ -176,19 +254,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       seen.add(p.productName);
       return true;
     });
-  }, [selectedCrop, isAdamaOnly]);
+  }, [selectedCrop, isAdamaOnly, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
 
   const handleGenerateIntegratedPlan = (period: number, isPreCareVal: boolean, isAdamaOnlyVal: boolean) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
+      if (generationTimerRef.current !== null) {
+        window.clearTimeout(generationTimerRef.current);
+      }
       setIsLoading(true);
       setError(null);
       setIntegratedPlan(null);
       setGrowingPeriod(period);
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
+      setActiveTemplateName(null);
+      setStep('results');
       
-      setTimeout(() => {
+      generationTimerRef.current = window.setTimeout(() => {
         const result = generateLocalProtectionPlan(
           selectedCrop,
           selectedPlotType,
@@ -204,8 +287,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setIntegratedPlan(result);
         }
         setIsLoading(false);
-        setStep('results');
-      }, 500);
+        generationTimerRef.current = null;
+      }, 1700);
     }
   };
   
@@ -237,6 +320,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleUpdatePlan = (newProduct: Product) => {
     if (!integratedPlan || !replacementContext) return;
+    const normalizedName = newProduct.productName.trim().toLowerCase();
+    const isAllowedAktaraSeedling =
+      isSeedlingTreatment && (normalizedName === 'актара' || normalizedName.startsWith('актара '));
+    if (isPreCare && newProduct.type === 'insecticide' && !newProduct.preCare && !isAllowedAktaraSeedling) return;
 
     const { treatmentIndex, productIndexToReplace } = replacementContext;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
@@ -464,15 +551,45 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsProductListModalOpen(true);
   };
 
+  const handleOpenTemplatesView = (cropFilter: CropType | 'ALL' = 'ALL') => {
+    setTemplateCropFilter(cropFilter);
+    setStep('templates');
+  };
+
+  const handleApplyTemplate = (template: ProtectionTemplate) => {
+    setIsLoading(false);
+    setError(null);
+    setSelectedCrop(template.cropType);
+    setSelectedPlotType(template.plotType);
+    setSelectedProblem(ProblemType.Integrated);
+    setIntegratedPlan(JSON.parse(JSON.stringify(template.plan)));
+    setGrowingPeriod(template.period || estimatePeriodFromPlan(template.plan));
+    setIsPreCare(!!template.isPreCare);
+    setIsAdamaOnly(!!template.isAdamaOnly);
+    setAreaState('');
+    setSowingDateState('');
+    setFieldNameState('');
+    setHybridNameState('');
+    setActiveTemplateName(template.templateName);
+    setStep('results');
+  };
+
   const handleBack = () => {
+    if (generationTimerRef.current !== null) {
+      window.clearTimeout(generationTimerRef.current);
+      generationTimerRef.current = null;
+    }
+    setIsLoading(false);
     setError(null);
     switch (step) {
       case 'weeklySchedules':
       case 'compatibilityDb':
+      case 'templates':
         setStep('plot');
         break;
       case 'results':
         setIntegratedPlan(null);
+        setActiveTemplateName(null);
         setStep('problem');
         break;
       case 'problem':
@@ -490,6 +607,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleNewCalculation = () => {
+    if (generationTimerRef.current !== null) {
+      window.clearTimeout(generationTimerRef.current);
+      generationTimerRef.current = null;
+    }
+    setIsLoading(false);
     setStep('plot');
     setSelectedCrop(null);
     setSelectedProblem(null);
@@ -502,6 +624,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSowingDateState('');
     setFieldNameState('');
     setHybridNameState('');
+    setActiveTemplateName(null);
     setError(null);
   };
 
@@ -551,8 +674,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onSelectPlotType={handleSelectPlotType}
               onOpenWeeklySchedules={() => setStep('weeklySchedules')}
               onOpenCompatibilityDb={() => setStep('compatibilityDb')}
+              onOpenTemplates={() => handleOpenTemplatesView('ALL')}
               savedPlansCount={savedPlans.length}
               compatibilityRulesCount={getEffectiveCompatibilityRules(compatibilityDb).length}
+              templatesCount={savedTemplates.length}
             />
           </div>
         );
@@ -584,6 +709,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onDeleteRule={onDeleteCompatibilityRule}
             onSaveProductFormulation={onSaveProductFormulation}
             onDeleteProductFormulation={onDeleteProductFormulation}
+            onSaveProductRotationLimit={onSaveProductRotationLimit}
+            onDeleteProductRotationLimit={onDeleteProductRotationLimit}
+          />
+        );
+      case 'templates':
+        return (
+          <TemplatesView
+            templates={savedTemplates}
+            firebaseUser={firebaseUser}
+            isLoading={isTemplatesLoading}
+            dbError={templatesError}
+            initialCropFilter={templateCropFilter}
+            onSignInGoogle={onSignInGoogle}
+            onApplyTemplate={handleApplyTemplate}
+            onUpdateTemplate={onUpdateTemplate}
+            onDeleteTemplate={onDeleteTemplate}
+            onCreateNewPlan={() => setStep('plot')}
+            compatibilityDb={compatibilityDb}
           />
         );
       case 'crop':
@@ -593,6 +736,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 onSelectCrop={handleSelectCrop} 
                 onShowAllProducts={handleShowAllProducts} 
                 onImportFromFile={handleImportPlanFromFile}
+                onOpenTemplates={() => handleOpenTemplatesView('ALL')}
+                templatesCount={savedTemplates.length}
             />
         );
       case 'problem':
@@ -602,18 +747,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 onSelectProblem={handleSelectProblem} 
                 onShowCropProducts={handleShowCropProducts} 
                 onImportFromFile={handleImportPlanFromFile}
+                onOpenTemplates={() => handleOpenTemplatesView(selectedCrop)}
+                cropTemplatesCount={savedTemplates.filter(tpl => tpl.cropType === selectedCrop).length}
             />
         );
       case 'results':
         if (isLoading) {
           return (
-            <div className="text-center p-12 flex flex-col items-center justify-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mb-4"></div>
-              <p className="text-gray-600 text-lg flex items-center">
-                <SparklesIcon className="h-6 w-6 mr-2 text-green-500" />
-                Складаємо для вас систему захисту...
-              </p>
-            </div>
+            <IntegratedPlanLoader
+              cropType={selectedCrop}
+              period={growingPeriod}
+              isPreCare={isPreCare}
+              isAdamaOnly={isAdamaOnly}
+            />
           );
         }
         if (error) {
@@ -628,6 +774,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               integratedSystemPlan={integratedPlan}
               onSavePlan={onSavePlan}
               allSavedPlans={savedPlans}
+              onSaveTemplate={onSaveTemplate}
+              savedTemplatesCount={savedTemplates.length}
+              onOpenTemplates={() => handleOpenTemplatesView(selectedCrop)}
+              activeTemplateName={activeTemplateName}
               onShowConsolidated={onShowConsolidated}
               onOpenWeeklySchedules={() => setStep('weeklySchedules')}
               compatibilityDb={compatibilityDb}
@@ -706,6 +856,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           ]}
           compatibilityDb={compatibilityDb}
           isAdding={replacementContext.productIndexToReplace === null}
+          isPreCare={isPreCare}
+          isSeedlingTreatment={isSeedlingTreatment}
+          planProductUsageCounts={planProductUsageCountsForModal}
         />
       )}
       <ProductListModal 

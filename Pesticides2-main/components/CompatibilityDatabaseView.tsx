@@ -12,12 +12,15 @@ import {
   activeIngredientMatchesRuleItem,
   CatalogActiveIngredientEntry,
   checkMultiProductMixCompatibility,
+  DEFAULT_MAX_APPLICATIONS_PER_ROTATION,
   getCatalogCompatibilityMetadata,
   getEffectiveCompatibilityRules,
   getFormulationPairKey,
   getMixFormulationPairSummaries,
   getProductFormulation,
+  getProductMaxApplications,
   isNotApplicableGranularRule,
+  MAX_ALLOWED_APPLICATIONS_LIMIT,
   STANDARD_FORMULATIONS,
 } from '../services/compatibilityService';
 import {
@@ -48,6 +51,8 @@ interface CompatibilityDatabaseViewProps {
   onDeleteRule: (ruleId: string) => Promise<void>;
   onSaveProductFormulation: (productName: string, formulation: string) => Promise<void>;
   onDeleteProductFormulation: (mappingId: string) => Promise<void>;
+  onSaveProductRotationLimit: (productName: string, maxApplications: number) => Promise<void>;
+  onDeleteProductRotationLimit: (limitId: string) => Promise<void>;
 }
 
 type DbTab = 'active_ingredient' | 'all_ai' | 'formulation' | 'products' | 'checker';
@@ -86,6 +91,8 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   onDeleteRule,
   onSaveProductFormulation,
   onDeleteProductFormulation,
+  onSaveProductRotationLimit,
+  onDeleteProductRotationLimit,
 }) => {
   const { t, language } = useTranslation();
   const isUk = language === 'uk';
@@ -109,11 +116,12 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | CompatibilityStatus>('ALL');
   const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
 
-  // Product Formulations Tab State
+  // Product Formulations & Rotation Limits Tab State
   const [productSearch, setProductSearch] = useState('');
   const [productTypeFilter, setProductTypeFilter] = useState<'ALL' | 'fungicide' | 'insecticide' | 'herbicide'>('ALL');
-  const [formulationFilter, setFormulationFilter] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
+  const [formulationFilter, setFormulationFilter] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED' | 'CUSTOM_ROTATION'>('ALL');
   const [savingProductName, setSavingProductName] = useState<string | null>(null);
+  const [savingRotationProductName, setSavingRotationProductName] = useState<string | null>(null);
   const [customFormulationDrafts, setCustomFormulationDrafts] = useState<Record<string, string>>({});
 
   // Tank-Mix Checker Tab State
@@ -215,6 +223,23 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
       return Boolean(override?.formulation || entry.formulation);
     }).length;
   }, [allProducts, formulationMappingByProduct]);
+
+  const rotationLimitByProduct = useMemo(() => {
+    const map = new Map<string, { id: string; maxApplications: number }>();
+    (compatibilityDb.productRotationLimits || []).forEach((m) => {
+      map.set(m.productName.trim().toLowerCase(), {
+        id: m.id,
+        maxApplications: m.maxApplications,
+      });
+    });
+    return map;
+  }, [compatibilityDb.productRotationLimits]);
+
+  const customRotationLimitsCount = useMemo(() => {
+    return (compatibilityDb.productRotationLimits || []).filter(
+      (m) => m.maxApplications !== DEFAULT_MAX_APPLICATIONS_PER_ROTATION
+    ).length;
+  }, [compatibilityDb.productRotationLimits]);
 
   const handleTabChange = (tab: DbTab) => {
     const isAiPairNav =
@@ -450,6 +475,45 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
     }
   };
 
+  const handleChangeProductRotationLimit = async (productName: string, nextValue: number) => {
+    const clamped = Math.max(
+      1,
+      Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(nextValue))
+    );
+    const existing = rotationLimitByProduct.get(productName.trim().toLowerCase());
+    setFormError(null);
+    setSavingRotationProductName(productName);
+    try {
+      if (clamped === DEFAULT_MAX_APPLICATIONS_PER_ROTATION && existing) {
+        await onDeleteProductRotationLimit(existing.id);
+      } else {
+        await onSaveProductRotationLimit(productName, clamped);
+      }
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Error saving rotation limit.'
+      );
+    } finally {
+      setSavingRotationProductName(null);
+    }
+  };
+
+  const handleResetProductRotationLimit = async (productName: string) => {
+    const existing = rotationLimitByProduct.get(productName.trim().toLowerCase());
+    if (!existing) return;
+    setFormError(null);
+    setSavingRotationProductName(productName);
+    try {
+      await onDeleteProductRotationLimit(existing.id);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Error resetting rotation limit.'
+      );
+    } finally {
+      setSavingRotationProductName(null);
+    }
+  };
+
   const visibleRules = useMemo(() => {
     if (activeTab !== 'active_ingredient' && activeTab !== 'formulation') return [];
     const q = ruleSearch.trim().toLowerCase();
@@ -471,8 +535,15 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
       if (productTypeFilter !== 'ALL' && entry.type !== productTypeFilter) return false;
       const override = formulationMappingByProduct.get(entry.productName.trim().toLowerCase());
       const effectiveFormulation = override?.formulation || entry.formulation || '';
+      const rotationOverride = rotationLimitByProduct.get(entry.productName.trim().toLowerCase());
       if (formulationFilter === 'ASSIGNED' && !effectiveFormulation) return false;
       if (formulationFilter === 'UNASSIGNED' && effectiveFormulation) return false;
+      if (
+        formulationFilter === 'CUSTOM_ROTATION' &&
+        (!rotationOverride || rotationOverride.maxApplications === DEFAULT_MAX_APPLICATIONS_PER_ROTATION)
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         entry.productName.toLowerCase().includes(q) ||
@@ -481,7 +552,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
         effectiveFormulation.toLowerCase().includes(q)
       );
     });
-  }, [allProducts, productSearch, productTypeFilter, formulationFilter, formulationMappingByProduct]);
+  }, [allProducts, productSearch, productTypeFilter, formulationFilter, formulationMappingByProduct, rotationLimitByProduct]);
 
   const aiRulesList = useMemo(
     () => effectiveRules.filter((r) => r.ruleType === 'active_ingredient'),
@@ -642,7 +713,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
         </div>
 
         {/* Summary Metrics */}
-        <div className="mt-5 pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="mt-5 pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="bg-indigo-50/70 rounded-xl p-3 border border-indigo-100">
             <div className="text-xs text-indigo-700 font-medium">{t('compatStatAiRules')}</div>
             <div className="text-xl font-bold text-indigo-900 mt-0.5">{aiRulesCount}</div>
@@ -665,6 +736,17 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
             </div>
             <div className="text-xl font-bold text-emerald-900 mt-0.5">
               {assignedFormulationsCount} / {allProducts.length}
+            </div>
+          </div>
+          <div className="bg-amber-50/70 rounded-xl p-3 border border-amber-100">
+            <div className="text-xs text-amber-800 font-medium">
+              {t('compatStatRotationLimits')}
+            </div>
+            <div className="text-xl font-bold text-amber-950 mt-0.5">
+              {customRotationLimitsCount}
+              <span className="ml-2 text-xs font-semibold text-amber-700">
+                ({t('rotationDefaultBadge')})
+              </span>
             </div>
           </div>
         </div>
@@ -738,7 +820,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                 : 'border-transparent text-gray-600 hover:text-gray-900'
             }`}
           >
-            {t('compatTabProductMapping')} ({compatibilityDb.productFormulations.length})
+            {t('compatTabProductsTitle')} ({allProducts.length})
           </button>
           <button
             type="button"
@@ -1292,7 +1374,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   value={formulationFilter}
                   onChange={(e) =>
                     setFormulationFilter(
-                      e.target.value as 'ALL' | 'ASSIGNED' | 'UNASSIGNED'
+                      e.target.value as 'ALL' | 'ASSIGNED' | 'UNASSIGNED' | 'CUSTOM_ROTATION'
                     )
                   }
                   className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
@@ -1300,6 +1382,7 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   <option value="ALL">{t('compatAllMappings')}</option>
                   <option value="ASSIGNED">{t('compatOnlyAssigned')}</option>
                   <option value="UNASSIGNED">{t('compatOnlyUnassigned')}</option>
+                  <option value="CUSTOM_ROTATION">{t('compatOnlyCustomRotation')}</option>
                 </select>
               </div>
 
@@ -1317,10 +1400,22 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   const res = getProductResistanceSummary(entry.product);
                   const isSavingThis = savingProductName === entry.productName;
 
+                  const rotationOverride = rotationLimitByProduct.get(
+                    entry.productName.trim().toLowerCase()
+                  );
+                  const maxApplications = getProductMaxApplications(entry.productName, compatibilityDb);
+                  const isCustomRotation =
+                    Boolean(rotationOverride) &&
+                    maxApplications !== DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+                  const isSavingRotationThis = savingRotationProductName === entry.productName;
+                  const rotationOptions = Array.from(
+                    new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, maxApplications])
+                  ).sort((a, b) => a - b);
+
                   return (
                     <div
                       key={entry.productName}
-                      className="p-3.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/70"
+                      className="p-3.5 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-gray-50/70"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1350,6 +1445,17 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                               {isOverriddenInDb ? t('compatUserOverrideTag') : t('compatCatalogDefaultTag')}
                             </span>
                           )}
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                              isCustomRotation
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {isCustomRotation
+                              ? t('rotationCustomBadge', { count: maxApplications })
+                              : t('rotationDefaultBadge')}
+                          </span>
                         </div>
                         <div className="text-xs text-gray-500 mt-0.5 truncate">
                           {entry.activeIngredient}
@@ -1357,7 +1463,75 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
+                        <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1">
+                          <span className="text-[11px] font-semibold text-gray-600 whitespace-nowrap">
+                            {t('rotationMaxLabel')}:
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isSavingRotationThis || maxApplications <= 1}
+                            onClick={() =>
+                              void handleChangeProductRotationLimit(
+                                entry.productName,
+                                maxApplications - 1
+                              )
+                            }
+                            className="w-6 h-6 rounded bg-white border border-gray-300 text-gray-700 font-bold text-xs hover:bg-gray-100 disabled:opacity-40 flex items-center justify-center"
+                            aria-label={`Decrease max applications for ${entry.productName}`}
+                          >
+                            -
+                          </button>
+                          <select
+                            value={maxApplications}
+                            disabled={isSavingRotationThis}
+                            onChange={(e) =>
+                              void handleChangeProductRotationLimit(
+                                entry.productName,
+                                Number(e.target.value)
+                              )
+                            }
+                            aria-label={`${t('rotationMaxLabel')} ${entry.productName}`}
+                            className="px-1.5 py-0.5 border border-gray-300 rounded text-xs font-bold bg-white text-gray-900"
+                          >
+                            {rotationOptions.map((n) => (
+                              <option key={n} value={n}>
+                                {n}×
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={
+                              isSavingRotationThis ||
+                              maxApplications >= MAX_ALLOWED_APPLICATIONS_LIMIT
+                            }
+                            onClick={() =>
+                              void handleChangeProductRotationLimit(
+                                entry.productName,
+                                maxApplications + 1
+                              )
+                            }
+                            className="w-6 h-6 rounded bg-white border border-gray-300 text-gray-700 font-bold text-xs hover:bg-gray-100 disabled:opacity-40 flex items-center justify-center"
+                            aria-label={`Increase max applications for ${entry.productName}`}
+                          >
+                            +
+                          </button>
+                          {rotationOverride && (
+                            <button
+                              type="button"
+                              disabled={isSavingRotationThis}
+                              onClick={() =>
+                                void handleResetProductRotationLimit(entry.productName)
+                              }
+                              title={t('rotationResetToDefault')}
+                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-40"
+                            >
+                              ↺ 2×
+                            </button>
+                          )}
+                        </div>
+
                         {isCustomEditing ? (
                           <div className="flex items-center gap-1.5">
                             <input

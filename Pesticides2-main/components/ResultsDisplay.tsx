@@ -9,11 +9,13 @@ import IntegratedSystemTable from './IntegratedSystemTable';
 import FilterControls, { FilterOption } from './FilterControls';
 import { calculateAmountForArea } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
-import { CheckCircleIcon } from './icons';
+import { CheckCircleIcon, LeafIcon } from './icons';
 import { getFungicideFracInfos, getInsecticideIracInfos } from '../services/resistanceService';
 import { FRAC_CLASSES, IRAC_CLASSES } from '../data/resistanceClasses';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getTodayDateISO } from '../services/weeklyScheduleService';
+import SaveTemplateModal from './SaveTemplateModal';
+import { CreateProtectionTemplateInput } from '../services/templateDbService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -22,6 +24,10 @@ interface ResultsDisplayProps {
   integratedSystemPlan?: Plan[] | null;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   allSavedPlans: SavedPlan[];
+  onSaveTemplate?: (input: CreateProtectionTemplateInput) => Promise<void>;
+  savedTemplatesCount?: number;
+  onOpenTemplates?: () => void;
+  activeTemplateName?: string | null;
   onShowConsolidated: () => void;
   onOpenWeeklySchedules?: () => void;
   compatibilityDb?: TankMixCompatibilityDatabase;
@@ -49,6 +55,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   integratedSystemPlan,
   onSavePlan,
   allSavedPlans,
+  onSaveTemplate,
+  savedTemplatesCount = 0,
+  onOpenTemplates,
+  activeTemplateName = null,
   onShowConsolidated,
   onOpenWeeklySchedules,
   compatibilityDb,
@@ -72,6 +82,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [hasSavedThisSession, setHasSavedThisSession] = useState(false);
+  const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [fracFilters, setFracFilters] = useState<Record<string, boolean>>({});
@@ -487,6 +498,14 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       case ProblemType.Integrated:
         return integratedSystemPlan ? (
           <>
+            {activeTemplateName && (
+              <div className="mb-4 p-3 rounded-lg bg-violet-50 border border-violet-200 text-violet-900 text-xs font-medium flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-violet-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                </svg>
+                <span>{t('templateAppliedBanner', { name: activeTemplateName })}</span>
+              </div>
+            )}
             <div className="my-6 p-4 bg-gray-50 rounded-lg border shadow-sm space-y-3">
               <div className="flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between">
                 <div className="flex flex-wrap items-center gap-2">
@@ -496,6 +515,27 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   >
                     {t('savedPlansButton')} ({allSavedPlans.length})
                   </button>
+                  {onSaveTemplate && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSaveTemplateModalOpen(true)}
+                      className="px-4 py-2 bg-violet-600 text-white font-semibold rounded-lg hover:bg-violet-700 transition-colors flex items-center gap-1.5 shadow-sm text-sm"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                      </svg>
+                      <span>{t('saveAsTemplateBtn')}</span>
+                    </button>
+                  )}
+                  {onOpenTemplates && (
+                    <button
+                      type="button"
+                      onClick={onOpenTemplates}
+                      className="px-3.5 py-2 bg-violet-50 text-violet-800 border border-violet-200 font-semibold rounded-lg hover:bg-violet-100 transition-colors shadow-sm text-sm"
+                    >
+                      {t('templatesButton')} ({savedTemplatesCount})
+                    </button>
+                  )}
                   <button 
                     onClick={handleExportToFile} 
                     className="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors flex items-center gap-2 has-tooltip shadow-sm text-sm"
@@ -636,9 +676,24 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               onUpdateTreatmentInterval={onUpdateTreatmentInterval}
               onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
               growingPeriod={growingPeriod}
+              isPreCare={isPreCare}
               compatibilityDb={compatibilityDb}
               onOpenCompatibilityDb={onOpenCompatibilityDb}
             />
+            {onSaveTemplate && (
+              <SaveTemplateModal
+                isOpen={isSaveTemplateModalOpen}
+                onClose={() => setIsSaveTemplateModalOpen(false)}
+                cropType={cropType}
+                plotType={plotType}
+                period={growingPeriod}
+                isPreCare={isPreCare}
+                isAdamaOnly={isAdamaOnly}
+                plan={integratedSystemPlan}
+                onSaveTemplate={onSaveTemplate}
+                onOpenTemplates={onOpenTemplates}
+              />
+            )}
           </>
         ) : (
             <p className="text-center text-gray-500 py-4">План не згенеровано. Спробуйте ще раз.</p>
@@ -650,7 +705,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   return (
     <div className="mt-8 animate-fade-in">
-        <h3 className="text-2xl font-bold text-left text-gray-700 mb-6 pb-2 border-b-2 border-green-200">{getTitle()}</h3>
+        <div className="flex flex-wrap items-center gap-3 mb-6 pb-2 border-b-2 border-green-200">
+          <h3 className="text-2xl font-bold text-left text-gray-700">{getTitle()}</h3>
+          {problemType === ProblemType.Integrated && isPreCare && (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-100 text-green-800 border border-green-300 text-xs font-bold"
+              title={t('preCareTooltip')}
+            >
+              <LeafIcon className="h-3.5 w-3.5" />
+              {t('preCareTitle')}
+            </span>
+          )}
+        </div>
         {renderContent()}
     </div>
   );

@@ -26,9 +26,11 @@ interface CropSelectorProps {
   onSelectCrop: (crop: CropType) => void;
   onShowAllProducts: () => void;
   onImportFromFile: (file: File) => void;
+  onOpenTemplates?: () => void;
+  templatesCount?: number;
 }
 
-const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts, onImportFromFile }) => {
+const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop, onShowAllProducts, onImportFromFile, onOpenTemplates, templatesCount = 0 }) => {
   const { t, language } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,6 +113,19 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
                 </svg>
                 <span>{t('importFromFile')}</span>
             </button>
+
+            {onOpenTemplates && (
+                <button
+                    type="button"
+                    onClick={onOpenTemplates}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-violet-50 text-violet-700 font-bold rounded-full hover:bg-violet-100 transition-all border-2 border-violet-200 shadow-sm hover:shadow-md text-sm"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                    </svg>
+                    <span>{t('loadFromTemplatesBtn', { count: templatesCount })}</span>
+                </button>
+            )}
         </div>
     </div>
   );

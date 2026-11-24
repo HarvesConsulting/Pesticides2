@@ -99,6 +99,7 @@ export const PRODUCT_MANUFACTURERS: Record<string, string> = {
   'Мовенто': 'BAYER',
   'Моспілан': 'SAMMIT-AGRO',
   'Міравіс 200 SC': 'SYNGENTA',
+  'МІРАВІС® ПРАЙМ 400 SC, к. с.': 'SYNGENTA',
   'Містраль': 'ADAMA',
   'Натіво': 'BAYER',
   'Номолт': 'BASF',

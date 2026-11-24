@@ -29,12 +29,20 @@ const FlaskCompatibilityIcon = () => (
     </svg>
 );
 
+const TemplateBookmarkIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
   onOpenWeeklySchedules: () => void;
   onOpenCompatibilityDb: () => void;
+  onOpenTemplates: () => void;
   savedPlansCount?: number;
   compatibilityRulesCount?: number;
+  templatesCount?: number;
 }
 
 
@@ -42,8 +50,10 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onSelectPlotType,
   onOpenWeeklySchedules,
   onOpenCompatibilityDb,
+  onOpenTemplates,
   savedPlansCount = 0,
   compatibilityRulesCount = 0,
+  templatesCount = 0,
 }) => {
   const { t } = useTranslation();
 
@@ -127,6 +137,37 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                     className="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
                 >
                     {t('compatDbButton')}
+                </button>
+            </div>
+        </div>
+
+        {/* Separate block for Protection System Templates */}
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-violet-50 via-white to-purple-50 border-2 border-violet-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-violet-100/80 border border-violet-200 flex-shrink-0">
+                        <TemplateBookmarkIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('templatesBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 text-xs font-bold border border-violet-200">
+                                {t('templatesCountBadge', { count: templatesCount })}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('templatesBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenTemplates}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('openTemplatesBtn')}
                 </button>
             </div>
         </div>

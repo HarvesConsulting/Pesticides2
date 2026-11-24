@@ -17,6 +17,7 @@ import {
   CompatibilityRuleType,
   CompatibilityStatus,
   ProductFormulationMapping,
+  ProductRotationLimitMapping,
 } from '../types';
 import {
   DEFAULT_FORMULATION_MATRIX_ENTRIES,
@@ -31,12 +32,15 @@ import {
   isBuiltInCompatibilityRuleId,
 } from '../data/activeIngredientRules';
 import {
+  DEFAULT_MAX_APPLICATIONS_PER_ROTATION,
   getActiveIngredientPairKey,
+  MAX_ALLOWED_APPLICATIONS_LIMIT,
   normalizeFormulationCode,
 } from './compatibilityService';
 
 const RULES_COLLECTION = 'compatibility_rules';
 const FORMULATIONS_COLLECTION = 'product_formulations';
+const ROTATION_LIMITS_COLLECTION = 'product_rotation_limits';
 
 function getTimestampMillis(ts: unknown): number {
   if (ts instanceof Timestamp) return ts.toMillis();
@@ -551,6 +555,107 @@ export async function deleteProductFormulation(mappingId: string): Promise<void>
   const docPath = `${FORMULATIONS_COLLECTION}/${mappingId}`;
   try {
     await deleteDoc(doc(db, FORMULATIONS_COLLECTION, mappingId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}
+
+export function subscribeProductRotationLimits(
+  uid: string,
+  onData: (limits: ProductRotationLimitMapping[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const limitsQuery = query(
+    collection(db, ROTATION_LIMITS_COLLECTION),
+    where('ownerId', '==', uid)
+  );
+
+  return onSnapshot(
+    limitsQuery,
+    (snapshot) => {
+      const limits: ProductRotationLimitMapping[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        const rawMax = Number(data.maxApplications);
+        const sanitizedMax = Number.isFinite(rawMax) && rawMax >= 1
+          ? Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(rawMax))
+          : DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+        return {
+          id: docSnap.id,
+          productName: String(data.productName || ''),
+          maxApplications: sanitizedMax,
+        };
+      });
+      limits.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      onData(limits);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, ROTATION_LIMITS_COLLECTION);
+      } catch (wrapped) {
+        if (onError) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function saveProductRotationLimit(
+  uid: string,
+  productName: string,
+  maxApplications: number,
+  existingMappingId?: string
+): Promise<ProductRotationLimitMapping> {
+  const cleanName = productName.trim().slice(0, 160);
+  const sanitizedMax = Number.isFinite(maxApplications)
+    ? Math.max(1, Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(maxApplications)))
+    : DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+
+  if (!cleanName) {
+    throw new Error('Назва препарату обов’язкова.');
+  }
+
+  if (existingMappingId) {
+    const docPath = `${ROTATION_LIMITS_COLLECTION}/${existingMappingId}`;
+    try {
+      await updateDoc(doc(db, ROTATION_LIMITS_COLLECTION, existingMappingId), {
+        productName: cleanName,
+        maxApplications: sanitizedMax,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        id: existingMappingId,
+        productName: cleanName,
+        maxApplications: sanitizedMax,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+  }
+
+  const limitId = `prl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const docPath = `${ROTATION_LIMITS_COLLECTION}/${limitId}`;
+
+  try {
+    await setDoc(doc(db, ROTATION_LIMITS_COLLECTION, limitId), {
+      ownerId: uid,
+      productName: cleanName,
+      maxApplications: sanitizedMax,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id: limitId,
+      productName: cleanName,
+      maxApplications: sanitizedMax,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function deleteProductRotationLimit(limitId: string): Promise<void> {
+  const docPath = `${ROTATION_LIMITS_COLLECTION}/${limitId}`;
+  try {
+    await deleteDoc(doc(db, ROTATION_LIMITS_COLLECTION, limitId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }

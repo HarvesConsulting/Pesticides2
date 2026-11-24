@@ -15,6 +15,7 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
+  onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
   onShowAbout: () => void;
   onShowHelp: () => void;
@@ -22,7 +23,7 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenCompatibilityDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTemplates, onOpenCompatibilityDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -39,6 +40,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenCo
 
   const handleNavigation = (page: 'landing' | 'builder') => {
     onNavigate(page);
+    onClose();
+  };
+
+  const handleOpenTemplates = () => {
+    if (onOpenTemplates) {
+      onOpenTemplates();
+    } else {
+      onNavigate('builder');
+    }
     onClose();
   };
 
@@ -147,6 +157,21 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenCo
                 <span className="font-semibold">{t('menuBuilder')}</span>
                 <span id="tooltip-builder" role="tooltip" className="tooltip font-normal">
                   {t('tooltipBuilder')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenTemplates}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-violet-50 hover:text-violet-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-templates"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-violet-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                </svg>
+                <span className="font-semibold text-left">{t('menuTemplates')}</span>
+                <span id="tooltip-templates" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipTemplates')}
                 </span>
               </button>
             </li>

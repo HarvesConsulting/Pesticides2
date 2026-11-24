@@ -155,8 +155,29 @@ export interface ProductFormulationMapping {
   formulation: string;
 }
 
+export interface ProductRotationLimitMapping {
+  id: string;
+  productName: string;
+  maxApplications: number;
+}
+
 export interface TankMixCompatibilityDatabase {
   rules: CompatibilityRule[];
   productFormulations: ProductFormulationMapping[];
+  productRotationLimits?: ProductRotationLimitMapping[];
+}
+
+export interface ProtectionTemplate {
+  id: string;
+  templateName: string;
+  description?: string;
+  cropType: CropType;
+  plotType: PlotType;
+  period?: number;
+  isPreCare?: boolean;
+  isAdamaOnly?: boolean;
+  plan: Plan[];
+  createdAtMs?: number;
+  updatedAtMs?: number;
 }
 

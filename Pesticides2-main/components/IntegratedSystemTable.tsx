@@ -5,11 +5,18 @@ import { calculateAmountForArea, localizeRate } from '../services/calculationSer
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { TrashIcon } from './icons/TrashIcon';
+import { LeafIcon } from './icons';
 import { getManufacturer } from '../data/manufacturers';
 import { analyzePlanResistance, getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
-import { analyzePlanCompatibility, getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
+import {
+  analyzePlanCompatibility,
+  analyzePlanRotationLimits,
+  getFormulationLabel,
+  getProductFormulation,
+  getProductMaxApplications,
+} from '../services/compatibilityService';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -25,6 +32,7 @@ interface IntegratedSystemTableProps {
   onUpdateTreatmentInterval: (treatmentIndex: number, newInterval: number) => void;
   onUpdateAllTreatmentIntervals?: (newInterval: number) => void;
   growingPeriod?: number;
+  isPreCare?: boolean;
   compatibilityDb?: TankMixCompatibilityDatabase;
   onOpenCompatibilityDb?: () => void;
 }
@@ -43,6 +51,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onUpdateTreatmentInterval,
     onUpdateAllTreatmentIntervals,
     growingPeriod,
+    isPreCare = false,
     compatibilityDb,
     onOpenCompatibilityDb
 }) => {
@@ -60,6 +69,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
     const compatibilityReport = useMemo(
       () => analyzePlanCompatibility(plan || [], compatibilityDb),
+      [plan, compatibilityDb]
+    );
+    const rotationReport = useMemo(
+      () => analyzePlanRotationLimits(plan || [], compatibilityDb),
       [plan, compatibilityDb]
     );
 
@@ -353,6 +366,47 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         )}
       </div>
 
+      <div
+        className={`mb-4 rounded-lg border p-3.5 text-sm ${
+          rotationReport.exceededProducts.length > 0
+            ? 'bg-red-50 border-red-200 text-red-900'
+            : 'bg-slate-50 border-slate-200 text-slate-800'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold">{t('rotationPlanControlTitle')}:</span>
+            <span className="font-medium">
+              {rotationReport.isCompliant
+                ? t('rotationPlanCompliant')
+                : t('rotationPlanIssuesFound', { count: rotationReport.exceededProducts.length })}
+            </span>
+          </div>
+          {onOpenCompatibilityDb && (
+            <button
+              type="button"
+              onClick={onOpenCompatibilityDb}
+              className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 transition-colors"
+            >
+              {t('rotationManageDbLink')}
+            </button>
+          )}
+        </div>
+        {rotationReport.exceededProducts.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
+            {rotationReport.exceededProducts.map((item) => (
+              <li key={item.productName}>
+                {t('rotationExceededLine', {
+                  name: item.productName,
+                  count: item.count,
+                  max: item.maxAllowed,
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
@@ -483,6 +537,15 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                             .join(' + ');
                                           
                                           const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
+                                          const rotationCount =
+                                            rotationReport.countsByProduct[
+                                              p.productName.trim().toLowerCase()
+                                            ] || 0;
+                                          const rotationMax = getProductMaxApplications(
+                                            p.productName,
+                                            compatibilityDb
+                                          );
+                                          const isRotationExceeded = rotationCount > rotationMax;
 
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
@@ -504,6 +567,40 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                               title={formulationFull || t('compatDirectionFormulation')}
                                                             >
                                                               {formulation}
+                                                            </span>
+                                                          )}
+                                                          {p.type === 'insecticide' && p.preCare && (
+                                                            <span
+                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-green-100 text-green-800 border border-green-200"
+                                                              title={t('preCareTooltip')}
+                                                            >
+                                                              <LeafIcon className="h-3 w-3" />
+                                                              {t('preCareBadge')}
+                                                            </span>
+                                                          )}
+                                                          {isPreCare &&
+                                                            p.type === 'insecticide' &&
+                                                            !p.preCare &&
+                                                            treatment.treatmentNumber === -1 &&
+                                                            cropType !== CropType.Potato &&
+                                                            cropType !== CropType.Beet &&
+                                                            cropType !== CropType.Carrot &&
+                                                            (p.productName.trim().toLowerCase() === 'актара' ||
+                                                              p.productName.trim().toLowerCase().startsWith('актара ')) && (
+                                                            <span
+                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                                              title={t('preCareTooltip')}
+                                                            >
+                                                              <LeafIcon className="h-3 w-3" />
+                                                              {t('preCareAktaraSeedlingBadge')}
+                                                            </span>
+                                                          )}
+                                                          {isRotationExceeded && (
+                                                            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 border border-red-200">
+                                                              {t('rotationProductExceededBadge', {
+                                                                count: rotationCount,
+                                                                max: rotationMax,
+                                                              })}
                                                             </span>
                                                           )}
                                                       </div>

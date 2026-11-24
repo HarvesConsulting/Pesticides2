@@ -1,11 +1,14 @@
 import { CropType, PlotType, Fungicide, Insecticide, Product, Plan, TankMixCompatibilityDatabase } from '../types';
 import { cropData } from '../data/cropData';
 import { getProductResistanceSummary } from './resistanceService';
-import { checkCandidateAgainstMix } from './compatibilityService';
+import { checkCandidateAgainstMix, getProductMaxApplications } from './compatibilityService';
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
-const TOP_5_FUNGICIDES = ['Зорвек Інкантія', 'Ридоміл Голд Р', 'Сігнум', 'Квадріс', 'Медян Екстра'];
+const TOP_5_FUNGICIDES = ['Блу Голд', 'Зорвек Інкантія', 'Ридоміл Голд Р', 'Сігнум', 'Квадріс', 'Медян Екстра'];
+const PRIORITY_FUNGICIDES = ['Блу Голд'];
+const EARLY_PRIORITY_INSECTICIDES = ['Аркеро', 'Моспілан'];
+const DELAYED_INSECTICIDES = ['Мовенто', 'Кораген'];
 
 const SPECIAL_SYSTEMIC_FUNGICIDES = ['Ридоміл Голд Р', 'Ридоміл Голд', 'Акробат МЦ'];
 
@@ -76,6 +79,7 @@ export const generateLocalProtectionPlan = (
 
     const plan: Plan[] = [];
     const productUsage: { [key: string]: number } = {};
+    const exactProductUsage: { [key: string]: number } = {};
     let lastTreatmentProducts: string[] = [];
     let lastTreatmentUsedCopper = false;
 
@@ -93,7 +97,9 @@ export const generateLocalProtectionPlan = (
     
     if (cropType === CropType.Potato) {
         const selestTop = fungicidesList.find(f => f.productName === 'Селест Топ');
-        const aktaraSoil = insecticidesList.find(i => i.productName === 'Актара' && i.applicationType === 'soil');
+        const aktaraSoil = !isPreCare
+            ? insecticidesList.find(i => i.productName === 'Актара' && i.applicationType === 'soil')
+            : undefined;
         
         if (selestTop) seedlingProducts.push({ ...selestTop, type: 'fungicide' });
         if (aktaraSoil) {
@@ -128,7 +134,11 @@ export const generateLocalProtectionPlan = (
 
             if (seedlingInsecticide) seedlingProducts.push({ ...seedlingInsecticide, type: 'insecticide' });
             if (seedlingFungicide) {
-                 const sfProd: Product = { ...seedlingFungicide, type: 'fungicide' };
+                 const sfProd: Product = {
+                   ...seedlingFungicide,
+                   type: 'fungicide',
+                   ...(seedlingFungicide.productName === 'Превікур Енерджі' ? { rateField: '0,5 л/га' } : {})
+                 };
                  if (checkCandidateAgainstMix(sfProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
                     seedlingProducts.push(sfProd);
                  }
@@ -154,6 +164,8 @@ export const generateLocalProtectionPlan = (
         seedlingProducts.forEach(p => {
              const canonicalName = getCanonicalName(p.productName);
              productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
+             const exactKey = p.productName.trim().toLowerCase();
+             exactProductUsage[exactKey] = (exactProductUsage[exactKey] || 0) + 1;
         });
     }
 
@@ -169,6 +181,8 @@ export const generateLocalProtectionPlan = (
             });
             const canonicalName = getCanonicalName(regProd.productName);
             productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
+            const exactKey = regProd.productName.trim().toLowerCase();
+            exactProductUsage[exactKey] = (exactProductUsage[exactKey] || 0) + 1;
         }
     }
 
@@ -177,11 +191,20 @@ export const generateLocalProtectionPlan = (
     if (!isRootCropForFertigation) {
         const fertigationProducts: Product[] = [];
         const dripFungicide = fungicidesList.find(f => ['Юніформ', 'Велум'].includes(f.productName));
-        const dripInsecticide = insecticidesList.find(i => ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) && !seedlingProducts.some(sp => sp.productName === i.productName));
+        const dripInsecticide = insecticidesList.find(
+            i =>
+                ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) &&
+                (!isPreCare || i.productName !== 'Актара') &&
+                !seedlingProducts.some(sp => sp.productName === i.productName)
+        );
 
         if (dripFungicide) fertigationProducts.push({ ...dripFungicide, type: 'fungicide' });
         if (dripInsecticide) {
-            const diProd: Product = { ...dripInsecticide, type: 'insecticide' };
+            const diProd: Product = {
+                ...dripInsecticide,
+                type: 'insecticide',
+                ...(dripInsecticide.productName === 'Конфідор' ? { rateField: '1 л/га' } : {})
+            };
             if (checkCandidateAgainstMix(diProd, fertigationProducts, compatibilityDb).status !== 'incompatible') {
                 fertigationProducts.push(diProd);
             }
@@ -197,6 +220,8 @@ export const generateLocalProtectionPlan = (
             fertigationProducts.forEach(p => {
                  const canonicalName = getCanonicalName(p.productName);
                  productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
+                 const exactKey = p.productName.trim().toLowerCase();
+                 exactProductUsage[exactKey] = (exactProductUsage[exactKey] || 0) + 1;
                  const res = getProductResistanceSummary(p);
                  if (res.system === 'IRAC') {
                      res.codeStrings.forEach(code => {
@@ -258,12 +283,13 @@ export const generateLocalProtectionPlan = (
 
         const passesResistanceFilter = (product: Product, tier: 1 | 2 | 3): boolean => {
             const canonicalName = getCanonicalName(product.productName);
-            const usage = productUsage[canonicalName] || 0;
+            const exactKey = product.productName.trim().toLowerCase();
+            const exactUsage = exactProductUsage[exactKey] || 0;
+            const maxRotationUses = getProductMaxApplications(product.productName, compatibilityDb);
 
             if (lastTreatmentProducts.includes(canonicalName)) return false;
 
-            const maxProductUses = tier === 1 ? Math.max(2, Math.ceil(numTreatments / 4)) : Infinity;
-            if (usage >= maxProductUses) return false;
+            if (exactUsage >= maxRotationUses) return false;
 
             // Never duplicate active ingredient within same tank mix
             if (product.activeIngredient.split('+').some(ai => currentActiveIngredients.has(ai.trim().toLowerCase()))) {
@@ -322,6 +348,11 @@ export const generateLocalProtectionPlan = (
                     }
                 }
             } else if (product.type === 'insecticide') {
+                // Мовенто та Кораген застосовуються лише після другої обробки (починаючи з 3-ї)
+                if (i <= 2 && DELAYED_INSECTICIDES.includes(product.productName)) {
+                    return false;
+                }
+
                 // Never mix two insecticides sharing any IRAC code in the same tank mix
                 if (res.codeStrings.some(c => currentMixIrac.has(c))) {
                     return false;
@@ -332,12 +363,17 @@ export const generateLocalProtectionPlan = (
                     return false;
                 }
 
+                const isUnusedEarlyStarter =
+                    i <= 4 &&
+                    EARLY_PRIORITY_INSECTICIDES.includes(product.productName) &&
+                    exactUsage === 0;
+
                 if (tier === 1) {
                     // Generation/Application Window rule: avoid reusing any IRAC code from i-2 (~21 day window)
-                    if (res.codeStrings.some(c => prev2TreatmentIrac.has(c))) {
+                    if (!isUnusedEarlyStarter && res.codeStrings.some(c => prev2TreatmentIrac.has(c))) {
                         return false;
                     }
-                    const iracCap = getIracSeasonalLimit();
+                    const iracCap = isUnusedEarlyStarter ? Math.max(3, getIracSeasonalLimit()) : getIracSeasonalLimit();
                     if (res.codeStrings.some(c => (iracUsageCount[c] || 0) >= iracCap)) {
                         return false;
                     }
@@ -488,6 +524,7 @@ export const generateLocalProtectionPlan = (
                 if (['Ексірель', 'Лірум'].includes(product.productName) && isMidSeason) score += 2;
 
                 if (i > 3 && product.type === 'fungicide' && TOP_5_FUNGICIDES.includes(product.productName)) score += 2;
+                if (product.type === 'fungicide' && PRIORITY_FUNGICIDES.includes(product.productName)) score += 20;
 
                 if (product.type === 'fungicide' && product.category === 2) {
                     if (product.controls.phytophthora && systemicCoveredTargets.has('phytophthora')) penalty += 10;
@@ -517,6 +554,22 @@ export const generateLocalProtectionPlan = (
                         penalty += fracOverlapCount * 50;
                     }
                 } else if (product.type === 'insecticide') {
+                    const exactUsage = exactProductUsage[product.productName.trim().toLowerCase()] || 0;
+
+                    // Ставити Аркеро та Моспілан завжди у перші обробки
+                    if (i <= 4 && EARLY_PRIORITY_INSECTICIDES.includes(product.productName) && exactUsage === 0) {
+                        score += 35;
+                    }
+
+                    // Уникати інших інсектицидів IRAC 3A у 1–2 обробках, поки Аркеро ще не застосовано
+                    const arkeroAvailableUnused =
+                        i <= 2 &&
+                        availableInsecticides.some(ai => ai.productName === 'Аркеро') &&
+                        (exactProductUsage['аркеро'] || 0) === 0;
+                    if (arkeroAvailableUnused && product.productName !== 'Аркеро' && res.codeStrings.includes('3A')) {
+                        penalty += 25;
+                    }
+
                     // Reward IRAC groups not used recently
                     if (!res.codeStrings.some(c => prev2TreatmentIrac.has(c))) {
                         score += 3;
@@ -622,6 +675,8 @@ export const generateLocalProtectionPlan = (
         currentMix.forEach(p => {
             const canonicalName = getCanonicalName(p.productName);
             productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
+            const exactKey = p.productName.trim().toLowerCase();
+            exactProductUsage[exactKey] = (exactProductUsage[exactKey] || 0) + 1;
 
             const res = getProductResistanceSummary(p);
             if (res.system === 'FRAC') {

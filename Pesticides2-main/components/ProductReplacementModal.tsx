@@ -9,7 +9,15 @@ import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
-import { checkCandidateAgainstMix, getFormulationLabel, getProductFormulation, STANDARD_FORMULATIONS } from '../services/compatibilityService';
+import {
+  checkCandidateAgainstMix,
+  getFormulationLabel,
+  getProductFormulation,
+  getProductMaxApplications,
+  STANDARD_FORMULATIONS,
+} from '../services/compatibilityService';
+import { cropData } from '../data/cropData';
+import { LeafIcon } from './icons';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -20,9 +28,17 @@ interface ProductReplacementModalProps {
   adjacentProducts?: Product[];
   compatibilityDb?: TankMixCompatibilityDatabase;
   isAdding: boolean;
+  isPreCare?: boolean;
+  isSeedlingTreatment?: boolean;
+  planProductUsageCounts?: Record<string, number>;
 }
 
 type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
+
+const isAktaraProductName = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return n === 'актара' || n.startsWith('актара ');
+};
 
 const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   isOpen,
@@ -32,7 +48,10 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   currentProductsInMix,
   adjacentProducts = [],
   compatibilityDb,
-  isAdding
+  isAdding,
+  isPreCare = false,
+  isSeedlingTreatment = false,
+  planProductUsageCounts = {}
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [searchTerm, setSearchTerm] = useState('');
@@ -44,8 +63,53 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   const [manualFormulation, setManualFormulation] = useState('');
   const [manualRateHome, setManualRateHome] = useState('');
   const [manualRateField, setManualRateField] = useState('');
+  const [manualPreCareConfirmed, setManualPreCareConfirmed] = useState(false);
 
   const { t, language } = useTranslation();
+
+  const { knownPreCareNames, knownNonPreCareNames } = useMemo(() => {
+    const preCareSet = new Set<string>();
+    const allInsecticideNames = new Set<string>();
+    Object.values(cropData).forEach((crop) => {
+      crop.insecticides.forEach((ins) => {
+        const normalized = ins.productName.trim().toLowerCase();
+        allInsecticideNames.add(normalized);
+        if (ins.preCare) {
+          preCareSet.add(normalized);
+        }
+      });
+    });
+    const nonPreCareSet = new Set<string>();
+    allInsecticideNames.forEach((name) => {
+      if (!preCareSet.has(name)) {
+        nonPreCareSet.add(name);
+      }
+    });
+    return { knownPreCareNames: preCareSet, knownNonPreCareNames: nonPreCareSet };
+  }, []);
+
+  const normalizedManualName = manualName.trim().toLowerCase();
+  const manualIsAktara = isAktaraProductName(normalizedManualName);
+  const manualAllowedAsAktaraSeedling = isPreCare && manualType === 'insecticide' && isSeedlingTreatment && manualIsAktara;
+  const manualBlockedAsAktaraNonSeedling = isPreCare && manualType === 'insecticide' && !isSeedlingTreatment && manualIsAktara;
+  const manualMatchesPreCareCatalog = isPreCare && manualType === 'insecticide' && knownPreCareNames.has(normalizedManualName);
+  const manualMatchesNonPreCareCatalog =
+    isPreCare &&
+    manualType === 'insecticide' &&
+    knownNonPreCareNames.has(normalizedManualName) &&
+    !manualAllowedAsAktaraSeedling;
+  const isManualInsecticideBlocked =
+    isPreCare &&
+    manualType === 'insecticide' &&
+    (manualBlockedAsAktaraNonSeedling ||
+      manualMatchesNonPreCareCatalog ||
+      (!manualMatchesPreCareCatalog && !manualAllowedAsAktaraSeedling && !manualPreCareConfirmed));
+
+  const manualUsageCount = normalizedManualName ? (planProductUsageCounts[normalizedManualName] || 0) : 0;
+  const manualMaxApplications = normalizedManualName
+    ? getProductMaxApplications(manualName.trim(), compatibilityDb)
+    : 2;
+  const isManualRotationReached = Boolean(normalizedManualName) && manualUsageCount >= manualMaxApplications;
 
   const mixSingleSiteFrac = useMemo(() => {
     const s = new Set<string>();
@@ -88,6 +152,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     const q = searchTerm.toLowerCase().trim();
     return allAvailableProducts
       .filter(p => !currentProductNames.has(p.productName))
+      .filter(p => !isPreCare || p.type !== 'insecticide' || !!p.preCare || (isSeedlingTreatment && isAktaraProductName(p.productName)))
       .filter(p => {
         if (activeTab === 'fungicides') return p.type === 'fungicide';
         if (activeTab === 'insecticides') return p.type === 'insecticide';
@@ -106,19 +171,20 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           form.toLowerCase().includes(q)
         );
       });
-  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb]);
+  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb, isPreCare, isSeedlingTreatment]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualName) return;
+    if (!manualName.trim()) return;
+    if (isManualInsecticideBlocked) return;
 
     let newProduct: Product;
 
     if (manualType === 'fungicide') {
         newProduct = {
             type: 'fungicide',
-            productName: manualName,
-            activeIngredient: manualAI,
+            productName: manualName.trim(),
+            activeIngredient: manualAI.trim(),
             formulation: manualFormulation.trim() || undefined,
             category: 1,
             applicationType: 'foliar',
@@ -134,12 +200,13 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     } else if (manualType === 'insecticide') {
         newProduct = {
             type: 'insecticide',
-            productName: manualName,
-            activeIngredient: manualAI,
+            productName: manualName.trim(),
+            activeIngredient: manualAI.trim(),
             formulation: manualFormulation.trim() || undefined,
             applicationType: 'foliar',
             rateHome: manualRateHome,
             rateField: manualRateField,
+            preCare: manualAllowedAsAktaraSeedling ? undefined : (isPreCare || manualMatchesPreCareCatalog ? true : undefined),
             controls: {
                 aphids: false,
                 thrips: false,
@@ -152,8 +219,8 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     } else {
         newProduct = {
             type: 'herbicide',
-            productName: manualName,
-            activeIngredient: manualAI,
+            productName: manualName.trim(),
+            activeIngredient: manualAI.trim(),
             formulation: manualFormulation.trim() || undefined,
             applicationTime: 'до/після',
             registrationUA: '+',
@@ -176,6 +243,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     setManualFormulation('');
     setManualRateHome('');
     setManualRateField('');
+    setManualPreCareConfirmed(false);
   };
 
   if (!isOpen) return null;
@@ -191,9 +259,23 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
         style={{ height: '90vh', maxHeight: '750px' }}
       >
         <div className="p-4 border-b">
-          <h2 className="text-xl font-bold text-gray-800">
-            {isAdding ? t('addPreparation') : t('replacePreparation')}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-gray-800">
+              {isAdding ? t('addPreparation') : t('replacePreparation')}
+            </h2>
+            {isPreCare && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-100 text-green-800 border border-green-300 text-xs font-bold">
+                <LeafIcon className="h-3.5 w-3.5" />
+                {t('preCareBadge')}
+              </span>
+            )}
+          </div>
+          {isPreCare && (
+            <div className="mt-2.5 px-3 py-2 rounded-md bg-green-50 border border-green-200 text-green-900 text-xs font-medium flex items-center gap-2">
+              <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
+              <span>{isSeedlingTreatment ? t('preCareModalNoticeSeedling') : t('preCareModalNotice')}</span>
+            </div>
+          )}
         </div>
 
         <div className="p-4 border-b">
@@ -257,6 +339,14 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500"
                         placeholder="напр. Актара"
                       />
+                      {isManualRotationReached && (
+                        <p className="mt-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1">
+                          {t('rotationModalLimitReachedBadge', {
+                            count: manualUsageCount,
+                            max: manualMaxApplications,
+                          })}
+                        </p>
+                      )}
                   </div>
                   <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-1">{t('activeIngredient')}</label>
@@ -273,7 +363,10 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         <label className="block text-sm font-semibold text-gray-700 mb-1">{t('productType')}</label>
                         <select 
                             value={manualType}
-                            onChange={(e) => setManualType(e.target.value as any)}
+                            onChange={(e) => {
+                              setManualType(e.target.value as any);
+                              setManualPreCareConfirmed(false);
+                            }}
                             className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 bg-white"
                         >
                             <option value="fungicide">{t('fungicides')}</option>
@@ -319,10 +412,48 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         />
                       </div>
                   </div>
-                  <div className="pt-4">
+                  {isPreCare && manualType === 'insecticide' && (
+                    <div className={`p-3 rounded-lg border text-xs ${
+                      manualBlockedAsAktaraNonSeedling || manualMatchesNonPreCareCatalog
+                        ? 'bg-red-50 border-red-200 text-red-800'
+                        : 'bg-green-50 border-green-200 text-green-900'
+                    }`}>
+                      {manualBlockedAsAktaraNonSeedling ? (
+                        <p className="font-semibold">
+                          {t('preCareAktaraSeedlingOnlyError')}
+                        </p>
+                      ) : manualMatchesNonPreCareCatalog ? (
+                        <p className="font-semibold">
+                          {t('preCareManualBlockedProduct', { name: manualName.trim() })}
+                        </p>
+                      ) : manualAllowedAsAktaraSeedling ? (
+                        <div className="flex items-center gap-2 font-semibold text-green-800">
+                          <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
+                          <span>{t('preCareAktaraSeedlingBadge')}: {manualName.trim()}</span>
+                        </div>
+                      ) : manualMatchesPreCareCatalog ? (
+                        <div className="flex items-center gap-2 font-semibold text-green-800">
+                          <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
+                          <span>{t('preCareBadge')}: {manualName.trim()}</span>
+                        </div>
+                      ) : (
+                        <label className="flex items-start gap-2 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={manualPreCareConfirmed}
+                            onChange={(e) => setManualPreCareConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                          />
+                          <span className="font-medium leading-snug">{t('preCareManualConfirmLabel')}</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  <div className="pt-2">
                     <button 
                         type="submit"
-                        className="w-full py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-colors shadow-md"
+                        disabled={!manualName.trim() || isManualInsecticideBlocked}
+                        className="w-full py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-colors shadow-md disabled:bg-gray-300 disabled:cursor-not-allowed"
                     >
                         {t('add')}
                     </button>
@@ -348,6 +479,9 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     const isConditional = compatRes.status === 'conditional';
                     const formulation = getProductFormulation(product.productName, compatibilityDb, product.formulation);
                     const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
+                    const usedInPlan = planProductUsageCounts[product.productName.trim().toLowerCase()] || 0;
+                    const maxAllowed = getProductMaxApplications(product.productName, compatibilityDb);
+                    const isRotationReached = usedInPlan >= maxAllowed;
 
                     return (
                         <button
@@ -356,7 +490,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         className={`w-full text-left p-3 bg-white rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 ${
                           isIncompatible
                             ? 'border-red-300 bg-red-50/40 hover:bg-red-50 hover:border-red-400'
-                            : isConditional || hasMixConflict || hasAdjacentConflict
+                            : isConditional || hasMixConflict || hasAdjacentConflict || isRotationReached
                               ? 'border-amber-200 hover:bg-amber-50 hover:border-amber-400'
                               : 'hover:bg-green-50 hover:border-green-400'
                         }`}
@@ -364,6 +498,24 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-gray-800">{displayName}</span>
+                            {product.type === 'insecticide' && product.preCare && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-[10px] font-bold border border-green-200"
+                                title={t('preCareTooltip')}
+                              >
+                                <LeafIcon className="h-3 w-3" />
+                                {t('preCareBadge')}
+                              </span>
+                            )}
+                            {isPreCare && isSeedlingTreatment && product.type === 'insecticide' && !product.preCare && isAktaraProductName(product.productName) && (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200"
+                                title={t('preCareTooltip')}
+                              >
+                                <LeafIcon className="h-3 w-3" />
+                                {t('preCareAktaraSeedlingBadge')}
+                              </span>
+                            )}
                             {formulation && (
                               <span
                                 className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold border border-violet-200"
@@ -402,6 +554,15 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                                 {t('resistanceAdjacentConflict')}
                               </span>
                             )}
+                            {isRotationReached ? (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                                {t('rotationModalLimitReachedBadge', { count: usedInPlan, max: maxAllowed })}
+                              </span>
+                            ) : usedInPlan > 0 ? (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                {t('rotationModalUsageBadge', { count: usedInPlan, max: maxAllowed })}
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                         {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
@@ -425,7 +586,10 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     })
                 ) : (
                     <div className="text-center pt-8">
-                        <p className="text-gray-500 mb-4">{t('noAvailableProducts')}</p>
+                        <p className="text-gray-500 mb-2">{t('noAvailableProducts')}</p>
+                        {isPreCare && activeTab === 'insecticides' && !searchTerm.trim() && (
+                          <p className="text-xs text-green-800 mb-4">{t('preCareNoInsecticidesForCrop')}</p>
+                        )}
                         <button 
                             onClick={() => setActiveTab('manual')}
                             className="text-green-600 font-semibold hover:underline"
