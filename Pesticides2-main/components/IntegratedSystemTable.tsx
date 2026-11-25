@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { PlotType, Plan, CropType, TankMixCompatibilityDatabase } from '../types';
+import { PlotType, Plan, CropType, TankMixCompatibilityDatabase, ProductPriceEntry, PriceCurrency } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -17,6 +17,7 @@ import {
   getProductFormulation,
   getProductMaxApplications,
 } from '../services/compatibilityService';
+import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -35,6 +36,8 @@ interface IntegratedSystemTableProps {
   isPreCare?: boolean;
   compatibilityDb?: TankMixCompatibilityDatabase;
   onOpenCompatibilityDb?: () => void;
+  productPrices?: ProductPriceEntry[];
+  onOpenPriceDb?: (planProducts?: string[]) => void;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -53,7 +56,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     growingPeriod,
     isPreCare = false,
     compatibilityDb,
-    onOpenCompatibilityDb
+    onOpenCompatibilityDb,
+    productPrices = [],
+    onOpenPriceDb
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate;
@@ -75,6 +80,15 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       () => analyzePlanRotationLimits(plan || [], compatibilityDb),
       [plan, compatibilityDb]
     );
+    const costReport = useMemo(
+      () => calculatePlanCostReport(plan || [], plotType, area, productPrices),
+      [plan, plotType, area, productPrices]
+    );
+    const planProductNames = useMemo(() => {
+      const names = new Set<string>();
+      (plan || []).forEach((tr) => (tr?.products || []).forEach((p) => names.add(p.productName)));
+      return Array.from(names);
+    }, [plan]);
 
     const foliarTreatments = useMemo(
       () => (plan || []).filter((tr) => tr && tr.treatmentNumber > 0),
@@ -407,6 +421,127 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         )}
       </div>
 
+      {/* Protection System Cost Evaluation Panel */}
+      <div className="mb-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h4 className="font-bold text-slate-900 text-base">{t('systemCostTitle')}</h4>
+            {!costReport.hasArea && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t('systemCostEnterAreaHint', { unit: costReport.areaUnit })}
+              </p>
+            )}
+          </div>
+          {onOpenPriceDb && (
+            <button
+              type="button"
+              onClick={() => onOpenPriceDb(planProductNames)}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-sm"
+            >
+              {t('systemCostManagePricesBtn')}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+          <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200">
+            <div className="text-xs font-medium text-emerald-800">
+              {costReport.hasArea
+                ? `${t('systemCostTotalLabel')} (${costReport.area} ${costReport.areaUnit})`
+                : plotType === 'field'
+                  ? t('systemCostPerUnitField')
+                  : t('systemCostPerUnitHome')}
+            </div>
+            <div className="text-xl font-bold text-emerald-900 mt-1 tabular-nums">
+              {costReport.uniquePricedProducts === 0
+                ? '—'
+                : costReport.mixedCurrencies
+                  ? (['UAH', 'USD', 'EUR'] as PriceCurrency[])
+                      .filter((c) => costReport.currencyTotals[c] > 0)
+                      .map((c) => formatMoney(costReport.currencyTotals[c], c, language))
+                      .join(' + ')
+                  : formatMoney(costReport.totalCost, costReport.primaryCurrency, language)}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-xs font-medium text-slate-600">
+              {plotType === 'field' ? t('systemCostPerUnitField') : t('systemCostPerUnitHome')}
+            </div>
+            <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
+              {costReport.uniquePricedProducts === 0
+                ? '—'
+                : costReport.mixedCurrencies
+                  ? (['UAH', 'USD', 'EUR'] as PriceCurrency[])
+                      .filter((c) => costReport.currencyTotalsPerUnitArea[c] > 0)
+                      .map((c) => formatMoney(costReport.currencyTotalsPerUnitArea[c], c, language))
+                      .join(' + ')
+                  : formatMoney(costReport.totalCostPerUnitArea, costReport.primaryCurrency, language)}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-xs font-medium text-slate-600">{t('systemCostCoverageLabel')}</div>
+            <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
+              {costReport.uniquePricedProducts} / {costReport.uniqueTotalProducts}
+              <span className="text-xs font-normal text-slate-500 ml-1.5">
+                ({costReport.pricedApplications}/{costReport.totalApplications} {language === 'uk' ? 'внесень' : 'apps'})
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies && (
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
+            <span className="font-semibold text-slate-700">{t('systemCostCategoryBreakdown')}:</span>
+            <span>
+              {t('fungicides')}:{' '}
+              <strong className="text-slate-900">
+                {formatMoney(costReport.categoryTotals.fungicide, costReport.primaryCurrency, language)}
+              </strong>
+            </span>
+            <span>·</span>
+            <span>
+              {t('insecticides')}:{' '}
+              <strong className="text-slate-900">
+                {formatMoney(costReport.categoryTotals.insecticide, costReport.primaryCurrency, language)}
+              </strong>
+            </span>
+            {costReport.categoryTotals.herbicide > 0 && (
+              <>
+                <span>·</span>
+                <span>
+                  {language === 'uk' ? 'Гербіциди' : 'Herbicides'}:{' '}
+                  <strong className="text-slate-900">
+                    {formatMoney(costReport.categoryTotals.herbicide, costReport.primaryCurrency, language)}
+                  </strong>
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {costReport.missingPriceProducts.length > 0 && (
+          <div className="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+            <div>
+              <span className="font-semibold">
+                {t('systemCostMissingNotice', { count: costReport.missingPriceProducts.length })}
+              </span>{' '}
+              <span>{costReport.missingPriceProducts.join(', ')}</span>
+            </div>
+            {onOpenPriceDb && (
+              <button
+                type="button"
+                onClick={() => onOpenPriceDb(costReport.missingPriceProducts)}
+                className="font-bold underline hover:text-amber-950 whitespace-nowrap"
+              >
+                {language === 'uk' ? 'Вказати / спарсити ціни →' : 'Set or scrape prices →'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
           <table className="min-w-full bg-white text-sm">
               <thead className="bg-gray-100 border-b border-gray-200">
@@ -442,6 +577,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                         </div>
                       </th>
                       {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">{t('amountPerArea')}</th>}
+                      <th className="px-4 py-3 text-right font-semibold text-gray-700 uppercase tracking-wider text-xs w-36 align-top">
+                        {t('systemCostColHeader')}
+                      </th>
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72 align-top">{t('harmfulObjects')}</th>
                   </tr>
               </thead>
@@ -690,6 +828,63 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                       </ul>
                                   </td>
                               )}
+                              <td className="px-4 py-4 align-top whitespace-nowrap text-right text-sm bg-emerald-50/20 tabular-nums">
+                                  {(() => {
+                                    const trCost = costReport.treatmentCosts[treatmentIndex];
+                                    const trItems = trCost?.items || [];
+                                    return (
+                                      <div className="flex flex-col justify-between h-full">
+                                        <ul className="space-y-3">
+                                          {products.map((p, pIdx) => {
+                                            const item = trItems[pIdx];
+                                            return (
+                                              <li
+                                                key={`${p.productName}-${pIdx}-cost`}
+                                                className="flex flex-col items-end justify-center min-h-[2.5rem]"
+                                              >
+                                                {item && item.cost !== null ? (
+                                                  <>
+                                                    <span className="font-bold text-emerald-800">
+                                                      {formatMoney(item.cost, item.currency, language)}
+                                                    </span>
+                                                    {costReport.hasArea && item.costPerUnitArea !== null && (
+                                                      <span className="text-[10px] text-slate-500">
+                                                        {formatMoney(item.costPerUnitArea, item.currency, language)}/{plotType === 'field' ? 'га' : 'сот.'}
+                                                      </span>
+                                                    )}
+                                                  </>
+                                                ) : item?.reason === 'non_area_rate' ? (
+                                                  <span className="text-[11px] text-slate-400">
+                                                    {language === 'uk' ? 'На тонну' : 'Per ton'}
+                                                  </span>
+                                                ) : item?.reason === 'unit_mismatch' ? (
+                                                  <span className="text-[11px] text-amber-700" title={language === 'uk' ? 'Невідповідність одиниць (л / кг)' : 'Unit mismatch'}>
+                                                    {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
+                                                  </span>
+                                                ) : onOpenPriceDb ? (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => onOpenPriceDb([p.productName])}
+                                                    className="text-xs font-medium text-amber-700 hover:text-amber-900 underline"
+                                                  >
+                                                    {t('systemCostNoPriceShort')}
+                                                  </button>
+                                                ) : (
+                                                  <span className="text-xs text-slate-400">—</span>
+                                                )}
+                                              </li>
+                                            );
+                                          })}
+                                        </ul>
+                                        {trCost && trCost.pricedCount > 0 && !costReport.mixedCurrencies && (
+                                          <div className="mt-3 pt-2 border-t border-emerald-200/70 text-xs font-bold text-emerald-900">
+                                            {t('systemCostPerTreatment')}: {formatMoney(trCost.totalCost, costReport.primaryCurrency, language)}
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
+                              </td>
                               <td className="px-4 py-4 align-top">
                                   <div className="flex flex-wrap gap-1.5">
                                       {coveredTargets.map(target => (

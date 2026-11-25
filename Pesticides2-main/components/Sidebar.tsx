@@ -17,13 +17,15 @@ interface SidebarProps {
   onNavigate: (page: 'landing' | 'builder') => void;
   onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
+  onOpenPriceDb?: () => void;
+  onOpenProductDb?: () => void;
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTemplates, onOpenCompatibilityDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -55,6 +57,24 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTe
   const handleOpenCompatibilityDb = () => {
     if (onOpenCompatibilityDb) {
       onOpenCompatibilityDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenPriceDb = () => {
+    if (onOpenPriceDb) {
+      onOpenPriceDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenProductDb = () => {
+    if (onOpenProductDb) {
+      onOpenProductDb();
     } else {
       onNavigate('builder');
     }
@@ -187,6 +207,36 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTe
                 <span className="font-semibold text-left">{t('menuCompatibilityDb')}</span>
                 <span id="tooltip-compatibility-db" role="tooltip" className="tooltip font-normal">
                   {t('tooltipCompatibilityDb')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenPriceDb}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-price-db"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-emerald-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="font-semibold text-left">{t('menuPriceDb')}</span>
+                <span id="tooltip-price-db" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipPriceDb')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenProductDb}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-lime-50 hover:text-lime-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-product-db"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-lime-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                </svg>
+                <span className="font-semibold text-left">{t('menuProductDb')}</span>
+                <span id="tooltip-product-db" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipProductDb')}
                 </span>
               </button>
             </li>

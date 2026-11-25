@@ -181,3 +181,183 @@ export interface ProtectionTemplate {
   updatedAtMs?: number;
 }
 
+export type PricePackUnit = 'л' | 'кг' | 'г' | 'мл';
+export type PriceCurrency = 'UAH' | 'USD' | 'EUR';
+export type PriceSourceType = 'manual' | 'parsed';
+
+export interface ProductPriceEntry {
+  id: string;
+  productName: string;
+  price: number;
+  currency: PriceCurrency;
+  packAmount: number;
+  packUnit: PricePackUnit;
+  sourceType: PriceSourceType;
+  sourceName?: string;
+  sourceUrl?: string;
+  matchedTitle?: string;
+  updatedAtMs?: number;
+}
+
+export interface MonitoringSiteInfo {
+  id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter';
+  name: string;
+  baseUrl: string;
+  catalogUrl: string;
+  descriptionUK: string;
+  descriptionEN: string;
+  brandsCovered: string[];
+  supportsBulkCatalog: boolean;
+  supportsDirectSearch: boolean;
+}
+
+export interface ScrapedPriceOffer {
+  matchedProductName?: string;
+  rawTitle: string;
+  price: number;
+  currency: 'UAH';
+  packAmount: number;
+  packUnit: PricePackUnit;
+  unitPricePerStandard: number;
+  standardUnit: 'л' | 'кг';
+  sourceId: string;
+  sourceName: string;
+  sourceUrl: string;
+  inStock?: boolean;
+}
+
+export interface ProductCostItem {
+  productName: string;
+  productType: 'fungicide' | 'insecticide' | 'herbicide';
+  rate: string;
+  priceEntry?: ProductPriceEntry;
+  cost: number | null;
+  costPerUnitArea: number | null;
+  currency: PriceCurrency;
+  reason?: 'no_price' | 'non_area_rate' | 'unit_mismatch';
+}
+
+export interface TreatmentCostSummary {
+  treatmentIndex: number;
+  treatmentNumber: number;
+  totalCost: number;
+  totalCostPerUnitArea: number;
+  pricedCount: number;
+  totalCount: number;
+  items: ProductCostItem[];
+}
+
+export interface SystemCostReport {
+  hasArea: boolean;
+  area: number;
+  areaUnit: 'га' | 'соток';
+  primaryCurrency: PriceCurrency;
+  mixedCurrencies: boolean;
+  currencyTotals: Record<PriceCurrency, number>;
+  currencyTotalsPerUnitArea: Record<PriceCurrency, number>;
+  totalCost: number;
+  totalCostPerUnitArea: number;
+  categoryTotals: {
+    fungicide: number;
+    insecticide: number;
+    herbicide: number;
+  };
+  pricedApplications: number;
+  totalApplications: number;
+  uniquePricedProducts: number;
+  uniqueTotalProducts: number;
+  missingPriceProducts: string[];
+  nonAreaRateProducts: string[];
+  treatmentCosts: TreatmentCostSummary[];
+}
+
+export type CustomProductType = 'fungicide' | 'insecticide' | 'herbicide';
+
+export interface ProductControlsMap {
+  bacteriosis?: boolean;
+  phytophthora?: boolean;
+  rots?: boolean;
+  rootRots?: boolean;
+  aphids?: boolean;
+  thrips?: boolean;
+  whiteflies?: boolean;
+  mites?: boolean;
+  lepidoptera?: boolean;
+  coleoptera?: boolean;
+}
+
+export interface CustomProductEntry {
+  id: string;
+  productName: string;
+  productType: CustomProductType;
+  manufacturer?: string;
+  formulation?: string;
+  activeIngredient: string;
+  activeIngredientEN?: string;
+  resistanceCode?: string;
+  category?: 1 | 2 | 3;
+  applicationType?: 'soil' | 'foliar';
+  systemicType?: SystemicType;
+  preCare?: boolean;
+  rateHome?: string;
+  rateField?: string;
+  controls?: ProductControlsMap;
+  applicationTime?: 'до' | 'після' | 'до/після';
+  description?: string;
+  applicationInfo?: string;
+  crops: CropType[];
+  sourceType: 'manual' | 'parsed';
+  sourceName?: string;
+  sourceUrl?: string;
+  updatedAtMs?: number;
+}
+
+export interface ScrapedProductCandidate {
+  candidateKey: string;
+  productName: string;
+  rawTitle: string;
+  productType: CustomProductType;
+  manufacturer: string;
+  formulation: string;
+  activeIngredient: string;
+  resistanceCode?: string;
+  applicationType: 'soil' | 'foliar';
+  category?: 1 | 2 | 3;
+  systemicType?: SystemicType;
+  preCare?: boolean;
+  rateHome?: string;
+  rateField?: string;
+  suggestedCrops: string[];
+  controls: ProductControlsMap;
+  description?: string;
+  sourceId: string;
+  sourceName: string;
+  sourceUrl: string;
+  alreadyInCatalog: boolean;
+  matchedCatalogName?: string;
+  detailsLoaded: boolean;
+}
+
+export interface UnifiedCatalogProduct {
+  productName: string;
+  productType: CustomProductType;
+  manufacturer: string;
+  formulation: string;
+  activeIngredient: string;
+  activeIngredientEN?: string;
+  resistanceCode?: string;
+  applicationType?: 'soil' | 'foliar';
+  category?: 1 | 2 | 3;
+  systemicType?: SystemicType;
+  preCare?: boolean;
+  rateHome?: string;
+  rateField?: string;
+  applicationInfo?: string;
+  controls?: ProductControlsMap;
+  crops: CropType[];
+  isCustom: boolean;
+  customEntry?: CustomProductEntry;
+  sourceType?: 'manual' | 'parsed';
+  sourceName?: string;
+  sourceUrl?: string;
+}

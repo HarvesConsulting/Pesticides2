@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
 import FungicideCard from './FungicideCard';
@@ -32,6 +32,9 @@ interface ResultsDisplayProps {
   onOpenWeeklySchedules?: () => void;
   compatibilityDb?: TankMixCompatibilityDatabase;
   onOpenCompatibilityDb?: () => void;
+  productPrices?: ProductPriceEntry[];
+  onOpenPriceDb?: (planProducts?: string[]) => void;
+  customCropData?: Record<CropType, CropData>;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
@@ -63,6 +66,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onOpenWeeklySchedules,
   compatibilityDb,
   onOpenCompatibilityDb,
+  productPrices = [],
+  onOpenPriceDb,
+  customCropData,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -101,7 +107,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setHybridName(initialHybridName);
   }, [initialArea, initialSowingDate, initialFieldName, initialHybridName]);
 
-  const data = cropData[cropType];
+  const data = (customCropData || cropData)[cropType];
 
   const fungicides = useMemo(() => data.fungicides, [data.fungicides]);
   const insecticides = useMemo(() => data.insecticides, [data.insecticides]);
@@ -679,6 +685,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               isPreCare={isPreCare}
               compatibilityDb={compatibilityDb}
               onOpenCompatibilityDb={onOpenCompatibilityDb}
+              productPrices={productPrices}
+              onOpenPriceDb={onOpenPriceDb}
             />
             {onSaveTemplate && (
               <SaveTemplateModal

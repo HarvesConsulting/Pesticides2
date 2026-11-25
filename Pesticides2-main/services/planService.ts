@@ -1,4 +1,4 @@
-import { CropType, PlotType, Fungicide, Insecticide, Product, Plan, TankMixCompatibilityDatabase } from '../types';
+import { CropData, CropType, PlotType, Fungicide, Insecticide, Product, Plan, TankMixCompatibilityDatabase } from '../types';
 import { cropData } from '../data/cropData';
 import { getProductResistanceSummary } from './resistanceService';
 import { checkCandidateAgainstMix, getProductMaxApplications } from './compatibilityService';
@@ -45,9 +45,10 @@ export const generateLocalProtectionPlan = (
     isPreCare: boolean = false,
     isAdamaOnly: boolean = false,
     customInterval?: number,
-    compatibilityDb?: TankMixCompatibilityDatabase
+    compatibilityDb?: TankMixCompatibilityDatabase,
+    customCropData?: Record<CropType, CropData>
 ): Plan[] => {
-    const crop = cropData[cropType];
+    const crop = (customCropData || cropData)[cropType];
     if (!crop) return [];
 
     const fungicidesList = isAdamaOnly ? crop.fungicides.filter(f => isAdamaProduct(f.productName)) : crop.fungicides;

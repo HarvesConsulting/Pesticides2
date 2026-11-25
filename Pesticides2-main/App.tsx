@@ -11,7 +11,9 @@ import SupportModal from './components/SupportModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import {
   CompatibilityRule,
+  CustomProductEntry,
   ProductFormulationMapping,
+  ProductPriceEntry,
   ProductRotationLimitMapping,
   ProtectionTemplate,
   SavedPlan,
@@ -57,6 +59,21 @@ import {
   isBuiltInCompatibilityRuleId,
   ParsedCompatibilityCsvRule,
 } from './data/activeIngredientRules';
+import {
+  deleteProductPrice,
+  saveProductPrice,
+  saveProductPricesBatch,
+  SaveProductPriceInput,
+  subscribeProductPrices,
+} from './services/priceDbService';
+import {
+  deleteCustomProduct,
+  sanitizeCustomProductInput,
+  saveCustomProduct,
+  saveCustomProductsBatch,
+  SaveCustomProductInput,
+  subscribeCustomProducts,
+} from './services/productDbService';
 
 type Page = 'landing' | 'builder';
 
@@ -94,10 +111,16 @@ const App: React.FC = () => {
   const [compatibilityRules, setCompatibilityRules] = useState<CompatibilityRule[]>([]);
   const [productFormulations, setProductFormulations] = useState<ProductFormulationMapping[]>([]);
   const [productRotationLimits, setProductRotationLimits] = useState<ProductRotationLimitMapping[]>([]);
+  const [productPrices, setProductPrices] = useState<ProductPriceEntry[]>([]);
+  const [isPricesLoading, setIsPricesLoading] = useState(false);
+  const [pricesError, setPricesError] = useState<string | null>(null);
+  const [customProducts, setCustomProducts] = useState<CustomProductEntry[]>([]);
+  const [isCustomProductsLoading, setIsCustomProductsLoading] = useState(false);
+  const [customProductsError, setCustomProductsError] = useState<string | null>(null);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'compatibilityDb' | 'weeklySchedules' | 'templates' | null
+    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | null
   >(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
@@ -157,9 +180,13 @@ const App: React.FC = () => {
       setCompatibilityRules([]);
       setProductFormulations([]);
       setProductRotationLimits([]);
+      setProductPrices([]);
+      setCustomProducts([]);
       setIsDbLoading(false);
       setIsTemplatesLoading(false);
       setIsCompatLoading(false);
+      setIsPricesLoading(false);
+      setIsCustomProductsLoading(false);
       return;
     }
 
@@ -169,6 +196,10 @@ const App: React.FC = () => {
     setTemplatesError(null);
     setIsCompatLoading(true);
     setCompatError(null);
+    setIsPricesLoading(true);
+    setPricesError(null);
+    setIsCustomProductsLoading(true);
+    setCustomProductsError(null);
 
     let rulesReady = false;
     let formulationsReady = false;
@@ -284,12 +315,48 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribePrices = subscribeProductPrices(
+      firebaseUser.uid,
+      (prices) => {
+        setProductPrices(prices);
+        setIsPricesLoading(false);
+        setPricesError(null);
+      },
+      (err) => {
+        setIsPricesLoading(false);
+        setPricesError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження бази цін із бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeCustomProducts = subscribeCustomProducts(
+      firebaseUser.uid,
+      (entries) => {
+        setCustomProducts(entries);
+        setIsCustomProductsLoading(false);
+        setCustomProductsError(null);
+      },
+      (err) => {
+        setIsCustomProductsLoading(false);
+        setCustomProductsError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження бази препаратів із бази даних.'
+        );
+      }
+    );
+
     return () => {
       unsubscribePlans();
       unsubscribeTemplates();
       unsubscribeRules();
       unsubscribeFormulations();
       unsubscribeRotationLimits();
+      unsubscribePrices();
+      unsubscribeCustomProducts();
     };
   }, [isAuthReady, firebaseUser]);
 
@@ -337,6 +404,7 @@ const App: React.FC = () => {
     setCompatibilityRules([]);
     setProductFormulations([]);
     setProductRotationLimits([]);
+    setProductPrices([]);
     setIsAuthenticated(false);
     localStorage.removeItem('is_auth');
     setPasswordInput('');
@@ -579,8 +647,203 @@ const App: React.FC = () => {
     await deleteProductRotationLimit(limitId);
   }, []);
 
+  const handleSaveProductPrice = useCallback(
+    async (input: SaveProductPriceInput, existingId?: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        const match =
+          existingId ||
+          productPrices.find(
+            (p) => p.productName.trim().toLowerCase() === input.productName.trim().toLowerCase()
+          )?.id;
+        await saveProductPrice(activeUser.uid, input, match);
+        return;
+      }
+
+      // Session-local update when signed in with local password only
+      setProductPrices((prev) => {
+        const key = input.productName.trim().toLowerCase();
+        const existingIdx = prev.findIndex(
+          (p) => (existingId && p.id === existingId) || p.productName.trim().toLowerCase() === key
+        );
+        const nextEntry: ProductPriceEntry = {
+          id: existingIdx >= 0 ? prev[existingIdx].id : `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          productName: input.productName.trim(),
+          price: Math.round(input.price * 100) / 100,
+          currency: input.currency || 'UAH',
+          packAmount: input.packAmount,
+          packUnit: input.packUnit,
+          sourceType: input.sourceType,
+          sourceName: input.sourceName,
+          sourceUrl: input.sourceUrl,
+          matchedTitle: input.matchedTitle,
+          updatedAtMs: Date.now(),
+        };
+        if (existingIdx >= 0) {
+          const copy = [...prev];
+          copy[existingIdx] = nextEntry;
+          return copy;
+        }
+        return [...prev, nextEntry].sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      });
+    },
+    [firebaseUser, productPrices]
+  );
+
+  const handleSaveProductPricesBatch = useCallback(
+    async (items: SaveProductPriceInput[]): Promise<number> => {
+      if (items.length === 0) return 0;
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return saveProductPricesBatch(activeUser.uid, items, productPrices);
+      }
+
+      setProductPrices((prev) => {
+        const map = new Map<string, ProductPriceEntry>();
+        prev.forEach((p) => map.set(p.productName.trim().toLowerCase(), p));
+        items.forEach((item, idx) => {
+          const key = item.productName.trim().toLowerCase();
+          if (!key) return;
+          const prevEntry = map.get(key);
+          map.set(key, {
+            id: prevEntry?.id || `local_${Date.now()}_${idx}`,
+            productName: item.productName.trim(),
+            price: Math.round(item.price * 100) / 100,
+            currency: item.currency || 'UAH',
+            packAmount: item.packAmount,
+            packUnit: item.packUnit,
+            sourceType: item.sourceType,
+            sourceName: item.sourceName,
+            sourceUrl: item.sourceUrl,
+            matchedTitle: item.matchedTitle,
+            updatedAtMs: Date.now(),
+          });
+        });
+        return Array.from(map.values()).sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      });
+      return items.length;
+    },
+    [firebaseUser, productPrices]
+  );
+
+  const handleDeleteProductPrice = useCallback(
+    async (priceId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !priceId.startsWith('local_')) {
+        await deleteProductPrice(priceId);
+      } else {
+        setProductPrices((prev) => prev.filter((p) => p.id !== priceId));
+      }
+    },
+    [firebaseUser]
+  );
+
+  const handleSaveCustomProduct = useCallback(
+    async (input: SaveCustomProductInput, existingId?: string) => {
+      const clean = sanitizeCustomProductInput(input);
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        const match =
+          existingId ||
+          input.id ||
+          customProducts.find(
+            (p) =>
+              p.productName.trim().toLowerCase() === clean.productName.trim().toLowerCase() &&
+              p.productType === clean.productType
+          )?.id;
+        await saveCustomProduct(activeUser.uid, input, match);
+        return;
+      }
+
+      // Session-local update when signed in with local password only
+      setCustomProducts((prev) => {
+        const key = `${clean.productName.trim().toLowerCase()}::${clean.productType}`;
+        const existingIdx = prev.findIndex(
+          (p) =>
+            (existingId && p.id === existingId) ||
+            (input.id && p.id === input.id) ||
+            `${p.productName.trim().toLowerCase()}::${p.productType}` === key
+        );
+        const nextEntry: CustomProductEntry = {
+          id:
+            existingIdx >= 0
+              ? prev[existingIdx].id
+              : `local_cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          ...clean,
+          updatedAtMs: Date.now(),
+        };
+        if (existingIdx >= 0) {
+          const copy = [...prev];
+          copy[existingIdx] = nextEntry;
+          return copy.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+        }
+        return [...prev, nextEntry].sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      });
+    },
+    [firebaseUser, customProducts]
+  );
+
+  const handleSaveCustomProductsBatch = useCallback(
+    async (items: SaveCustomProductInput[]): Promise<number> => {
+      if (items.length === 0) return 0;
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return saveCustomProductsBatch(activeUser.uid, items, customProducts);
+      }
+
+      let savedCount = 0;
+      setCustomProducts((prev) => {
+        const map = new Map<string, CustomProductEntry>();
+        prev.forEach((p) => {
+          map.set(`${p.productName.trim().toLowerCase()}::${p.productType}`, p);
+        });
+        items.forEach((item, idx) => {
+          const existing = map.get(`${item.productName.trim().toLowerCase()}::${item.productType}`);
+          const mergedCrops = existing
+            ? Array.from(new Set([...existing.crops, ...item.crops]))
+            : item.crops;
+          const clean = sanitizeCustomProductInput({ ...item, crops: mergedCrops });
+          const key = `${clean.productName.trim().toLowerCase()}::${clean.productType}`;
+          map.set(key, {
+            id: existing?.id || `local_cp_${Date.now()}_${idx}`,
+            ...clean,
+            updatedAtMs: Date.now(),
+          });
+          savedCount += 1;
+        });
+        return Array.from(map.values()).sort((a, b) =>
+          a.productName.localeCompare(b.productName, 'uk')
+        );
+      });
+      return savedCount || items.length;
+    },
+    [firebaseUser, customProducts]
+  );
+
+  const handleDeleteCustomProduct = useCallback(
+    async (productId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !productId.startsWith('local_')) {
+        await deleteCustomProduct(productId);
+      } else {
+        setCustomProducts((prev) => prev.filter((p) => p.id !== productId));
+      }
+    },
+    [firebaseUser]
+  );
+
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
     setRequestedBuilderSection('compatibilityDb');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleOpenPriceDbFromSidebar = useCallback(() => {
+    setRequestedBuilderSection('priceDb');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleOpenProductDbFromSidebar = useCallback(() => {
+    setRequestedBuilderSection('productDb');
     setCurrentPage('builder');
   }, []);
 
@@ -628,6 +891,18 @@ const App: React.FC = () => {
                   onDeleteProductFormulation={handleDeleteProductFormulation}
                   onSaveProductRotationLimit={handleSaveProductRotationLimit}
                   onDeleteProductRotationLimit={handleDeleteProductRotationLimit}
+                  productPrices={productPrices}
+                  isPricesLoading={isPricesLoading}
+                  pricesError={pricesError}
+                  onSaveProductPrice={handleSaveProductPrice}
+                  onSaveProductPricesBatch={handleSaveProductPricesBatch}
+                  onDeleteProductPrice={handleDeleteProductPrice}
+                  customProducts={customProducts}
+                  isCustomProductsLoading={isCustomProductsLoading}
+                  customProductsError={customProductsError}
+                  onSaveCustomProduct={handleSaveCustomProduct}
+                  onSaveCustomProductsBatch={handleSaveCustomProductsBatch}
+                  onDeleteCustomProduct={handleDeleteCustomProduct}
                   requestedSection={requestedBuilderSection}
                   onRequestedSectionHandled={handleRequestedSectionHandled}
                 />;
@@ -758,6 +1033,8 @@ const App: React.FC = () => {
         onNavigate={handleNavigation}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
+        onOpenPriceDb={handleOpenPriceDbFromSidebar}
+        onOpenProductDb={handleOpenProductDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
@@ -781,6 +1058,7 @@ const App: React.FC = () => {
         isOpen={isConsolidatedModalOpen} 
         onClose={() => setIsConsolidatedModalOpen(false)}
         savedPlans={savedPlans}
+        productPrices={productPrices}
         onDeletePlan={handleDeletePlan}
         onLoadPlan={handleLoadPlan}
         onImportProfile={handleImportMultiplePlans}

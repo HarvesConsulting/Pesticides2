@@ -300,6 +300,222 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProductPrice": {
+      "title": "ProductPrice",
+      "description": "Stores manual or website-parsed commercial price and pack size for a crop protection product per authenticated agronomist.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this price record.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Commercial product name matching catalog or custom entry.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "price": {
+          "type": "number",
+          "description": "Commercial pack price (greater than 0)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Price currency code.",
+          "enum": ["UAH", "USD", "EUR"]
+        },
+        "packAmount": {
+          "type": "number",
+          "description": "Package volume or weight numeric amount (greater than 0)."
+        },
+        "packUnit": {
+          "type": "string",
+          "description": "Package volume or weight unit.",
+          "enum": ["л", "кг", "г", "мл"]
+        },
+        "sourceType": {
+          "type": "string",
+          "description": "Origin of the price record: manual input or scraped from a monitoring website.",
+          "enum": ["manual", "parsed"]
+        },
+        "sourceName": {
+          "type": "string",
+          "description": "Human-readable name of the price source or store.",
+          "maxLength": 120
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Optional HTTPS URL of the source product page.",
+          "maxLength": 500,
+          "pattern": "^https://"
+        },
+        "matchedTitle": {
+          "type": "string",
+          "description": "Optional raw product listing title matched during website parsing.",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "price",
+        "currency",
+        "packAmount",
+        "packUnit",
+        "sourceType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomProduct": {
+      "title": "CustomProduct",
+      "description": "User-added or website-parsed pesticide product assigned to selected vegetable crops per authenticated agronomist.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this product entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Commercial product name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "productType": {
+          "type": "string",
+          "description": "Pesticide category.",
+          "enum": ["fungicide", "insecticide", "herbicide"]
+        },
+        "manufacturer": {
+          "type": "string",
+          "description": "Manufacturer or brand name.",
+          "maxLength": 120
+        },
+        "formulation": {
+          "type": "string",
+          "description": "Formulation code (e.g. КС, КЕ, ВГ, ЗП).",
+          "maxLength": 40
+        },
+        "activeIngredient": {
+          "type": "string",
+          "description": "Active ingredient(s) in Ukrainian.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "activeIngredientEN": {
+          "type": "string",
+          "description": "Optional active ingredient(s) in English.",
+          "maxLength": 240
+        },
+        "resistanceCode": {
+          "type": "string",
+          "description": "Optional FRAC or IRAC resistance group code.",
+          "maxLength": 40
+        },
+        "category": {
+          "type": "number",
+          "description": "Fungicide mode category: 1 contact, 2 systemic, 3 biological."
+        },
+        "applicationType": {
+          "type": "string",
+          "description": "Application method for fungicides and insecticides.",
+          "enum": ["soil", "foliar"]
+        },
+        "systemicType": {
+          "type": "string",
+          "description": "Insecticide systemic action type.",
+          "enum": ["системний", "контактний", "системно-контактний", "шлунковий", "гормональний", "грунтовий"]
+        },
+        "preCare": {
+          "type": "boolean",
+          "description": "Whether insecticide is safe for pollinators (PreCare)."
+        },
+        "rateHome": {
+          "type": "string",
+          "description": "Application rate for home plots.",
+          "maxLength": 120
+        },
+        "rateField": {
+          "type": "string",
+          "description": "Application rate for commercial fields.",
+          "maxLength": 120
+        },
+        "controls": {
+          "type": "object",
+          "description": "Map of controlled disease or pest target flags."
+        },
+        "applicationTime": {
+          "type": "string",
+          "description": "Herbicide timing relative to emergence.",
+          "enum": ["до", "після", "до/після"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional product usage description.",
+          "maxLength": 500
+        },
+        "applicationInfo": {
+          "type": "string",
+          "description": "Optional herbicide application info or rate.",
+          "maxLength": 240
+        },
+        "crops": {
+          "type": "array",
+          "description": "Assigned vegetable crop names from CropType enum (1 to 20 items)."
+        },
+        "sourceType": {
+          "type": "string",
+          "description": "Origin of this product record.",
+          "enum": ["manual", "parsed"]
+        },
+        "sourceName": {
+          "type": "string",
+          "description": "Source website name if parsed.",
+          "maxLength": 120
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Optional HTTPS URL of the source page.",
+          "maxLength": 500,
+          "pattern": "^https://"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "productType",
+        "activeIngredient",
+        "crops",
+        "sourceType",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -332,6 +548,18 @@
         "$ref": "#/entities/ProtectionTemplate"
       },
       "description": "Stores reusable integrated crop protection templates per authenticated agronomist for quick application to new fields."
+    },
+    "/product_prices/{priceId}": {
+      "schema": {
+        "$ref": "#/entities/ProductPrice"
+      },
+      "description": "Stores manual and parsed pesticide product prices and package sizes per authenticated agronomist for protection system cost estimation."
+    },
+    "/custom_products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/CustomProduct"
+      },
+      "description": "Stores user-added and website-parsed vegetable pesticides assigned to chosen crops per authenticated agronomist."
     }
   }
 }

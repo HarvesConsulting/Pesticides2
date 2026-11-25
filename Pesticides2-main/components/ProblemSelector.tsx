@@ -1,6 +1,6 @@
 
 import React, { useRef } from 'react';
-import { ProblemType, CropType } from '../types';
+import { ProblemType, CropType, CropData } from '../types';
 import { cropData } from '../data/cropData';
 import { useTranslation } from '../contexts/LanguageContext';
 import { ListIcon } from './icons/ListIcon';
@@ -18,11 +18,12 @@ interface ProblemSelectorProps {
   onImportFromFile: (file: File) => void;
   onOpenTemplates?: () => void;
   cropTemplatesCount?: number;
+  customCropData?: Record<CropType, CropData>;
 }
 
-const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem, onShowCropProducts, onImportFromFile, onOpenTemplates, cropTemplatesCount = 0 }) => {
+const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelectProblem, onShowCropProducts, onImportFromFile, onOpenTemplates, cropTemplatesCount = 0, customCropData }) => {
     const { t, language } = useTranslation();
-    const cropInfo = cropData[selectedCrop];
+    const cropInfo = (customCropData || cropData)[selectedCrop];
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const options = [

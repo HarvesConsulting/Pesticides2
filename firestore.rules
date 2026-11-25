@@ -124,6 +124,66 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidProductPrice(data) {
+      return data.keys().hasAll([
+          'ownerId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && (data.price is int || data.price is float) && data.price > 0 && data.price <= 10000000
+        && data.currency in ['UAH', 'USD', 'EUR']
+        && (data.packAmount is int || data.packAmount is float) && data.packAmount > 0 && data.packAmount <= 10000
+        && data.packUnit in ['л', 'кг', 'г', 'мл']
+        && data.sourceType in ['manual', 'parsed']
+        && (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 120))
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500 && data.sourceUrl.matches('^https://.*')))
+        && (!('matchedTitle' in data) || (data.matchedTitle is string && data.matchedTitle.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomProduct(data) {
+      return data.keys().hasAll([
+          'ownerId', 'productName', 'productType', 'activeIngredient', 'crops', 'sourceType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'productName', 'productType', 'manufacturer', 'formulation',
+          'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
+          'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
+          'controls', 'applicationTime', 'description', 'applicationInfo',
+          'crops', 'sourceType', 'sourceName', 'sourceUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && data.productType in ['fungicide', 'insecticide', 'herbicide']
+        && (!('manufacturer' in data) || (data.manufacturer is string && data.manufacturer.size() <= 120))
+        && (!('formulation' in data) || (data.formulation is string && data.formulation.size() <= 40))
+        && data.activeIngredient is string && data.activeIngredient.size() >= 1 && data.activeIngredient.size() <= 240
+        && (!('activeIngredientEN' in data) || (data.activeIngredientEN is string && data.activeIngredientEN.size() <= 240))
+        && (!('resistanceCode' in data) || (data.resistanceCode is string && data.resistanceCode.size() <= 40))
+        && (!('category' in data) || data.category in [1, 2, 3])
+        && (!('applicationType' in data) || data.applicationType in ['soil', 'foliar'])
+        && (!('systemicType' in data) || data.systemicType in ['системний', 'контактний', 'системно-контактний', 'шлунковий', 'гормональний', 'грунтовий'])
+        && (!('preCare' in data) || data.preCare is bool)
+        && (!('rateHome' in data) || (data.rateHome is string && data.rateHome.size() <= 120))
+        && (!('rateField' in data) || (data.rateField is string && data.rateField.size() <= 120))
+        && (!('controls' in data) || (data.controls is map && data.controls.keys().size() <= 12))
+        && (!('applicationTime' in data) || data.applicationTime in ['до', 'після', 'до/після'])
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('applicationInfo' in data) || (data.applicationInfo is string && data.applicationInfo.size() <= 240))
+        && data.crops is list && data.crops.size() >= 1 && data.crops.size() <= 20 && data.crops[0] is string
+        && data.sourceType in ['manual', 'parsed']
+        && (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 120))
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500 && data.sourceUrl.matches('^https://.*')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /protection_plans/{planId} {
       allow get: if isValidId(planId) && isOwner(existing().ownerId);
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
@@ -239,6 +299,56 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(templateId) && isOwner(existing().ownerId);
+    }
+
+    match /product_prices/{priceId} {
+      allow get: if isValidId(priceId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(priceId)
+        && isSignedIn()
+        && isValidProductPrice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(priceId)
+        && isOwner(existing().ownerId)
+        && isValidProductPrice(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(priceId) && isOwner(existing().ownerId);
+    }
+
+    match /custom_products/{productId} {
+      allow get: if isValidId(productId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(productId)
+        && isSignedIn()
+        && isValidCustomProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(productId)
+        && isOwner(existing().ownerId)
+        && isValidCustomProduct(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'productType', 'manufacturer', 'formulation',
+          'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
+          'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
+          'controls', 'applicationTime', 'description', 'applicationInfo',
+          'crops', 'sourceType', 'sourceName', 'sourceUrl', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(productId) && isOwner(existing().ownerId);
     }
   }
 }

@@ -2,12 +2,14 @@ import {
   CompatibilityRule,
   CompatibilityStatus,
   CropData,
+  CustomProductEntry,
   Plan,
   Product,
   ProductFormulationMapping,
   TankMixCompatibilityDatabase,
 } from '../types';
 import { cropData } from '../data/cropData';
+import { getEffectiveCropData } from './productCatalogService';
 import { getManufacturer } from '../data/manufacturers';
 import { getDefaultFormulation } from '../data/formulations';
 import {
@@ -604,12 +606,15 @@ let cachedCatalogSummary: {
   allActiveIngredientEntries: CatalogActiveIngredientEntry[];
 } | null = null;
 
-export function getCatalogCompatibilityMetadata(): {
+export function getCatalogCompatibilityMetadata(
+  customProducts?: CustomProductEntry[]
+): {
   allProducts: CatalogProductEntry[];
   allActiveIngredients: string[];
   allActiveIngredientEntries: CatalogActiveIngredientEntry[];
 } {
-  if (cachedCatalogSummary) return cachedCatalogSummary;
+  const hasCustomProducts = Boolean(customProducts && customProducts.length > 0);
+  if (!hasCustomProducts && cachedCatalogSummary) return cachedCatalogSummary;
 
   const productMap = new Map<string, CatalogProductEntry>();
   const aiMap = new Map<string, string>();
@@ -697,7 +702,9 @@ export function getCatalogCompatibilityMetadata(): {
     });
   };
 
-  Object.values(cropData).forEach((data: CropData) => {
+  const sourceCropData = hasCustomProducts ? getEffectiveCropData(customProducts) : cropData;
+
+  Object.values(sourceCropData).forEach((data: CropData) => {
     data.fungicides.forEach((f) => {
       const defaultForm = f.formulation || getDefaultFormulation(f.productName);
       if (!productMap.has(f.productName)) {
@@ -707,7 +714,7 @@ export function getCatalogCompatibilityMetadata(): {
           activeIngredientEN: f.activeIngredientEN,
           formulation: defaultForm,
           type: 'fungicide',
-          manufacturer: getManufacturer(f.productName),
+          manufacturer: f.manufacturer || getManufacturer(f.productName),
           product: { ...f, formulation: defaultForm, type: 'fungicide' },
         });
       }
@@ -730,7 +737,7 @@ export function getCatalogCompatibilityMetadata(): {
           activeIngredientEN: i.activeIngredientEN,
           formulation: defaultForm,
           type: 'insecticide',
-          manufacturer: getManufacturer(i.productName),
+          manufacturer: i.manufacturer || getManufacturer(i.productName),
           product: { ...i, formulation: defaultForm, type: 'insecticide' },
         });
       }
@@ -754,7 +761,7 @@ export function getCatalogCompatibilityMetadata(): {
           activeIngredientEN: h.activeIngredientEN,
           formulation: defaultForm,
           type: 'herbicide',
-          manufacturer: getManufacturer(h.productName),
+          manufacturer: h.manufacturer || getManufacturer(h.productName),
           product: {
             ...h,
             formulation: defaultForm,
@@ -797,10 +804,13 @@ export function getCatalogCompatibilityMetadata(): {
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
 
-  cachedCatalogSummary = {
+  const result = {
     allProducts,
     allActiveIngredients,
     allActiveIngredientEntries,
   };
-  return cachedCatalogSummary;
+  if (!hasCustomProducts) {
+    cachedCatalogSummary = result;
+  }
+  return result;
 }

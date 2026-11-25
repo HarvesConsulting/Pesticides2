@@ -35,14 +35,31 @@ const TemplateBookmarkIcon = () => (
     </svg>
 );
 
+const PriceDatabaseIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+);
+
+const ProductCatalogIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-lime-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
   onOpenWeeklySchedules: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenTemplates: () => void;
+  onOpenPriceDb: () => void;
+  onOpenProductDb: () => void;
   savedPlansCount?: number;
   compatibilityRulesCount?: number;
   templatesCount?: number;
+  pricedProductsCount?: number;
+  totalCatalogProductsCount?: number;
+  customProductsCount?: number;
 }
 
 
@@ -51,9 +68,14 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onOpenWeeklySchedules,
   onOpenCompatibilityDb,
   onOpenTemplates,
+  onOpenPriceDb,
+  onOpenProductDb,
   savedPlansCount = 0,
   compatibilityRulesCount = 0,
   templatesCount = 0,
+  pricedProductsCount = 0,
+  totalCatalogProductsCount = 0,
+  customProductsCount = 0,
 }) => {
   const { t } = useTranslation();
 
@@ -168,6 +190,68 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                     className="w-full sm:w-auto px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
                 >
                     {t('openTemplatesBtn')}
+                </button>
+            </div>
+        </div>
+
+        {/* Separate block for Price Database & Store Monitoring */}
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-green-50 border-2 border-emerald-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-emerald-100/80 border border-emerald-200 flex-shrink-0">
+                        <PriceDatabaseIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('priceDbBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 tabular-nums">
+                                {t('priceDbPricedBadge', { priced: pricedProductsCount, total: totalCatalogProductsCount })}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('priceDbBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenPriceDb}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('priceDbOpenBtn')}
+                </button>
+            </div>
+        </div>
+
+        {/* Separate block for All Pesticides Database & Vegetable Product Parsing */}
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-lime-50 via-white to-emerald-50 border-2 border-lime-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-lime-100/80 border border-lime-200 flex-shrink-0">
+                        <ProductCatalogIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('productDbBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-lime-100 text-lime-800 text-xs font-bold border border-lime-200 tabular-nums">
+                                {t('productDbCountBadge', { total: totalCatalogProductsCount, custom: customProductsCount })}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('productDbBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenProductDb}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-lime-600 hover:bg-lime-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('productDbOpenBtn')}
                 </button>
             </div>
         </div>

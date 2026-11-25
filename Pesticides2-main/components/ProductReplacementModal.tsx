@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { Product, TankMixCompatibilityDatabase } from '../types';
+import { CropData, CropType, Product, TankMixCompatibilityDatabase } from '../types';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { HerbicideIcon } from './icons/HerbicideIcon';
@@ -32,6 +32,7 @@ interface ProductReplacementModalProps {
   isSeedlingTreatment?: boolean;
   isFertigationTreatment?: boolean;
   planProductUsageCounts?: Record<string, number>;
+  customCropData?: Record<CropType, CropData>;
 }
 
 type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
@@ -58,7 +59,8 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   isPreCare = false,
   isSeedlingTreatment = false,
   isFertigationTreatment = false,
-  planProductUsageCounts = {}
+  planProductUsageCounts = {},
+  customCropData,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [searchTerm, setSearchTerm] = useState('');
@@ -77,7 +79,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   const { knownPreCareNames, knownNonPreCareNames } = useMemo(() => {
     const preCareSet = new Set<string>();
     const allInsecticideNames = new Set<string>();
-    Object.values(cropData).forEach((crop) => {
+    (Object.values(customCropData || cropData) as CropData[]).forEach((crop) => {
       crop.insecticides.forEach((ins) => {
         const normalized = ins.productName.trim().toLowerCase();
         allInsecticideNames.add(normalized);
@@ -93,7 +95,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       }
     });
     return { knownPreCareNames: preCareSet, knownNonPreCareNames: nonPreCareSet };
-  }, []);
+  }, [customCropData]);
 
   const normalizedManualName = manualName.trim().toLowerCase();
   const manualIsAktara = isAktaraProductName(normalizedManualName);

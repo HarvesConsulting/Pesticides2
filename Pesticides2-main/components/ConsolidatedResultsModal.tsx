@@ -1,12 +1,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { SavedPlan, Product, CropType } from '../types';
+import { SavedPlan, Product, CropType, ProductPriceEntry } from '../types';
 import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
+import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -24,15 +25,17 @@ interface ConsolidatedResultsModalProps {
   isOpen: boolean;
   onClose: () => void;
   savedPlans: SavedPlan[];
+  productPrices?: ProductPriceEntry[];
   onDeletePlan: (planId: string) => void;
   onLoadPlan: (plan: SavedPlan) => void;
   onImportProfile: (plans: SavedPlan[]) => void;
 }
 
-const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
+const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPriceEntry[] }> = ({ planData, productPrices = [] }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { t, language } = useTranslation();
   const showDateColumn = !!planData.sowingDate && language === 'uk';
+  const costReport = calculatePlanCostReport(planData.plan, planData.plotType, planData.area, productPrices);
 
   const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
     const date = getCumulativeTreatmentDate(baseDateString, planData.plan, currentIdx);
@@ -53,6 +56,9 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
             </span>
             <span className="text-xs text-gray-500 font-medium">
                 {planData.fieldName ? `${planData.fieldName} • ` : ''}{planData.area} {planData.areaUnit}
+                {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies
+                  ? ` • ≈ ${formatMoney(costReport.totalCost, costReport.primaryCurrency, language)}`
+                  : ''}
             </span>
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -156,7 +162,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan }> = ({ planData }) => {
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, onDeletePlan, onLoadPlan, onImportProfile }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onLoadPlan, onImportProfile }) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -608,7 +614,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                                 aria-label={`${t('select')} ${t(planData.cropType)}`}
                             />
                             <div className="flex-grow">
-                                <SinglePlanView planData={planData} />
+                                <SinglePlanView planData={planData} productPrices={productPrices} />
                             </div>
                             <div className="flex flex-col gap-1 mt-1">
                                 <button

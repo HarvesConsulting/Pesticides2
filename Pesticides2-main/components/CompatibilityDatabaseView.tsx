@@ -4,6 +4,7 @@ import {
   CompatibilityRule,
   CompatibilityRuleType,
   CompatibilityStatus,
+  CustomProductEntry,
   Product,
   TankMixCompatibilityDatabase,
 } from '../types';
@@ -40,6 +41,7 @@ import ResistanceClassBadge from './ResistanceClassBadge';
 
 interface CompatibilityDatabaseViewProps {
   compatibilityDb: TankMixCompatibilityDatabase;
+  customProducts?: CustomProductEntry[];
   firebaseUser: User | null;
   isLoading: boolean;
   dbError: string | null;
@@ -80,6 +82,7 @@ const STATUS_BADGE_MAP: Record<
 
 const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   compatibilityDb,
+  customProducts = [],
   firebaseUser,
   isLoading,
   dbError,
@@ -135,8 +138,8 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   const { allProducts, allActiveIngredients, allActiveIngredientEntries } = useMemo(
-    () => getCatalogCompatibilityMetadata(),
-    []
+    () => getCatalogCompatibilityMetadata(customProducts),
+    [customProducts]
   );
 
   const effectiveRules = useMemo(
