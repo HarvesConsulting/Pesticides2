@@ -588,6 +588,11 @@ const translations = {
     confirmDeletePlanAction: 'Delete System',
     confirmDeletePlanTreatments: 'Treatments',
     cancelAction: 'Cancel',
+    modalScopeCrop: 'For this crop',
+    modalScopeAll: 'General products list',
+    modalGeneralScopeNotice: 'Showing all products from the general database. Verify the application rate if a product is from other crops.',
+    modalOtherCropsTag: 'Other crops',
+    modalSwitchToGeneralBtn: 'Search in general products list',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -1174,6 +1179,11 @@ const translations = {
     confirmDeletePlanAction: 'Видалити систему',
     confirmDeletePlanTreatments: 'Обробок',
     cancelAction: 'Скасувати',
+    modalScopeCrop: 'Для цієї культури',
+    modalScopeAll: 'Загальний список препаратів',
+    modalGeneralScopeNotice: 'Показано препарати із загальної бази. Якщо препарат з інших культур, обовʼязково перевірте норму витрати.',
+    modalOtherCropsTag: 'Інші культури',
+    modalSwitchToGeneralBtn: 'Пошукати в загальному списку препаратів',
   }
 };
 

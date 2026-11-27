@@ -335,6 +335,96 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     });
   }, [selectedCrop, effectiveCropData, isAdamaOnly, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
 
+  const { allCatalogProductsForModal, productCropsMapForModal } = useMemo(() => {
+    const cropsMap: Record<string, CropType[]> = {};
+    const availableByKey = new Map<string, Product>();
+    availableProducts.forEach((p) => {
+      availableByKey.set(`${p.productName.trim().toLowerCase()}::${p.type}`, p);
+    });
+
+    const items: Product[] = [];
+    unifiedCatalogProducts.forEach((u) => {
+      if (isAdamaOnly && !isAdamaProduct(u.productName)) return;
+      const key = `${u.productName.trim().toLowerCase()}::${u.productType}`;
+      cropsMap[key] = u.crops || [];
+
+      const cropSpecific = availableByKey.get(key);
+      if (cropSpecific) {
+        items.push(cropSpecific);
+        return;
+      }
+
+      if (u.productType === 'fungicide') {
+        items.push({
+          type: 'fungicide',
+          productName: u.productName,
+          manufacturer: u.manufacturer || undefined,
+          formulation: u.formulation || undefined,
+          activeIngredient: u.activeIngredient,
+          activeIngredientEN: u.activeIngredientEN,
+          fracCode: u.resistanceCode,
+          category: u.category || 2,
+          applicationType: u.applicationType || 'foliar',
+          rateHome: u.rateHome || '',
+          rateField: u.rateField || '',
+          controls: {
+            bacteriosis: Boolean(u.controls?.bacteriosis),
+            phytophthora: Boolean(u.controls?.phytophthora),
+            rots: Boolean(u.controls?.rots),
+            rootRots: Boolean(u.controls?.rootRots),
+          },
+        });
+      } else if (u.productType === 'insecticide') {
+        items.push({
+          type: 'insecticide',
+          productName: u.productName,
+          manufacturer: u.manufacturer || undefined,
+          formulation: u.formulation || undefined,
+          activeIngredient: u.activeIngredient,
+          activeIngredientEN: u.activeIngredientEN,
+          iracCode: u.resistanceCode,
+          applicationType: u.applicationType || 'foliar',
+          systemicType: u.systemicType || 'системно-контактний',
+          preCare: u.preCare,
+          rateHome: u.rateHome || '',
+          rateField: u.rateField || '',
+          controls: {
+            aphids: Boolean(u.controls?.aphids),
+            thrips: Boolean(u.controls?.thrips),
+            whiteflies: Boolean(u.controls?.whiteflies),
+            mites: Boolean(u.controls?.mites),
+            lepidoptera: Boolean(u.controls?.lepidoptera),
+            coleoptera: Boolean(u.controls?.coleoptera),
+          },
+        });
+      } else {
+        const rateText = u.applicationInfo || u.rateField || u.rateHome || '';
+        items.push({
+          type: 'herbicide',
+          productName: u.productName,
+          manufacturer: u.manufacturer || undefined,
+          formulation: u.formulation || undefined,
+          activeIngredient: u.activeIngredient,
+          activeIngredientEN: u.activeIngredientEN,
+          applicationTime: 'до/після',
+          registrationUA: '+',
+          description: u.activeIngredient,
+          applicationInfo: rateText,
+          rateHome: u.rateHome || rateText,
+          rateField: u.rateField || rateText,
+          spectrum: {
+            sensitive: [],
+            moderatelySensitive: [],
+            resistant: [],
+          },
+          controls: { bacteriosis: false, phytophthora: false, rots: false, rootRots: false },
+        });
+      }
+    });
+
+    return { allCatalogProductsForModal: items, productCropsMapForModal: cropsMap };
+  }, [availableProducts, unifiedCatalogProducts, isAdamaOnly]);
+
   const handleGenerateIntegratedPlan = (period: number, isPreCareVal: boolean, isAdamaOnlyVal: boolean) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
@@ -1151,6 +1241,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onClose={() => setIsReplacementModalOpen(false)}
           onSave={handleUpdatePlan}
           allAvailableProducts={availableProducts}
+          allCatalogProducts={allCatalogProductsForModal}
+          productCropsMap={productCropsMapForModal}
+          selectedCrop={selectedCrop}
           currentProductsInMix={(editablePlan[replacementContext.treatmentIndex]?.products || []).filter(
             (_, idx) => idx !== replacementContext.productIndexToReplace
           )}

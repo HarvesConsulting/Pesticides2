@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { CropData, CropType, Product, TankMixCompatibilityDatabase } from '../types';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
@@ -24,6 +24,9 @@ interface ProductReplacementModalProps {
   onClose: () => void;
   onSave: (product: Product) => void;
   allAvailableProducts: Product[];
+  allCatalogProducts?: Product[];
+  productCropsMap?: Record<string, CropType[]>;
+  selectedCrop?: CropType | null;
   currentProductsInMix: Product[];
   adjacentProducts?: Product[];
   compatibilityDb?: TankMixCompatibilityDatabase;
@@ -52,6 +55,9 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   onClose,
   onSave,
   allAvailableProducts,
+  allCatalogProducts = [],
+  productCropsMap = {},
+  selectedCrop = null,
   currentProductsInMix,
   adjacentProducts = [],
   compatibilityDb,
@@ -63,7 +69,15 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   customCropData,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
+  const [catalogScope, setCatalogScope] = useState<'crop' | 'all'>('crop');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCatalogScope('crop');
+      setSearchTerm('');
+    }
+  }, [isOpen]);
   
   // Manual Entry States
   const [manualName, setManualName] = useState('');
@@ -161,9 +175,8 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     return s;
   }, [adjacentProducts]);
 
-  const filteredProducts = useMemo(() => {
+  const cropTabProducts = useMemo(() => {
     const currentProductNames = new Set(currentProductsInMix.map(p => p.productName));
-    const q = searchTerm.toLowerCase().trim();
     return allAvailableProducts
       .filter(p => !currentProductNames.has(p.productName))
       .filter(p =>
@@ -178,20 +191,45 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
         if (activeTab === 'insecticides') return p.type === 'insecticide';
         if (activeTab === 'herbicides') return p.type === 'herbicide';
         return false;
-      })
-      .filter(p => {
-        if (!q) return true;
-        const res = getProductResistanceSummary(p);
-        const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
-        return (
-          p.productName.toLowerCase().includes(q) ||
-          p.activeIngredient.toLowerCase().includes(q) ||
-          (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(q)) ||
-          res.displayBadge.toLowerCase().includes(q) ||
-          form.toLowerCase().includes(q)
-        );
       });
-  }, [allAvailableProducts, currentProductsInMix, activeTab, searchTerm, compatibilityDb, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
+  }, [allAvailableProducts, currentProductsInMix, activeTab, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
+
+  const generalTabProducts = useMemo(() => {
+    const currentProductNames = new Set(currentProductsInMix.map(p => p.productName));
+    return allCatalogProducts
+      .filter(p => !currentProductNames.has(p.productName))
+      .filter(p => !isPirinexProductName(p.productName) || isFertigationTreatment)
+      .filter(p =>
+        !isPreCare ||
+        p.type !== 'insecticide' ||
+        !!p.preCare ||
+        (isSeedlingTreatment && isAktaraProductName(p.productName)) ||
+        (isFertigationTreatment && isPirinexProductName(p.productName))
+      )
+      .filter(p => {
+        if (activeTab === 'fungicides') return p.type === 'fungicide';
+        if (activeTab === 'insecticides') return p.type === 'insecticide';
+        if (activeTab === 'herbicides') return p.type === 'herbicide';
+        return false;
+      });
+  }, [allCatalogProducts, currentProductsInMix, activeTab, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
+
+  const filteredProducts = useMemo(() => {
+    const baseList = catalogScope === 'all' && allCatalogProducts.length > 0 ? generalTabProducts : cropTabProducts;
+    const q = searchTerm.toLowerCase().trim();
+    return baseList.filter(p => {
+      if (!q) return true;
+      const res = getProductResistanceSummary(p);
+      const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+      return (
+        p.productName.toLowerCase().includes(q) ||
+        p.activeIngredient.toLowerCase().includes(q) ||
+        (p.activeIngredientEN && p.activeIngredientEN.toLowerCase().includes(q)) ||
+        res.displayBadge.toLowerCase().includes(q) ||
+        form.toLowerCase().includes(q)
+      );
+    });
+  }, [catalogScope, allCatalogProducts.length, generalTabProducts, cropTabProducts, searchTerm, compatibilityDb]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,17 +373,68 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
           </div>
 
           {activeTab !== 'manual' ? (
-              <div className="relative">
-                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <SearchIcon className="h-5 w-5 text-gray-400" />
+              <div className="space-y-3">
+                {allCatalogProducts.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCatalogScope('crop')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                        catalogScope === 'crop'
+                          ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                          : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      <span>
+                        {selectedCrop
+                          ? `${t('modalScopeCrop')} (${t(selectedCrop)})`
+                          : t('modalScopeCrop')}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] ${
+                          catalogScope === 'crop' ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {cropTabProducts.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCatalogScope('all')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                        catalogScope === 'all'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white text-gray-700 border-gray-300 hover:bg-indigo-50 hover:border-indigo-300'
+                      }`}
+                    >
+                      <span>{t('modalScopeAll')}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] ${
+                          catalogScope === 'all' ? 'bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-700'
+                        }`}
+                      >
+                        {generalTabProducts.length}
+                      </span>
+                    </button>
+                  </div>
+                )}
+                <div className="relative">
+                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <SearchIcon className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={t('searchByNameOrAI')}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
                 </div>
-                <input
-                  type="text"
-                  placeholder={t('searchByNameOrAI')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-                />
+                {catalogScope === 'all' && allCatalogProducts.length > 0 && (
+                  <div className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-medium">
+                    {t('modalGeneralScopeNotice')}
+                  </div>
+                )}
               </div>
           ) : (
               <p className="text-sm text-gray-600 italic">
@@ -519,6 +608,10 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     const usedInPlan = planProductUsageCounts[product.productName.trim().toLowerCase()] || 0;
                     const maxAllowed = getProductMaxApplications(product.productName, compatibilityDb);
                     const isRotationReached = usedInPlan >= maxAllowed;
+                    const cropsKey = `${product.productName.trim().toLowerCase()}::${product.type}`;
+                    const registeredCrops = productCropsMap[cropsKey] || [];
+                    const isRegisteredForCurrentCrop = !selectedCrop || registeredCrops.length === 0 || registeredCrops.includes(selectedCrop);
+                    const ratePreview = product.rateField || product.rateHome;
 
                     return (
                         <button
@@ -535,6 +628,11 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-gray-800">{displayName}</span>
+                            {!isRegisteredForCurrentCrop && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
+                                {t('modalOtherCropsTag')}
+                              </span>
+                            )}
                             {product.type === 'insecticide' && product.preCare && (
                               <span
                                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-green-100 text-green-800 text-[10px] font-bold border border-green-200"
@@ -611,7 +709,19 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                             ) : null}
                           </div>
                         </div>
-                        {subHeading && <p className="text-sm text-gray-600">{subHeading}</p>}
+                        {(subHeading || ratePreview) && (
+                          <p className="text-sm text-gray-600">
+                            {subHeading}
+                            {subHeading && ratePreview ? ' • ' : ''}
+                            {ratePreview && <span className="font-medium text-gray-700">{ratePreview}</span>}
+                          </p>
+                        )}
+                        {catalogScope === 'all' && !isRegisteredForCurrentCrop && registeredCrops.length > 0 && (
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {registeredCrops.slice(0, 4).map(c => t(c)).join(', ')}
+                            {registeredCrops.length > 4 ? ` +${registeredCrops.length - 4}` : ''}
+                          </p>
+                        )}
                         {compatRes.issues.length > 0 && (
                           <div className="mt-1 space-y-0.5">
                             {compatRes.issues.map((issue, iIdx) => (
@@ -631,17 +741,28 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     );
                     })
                 ) : (
-                    <div className="text-center pt-8">
-                        <p className="text-gray-500 mb-2">{t('noAvailableProducts')}</p>
+                    <div className="text-center pt-8 space-y-3">
+                        <p className="text-gray-500">{t('noAvailableProducts')}</p>
                         {isPreCare && activeTab === 'insecticides' && !searchTerm.trim() && (
-                          <p className="text-xs text-green-800 mb-4">{t('preCareNoInsecticidesForCrop')}</p>
+                          <p className="text-xs text-green-800">{t('preCareNoInsecticidesForCrop')}</p>
                         )}
-                        <button 
-                            onClick={() => setActiveTab('manual')}
-                            className="text-green-600 font-semibold hover:underline"
-                        >
-                            {t('manualEntry')} →
-                        </button>
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          {catalogScope === 'crop' && allCatalogProducts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setCatalogScope('all')}
+                              className="px-3.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-sm font-semibold hover:bg-indigo-100 transition-colors"
+                            >
+                              {t('modalSwitchToGeneralBtn')} →
+                            </button>
+                          )}
+                          <button 
+                              onClick={() => setActiveTab('manual')}
+                              className="text-green-600 font-semibold hover:underline text-sm"
+                          >
+                              {t('manualEntry')} →
+                          </button>
+                        </div>
                     </div>
                 )}
               </>
