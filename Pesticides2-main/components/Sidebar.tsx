@@ -16,6 +16,7 @@ interface SidebarProps {
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
   onOpenSavedPlans?: () => void;
+  onOpenSystemsAnalytics?: () => void;
   savedPlansCount?: number;
   onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
@@ -27,7 +28,7 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -50,6 +51,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
   const handleOpenSavedPlans = () => {
     if (onOpenSavedPlans) {
       onOpenSavedPlans();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenSystemsAnalytics = () => {
+    if (onOpenSystemsAnalytics) {
+      onOpenSystemsAnalytics();
     } else {
       onNavigate('builder');
     }
@@ -210,6 +220,21 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
                 )}
                 <span id="tooltip-saved-systems" role="tooltip" className="tooltip font-normal">
                   {t('tooltipSavedSystems')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenSystemsAnalytics}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-slate-100 hover:text-slate-900 transition-colors group has-tooltip"
+                aria-describedby="tooltip-systems-analytics"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-slate-900 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span className="font-semibold text-left">{t('menuSystemsAnalytics')}</span>
+                <span id="tooltip-systems-analytics" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipSystemsAnalytics')}
                 </span>
               </button>
             </li>

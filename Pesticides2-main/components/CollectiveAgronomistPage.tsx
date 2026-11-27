@@ -21,6 +21,7 @@ import CompatibilityDatabaseView from './CompatibilityDatabaseView';
 import TemplatesView from './TemplatesView';
 import PriceDatabaseView from './PriceDatabaseView';
 import ProductDatabaseView from './ProductDatabaseView';
+import SystemsAnalyticsView from './SystemsAnalyticsView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { SaveProductPriceInput } from '../services/priceDbService';
 import { SaveCustomProductInput } from '../services/productDbService';
@@ -29,7 +30,7 @@ import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'productDb';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -88,7 +89,7 @@ interface CollectiveAgronomistPageProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | null;
+  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics' | null;
   onRequestedSectionHandled?: () => void;
 }
 
@@ -154,18 +155,113 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [fieldName, setFieldNameState] = useState('');
   const [hybridName, setHybridNameState] = useState('');
 
-  const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
-  const [comparedPlan, setComparedPlan] = useState<Plan[] | null>(null);
+  interface PlanHistoryTrack {
+    current: Plan[] | null;
+    past: Plan[][];
+    future: Plan[][];
+  }
+
+  const MAX_HISTORY_STEPS = 50;
+  const clonePlanSnapshot = (plan: Plan[]): Plan[] => JSON.parse(JSON.stringify(plan));
+
+  const [basePlanTrack, setBasePlanTrack] = useState<PlanHistoryTrack>({
+    current: null,
+    past: [],
+    future: [],
+  });
+  const [clonePlanTrack, setClonePlanTrack] = useState<PlanHistoryTrack>({
+    current: null,
+    past: [],
+    future: [],
+  });
+
+  const integratedPlan = basePlanTrack.current;
+  const comparedPlan = clonePlanTrack.current;
+  const isComparing = comparedPlan !== null;
+  const activeHistoryTrack = isComparing ? clonePlanTrack : basePlanTrack;
+  const canUndoPlan = activeHistoryTrack.past.length > 0;
+  const canRedoPlan = activeHistoryTrack.future.length > 0;
+  const undoStepsCount = activeHistoryTrack.past.length;
+  const redoStepsCount = activeHistoryTrack.future.length;
+
+  const setIntegratedPlanFresh = (nextPlan: Plan[] | null) => {
+    setBasePlanTrack({
+      current: nextPlan ? clonePlanSnapshot(nextPlan) : null,
+      past: [],
+      future: [],
+    });
+  };
+
+  const setComparedPlanFresh = (nextPlan: Plan[] | null) => {
+    setClonePlanTrack({
+      current: nextPlan ? clonePlanSnapshot(nextPlan) : null,
+      past: [],
+      future: [],
+    });
+  };
+
   const [growingPeriod, setGrowingPeriod] = useState<number>(90);
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
 
   const editablePlan = comparedPlan ?? integratedPlan;
   const setEditablePlan = (updater: React.SetStateAction<Plan[] | null>) => {
+    const applyTrackUpdate = (prev: PlanHistoryTrack): PlanHistoryTrack => {
+      const nextPlan = typeof updater === 'function' ? updater(prev.current) : updater;
+      if (nextPlan === null) {
+        return { current: null, past: [], future: [] };
+      }
+      if (prev.current && JSON.stringify(prev.current) === JSON.stringify(nextPlan)) {
+        return prev;
+      }
+      const nextPast = prev.current
+        ? [...prev.past, clonePlanSnapshot(prev.current)].slice(-MAX_HISTORY_STEPS)
+        : prev.past;
+      return {
+        current: clonePlanSnapshot(nextPlan),
+        past: nextPast,
+        future: [],
+      };
+    };
+
     if (comparedPlan !== null) {
-      setComparedPlan(updater);
+      setClonePlanTrack(applyTrackUpdate);
     } else {
-      setIntegratedPlan(updater);
+      setBasePlanTrack(applyTrackUpdate);
+    }
+  };
+
+  const handleUndoPlan = () => {
+    const applyUndo = (prev: PlanHistoryTrack): PlanHistoryTrack => {
+      if (prev.past.length === 0 || !prev.current) return prev;
+      const previous = prev.past[prev.past.length - 1];
+      return {
+        current: clonePlanSnapshot(previous),
+        past: prev.past.slice(0, -1),
+        future: [clonePlanSnapshot(prev.current), ...prev.future].slice(0, MAX_HISTORY_STEPS),
+      };
+    };
+    if (comparedPlan !== null) {
+      setClonePlanTrack(applyUndo);
+    } else {
+      setBasePlanTrack(applyUndo);
+    }
+  };
+
+  const handleRedoPlan = () => {
+    const applyRedo = (prev: PlanHistoryTrack): PlanHistoryTrack => {
+      if (prev.future.length === 0 || !prev.current) return prev;
+      const [next, ...restFuture] = prev.future;
+      return {
+        current: clonePlanSnapshot(next),
+        past: [...prev.past, clonePlanSnapshot(prev.current)].slice(-MAX_HISTORY_STEPS),
+        future: restFuture,
+      };
+    };
+    if (comparedPlan !== null) {
+      setClonePlanTrack(applyRedo);
+    } else {
+      setBasePlanTrack(applyRedo);
     }
   };
   const [isLoading, setIsLoading] = useState(false);
@@ -182,7 +278,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [templateCropFilter, setTemplateCropFilter] = useState<CropType | 'ALL'>('ALL');
   const [activeTemplateName, setActiveTemplateName] = useState<string | null>(null);
   const [priceDbHighlightProducts, setPriceDbHighlightProducts] = useState<string[]>([]);
-  const [priceDbReturnStep, setPriceDbReturnStep] = useState<'plot' | 'results'>('plot');
+  const [priceDbReturnStep, setPriceDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const generationTimerRef = useRef<number | null>(null);
   const analogNoticeTimerRef = useRef<number | null>(null);
@@ -210,6 +306,59 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (
+      step !== 'results' ||
+      selectedProblem !== ProblemType.Integrated ||
+      isLoading ||
+      isReplacementModalOpen ||
+      !!analogContext ||
+      isProductListModalOpen
+    ) {
+      return;
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        if (canUndoPlan) {
+          e.preventDefault();
+          handleUndoPlan();
+        }
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (canRedoPlan) {
+          e.preventDefault();
+          handleRedoPlan();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    step,
+    selectedProblem,
+    isLoading,
+    isReplacementModalOpen,
+    analogContext,
+    isProductListModalOpen,
+    canUndoPlan,
+    canRedoPlan,
+    comparedPlan,
+  ]);
+
   const estimatePeriodFromPlan = (plan: Plan[]): number => {
     const foliar = (plan || []).filter(t => t.treatmentNumber > 0);
     if (foliar.length === 0) return 90;
@@ -226,8 +375,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSelectedCrop(loadPlanRequest.cropType);
       setSelectedPlotType(loadPlanRequest.plotType);
       setSelectedProblem(ProblemType.Integrated);
-      setIntegratedPlan(loadPlanRequest.plan);
-      setComparedPlan(null);
+      setIntegratedPlanFresh(loadPlanRequest.plan);
+      setComparedPlanFresh(null);
       setGrowingPeriod(loadPlanRequest.period || estimatePeriodFromPlan(loadPlanRequest.plan));
       setIsPreCare(!!loadPlanRequest.isPreCare);
       setIsAdamaOnly(!!loadPlanRequest.isAdamaOnly);
@@ -433,8 +582,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       }
       setIsLoading(true);
       setError(null);
-      setIntegratedPlan(null);
-      setComparedPlan(null);
+      setIntegratedPlanFresh(null);
+      setComparedPlanFresh(null);
       setGrowingPeriod(period);
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
@@ -455,7 +604,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
         } else {
-          setIntegratedPlan(result);
+          setIntegratedPlanFresh(result);
         }
         setIsLoading(false);
         generationTimerRef.current = null;
@@ -491,25 +640,42 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleStartComparison = () => {
     if (!integratedPlan) return;
-    setComparedPlan(JSON.parse(JSON.stringify(integratedPlan)));
+    setComparedPlanFresh(integratedPlan);
   };
 
   const handleResetComparisonClone = () => {
     if (!integratedPlan) return;
-    setComparedPlan(JSON.parse(JSON.stringify(integratedPlan)));
+    setClonePlanTrack((prev) => {
+      if (prev.current && JSON.stringify(prev.current) === JSON.stringify(integratedPlan)) {
+        return prev;
+      }
+      return {
+        current: clonePlanSnapshot(integratedPlan),
+        past: prev.current
+          ? [...prev.past, clonePlanSnapshot(prev.current)].slice(-MAX_HISTORY_STEPS)
+          : prev.past,
+        future: [],
+      };
+    });
   };
 
   const handlePromoteCloneToBase = () => {
     if (!comparedPlan) return;
-    setIntegratedPlan(JSON.parse(JSON.stringify(comparedPlan)));
-    setComparedPlan(null);
+    setBasePlanTrack((prev) => ({
+      current: clonePlanSnapshot(comparedPlan),
+      past: prev.current
+        ? [...prev.past, clonePlanSnapshot(prev.current)].slice(-MAX_HISTORY_STEPS)
+        : prev.past,
+      future: [],
+    }));
+    setComparedPlanFresh(null);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
     setAnalogContext(null);
   };
 
   const handleExitComparison = () => {
-    setComparedPlan(null);
+    setComparedPlanFresh(null);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
     setAnalogContext(null);
@@ -870,8 +1036,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedCrop(template.cropType);
     setSelectedPlotType(template.plotType);
     setSelectedProblem(ProblemType.Integrated);
-    setIntegratedPlan(JSON.parse(JSON.stringify(template.plan)));
-    setComparedPlan(null);
+    setIntegratedPlanFresh(template.plan);
+    setComparedPlanFresh(null);
     setGrowingPeriod(template.period || estimatePeriodFromPlan(template.plan));
     setIsPreCare(!!template.isPreCare);
     setIsAdamaOnly(!!template.isAdamaOnly);
@@ -883,7 +1049,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setStep('results');
   };
 
-  const handleOpenPriceDbView = (highlightProducts: string[] = [], returnTo: 'plot' | 'results' = 'plot') => {
+  const handleOpenPriceDbView = (
+    highlightProducts: string[] = [],
+    returnTo: 'plot' | 'results' | 'systemsAnalytics' = 'plot'
+  ) => {
     setPriceDbHighlightProducts(highlightProducts);
     setPriceDbReturnStep(returnTo);
     setStep('priceDb');
@@ -898,17 +1067,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setError(null);
     switch (step) {
       case 'priceDb':
-        setStep(priceDbReturnStep === 'results' && integratedPlan ? 'results' : 'plot');
+        if (priceDbReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (priceDbReturnStep === 'systemsAnalytics') {
+          setStep('systemsAnalytics');
+        } else {
+          setStep('plot');
+        }
         break;
       case 'weeklySchedules':
       case 'compatibilityDb':
       case 'templates':
       case 'productDb':
+      case 'systemsAnalytics':
         setStep('plot');
         break;
       case 'results':
-        setIntegratedPlan(null);
-        setComparedPlan(null);
+        setIntegratedPlanFresh(null);
+        setComparedPlanFresh(null);
         setAnalogContext(null);
         setActiveTemplateName(null);
         setStep('problem');
@@ -937,8 +1113,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedCrop(null);
     setSelectedProblem(null);
     setSelectedPlotType(null);
-    setIntegratedPlan(null);
-    setComparedPlan(null);
+    setIntegratedPlanFresh(null);
+    setComparedPlanFresh(null);
     setAnalogContext(null);
     setGrowingPeriod(90);
     setIsPreCare(false);
@@ -971,8 +1147,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            setSelectedCrop(planToLoad.cropType);
            setSelectedPlotType(planToLoad.plotType);
            setSelectedProblem(ProblemType.Integrated);
-           setIntegratedPlan(planToLoad.plan);
-           setComparedPlan(null);
+           setIntegratedPlanFresh(planToLoad.plan);
+           setComparedPlanFresh(null);
            setGrowingPeriod(planToLoad.period || estimatePeriodFromPlan(planToLoad.plan));
            setIsPreCare(!!planToLoad.isPreCare);
            setIsAdamaOnly(!!planToLoad.isAdamaOnly);
@@ -997,6 +1173,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             <PlotTypeSelector
               onSelectPlotType={handleSelectPlotType}
               onOpenSavedPlans={onShowConsolidated}
+              onOpenSystemsAnalytics={() => setStep('systemsAnalytics')}
               onOpenWeeklySchedules={() => setStep('weeklySchedules')}
               onOpenCompatibilityDb={() => setStep('compatibilityDb')}
               onOpenTemplates={() => handleOpenTemplatesView('ALL')}
@@ -1010,6 +1187,21 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               customProductsCount={customProducts.length}
             />
           </div>
+        );
+      case 'systemsAnalytics':
+        return (
+          <SystemsAnalyticsView
+            savedPlans={savedPlans}
+            productPrices={productPrices}
+            firebaseUser={firebaseUser}
+            isDbLoading={isDbLoading}
+            onLoadPlan={onLoadPlan}
+            onOpenPriceDb={(highlightProducts) =>
+              handleOpenPriceDbView(highlightProducts || [], 'systemsAnalytics')
+            }
+            onOpenSavedPlans={onShowConsolidated}
+            onCreateNewPlan={() => setStep('plot')}
+          />
         );
       case 'weeklySchedules':
         return (
@@ -1077,6 +1269,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onBackToPlan={
               priceDbReturnStep === 'results' && integratedPlan
                 ? () => setStep('results')
+                : priceDbReturnStep === 'systemsAnalytics'
+                ? () => setStep('systemsAnalytics')
                 : undefined
             }
           />
@@ -1175,6 +1369,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onResetComparisonClone={handleResetComparisonClone}
               onPromoteCloneToBase={handlePromoteCloneToBase}
               onExitComparison={handleExitComparison}
+              canUndo={canUndoPlan}
+              canRedo={canRedoPlan}
+              undoCount={undoStepsCount}
+              redoCount={redoStepsCount}
+              onUndo={handleUndoPlan}
+              onRedo={handleRedoPlan}
             />
           );
         }

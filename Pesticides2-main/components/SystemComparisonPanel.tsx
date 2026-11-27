@@ -44,6 +44,12 @@ interface SystemComparisonPanelProps {
   isSavingClone?: boolean;
   isCloneSaved?: boolean;
   cloneSaveError?: string | null;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoCount?: number;
+  redoCount?: number;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
@@ -74,6 +80,12 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
   isSavingClone = false,
   isCloneSaved = false,
   cloneSaveError = null,
+  canUndo = false,
+  canRedo = false,
+  undoCount = 0,
+  redoCount = 0,
+  onUndo,
+  onRedo,
 }) => {
   const { t, language } = useTranslation();
   const isUk = language === 'uk';
@@ -853,6 +865,12 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             productPrices={productPrices}
             onOpenPriceDb={onOpenPriceDb}
             onOpenAnalogModal={onOpenAnalogModal}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            undoCount={undoCount}
+            redoCount={redoCount}
+            onUndo={onUndo}
+            onRedo={onRedo}
           />
         </div>
       )}

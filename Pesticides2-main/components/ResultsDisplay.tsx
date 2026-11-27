@@ -58,6 +58,12 @@ interface ResultsDisplayProps {
   onResetComparisonClone?: () => void;
   onPromoteCloneToBase?: () => void;
   onExitComparison?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoCount?: number;
+  redoCount?: number;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -100,6 +106,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onResetComparisonClone,
   onPromoteCloneToBase,
   onExitComparison,
+  canUndo = false,
+  canRedo = false,
+  undoCount = 0,
+  redoCount = 0,
+  onUndo,
+  onRedo,
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -647,6 +659,47 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                       <span>{t('compareSystemsBtn')}</span>
                     </button>
                   )}
+                  {onUndo && onRedo && (
+                    <div
+                      className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden shrink-0"
+                      role="group"
+                      aria-label={`${t('undoAction')} / ${t('redoAction')}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={onUndo}
+                        disabled={!canUndo}
+                        title={t('undoTooltip')}
+                        aria-label={t('undoTooltip')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
+                        </svg>
+                        <span>{t('undoAction')}</span>
+                        {undoCount > 0 && (
+                          <span className="text-[11px] font-bold text-slate-500">({undoCount})</span>
+                        )}
+                      </button>
+                      <div className="w-px h-5 bg-slate-200" aria-hidden="true" />
+                      <button
+                        type="button"
+                        onClick={onRedo}
+                        disabled={!canRedo}
+                        title={t('redoTooltip')}
+                        aria-label={t('redoTooltip')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 14l4-4m0 0l-4-4m4 4H8a4 4 0 000 8h1" />
+                        </svg>
+                        <span>{t('redoAction')}</span>
+                        {redoCount > 0 && (
+                          <span className="text-[11px] font-bold text-slate-500">({redoCount})</span>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-4 flex-wrap">
@@ -793,6 +846,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 isSavingClone={isSavingClone}
                 isCloneSaved={isCloneSaved}
                 cloneSaveError={cloneSaveError}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                undoCount={undoCount}
+                redoCount={redoCount}
+                onUndo={onUndo}
+                onRedo={onRedo}
               />
             ) : (
               <>
@@ -820,6 +879,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   productPrices={productPrices}
                   onOpenPriceDb={onOpenPriceDb}
                   onOpenAnalogModal={onOpenAnalogModal}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  undoCount={undoCount}
+                  redoCount={redoCount}
+                  onUndo={onUndo}
+                  onRedo={onRedo}
                 />
               </>
             )}

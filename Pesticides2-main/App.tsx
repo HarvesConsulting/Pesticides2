@@ -121,7 +121,7 @@ const App: React.FC = () => {
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | null
+    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics' | null
   >(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
@@ -867,6 +867,11 @@ const App: React.FC = () => {
     setCurrentPage('builder');
   }, []);
 
+  const handleOpenSystemsAnalytics = useCallback(() => {
+    setRequestedBuilderSection('systemsAnalytics');
+    setCurrentPage('builder');
+  }, []);
+
   const handleRequestedSectionHandled = useCallback(() => {
     setRequestedBuilderSection(null);
   }, []);
@@ -1048,6 +1053,7 @@ const App: React.FC = () => {
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
         onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+        onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
         savedPlansCount={savedPlans.length}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
@@ -1081,6 +1087,7 @@ const App: React.FC = () => {
         onTogglePlanLock={handleTogglePlanLock}
         onLoadPlan={handleLoadPlan}
         onImportProfile={handleImportMultiplePlans}
+        onOpenAnalytics={handleOpenSystemsAnalytics}
       />
     </div>
   );

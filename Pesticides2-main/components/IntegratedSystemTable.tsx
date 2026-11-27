@@ -40,6 +40,12 @@ interface IntegratedSystemTableProps {
   onOpenPriceDb?: (planProducts?: string[]) => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   readOnly?: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoCount?: number;
+  redoCount?: number;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -62,7 +68,13 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     productPrices = [],
     onOpenPriceDb,
     onOpenAnalogModal,
-    readOnly = false
+    readOnly = false,
+    canUndo = false,
+    canRedo = false,
+    undoCount = 0,
+    redoCount = 0,
+    onUndo,
+    onRedo
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate;
@@ -545,6 +557,45 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           </div>
         )}
       </div>
+
+      {!readOnly && onUndo && onRedo && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+          <span className="text-xs font-semibold text-slate-500">
+            {language === 'uk' ? 'Редагування таблиці обробок' : 'Treatment table editing'}
+          </span>
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              title={t('undoTooltip')}
+              aria-label={t('undoTooltip')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
+              </svg>
+              <span>{t('undoAction')}</span>
+              {undoCount > 0 && <span className="text-[11px] font-bold text-slate-500">({undoCount})</span>}
+            </button>
+            <div className="w-px h-4 bg-slate-200" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={onRedo}
+              disabled={!canRedo}
+              title={t('redoTooltip')}
+              aria-label={t('redoTooltip')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 14l4-4m0 0l-4-4m4 4H8a4 4 0 000 8h1" />
+              </svg>
+              <span>{t('redoAction')}</span>
+              {redoCount > 0 && <span className="text-[11px] font-bold text-slate-500">({redoCount})</span>}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
           <table className="min-w-full bg-white text-sm">

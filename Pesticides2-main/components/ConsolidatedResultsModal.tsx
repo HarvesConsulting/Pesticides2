@@ -43,6 +43,7 @@ interface ConsolidatedResultsModalProps {
   onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   onLoadPlan: (plan: SavedPlan) => void;
   onImportProfile: (plans: SavedPlan[]) => void;
+  onOpenAnalytics?: () => void;
 }
 
 const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPriceEntry[] }> = ({ planData, productPrices = [] }) => {
@@ -176,7 +177,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onTogglePlanLock, onLoadPlan, onImportProfile }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onTogglePlanLock, onLoadPlan, onImportProfile, onOpenAnalytics }) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
   const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
@@ -734,22 +735,39 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             )}
         </div>
 
-        <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row justify-between items-center gap-3">
             <button 
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-6 py-2.5 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors"
+                className="w-full sm:w-auto px-5 py-2.5 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors"
             >
                 {t('close')}
             </button>
-            <button 
-                type="button"
-                onClick={handleDownload}
-                disabled={selectedPlanIds.size === 0}
-                className="w-full sm:w-auto px-8 py-2.5 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
-            >
-                СКАЧАТИ ЗВІТ (HTML/EXCEL)
-            </button>
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+                {onOpenAnalytics && savedPlans.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenAnalytics();
+                    }}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    <span>{t('analyticsOpenBtn')}</span>
+                  </button>
+                )}
+                <button 
+                    type="button"
+                    onClick={handleDownload}
+                    disabled={selectedPlanIds.size === 0}
+                    className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg whitespace-nowrap"
+                >
+                    СКАЧАТИ ЗВІТ (HTML/EXCEL)
+                </button>
+            </div>
         </div>
       </div>
       <ConfirmDeletePlanModal

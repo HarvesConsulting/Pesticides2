@@ -53,9 +53,16 @@ const SavedSystemsFolderIcon = () => (
     </svg>
 );
 
+const AnalyticsChartIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
   onOpenSavedPlans: () => void;
+  onOpenSystemsAnalytics: () => void;
   onOpenWeeklySchedules: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenTemplates: () => void;
@@ -73,6 +80,7 @@ interface PlotTypeSelectorProps {
 const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onSelectPlotType,
   onOpenSavedPlans,
+  onOpenSystemsAnalytics,
   onOpenWeeklySchedules,
   onOpenCompatibilityDb,
   onOpenTemplates,
@@ -136,6 +144,34 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                     className="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
                 >
                     {t('savedSystemsOpenBtn')}
+                </button>
+            </div>
+        </div>
+
+        {/* Separate block for Systems Analytics (Products, Quantities & Cost) */}
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-slate-50 via-white to-emerald-50/60 border-2 border-slate-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 flex-shrink-0">
+                        <AnalyticsChartIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('analyticsBlockTitle')}
+                            </h3>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('analyticsBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenSystemsAnalytics}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('analyticsOpenBtn')}
                 </button>
             </div>
         </div>
