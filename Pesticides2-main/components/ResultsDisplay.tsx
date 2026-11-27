@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
 import FungicideCard from './FungicideCard';
@@ -36,6 +36,9 @@ interface ResultsDisplayProps {
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
   customCropData?: Record<CropType, CropData>;
+  analogAutoSavedNotice?: string | null;
+  onOpenProductDb?: () => void;
+  onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
@@ -75,6 +78,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   productPrices = [],
   onOpenPriceDb,
   customCropData,
+  analogAutoSavedNotice,
+  onOpenProductDb,
+  onOpenAnalogModal,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -743,6 +749,20 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   </button>
                 </div>
               )}
+              {analogAutoSavedNotice && (
+                <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{analogAutoSavedNotice}</span>
+                  {onOpenProductDb && (
+                    <button
+                      type="button"
+                      onClick={onOpenProductDb}
+                      className="font-bold underline hover:text-emerald-950 whitespace-nowrap shrink-0"
+                    >
+                      {t('analogOpenProductDbLink')} →
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             {comparedSystemPlan && onResetComparisonClone && onPromoteCloneToBase && onExitComparison ? (
               <SystemComparisonPanel
@@ -758,6 +778,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 productPrices={productPrices}
                 onOpenCompatibilityDb={onOpenCompatibilityDb}
                 onOpenPriceDb={onOpenPriceDb}
+                onOpenAnalogModal={onOpenAnalogModal}
                 onOpenReplacementModal={onOpenReplacementModal}
                 onDeleteProduct={onDeleteProduct}
                 onAddTreatment={onAddTreatment}
@@ -798,6 +819,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   onOpenCompatibilityDb={onOpenCompatibilityDb}
                   productPrices={productPrices}
                   onOpenPriceDb={onOpenPriceDb}
+                  onOpenAnalogModal={onOpenAnalogModal}
                 />
               </>
             )}

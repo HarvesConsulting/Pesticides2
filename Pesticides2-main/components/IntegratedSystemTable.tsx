@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { PlotType, Plan, CropType, TankMixCompatibilityDatabase, ProductPriceEntry, PriceCurrency } from '../types';
+import { PlotType, Plan, CropType, TankMixCompatibilityDatabase, ProductPriceEntry, PriceCurrency, Product } from '../types';
 import { calculateAmountForArea, localizeRate } from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -38,6 +38,7 @@ interface IntegratedSystemTableProps {
   onOpenCompatibilityDb?: () => void;
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   readOnly?: boolean;
 }
 
@@ -60,6 +61,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onOpenCompatibilityDb,
     productPrices = [],
     onOpenPriceDb,
+    onOpenAnalogModal,
     readOnly = false
 }) => {
     const { t, language } = useTranslation();
@@ -796,24 +798,39 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           </span>
                                                       )}
                                                   </div>
-                                                  {!readOnly && (
-                                                    <div className="flex items-center ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                                                  <div className="flex items-center gap-1 ml-3 flex-shrink-0">
+                                                      {onOpenAnalogModal && (
                                                         <button
-                                                            onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                            className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
-                                                            aria-label={`${t('replacePreparation')} ${displayName}`}
+                                                            type="button"
+                                                            onClick={() => onOpenAnalogModal(treatmentIndex, productIndex, p, readOnly)}
+                                                            className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-800 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                                                            title={t('findAnalogBtn')}
                                                         >
-                                                            <PencilIcon className="w-4 h-4" />
+                                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                                              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                                                            </svg>
+                                                            <span>{t('findAnalogBtn')}</span>
                                                         </button>
-                                                        <button
-                                                            onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
-                                                            className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
-                                                            aria-label={`${t('delete')} ${displayName}`}
-                                                        >
-                                                            <TrashIcon className="w-4 h-4" />
-                                                        </button>
-                                                    </div>
-                                                  )}
+                                                      )}
+                                                      {!readOnly && (
+                                                        <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+                                                            <button
+                                                                onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                                                className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
+                                                                aria-label={`${t('replacePreparation')} ${displayName}`}
+                                                            >
+                                                                <PencilIcon className="w-4 h-4" />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
+                                                                className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
+                                                                aria-label={`${t('delete')} ${displayName}`}
+                                                            >
+                                                                <TrashIcon className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                      )}
+                                                  </div>
                                               </li>
                                           );
                                       })}

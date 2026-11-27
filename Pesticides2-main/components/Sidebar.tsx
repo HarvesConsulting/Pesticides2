@@ -15,6 +15,8 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
+  onOpenSavedPlans?: () => void;
+  savedPlansCount?: number;
   onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: () => void;
@@ -25,7 +27,7 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -42,6 +44,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTe
 
   const handleNavigation = (page: 'landing' | 'builder') => {
     onNavigate(page);
+    onClose();
+  };
+
+  const handleOpenSavedPlans = () => {
+    if (onOpenSavedPlans) {
+      onOpenSavedPlans();
+    } else {
+      onNavigate('builder');
+    }
     onClose();
   };
 
@@ -177,6 +188,28 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenTe
                 <span className="font-semibold">{t('menuBuilder')}</span>
                 <span id="tooltip-builder" role="tooltip" className="tooltip font-normal">
                   {t('tooltipBuilder')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenSavedPlans}
+                className="w-full flex items-center justify-between p-3 rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-saved-systems"
+              >
+                <span className="flex items-center min-w-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-blue-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                  </svg>
+                  <span className="font-semibold text-left">{t('menuSavedSystems')}</span>
+                </span>
+                {savedPlansCount > 0 && (
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-xs font-bold tabular-nums shrink-0">
+                    {savedPlansCount}
+                  </span>
+                )}
+                <span id="tooltip-saved-systems" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipSavedSystems')}
                 </span>
               </button>
             </li>

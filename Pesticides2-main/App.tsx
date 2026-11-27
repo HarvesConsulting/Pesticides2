@@ -1031,6 +1031,8 @@ const App: React.FC = () => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
+        onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+        savedPlansCount={savedPlans.length}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}

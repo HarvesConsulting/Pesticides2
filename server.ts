@@ -13,6 +13,7 @@ import {
   parseCustomVegetableProductsUrl,
   parseVegetableProductsAcrossSites,
 } from './server/productScraper.ts';
+import { findAnalogsOnline } from './server/analogScraper.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -229,6 +230,53 @@ async function createApp() {
         message.includes('Локальні') ||
         message.includes('порт');
       res.status(isValidation ? 400 : 502).json({ error: message });
+    }
+  });
+
+  app.post('/api/products/find-analogs', async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const productName =
+        typeof body.productName === 'string' ? body.productName.trim().slice(0, 160) : '';
+      const activeIngredient =
+        typeof body.activeIngredient === 'string' ? body.activeIngredient.trim().slice(0, 300) : '';
+      const activeIngredientEN =
+        typeof body.activeIngredientEN === 'string'
+          ? body.activeIngredientEN.trim().slice(0, 300)
+          : undefined;
+      const rawType = typeof body.productType === 'string' ? body.productType.trim() : '';
+      const productType =
+        rawType === 'fungicide' || rawType === 'insecticide' || rawType === 'herbicide'
+          ? rawType
+          : 'fungicide';
+      const cropType =
+        typeof body.cropType === 'string' && body.cropType.trim()
+          ? body.cropType.trim().slice(0, 80)
+          : undefined;
+
+      if (!productName && !activeIngredient) {
+        res.status(400).json({ error: 'Вкажіть назву препарату або діючу речовину для пошуку аналогів.' });
+        return;
+      }
+
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const result = await findAnalogsOnline({
+        productName,
+        activeIngredient,
+        activeIngredientEN,
+        productType,
+        cropType,
+        catalogProductNames,
+      });
+
+      res.json({
+        ...result,
+        searchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося виконати пошук аналогів в інтернеті.';
+      res.status(502).json({ error: message });
     }
   });
 

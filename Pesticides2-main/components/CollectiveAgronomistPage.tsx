@@ -1,9 +1,10 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, CustomProductEntry } from '../types';
+import { AnalogCandidate, CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, CustomProductEntry } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { cropData } from '../data/cropData';
 import { getEffectiveCropData, getUnifiedCatalogProducts } from '../services/productCatalogService';
+import { analogToSaveCustomProductInput, isProductInCropCatalog } from '../services/analogService';
 import CropSelector from './CropSelector';
 import ProblemSelector from './ProblemSelector';
 import PlotTypeSelector from './PlotTypeSelector';
@@ -12,6 +13,7 @@ import BackButton from './BackButton';
 import IntegratedSystemModal from './IntegratedSystemModal';
 import IntegratedPlanLoader from './IntegratedPlanLoader';
 import ProductReplacementModal from './ProductReplacementModal';
+import AnalogFinderModal from './AnalogFinderModal';
 import { useTranslation } from '../contexts/LanguageContext';
 import ProductListModal from './ProductListModal';
 import WeeklySchedulesView from './WeeklySchedulesView';
@@ -32,6 +34,13 @@ type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compa
 interface ReplacementContext {
   treatmentIndex: number;
   productIndexToReplace: number | null;
+}
+
+interface AnalogModalContext {
+  treatmentIndex: number;
+  productIndex: number;
+  product: Product;
+  readOnly: boolean;
 }
 
 interface CollectiveAgronomistPageProps {
@@ -163,6 +172,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
+  const [analogContext, setAnalogContext] = useState<AnalogModalContext | null>(null);
   
   const [isProductListModalOpen, setIsProductListModalOpen] = useState(false);
   const [productListModalData, setProductListModalData] = useState<ProductListModalData[]>([]);
@@ -171,11 +181,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [activeTemplateName, setActiveTemplateName] = useState<string | null>(null);
   const [priceDbHighlightProducts, setPriceDbHighlightProducts] = useState<string[]>([]);
   const [priceDbReturnStep, setPriceDbReturnStep] = useState<'plot' | 'results'>('plot');
+  const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const generationTimerRef = useRef<number | null>(null);
+  const analogNoticeTimerRef = useRef<number | null>(null);
   const effectiveCropData = useMemo(() => getEffectiveCropData(customProducts), [customProducts]);
-  const totalCatalogProductsCount = useMemo(
-    () => getUnifiedCatalogProducts(customProducts).length,
+  const unifiedCatalogProducts = useMemo(
+    () => getUnifiedCatalogProducts(customProducts),
     [customProducts]
+  );
+  const totalCatalogProductsCount = unifiedCatalogProducts.length;
+  const catalogProductNames = useMemo(
+    () => unifiedCatalogProducts.map((p) => p.productName),
+    [unifiedCatalogProducts]
   );
 
   const { t } = useTranslation();
@@ -184,6 +201,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     return () => {
       if (generationTimerRef.current !== null) {
         window.clearTimeout(generationTimerRef.current);
+      }
+      if (analogNoticeTimerRef.current !== null) {
+        window.clearTimeout(analogNoticeTimerRef.current);
       }
     };
   }, []);
@@ -234,9 +254,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   }, [requestedSection, onRequestedSectionHandled]);
 
+  const activeTreatmentIdx = replacementContext?.treatmentIndex ?? analogContext?.treatmentIndex ?? null;
+
   const isSeedlingTreatment = useMemo(() => {
-    if (!replacementContext || !editablePlan) return false;
-    const treatment = editablePlan[replacementContext.treatmentIndex];
+    if (activeTreatmentIdx === null || !editablePlan) return false;
+    const treatment = editablePlan[activeTreatmentIdx];
     return (
       !!treatment &&
       treatment.treatmentNumber === -1 &&
@@ -244,13 +266,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       selectedCrop !== CropType.Beet &&
       selectedCrop !== CropType.Carrot
     );
-  }, [replacementContext, editablePlan, selectedCrop]);
+  }, [activeTreatmentIdx, editablePlan, selectedCrop]);
 
   const isFertigationTreatment = useMemo(() => {
-    if (!replacementContext || !editablePlan) return false;
-    const treatment = editablePlan[replacementContext.treatmentIndex];
+    if (activeTreatmentIdx === null || !editablePlan) return false;
+    const treatment = editablePlan[activeTreatmentIdx];
     return !!treatment && treatment.treatmentNumber === 0;
-  }, [replacementContext, editablePlan]);
+  }, [activeTreatmentIdx, editablePlan]);
 
   const planProductUsageCountsForModal = useMemo(() => {
     if (!editablePlan || !replacementContext) return {};
@@ -391,12 +413,121 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setComparedPlan(null);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
+    setAnalogContext(null);
   };
 
   const handleExitComparison = () => {
     setComparedPlan(null);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
+    setAnalogContext(null);
+  };
+
+  const handleOpenAnalogModal = (
+    treatmentIndex: number,
+    productIndex: number,
+    product: Product,
+    readOnly = false
+  ) => {
+    setAnalogContext({ treatmentIndex, productIndex, product, readOnly });
+  };
+
+  const handleApplyAnalogProduct = async (
+    newProduct: Product,
+    analog: AnalogCandidate,
+    mode: 'replace' | 'add'
+  ) => {
+    if (!editablePlan || !analogContext || analogContext.readOnly) return;
+    const normalizedName = newProduct.productName.trim().toLowerCase();
+    const isPirinex =
+      normalizedName === 'пірінекс супер' ||
+      normalizedName === 'пірінекс' ||
+      normalizedName.startsWith('пірінекс ');
+    if (isPirinex && !isFertigationTreatment) return;
+    const isAllowedAktaraSeedling =
+      isSeedlingTreatment &&
+      (normalizedName === 'актара' || normalizedName.startsWith('актара '));
+    const isAllowedPirinexFertigation = isFertigationTreatment && isPirinex;
+    if (
+      isPreCare &&
+      newProduct.type === 'insecticide' &&
+      !newProduct.preCare &&
+      !isAllowedAktaraSeedling &&
+      !isAllowedPirinexFertigation
+    ) {
+      return;
+    }
+
+    const { treatmentIndex, productIndex, product: originalProduct } = analogContext;
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
+    const treatment = newPlan[treatmentIndex];
+    if (!treatment) return;
+
+    treatment.products = treatment.products || [];
+    if (mode === 'replace') {
+      treatment.products[productIndex] = newProduct;
+    } else {
+      if (treatment.products.length >= 4) return;
+      treatment.products.push(newProduct);
+    }
+
+    const coveredTargets = new Set<string>();
+    treatment.products.forEach((product: Product) => {
+      const controls = product.controls as Record<string, boolean>;
+      if (controls) {
+        Object.keys(controls).forEach((target) => {
+          if (controls[target]) {
+            coveredTargets.add(target);
+          }
+        });
+      }
+    });
+
+    treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(
+      (target) => !coveredTargets.has(target)
+    );
+
+    setEditablePlan(newPlan);
+    setAnalogContext(null);
+
+    if (
+      selectedCrop &&
+      !isProductInCropCatalog(
+        newProduct.productName,
+        newProduct.type,
+        selectedCrop,
+        effectiveCropData
+      )
+    ) {
+      try {
+        const targetType = analog.productType || originalProduct.type;
+        const existingCustom = customProducts.find(
+          (cp) =>
+            cp.productName.trim().toLowerCase() === newProduct.productName.trim().toLowerCase() &&
+            cp.productType === targetType
+        );
+        const input = analogToSaveCustomProductInput(analog, originalProduct, selectedCrop, {
+          onlyCurrentCrop: true,
+          existingCustomEntry: existingCustom,
+        });
+        await onSaveCustomProduct(input, existingCustom?.id);
+        setAnalogAutoSavedNotice(
+          t('analogAutoSavedBanner', {
+            name: newProduct.productName,
+            crop: t(selectedCrop),
+          })
+        );
+        if (analogNoticeTimerRef.current !== null) {
+          window.clearTimeout(analogNoticeTimerRef.current);
+        }
+        analogNoticeTimerRef.current = window.setTimeout(() => {
+          setAnalogAutoSavedNotice(null);
+          analogNoticeTimerRef.current = null;
+        }, 7000);
+      } catch (err) {
+        console.error('Auto-save selected analog to product DB error:', err);
+      }
+    }
   };
 
   const handleUpdatePlan = (newProduct: Product) => {
@@ -686,6 +817,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'results':
         setIntegratedPlan(null);
         setComparedPlan(null);
+        setAnalogContext(null);
         setActiveTemplateName(null);
         setStep('problem');
         break;
@@ -715,6 +847,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedPlotType(null);
     setIntegratedPlan(null);
     setComparedPlan(null);
+    setAnalogContext(null);
     setGrowingPeriod(90);
     setIsPreCare(false);
     setIsAdamaOnly(false);
@@ -771,6 +904,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           <div className="animate-fade-in flex flex-col items-center">
             <PlotTypeSelector
               onSelectPlotType={handleSelectPlotType}
+              onOpenSavedPlans={onShowConsolidated}
               onOpenWeeklySchedules={() => setStep('weeklySchedules')}
               onOpenCompatibilityDb={() => setStep('compatibilityDb')}
               onOpenTemplates={() => handleOpenTemplatesView('ALL')}
@@ -926,6 +1060,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 handleOpenPriceDbView(planProducts || [], 'results')
               }
               customCropData={effectiveCropData}
+              analogAutoSavedNotice={analogAutoSavedNotice}
+              onOpenProductDb={() => setStep('productDb')}
+              onOpenAnalogModal={handleOpenAnalogModal}
               onOpenReplacementModal={handleOpenReplacementModal}
               onDeleteProduct={handleDeleteProduct}
               onAddTreatment={handleAddTreatment}
@@ -956,33 +1093,48 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-5xl">
-      <div className="flex items-center gap-4 mb-6">
-        {step === 'plot' ? (
-            <BackButton onClick={handleBack} />
-        ) : (
-            <button
-                onClick={handleBack}
-                className="inline-flex items-center gap-2 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
-                aria-label={t('back')}
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                <span>{t('back')}</span>
-            </button>
-        )}
-        {step !== 'plot' && (
-           <button
-             onClick={handleNewCalculation}
-             className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
-             aria-label={t('newCalculation')}
-           >
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-             </svg>
-             <span>{t('newCalculation')}</span>
-           </button>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center gap-3">
+          {step === 'plot' ? (
+              <BackButton onClick={handleBack} />
+          ) : (
+              <button
+                  onClick={handleBack}
+                  className="inline-flex items-center gap-2 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
+                  aria-label={t('back')}
+              >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                  </svg>
+                  <span>{t('back')}</span>
+              </button>
+          )}
+          {step !== 'plot' && (
+             <button
+               onClick={handleNewCalculation}
+               className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
+               aria-label={t('newCalculation')}
+             >
+               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+               </svg>
+               <span>{t('newCalculation')}</span>
+             </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onShowConsolidated}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-sm transition-colors shadow-sm whitespace-nowrap shrink-0 tabular-nums"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span>{t('savedSystemsBlockTitle')}</span>
+          <span className="px-1.5 py-0.5 rounded bg-white border border-blue-200 text-blue-700 text-xs font-bold">
+            {savedPlans.length}
+          </span>
+        </button>
       </div>
       {renderStep()}
       <IntegratedSystemModal
@@ -1010,6 +1162,30 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isFertigationTreatment={isFertigationTreatment}
           planProductUsageCounts={planProductUsageCountsForModal}
           customCropData={effectiveCropData}
+        />
+      )}
+      {analogContext && editablePlan && selectedCrop && (
+        <AnalogFinderModal
+          isOpen={!!analogContext}
+          onClose={() => setAnalogContext(null)}
+          targetProduct={analogContext.product}
+          cropType={selectedCrop}
+          allAvailableProducts={availableProducts}
+          effectiveCropData={effectiveCropData}
+          customProducts={customProducts}
+          catalogProductNames={catalogProductNames}
+          readOnly={analogContext.readOnly}
+          isPreCare={isPreCare}
+          canAddToMix={
+            (editablePlan[analogContext.treatmentIndex]?.products?.length || 0) < 4
+          }
+          onReplaceProduct={(newProduct, analog) =>
+            void handleApplyAnalogProduct(newProduct, analog, 'replace')
+          }
+          onAddProductToMix={(newProduct, analog) =>
+            void handleApplyAnalogProduct(newProduct, analog, 'add')
+          }
+          onSaveCustomProduct={onSaveCustomProduct}
         />
       )}
       <ProductListModal 

@@ -551,8 +551,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
             <div>
-                <h2 className="text-2xl font-bold text-blue-800">{t('savedCalculations')}</h2>
-                <p className="text-xs text-gray-500 mt-1">Виберіть розрахунки для вивантаження у спільний звіт.</p>
+                <h2 className="text-2xl font-bold text-blue-800">{t('savedSystemsBlockTitle')}</h2>
+                <p className="text-xs text-gray-500 mt-1">Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
             </div>
             <div className="flex gap-2">
                  <input 
@@ -616,21 +616,22 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             <div className="flex-grow">
                                 <SinglePlanView planData={planData} productPrices={productPrices} />
                             </div>
-                            <div className="flex flex-col gap-1 mt-1">
+                            <div className="flex items-center gap-1.5 mt-1 shrink-0">
                                 <button
                                     onClick={() => onLoadPlan(planData)}
-                                    className="p-2.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-full has-tooltip transition-all"
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
                                     aria-label={t('openInBuilder')}
+                                    title={t('openInBuilder')}
                                 >
-                                    <ExternalLinkIcon className="h-5 w-5" />
-                                    <span role="tooltip" className="tooltip font-normal">{t('openInBuilder')}</span>
+                                    <ExternalLinkIcon className="h-4 w-4" />
+                                    <span>{t('openInBuilder')}</span>
                                 </button>
                                 <button
                                     onClick={() => onDeletePlan(planData.id)}
-                                    className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full has-tooltip transition-all"
+                                    className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg has-tooltip transition-all"
                                     aria-label={t('delete')}
                                 >
-                                    <TrashIcon className="h-5 w-5" />
+                                    <TrashIcon className="h-4 w-4" />
                                     <span role="tooltip" className="tooltip font-normal">{t('tooltipDelete')}</span>
                                 </button>
                             </div>

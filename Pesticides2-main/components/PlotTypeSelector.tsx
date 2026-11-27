@@ -47,8 +47,15 @@ const ProductCatalogIcon = () => (
     </svg>
 );
 
+const SavedSystemsFolderIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
+  onOpenSavedPlans: () => void;
   onOpenWeeklySchedules: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenTemplates: () => void;
@@ -65,6 +72,7 @@ interface PlotTypeSelectorProps {
 
 const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onSelectPlotType,
+  onOpenSavedPlans,
   onOpenWeeklySchedules,
   onOpenCompatibilityDb,
   onOpenTemplates,
@@ -101,8 +109,39 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
             </button>
         </div>
 
+        {/* Separate block for Saved Protection Systems */}
+        <div className="w-full max-w-2xl mt-8 p-6 rounded-2xl bg-gradient-to-br from-blue-50 via-white to-sky-50 border-2 border-blue-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-blue-100/80 border border-blue-200 flex-shrink-0">
+                        <SavedSystemsFolderIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('savedSystemsBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-xs font-bold border border-blue-200 tabular-nums">
+                                {t('savedSystemsCountLabel')}: {savedPlansCount}
+                            </span>
+                        </div>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            {t('savedSystemsBlockDesc')}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenSavedPlans}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('savedSystemsOpenBtn')}
+                </button>
+            </div>
+        </div>
+
         {/* Separate block for Weekly Spray Schedules */}
-        <div className="w-full max-w-2xl mt-8 p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm">
+        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-teal-100/80 border border-teal-200 flex-shrink-0">

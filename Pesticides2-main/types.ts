@@ -362,3 +362,39 @@ export interface UnifiedCatalogProduct {
   sourceName?: string;
   sourceUrl?: string;
 }
+
+export interface AnalogCandidate {
+  productName: string;
+  activeIngredient: string;
+  manufacturer: string;
+  formulation: string;
+  productType: CustomProductType;
+  matchLevel: 'exact' | 'partial';
+  matchedTokens: string[];
+  packInfo?: string;
+  priceHint?: string;
+  rateForCrop?: string;
+  cropsSummary?: string;
+  registeredCrops: string[];
+  sourceId: string;
+  sourceName: string;
+  sourceUrl: string;
+  inLocalCatalog: boolean;
+}
+
+export interface AnalogWebReference {
+  title: string;
+  url: string;
+  snippet: string;
+  domain: string;
+}
+
+export interface FindAnalogsResponse {
+  queryProductName: string;
+  queryActiveIngredient: string;
+  aiTokens: string[];
+  analogs: AnalogCandidate[];
+  webReferences: AnalogWebReference[];
+  sourcesChecked: string[];
+  searchedAt?: string;
+}

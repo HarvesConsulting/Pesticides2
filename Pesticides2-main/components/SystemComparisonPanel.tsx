@@ -4,6 +4,7 @@ import {
   Plan,
   PlotType,
   PriceCurrency,
+  Product,
   ProductPriceEntry,
   TankMixCompatibilityDatabase,
 } from '../types';
@@ -28,6 +29,7 @@ interface SystemComparisonPanelProps {
   productPrices?: ProductPriceEntry[];
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
@@ -57,6 +59,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
   productPrices = [],
   onOpenCompatibilityDb,
   onOpenPriceDb,
+  onOpenAnalogModal,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -824,6 +827,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenCompatibilityDb={onOpenCompatibilityDb}
             productPrices={productPrices}
             onOpenPriceDb={onOpenPriceDb}
+            onOpenAnalogModal={onOpenAnalogModal}
             readOnly={true}
           />
         </div>
@@ -848,6 +852,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenCompatibilityDb={onOpenCompatibilityDb}
             productPrices={productPrices}
             onOpenPriceDb={onOpenPriceDb}
+            onOpenAnalogModal={onOpenAnalogModal}
           />
         </div>
       )}
