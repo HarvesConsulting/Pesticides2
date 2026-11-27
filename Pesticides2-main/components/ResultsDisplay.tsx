@@ -16,6 +16,7 @@ import ResistanceClassBadge from './ResistanceClassBadge';
 import { getTodayDateISO } from '../services/weeklyScheduleService';
 import SaveTemplateModal from './SaveTemplateModal';
 import { CreateProtectionTemplateInput } from '../services/templateDbService';
+import SystemComparisonPanel from './SystemComparisonPanel';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -49,6 +50,11 @@ interface ResultsDisplayProps {
   initialSowingDate?: string;
   initialFieldName?: string;
   initialHybridName?: string;
+  comparedSystemPlan?: Plan[] | null;
+  onStartComparison?: () => void;
+  onResetComparisonClone?: () => void;
+  onPromoteCloneToBase?: () => void;
+  onExitComparison?: () => void;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -82,12 +88,20 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   initialArea = '',
   initialSowingDate = '',
   initialFieldName = '',
-  initialHybridName = ''
+  initialHybridName = '',
+  comparedSystemPlan = null,
+  onStartComparison,
+  onResetComparisonClone,
+  onPromoteCloneToBase,
+  onExitComparison,
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [hasSavedThisSession, setHasSavedThisSession] = useState(false);
+  const [isCloneSaved, setIsCloneSaved] = useState(false);
+  const [isSavingClone, setIsSavingClone] = useState(false);
+  const [cloneSaveError, setCloneSaveError] = useState<string | null>(null);
   const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
@@ -106,6 +120,11 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setFieldName(initialFieldName);
     setHybridName(initialHybridName);
   }, [initialArea, initialSowingDate, initialFieldName, initialHybridName]);
+
+  useEffect(() => {
+    setIsCloneSaved(false);
+    setCloneSaveError(null);
+  }, [comparedSystemPlan]);
 
   const data = (customCropData || cropData)[cropType];
 
@@ -274,6 +293,55 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       );
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSaveCloneInternal = async () => {
+    if (!comparedSystemPlan || isCloneSaved || isSavingClone) return;
+
+    if (!numericArea || numericArea <= 0) {
+      setCloneSaveError(t('areaValidationHint'));
+      const areaEl = document.getElementById('area-input');
+      areaEl?.focus();
+      return;
+    }
+
+    const baseFieldLabel = fieldName.trim() || t(cropType);
+    const cloneSuffix = language === 'uk' ? '(Клон)' : '(Clone)';
+    const effectiveFieldName = `${baseFieldLabel} ${cloneSuffix}`;
+    const effectiveSowingDate = sowingDate || getTodayDateISO();
+
+    const planData: Omit<SavedPlan, 'id'> = {
+      cropType,
+      plotType,
+      area: numericArea,
+      areaUnit,
+      plan: comparedSystemPlan,
+      sowingDate: effectiveSowingDate,
+      fieldName: effectiveFieldName,
+      hybridName: hybridName.trim() || undefined,
+      period: growingPeriod,
+      isPreCare,
+      isAdamaOnly,
+    };
+
+    setIsSavingClone(true);
+    setCloneSaveError(null);
+    try {
+      await onSavePlan(planData);
+      setIsCloneSaved(true);
+      setHasSavedThisSession(true);
+      setTimeout(() => setIsCloneSaved(false), 3000);
+    } catch (err) {
+      setCloneSaveError(
+        err instanceof Error
+          ? err.message
+          : language === 'uk'
+            ? 'Помилка збереження в базу даних.'
+            : 'Failed to save to database.'
+      );
+    } finally {
+      setIsSavingClone(false);
     }
   };
 
@@ -556,9 +624,21 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                     <button
                       type="button"
                       onClick={onOpenWeeklySchedules}
-                      className="px-4 py-2 bg-teal-600 text-white font-semibold rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm"
+                      className="px-4 py-2 bg-teal-600 text-white font-semibold rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm whitespace-nowrap shrink-0"
                     >
                       {t('weeklySchedulesButton')}
+                    </button>
+                  )}
+                  {onStartComparison && !comparedSystemPlan && (
+                    <button
+                      type="button"
+                      onClick={onStartComparison}
+                      className="px-4 py-2 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1.5 shadow-sm text-sm whitespace-nowrap shrink-0"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                      </svg>
+                      <span>{t('compareSystemsBtn')}</span>
                     </button>
                   )}
                 </div>
@@ -664,30 +744,63 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               )}
             </div>
-            <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
-              <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
-              {t('noteInterval')}
-            </p>
-            <IntegratedSystemTable 
-              plan={integratedSystemPlan} 
-              plotType={plotType}
-              cropType={cropType} 
-              area={numericArea > 0 ? numericArea : undefined}
-              onOpenReplacementModal={onOpenReplacementModal}
-              onDeleteProduct={onDeleteProduct}
-              sowingDate={sowingDate}
-              onAddTreatment={onAddTreatment}
-              onDeleteTreatment={onDeleteTreatment}
-              onUpdateProductRate={onUpdateProductRate}
-              onUpdateTreatmentInterval={onUpdateTreatmentInterval}
-              onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
-              growingPeriod={growingPeriod}
-              isPreCare={isPreCare}
-              compatibilityDb={compatibilityDb}
-              onOpenCompatibilityDb={onOpenCompatibilityDb}
-              productPrices={productPrices}
-              onOpenPriceDb={onOpenPriceDb}
-            />
+            {comparedSystemPlan && onResetComparisonClone && onPromoteCloneToBase && onExitComparison ? (
+              <SystemComparisonPanel
+                basePlan={integratedSystemPlan}
+                clonePlan={comparedSystemPlan}
+                cropType={cropType}
+                plotType={plotType}
+                area={numericArea > 0 ? numericArea : undefined}
+                sowingDate={sowingDate}
+                growingPeriod={growingPeriod}
+                isPreCare={isPreCare}
+                compatibilityDb={compatibilityDb}
+                productPrices={productPrices}
+                onOpenCompatibilityDb={onOpenCompatibilityDb}
+                onOpenPriceDb={onOpenPriceDb}
+                onOpenReplacementModal={onOpenReplacementModal}
+                onDeleteProduct={onDeleteProduct}
+                onAddTreatment={onAddTreatment}
+                onDeleteTreatment={onDeleteTreatment}
+                onUpdateProductRate={onUpdateProductRate}
+                onUpdateTreatmentInterval={onUpdateTreatmentInterval}
+                onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
+                onResetClone={onResetComparisonClone}
+                onPromoteCloneToBase={onPromoteCloneToBase}
+                onSaveClonePlan={handleSaveCloneInternal}
+                onExitComparison={onExitComparison}
+                isSavingClone={isSavingClone}
+                isCloneSaved={isCloneSaved}
+                cloneSaveError={cloneSaveError}
+              />
+            ) : (
+              <>
+                <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
+                  <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
+                  {t('noteInterval')}
+                </p>
+                <IntegratedSystemTable 
+                  plan={integratedSystemPlan} 
+                  plotType={plotType}
+                  cropType={cropType} 
+                  area={numericArea > 0 ? numericArea : undefined}
+                  onOpenReplacementModal={onOpenReplacementModal}
+                  onDeleteProduct={onDeleteProduct}
+                  sowingDate={sowingDate}
+                  onAddTreatment={onAddTreatment}
+                  onDeleteTreatment={onDeleteTreatment}
+                  onUpdateProductRate={onUpdateProductRate}
+                  onUpdateTreatmentInterval={onUpdateTreatmentInterval}
+                  onUpdateAllTreatmentIntervals={onUpdateAllTreatmentIntervals}
+                  growingPeriod={growingPeriod}
+                  isPreCare={isPreCare}
+                  compatibilityDb={compatibilityDb}
+                  onOpenCompatibilityDb={onOpenCompatibilityDb}
+                  productPrices={productPrices}
+                  onOpenPriceDb={onOpenPriceDb}
+                />
+              </>
+            )}
             {onSaveTemplate && (
               <SaveTemplateModal
                 isOpen={isSaveTemplateModalOpen}
@@ -697,7 +810,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 period={growingPeriod}
                 isPreCare={isPreCare}
                 isAdamaOnly={isAdamaOnly}
-                plan={integratedSystemPlan}
+                plan={comparedSystemPlan || integratedSystemPlan}
                 onSaveTemplate={onSaveTemplate}
                 onOpenTemplates={onOpenTemplates}
               />

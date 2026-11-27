@@ -29,6 +29,7 @@ export interface ScrapedPriceOffer {
   sourceName: string;
   sourceUrl: string;
   inStock?: boolean;
+  packInferred?: boolean;
 }
 
 export const MONITORING_SITES: MonitoringSiteInfo[] = [
@@ -249,11 +250,27 @@ export function computeStandardUnitPrice(
   };
 }
 
-export function parsePackFromText(text: string, fallbackSlug?: string): { packAmount: number; packUnit: PackUnit } {
+export function inferPackUnitFromContext(text: string): PackUnit {
+  const norm = text.replace(/\u00a0/g, ' ').toLowerCase();
+  if (
+    /(?:^|[\s,(/])(?:вг|вдг|зп|вп|врг|рг|сп|п|wg|wdg|wp|sp|sg|df|gr|ws|ds)(?=$|[\s.,)/\-])|вододисперсн\w*\s+гранул|водорозчинн\w*\s+(?:гранул|порош)|змочуван\w*\s+порош|смачива\w*\s+порош|гранул[аи]|порошок|\d\s*(?:кг|г)\s*\/\s*(?:га|ga|т|\d+\s*л|сотку)/i.test(
+      norm
+    )
+  ) {
+    return 'кг';
+  }
+  return 'л';
+}
+
+export function parsePackFromText(
+  text: string,
+  fallbackSlug?: string,
+  defaultUnitHintText?: string
+): { packAmount: number; packUnit: PackUnit; explicitPackFound: boolean } {
   const normalizedText = text.replace(/\u00a0/g, ' ').replace(/(\d),(\d)/g, '$1.$2');
   const patterns: RegExp[] = [
-    /(?:фасовка|тара|упаковка|об'?єм|каністра|пакет|флакон|ампула)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(л|кг|мл|г|l|kg|ml|g)(?![а-яіїєґa-z])/i,
-    /(\d+(?:\.\d+)?)\s*(мл|кг|л|г|ml|kg|l|g)(?=\s*(?:$|[.,);/\-|]|та|від|для|в\s|у\s))/i,
+    /(?:тарн[ао]\s+одиниц[яі]|тарная\s+единица|фасовка|фасування|тара|упаковка|об'?єм|вага|маса|вес|каністра|пакет|флакон|ампула)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(л|кг|мл|г|l|kg|ml|g)(?![а-яіїєґa-z])(?!\s*\/\s*(?:га|ga|л|l|кг|kg|т|t))/i,
+    /(\d+(?:\.\d+)?)\s*(мл|кг|л|г|ml|kg|l|g)(?=\s*(?:$|[.,);\-|]|та|від|для|в\s|у\s))(?!\s*\/\s*(?:га|ga|л|l|кг|kg|т|t|\d+\s*л))/i,
   ];
 
   for (const re of patterns) {
@@ -261,13 +278,13 @@ export function parsePackFromText(text: string, fallbackSlug?: string): { packAm
     if (m) {
       const amount = parseFloat(m[1]);
       if (Number.isFinite(amount) && amount > 0 && amount <= 1000) {
-        return { packAmount: amount, packUnit: normalizePackUnit(m[2]) };
+        return { packAmount: amount, packUnit: normalizePackUnit(m[2]), explicitPackFound: true };
       }
     }
   }
 
   if (fallbackSlug) {
-    const slugMatch = fallbackSlug.match(/-(\d+(?:-\d+)?)-(kg|l|g|ml)(?:$|[/?#])/i);
+    const slugMatch = fallbackSlug.match(/-(\d+(?:-\d+)?)-(kg|l|g|ml)(?:$|[/?#\-])/i);
     if (slugMatch) {
       let numStr = slugMatch[1];
       let amount: number;
@@ -278,13 +295,14 @@ export function parsePackFromText(text: string, fallbackSlug?: string): { packAm
       } else {
         amount = parseFloat(numStr);
       }
-      if (Number.isFinite(amount) && amount > 0) {
-        return { packAmount: amount, packUnit: normalizePackUnit(slugMatch[2]) };
+      if (Number.isFinite(amount) && amount > 0 && amount <= 1000) {
+        return { packAmount: amount, packUnit: normalizePackUnit(slugMatch[2]), explicitPackFound: true };
       }
     }
   }
 
-  return { packAmount: 1, packUnit: 'л' };
+  const inferredUnit = inferPackUnitFromContext(`${text} ${defaultUnitHintText || ''}`);
+  return { packAmount: 1, packUnit: inferredUnit, explicitPackFound: false };
 }
 
 export function normalizeForMatch(raw: string): string {
@@ -387,6 +405,7 @@ function buildOffer(params: {
   sourceUrl: string;
   inStock?: boolean;
   catalogProductNames?: string[];
+  packInferred?: boolean;
 }): ScrapedPriceOffer {
   const { unitPricePerStandard, standardUnit } = computeStandardUnitPrice(
     params.price,
@@ -410,6 +429,7 @@ function buildOffer(params: {
     sourceName: params.sourceName,
     sourceUrl: params.sourceUrl,
     inStock: params.inStock,
+    packInferred: params.packInferred,
   };
 }
 
@@ -448,7 +468,8 @@ export async function scrapeSyngentaStore(
         if (!combined.includes(qNorm)) return;
       }
 
-      const { packAmount, packUnit } = parsePackFromText(title, href);
+      const desc = card.find('.product__desc').text().trim();
+      const { packAmount, packUnit, explicitPackFound } = parsePackFromText(title, href, desc);
       offers.push(
         buildOffer({
           rawTitle: title,
@@ -460,6 +481,7 @@ export async function scrapeSyngentaStore(
           sourceUrl: fullUrl,
           inStock: true,
           catalogProductNames,
+          packInferred: !explicitPackFound,
         })
       );
     });
@@ -490,7 +512,12 @@ function parseAgroTradeHtml(
     if (seenUrls.has(fullUrl)) return;
     seenUrls.add(fullUrl);
 
-    const { packAmount, packUnit } = parsePackFromText(title, href);
+    const cardExtraText = card.find('.pr-module-attributes-item, .pr-module-item-desc, .caption').text().replace(/\s+/g, ' ').trim();
+    const { packAmount, packUnit, explicitPackFound } = parsePackFromText(
+      title,
+      href,
+      cardExtraText || card.text()
+    );
     offers.push(
       buildOffer({
         rawTitle: title,
@@ -502,6 +529,7 @@ function parseAgroTradeHtml(
         sourceUrl: fullUrl,
         inStock: !stockText.includes('немає') && !stockText.includes('нет'),
         catalogProductNames,
+        packInferred: !explicitPackFound,
       })
     );
   });
@@ -564,7 +592,7 @@ function parseAgriksHtml(
     if (seen.has(fullUrl)) return;
     seen.add(fullUrl);
 
-    const { packAmount, packUnit } = parsePackFromText(`${title} ${imgAlt}`, href);
+    const { packAmount, packUnit, explicitPackFound } = parsePackFromText(`${title} ${imgAlt}`, href);
     offers.push(
       buildOffer({
         rawTitle: title,
@@ -576,6 +604,7 @@ function parseAgriksHtml(
         sourceUrl: fullUrl,
         inStock: true,
         catalogProductNames,
+        packInferred: !explicitPackFound,
       })
     );
   });
@@ -634,7 +663,7 @@ function parseFermerCenterHtml(
     if (seen.has(fullUrl)) return;
     seen.add(fullUrl);
 
-    const { packAmount, packUnit } = parsePackFromText(title, href);
+    const { packAmount, packUnit, explicitPackFound } = parsePackFromText(title, href, card.text());
     offers.push(
       buildOffer({
         rawTitle: title,
@@ -646,6 +675,7 @@ function parseFermerCenterHtml(
         sourceUrl: fullUrl,
         inStock: !card.find('.zero-price-disabled').length,
         catalogProductNames,
+        packInferred: !explicitPackFound,
       })
     );
   });
@@ -658,16 +688,22 @@ export async function scrapeFermerCenter(
   catalogProductNames: string[] = []
 ): Promise<ScrapedPriceOffer[]> {
   if (query && query.trim()) {
-    const searchUrl = `https://fermercenter.com/ua/index.php?route=product/search&search=${encodeURIComponent(
-      query.trim()
-    )}`;
-    const { html } = await fetchSafeHtml(searchUrl);
-    return parseFermerCenterHtml(html, catalogProductNames);
+    try {
+      const searchUrl = `https://fermercenter.com/ua/index.php?route=product/search&search=${encodeURIComponent(
+        query.trim()
+      )}`;
+      const { html } = await fetchSafeHtml(searchUrl);
+      return parseFermerCenterHtml(html, catalogProductNames);
+    } catch {
+      return [];
+    }
   }
 
   const urls = [
     'https://fermercenter.com/ua/sredstva-zashchity-rasteniy/insect/',
+    'https://fermercenter.com/ua/sredstva-zashchity-rasteniy/insect/page-2',
     'https://fermercenter.com/ua/sredstva-zashchity-rasteniy/fungi/',
+    'https://fermercenter.com/ua/sredstva-zashchity-rasteniy/fungi/page-2',
     'https://fermercenter.com/ua/sredstva-zashchity-rasteniy/herbicidu/',
   ];
   const results = await Promise.allSettled(urls.map((u) => fetchSafeHtml(u)));
@@ -686,18 +722,27 @@ export async function scrapeMonitoringSource(
   query?: string,
   catalogProductNames: string[] = []
 ): Promise<ScrapedPriceOffer[]> {
+  let offers: ScrapedPriceOffer[];
   switch (sourceId) {
     case 'syngenta':
-      return scrapeSyngentaStore(query, catalogProductNames);
+      offers = await scrapeSyngentaStore(query, catalogProductNames);
+      break;
     case 'agro-trade':
-      return scrapeAgroTrade(query, catalogProductNames);
+      offers = await scrapeAgroTrade(query, catalogProductNames);
+      break;
     case 'agriks':
-      return scrapeAgriks(query, catalogProductNames);
+      offers = await scrapeAgriks(query, catalogProductNames);
+      break;
     case 'fermercenter':
-      return scrapeFermerCenter(query, catalogProductNames);
+      offers = await scrapeFermerCenter(query, catalogProductNames);
+      break;
     default:
       throw new Error('Невідомий сайт для парсингу.');
   }
+  if (!query) {
+    await enrichMatchedOfferPacks(offers);
+  }
+  return offers;
 }
 
 export async function scrapeCustomHttpsUrl(
@@ -807,7 +852,19 @@ export async function scrapeCustomHttpsUrl(
     for (const candidate of priceCandidates) {
       const price = parsePriceNumber(candidate);
       if (price && h1Title) {
-        const { packAmount, packUnit } = parsePackFromText(h1Title, finalUrl);
+        const attrText = $('.pr-module-attributes-item, .ty-product-feature, .product_weight, tr, dt, dd')
+          .map((_, el) => $(el).text().replace(/\s+/g, ' ').trim())
+          .get()
+          .join(' ');
+        const descText = $('#tab1, #content, #tab-description, .description, .product-description')
+          .text()
+          .replace(/\s+/g, ' ')
+          .slice(0, 2000);
+        const { packAmount, packUnit, explicitPackFound } = parsePackFromText(
+          `${attrText} ${h1Title}`,
+          finalUrl,
+          `${attrText} ${descText}`
+        );
         offers.push(
           buildOffer({
             rawTitle: h1Title,
@@ -819,6 +876,7 @@ export async function scrapeCustomHttpsUrl(
             sourceUrl: finalUrl,
             inStock: true,
             catalogProductNames,
+            packInferred: !explicitPackFound,
           })
         );
         break;
@@ -827,6 +885,60 @@ export async function scrapeCustomHttpsUrl(
   }
 
   return offers;
+}
+
+async function enrichMatchedOfferPacks(offers: ScrapedPriceOffer[]): Promise<void> {
+  const candidates = offers
+    .filter((o) => Boolean(o.matchedProductName) && o.packInferred)
+    .slice(0, 32);
+
+  if (candidates.length === 0) return;
+
+  const CONCURRENCY = 8;
+  for (let i = 0; i < candidates.length; i += CONCURRENCY) {
+    const chunk = candidates.slice(i, i + CONCURRENCY);
+    await Promise.allSettled(
+      chunk.map(async (offer) => {
+        try {
+          const { html, finalUrl } = await fetchSafeHtml(offer.sourceUrl);
+          const $ = cheerio.load(html);
+          const h1 = $('h1').first().text().replace(/\s+/g, ' ').trim();
+          const attrTexts = $(
+            '.pr-module-attributes-item, .ty-product-feature, .product_weight, tr, dt, dd'
+          )
+            .map((_, el) => $(el).text().replace(/\s+/g, ' ').trim())
+            .get();
+
+          const packAttr = attrTexts.find((txt) =>
+            /тарн[ао]\s+одиниц|тарная\s+единица|упаковка|фасовка|фасування|вага|маса|вес|об'?єм/i.test(
+              txt
+            )
+          );
+          const descText = $(
+            '#tab1, #content, #tab-description, .description, .product-description, .ty-product-block__description'
+          )
+            .text()
+            .replace(/\s+/g, ' ')
+            .slice(0, 2000);
+
+          const parsed = parsePackFromText(
+            `${packAttr || ''} ${h1}`,
+            finalUrl,
+            `${attrTexts.join(' ')} ${descText}`
+          );
+
+          offer.packAmount = parsed.packAmount;
+          offer.packUnit = parsed.packUnit;
+          offer.packInferred = !parsed.explicitPackFound;
+          const recalc = computeStandardUnitPrice(offer.price, offer.packAmount, offer.packUnit);
+          offer.unitPricePerStandard = recalc.unitPricePerStandard;
+          offer.standardUnit = recalc.standardUnit;
+        } catch {
+          // Keep inferred offer if detail page fetch fails
+        }
+      })
+    );
+  }
 }
 
 export async function monitorProductsAcrossSites(
@@ -877,21 +989,34 @@ export async function monitorProductsAcrossSites(
       await Promise.all(
         chunk.map(async (prodName) => {
           const cleanQuery = prodName.replace(/[®™]/g, '').split(',')[0].trim();
-          await Promise.allSettled(
-            searchSites.map(async (sid) => {
-              const found = await scrapeMonitoringSource(sid, cleanQuery, safeCatalog);
-              found.forEach((offer) => {
-                if (!offer.matchedProductName) {
-                  offer.matchedProductName = matchCatalogProduct(offer.rawTitle, safeCatalog);
-                }
-                allOffers.push(offer);
-              });
-            })
-          );
+          const ruAlt = cleanQuery.replace(/і/g, 'и').replace(/І/g, 'И').replace(/ї/g, 'и').replace(/є/g, 'е');
+          const queriesToTry = ruAlt !== cleanQuery ? [cleanQuery, ruAlt] : [cleanQuery];
+
+          for (const qStr of queriesToTry) {
+            let gotInStockMatch = false;
+            await Promise.allSettled(
+              searchSites.map(async (sid) => {
+                const found = await scrapeMonitoringSource(sid, qStr, safeCatalog);
+                found.forEach((offer) => {
+                  if (!offer.matchedProductName) {
+                    offer.matchedProductName = matchCatalogProduct(offer.rawTitle, safeCatalog);
+                  }
+                  if (offer.matchedProductName && offer.inStock !== false) {
+                    gotInStockMatch = true;
+                  }
+                  allOffers.push(offer);
+                });
+              })
+            );
+            if (gotInStockMatch) break;
+          }
         })
       );
     }
   }
+
+  // Step 3: Enrich pack size & unit from product detail pages for matched offers where card title omitted pack weight/volume
+  await enrichMatchedOfferPacks(allOffers);
 
   return { offers: allOffers, siteStats };
 }

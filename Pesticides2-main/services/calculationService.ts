@@ -60,17 +60,20 @@ function getNotAvailableMessage(lang: Language): string {
 export function getNumericAmountForArea(rateString: string, area: number, plotType: 'home' | 'field'): { value: number; unit: string } | null {
     if (!rateString || !area || area <= 0) return null;
 
-    const normalizedRate = rateString.replace(',', '.');
+    const normalizedRate = rateString.replace(/,/g, '.');
 
     if (plotType === 'field') {
-        const match = normalizedRate.match(/([\d.]+)\s*(л|кг|г)\s*\/\s*га/i);
+        const match = normalizedRate.match(/(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?\s*(л|кг|г|мл)\s*\/\s*(?:га|ga)/i);
         if (match) {
-            const value = parseFloat(match[1]);
-            const unitRaw = match[2].toLowerCase();
+            const low = parseFloat(match[1]);
+            const high = match[2] ? parseFloat(match[2]) : low;
+            const value = Number.isFinite(high) ? high : low;
+            const unitRaw = match[3].toLowerCase();
             const total = value * area;
             
             let unitStandard = '';
             if (unitRaw === 'л') unitStandard = 'l';
+            else if (unitRaw === 'мл') unitStandard = 'ml';
             else if (unitRaw === 'кг') unitStandard = 'kg';
             else if (unitRaw === 'г') unitStandard = 'g';
 

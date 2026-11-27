@@ -144,9 +144,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [hybridName, setHybridNameState] = useState('');
 
   const [integratedPlan, setIntegratedPlan] = useState<Plan[] | null>(null);
+  const [comparedPlan, setComparedPlan] = useState<Plan[] | null>(null);
   const [growingPeriod, setGrowingPeriod] = useState<number>(90);
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
+
+  const editablePlan = comparedPlan ?? integratedPlan;
+  const setEditablePlan = (updater: React.SetStateAction<Plan[] | null>) => {
+    if (comparedPlan !== null) {
+      setComparedPlan(updater);
+    } else {
+      setIntegratedPlan(updater);
+    }
+  };
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isIntegratedModalOpen, setIsIntegratedModalOpen] = useState(false);
@@ -195,6 +205,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSelectedPlotType(loadPlanRequest.plotType);
       setSelectedProblem(ProblemType.Integrated);
       setIntegratedPlan(loadPlanRequest.plan);
+      setComparedPlan(null);
       setGrowingPeriod(loadPlanRequest.period || estimatePeriodFromPlan(loadPlanRequest.plan));
       setIsPreCare(!!loadPlanRequest.isPreCare);
       setIsAdamaOnly(!!loadPlanRequest.isAdamaOnly);
@@ -224,8 +235,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   }, [requestedSection, onRequestedSectionHandled]);
 
   const isSeedlingTreatment = useMemo(() => {
-    if (!replacementContext || !integratedPlan) return false;
-    const treatment = integratedPlan[replacementContext.treatmentIndex];
+    if (!replacementContext || !editablePlan) return false;
+    const treatment = editablePlan[replacementContext.treatmentIndex];
     return (
       !!treatment &&
       treatment.treatmentNumber === -1 &&
@@ -233,17 +244,17 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       selectedCrop !== CropType.Beet &&
       selectedCrop !== CropType.Carrot
     );
-  }, [replacementContext, integratedPlan, selectedCrop]);
+  }, [replacementContext, editablePlan, selectedCrop]);
 
   const isFertigationTreatment = useMemo(() => {
-    if (!replacementContext || !integratedPlan) return false;
-    const treatment = integratedPlan[replacementContext.treatmentIndex];
+    if (!replacementContext || !editablePlan) return false;
+    const treatment = editablePlan[replacementContext.treatmentIndex];
     return !!treatment && treatment.treatmentNumber === 0;
-  }, [replacementContext, integratedPlan]);
+  }, [replacementContext, editablePlan]);
 
   const planProductUsageCountsForModal = useMemo(() => {
-    if (!integratedPlan || !replacementContext) return {};
-    const sanitizedPlan = integratedPlan.map((tr, tIdx) => {
+    if (!editablePlan || !replacementContext) return {};
+    const sanitizedPlan = editablePlan.map((tr, tIdx) => {
       if (tIdx !== replacementContext.treatmentIndex || replacementContext.productIndexToReplace === null) {
         return tr;
       }
@@ -253,7 +264,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       };
     });
     return getPlanProductUsageCounts(sanitizedPlan);
-  }, [integratedPlan, replacementContext]);
+  }, [editablePlan, replacementContext]);
 
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
@@ -309,6 +320,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIsLoading(true);
       setError(null);
       setIntegratedPlan(null);
+      setComparedPlan(null);
       setGrowingPeriod(period);
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
@@ -363,8 +375,32 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsReplacementModalOpen(true);
   };
 
+  const handleStartComparison = () => {
+    if (!integratedPlan) return;
+    setComparedPlan(JSON.parse(JSON.stringify(integratedPlan)));
+  };
+
+  const handleResetComparisonClone = () => {
+    if (!integratedPlan) return;
+    setComparedPlan(JSON.parse(JSON.stringify(integratedPlan)));
+  };
+
+  const handlePromoteCloneToBase = () => {
+    if (!comparedPlan) return;
+    setIntegratedPlan(JSON.parse(JSON.stringify(comparedPlan)));
+    setComparedPlan(null);
+    setIsReplacementModalOpen(false);
+    setReplacementContext(null);
+  };
+
+  const handleExitComparison = () => {
+    setComparedPlan(null);
+    setIsReplacementModalOpen(false);
+    setReplacementContext(null);
+  };
+
   const handleUpdatePlan = (newProduct: Product) => {
-    if (!integratedPlan || !replacementContext) return;
+    if (!editablePlan || !replacementContext) return;
     const normalizedName = newProduct.productName.trim().toLowerCase();
     const isPirinex = normalizedName === 'пірінекс супер' || normalizedName === 'пірінекс' || normalizedName.startsWith('пірінекс ');
     if (isPirinex && !isFertigationTreatment) return;
@@ -374,7 +410,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     if (isPreCare && newProduct.type === 'insecticide' && !newProduct.preCare && !isAllowedAktaraSeedling && !isAllowedPirinexFertigation) return;
 
     const { treatmentIndex, productIndexToReplace } = replacementContext;
-    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
     const treatment = newPlan[treatmentIndex];
     if (!treatment) return;
     
@@ -399,15 +435,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
     treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
 
-    setIntegratedPlan(newPlan);
+    setEditablePlan(newPlan);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
   };
 
   const handleUpdateProductRate = (treatmentIndex: number, productIndex: number, newRate: string) => {
-    if (!integratedPlan || !selectedPlotType) return;
+    if (!editablePlan || !selectedPlotType) return;
 
-    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
     const treatment = newPlan[treatmentIndex];
     if (!treatment || !treatment.products) return;
     const product = treatment.products[productIndex];
@@ -419,11 +455,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         product.rateField = newRate;
     }
 
-    setIntegratedPlan(newPlan);
+    setEditablePlan(newPlan);
   };
 
   const handleUpdateTreatmentInterval = (treatmentIndex: number, newInterval: number) => {
-    setIntegratedPlan(prev => {
+    setEditablePlan(prev => {
       if (!prev) return prev;
       const newPlan = [...prev];
       newPlan[treatmentIndex] = { ...newPlan[treatmentIndex], interval: newInterval };
@@ -433,7 +469,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleUpdateAllTreatmentIntervals = (newInterval: number) => {
     if (!selectedCrop || !selectedPlotType) {
-      setIntegratedPlan(prev => {
+      setEditablePlan(prev => {
         if (!prev) return prev;
         return prev.map(item =>
           item.treatmentNumber > 0 ? { ...item, interval: newInterval } : item
@@ -442,7 +478,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       return;
     }
 
-    setIntegratedPlan(prev => {
+    setEditablePlan(prev => {
       if (!prev) return prev;
       const regenerated = generateLocalProtectionPlan(
         selectedCrop,
@@ -474,9 +510,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleDeleteProduct = (treatmentIndex: number, productIndex: number) => {
-    if (!integratedPlan) return;
+    if (!editablePlan) return;
 
-    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
     const treatment = newPlan[treatmentIndex];
     if (!treatment || !treatment.products) return;
     
@@ -496,13 +532,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
     treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(target => !coveredTargets.has(target));
 
-    setIntegratedPlan(newPlan);
+    setEditablePlan(newPlan);
   };
 
   const handleDeleteTreatment = (treatmentIndex: number) => {
-    if (!integratedPlan) return;
+    if (!editablePlan) return;
 
-    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
     newPlan.splice(treatmentIndex, 1);
     
     // Correct renumbering logic: skip stages like seedling (-1) or fertigation (0) or herbicides (-2, -3) or soil insecticide (-4)
@@ -517,12 +553,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             };
         }
     });
-    setIntegratedPlan(renumberedPlan);
+    setEditablePlan(renumberedPlan);
   };
 
   const handleAddTreatment = (type: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide' = 'foliar') => {
-    if (!integratedPlan) return;
-    const newPlan: Plan[] = JSON.parse(JSON.stringify(integratedPlan));
+    if (!editablePlan) return;
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
     
     let treatmentNumber = 1;
     let interval = 7;
@@ -558,7 +594,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         return valA - valB;
     });
 
-    setIntegratedPlan(newPlan);
+    setEditablePlan(newPlan);
   };
 
   const handleShowAllProducts = () => {
@@ -612,6 +648,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedPlotType(template.plotType);
     setSelectedProblem(ProblemType.Integrated);
     setIntegratedPlan(JSON.parse(JSON.stringify(template.plan)));
+    setComparedPlan(null);
     setGrowingPeriod(template.period || estimatePeriodFromPlan(template.plan));
     setIsPreCare(!!template.isPreCare);
     setIsAdamaOnly(!!template.isAdamaOnly);
@@ -648,6 +685,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         break;
       case 'results':
         setIntegratedPlan(null);
+        setComparedPlan(null);
         setActiveTemplateName(null);
         setStep('problem');
         break;
@@ -676,6 +714,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSelectedProblem(null);
     setSelectedPlotType(null);
     setIntegratedPlan(null);
+    setComparedPlan(null);
     setGrowingPeriod(90);
     setIsPreCare(false);
     setIsAdamaOnly(false);
@@ -708,6 +747,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            setSelectedPlotType(planToLoad.plotType);
            setSelectedProblem(ProblemType.Integrated);
            setIntegratedPlan(planToLoad.plan);
+           setComparedPlan(null);
            setGrowingPeriod(planToLoad.period || estimatePeriodFromPlan(planToLoad.plan));
            setIsPreCare(!!planToLoad.isPreCare);
            setIsAdamaOnly(!!planToLoad.isAdamaOnly);
@@ -900,6 +940,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}
               initialHybridName={hybridName}
+              comparedSystemPlan={comparedPlan}
+              onStartComparison={handleStartComparison}
+              onResetComparisonClone={handleResetComparisonClone}
+              onPromoteCloneToBase={handlePromoteCloneToBase}
+              onExitComparison={handleExitComparison}
             />
           );
         }
@@ -945,18 +990,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         onClose={() => setIsIntegratedModalOpen(false)}
         onSubmit={handleGenerateIntegratedPlan}
       />
-      {replacementContext && integratedPlan && (
+      {replacementContext && editablePlan && (
         <ProductReplacementModal
           isOpen={isReplacementModalOpen}
           onClose={() => setIsReplacementModalOpen(false)}
           onSave={handleUpdatePlan}
           allAvailableProducts={availableProducts}
-          currentProductsInMix={(integratedPlan[replacementContext.treatmentIndex]?.products || []).filter(
+          currentProductsInMix={(editablePlan[replacementContext.treatmentIndex]?.products || []).filter(
             (_, idx) => idx !== replacementContext.productIndexToReplace
           )}
           adjacentProducts={[
-            ...(integratedPlan[replacementContext.treatmentIndex - 1]?.products || []),
-            ...(integratedPlan[replacementContext.treatmentIndex + 1]?.products || []),
+            ...(editablePlan[replacementContext.treatmentIndex - 1]?.products || []),
+            ...(editablePlan[replacementContext.treatmentIndex + 1]?.products || []),
           ]}
           compatibilityDb={compatibilityDb}
           isAdding={replacementContext.productIndexToReplace === null}

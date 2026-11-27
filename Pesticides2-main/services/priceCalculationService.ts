@@ -11,6 +11,10 @@ import {
 } from '../types';
 import { getNumericAmountForArea } from './calculationService';
 import { Language } from '../contexts/LanguageContext';
+import { PRODUCT_FORMULATIONS } from '../data/formulations';
+
+const SOLID_FORMULATION_CODES = new Set(['ВП', 'ВГ', 'ЗП', 'ВДГ', 'ВРГ', 'РГ', 'Г', 'СП', 'П', 'WG', 'WDG', 'WP', 'SP', 'SG', 'DF', 'GR']);
+const LIQUID_FORMULATION_CODES = new Set(['КС', 'КЕ', 'РК', 'ВРК', 'МКС', 'МД', 'СЕ', 'ЕВ', 'ДК', 'КМ', 'ТК', 'SC', 'EC', 'SL', 'WSC', 'CS', 'ZC', 'OD', 'EW', 'SE', 'DC', 'ME', 'FS']);
 
 export function normalizeProductNameKey(raw: string): string {
   return raw
@@ -93,6 +97,53 @@ function toBaseDimensionAmount(
   if (u === 'kg' || u === 'кг') return { dimension: 'mass', baseAmount: value * 1000 };
   if (u === 'g' || u === 'г') return { dimension: 'mass', baseAmount: value };
   return null;
+}
+
+export function getExpectedStandardUnitForProduct(
+  productName: string,
+  rates: Array<string | null | undefined> = [],
+  explicitFormulation?: string
+): 'кг' | 'л' | null {
+  let massVotes = 0;
+  let volumeVotes = 0;
+
+  rates.forEach((r) => {
+    if (!r) return;
+    const norm = r.toLowerCase();
+    if (/(?:кг|г)\s*\/\s*(?:га|ga|т|\d+\s*л|сотку)/i.test(norm)) massVotes += 2;
+    else if (/(?:л|мл)\s*\/\s*(?:га|ga|т|\d+\s*л|сотку)/i.test(norm)) volumeVotes += 2;
+  });
+
+  if (massVotes > volumeVotes) return 'кг';
+  if (volumeVotes > massVotes) return 'л';
+
+  const formCode = (explicitFormulation || PRODUCT_FORMULATIONS[productName] || '')
+    .trim()
+    .toUpperCase();
+  if (SOLID_FORMULATION_CODES.has(formCode)) return 'кг';
+  if (LIQUID_FORMULATION_CODES.has(formCode)) return 'л';
+
+  return null;
+}
+
+export function isPackUnitMismatched(
+  packUnit: PricePackUnit,
+  expectedStandardUnit: 'кг' | 'л' | null
+): boolean {
+  if (!expectedStandardUnit) return false;
+  const isMassPack = packUnit === 'кг' || packUnit === 'г';
+  const expectsMass = expectedStandardUnit === 'кг';
+  return isMassPack !== expectsMass;
+}
+
+export function convertMismatchedPackUnit(
+  currentUnit: PricePackUnit,
+  expectedStandardUnit: 'кг' | 'л'
+): PricePackUnit {
+  if (expectedStandardUnit === 'кг') {
+    return currentUnit === 'мл' ? 'г' : 'кг';
+  }
+  return currentUnit === 'г' ? 'мл' : 'л';
 }
 
 export function calculateProductApplicationCost(

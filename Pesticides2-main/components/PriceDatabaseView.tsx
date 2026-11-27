@@ -10,12 +10,16 @@ import {
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getCatalogCompatibilityMetadata } from '../services/compatibilityService';
+import { getUnifiedCatalogProducts } from '../services/productCatalogService';
 import { SaveProductPriceInput } from '../services/priceDbService';
 import {
   computeNormalizedUnitPrice,
+  convertMismatchedPackUnit,
   findProductPriceEntry,
   formatMoney,
   getCurrencySymbol,
+  getExpectedStandardUnitForProduct,
+  isPackUnitMismatched,
 } from '../services/priceCalculationService';
 import {
   fetchMonitoringSources,
@@ -116,6 +120,24 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     () => getCatalogCompatibilityMetadata(customProducts).allProducts,
     [customProducts]
   );
+  const unifiedCatalog = useMemo(
+    () => getUnifiedCatalogProducts(customProducts),
+    [customProducts]
+  );
+  const expectedUnitMap = useMemo(() => {
+    const map = new Map<string, 'кг' | 'л'>();
+    unifiedCatalog.forEach((item) => {
+      const expected = getExpectedStandardUnitForProduct(
+        item.productName,
+        [item.rateField, item.rateHome],
+        item.formulation
+      );
+      if (expected) {
+        map.set(item.productName.trim().toLowerCase(), expected);
+      }
+    });
+    return map;
+  }, [unifiedCatalog]);
   const catalogNames = useMemo(() => catalog.map((c) => c.productName), [catalog]);
   const highlightSet = useMemo(
     () => new Set(highlightProducts.map((n) => n.trim().toLowerCase())),
@@ -192,6 +214,8 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     error?: string;
   } | null>(null);
 
+  const [isFixingUnits, setIsFixingUnits] = useState(false);
+
   // Catalog + custom priced entries not in catalog
   const allRows = useMemo(() => {
     const map = new Map<
@@ -203,24 +227,34 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
         type: 'fungicide' | 'insecticide' | 'herbicide';
         priceEntry?: ProductPriceEntry;
         inCurrentPlan: boolean;
+        expectedUnit: 'кг' | 'л' | null;
+        hasUnitMismatch: boolean;
       }
     >();
 
     catalog.forEach((item) => {
+      const key = item.productName.trim().toLowerCase();
       const priceEntry = findProductPriceEntry(item.productName, productPrices);
-      map.set(item.productName.trim().toLowerCase(), {
+      const expectedUnit = expectedUnitMap.get(key) || null;
+      const hasUnitMismatch = Boolean(
+        priceEntry && isPackUnitMismatched(priceEntry.packUnit, expectedUnit)
+      );
+      map.set(key, {
         productName: item.productName,
         activeIngredient: item.activeIngredient,
         manufacturer: item.manufacturer,
         type: item.type,
         priceEntry,
-        inCurrentPlan: highlightSet.has(item.productName.trim().toLowerCase()),
+        inCurrentPlan: highlightSet.has(key),
+        expectedUnit,
+        hasUnitMismatch,
       });
     });
 
     productPrices.forEach((p) => {
       const key = p.productName.trim().toLowerCase();
       if (!map.has(key)) {
+        const expectedUnit = expectedUnitMap.get(key) || null;
         map.set(key, {
           productName: p.productName,
           activeIngredient: '',
@@ -228,12 +262,19 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
           type: 'fungicide',
           priceEntry: p,
           inCurrentPlan: highlightSet.has(key),
+          expectedUnit,
+          hasUnitMismatch: isPackUnitMismatched(p.packUnit, expectedUnit),
         });
       }
     });
 
     return Array.from(map.values());
-  }, [catalog, productPrices, highlightSet]);
+  }, [catalog, productPrices, highlightSet, expectedUnitMap]);
+
+  const mismatchedRows = useMemo(
+    () => allRows.filter((r) => r.hasUnitMismatch && r.priceEntry && r.expectedUnit),
+    [allRows]
+  );
 
   const stats = useMemo(() => {
     const pricedCount = allRows.filter((r) => Boolean(r.priceEntry)).length;
@@ -261,12 +302,42 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     });
   }, [allRows, searchTerm, priceFilter, typeFilter]);
 
+  const normalizeOfferWithExpectedUnit = (offer: ScrapedPriceOffer): ScrapedPriceOffer => {
+    if (!offer.matchedProductName) return offer;
+    const expected = expectedUnitMap.get(offer.matchedProductName.trim().toLowerCase()) || null;
+    if (!expected || !isPackUnitMismatched(offer.packUnit, expected)) return offer;
+    // Only auto-adjust if pack wasn't explicitly written with opposite units in title (or server inferred it)
+    const explicitVolumeInTitle = /\d\s*(?:л|мл|l|ml)(?=$|[\s.,);/\-])/i.test(offer.rawTitle);
+    const explicitMassInTitle = /\d\s*(?:кг|г|kg|g)(?=$|[\s.,);/\-])/i.test(offer.rawTitle);
+    if ((offer.packInferred || (!explicitVolumeInTitle && !explicitMassInTitle))) {
+      const fixedUnit = convertMismatchedPackUnit(offer.packUnit, expected);
+      const norm = computeNormalizedUnitPrice(offer.price, offer.packAmount, fixedUnit);
+      return {
+        ...offer,
+        packUnit: fixedUnit,
+        unitPricePerStandard: norm.pricePerStandard,
+        standardUnit: norm.standardUnit,
+      };
+    }
+    return offer;
+  };
+
   const hydrateParsedOffers = (offers: ScrapedPriceOffer[]) => {
-    // Keep best (lowest standard unit price, or in-stock first) selection auto-checked per catalog product
+    // Keep best (in-stock + matching unit dimension + lowest standard unit price) selection auto-checked per catalog product
+    const normalizedOffers = offers.map(normalizeOfferWithExpectedUnit);
     const bestPerProduct = new Map<string, string>();
-    const sorted = [...offers].sort((a, b) => {
+    const sorted = [...normalizedOffers].sort((a, b) => {
       const stockScore = (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0);
       if (stockScore !== 0) return stockScore;
+      const aExp = a.matchedProductName
+        ? expectedUnitMap.get(a.matchedProductName.trim().toLowerCase()) || null
+        : null;
+      const bExp = b.matchedProductName
+        ? expectedUnitMap.get(b.matchedProductName.trim().toLowerCase()) || null
+        : null;
+      const aMatchScore = isPackUnitMismatched(a.packUnit, aExp) ? 0 : 1;
+      const bMatchScore = isPackUnitMismatched(b.packUnit, bExp) ? 0 : 1;
+      if (aMatchScore !== bMatchScore) return bMatchScore - aMatchScore;
       return a.unitPricePerStandard - b.unitPricePerStandard;
     });
 
@@ -411,13 +482,24 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
         .replace(/[®™©]/g, '')
         .split(/[\s,]+/)
         .filter((w) => w.length >= 4);
+      const expectedForProduct = expectedUnitMap.get(productName.trim().toLowerCase()) || null;
       const relevant = result.offers
         .filter((o) => {
           if (o.matchedProductName) return true;
           const tLower = o.rawTitle.toLowerCase();
           return queryTokens.some((tok) => tLower.includes(tok));
         })
-        .sort((a, b) => a.unitPricePerStandard - b.unitPricePerStandard);
+        .map((o) =>
+          normalizeOfferWithExpectedUnit(
+            o.matchedProductName ? o : { ...o, matchedProductName: productName }
+          )
+        )
+        .sort((a, b) => {
+          const aMatchScore = isPackUnitMismatched(a.packUnit, expectedForProduct) ? 0 : 1;
+          const bMatchScore = isPackUnitMismatched(b.packUnit, expectedForProduct) ? 0 : 1;
+          if (aMatchScore !== bMatchScore) return bMatchScore - aMatchScore;
+          return a.unitPricePerStandard - b.unitPricePerStandard;
+        });
 
       setProductLookupOffers({
         productName,
@@ -493,14 +575,69 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     }
   };
 
+  const handleFixMismatchedUnits = async () => {
+    if (mismatchedRows.length === 0) return;
+    setIsFixingUnits(true);
+    setScrapeError(null);
+    try {
+      const items: SaveProductPriceInput[] = mismatchedRows.map((row) => {
+        const entry = row.priceEntry!;
+        const fixedUnit = convertMismatchedPackUnit(entry.packUnit, row.expectedUnit!);
+        return {
+          productName: entry.productName,
+          price: entry.price,
+          currency: entry.currency,
+          packAmount: entry.packAmount,
+          packUnit: fixedUnit,
+          sourceType: entry.sourceType,
+          sourceName: entry.sourceName,
+          sourceUrl: entry.sourceUrl,
+          matchedTitle: entry.matchedTitle,
+        };
+      });
+      const count = await onSaveProductPricesBatch(items);
+      setScrapeNotice(
+        isUk
+          ? `Одиниці фасування автоматично узгоджено з нормами для ${count} препаратів.`
+          : `Fixed pack units to match application rates for ${count} product(s).`
+      );
+    } catch (err) {
+      setScrapeError(err instanceof Error ? err.message : 'Не вдалося оновити одиниці фасування.');
+    } finally {
+      setIsFixingUnits(false);
+    }
+  };
+
+  const handleFixSingleRowUnit = async (
+    entry: ProductPriceEntry,
+    expectedUnit: 'кг' | 'л'
+  ) => {
+    const fixedUnit = convertMismatchedPackUnit(entry.packUnit, expectedUnit);
+    await onSaveProductPrice(
+      {
+        productName: entry.productName,
+        price: entry.price,
+        currency: entry.currency,
+        packAmount: entry.packAmount,
+        packUnit: fixedUnit,
+        sourceType: entry.sourceType,
+        sourceName: entry.sourceName,
+        sourceUrl: entry.sourceUrl,
+        matchedTitle: entry.matchedTitle,
+      },
+      entry.id
+    );
+  };
+
   const startEditingRow = (productName: string, entry?: ProductPriceEntry) => {
+    const expected = expectedUnitMap.get(productName.trim().toLowerCase()) || 'л';
     setEditingProductName(productName);
     setEditPrice(entry ? String(entry.price) : '');
     setEditPackAmount(entry ? String(entry.packAmount) : '1');
-    setEditPackUnit(entry ? entry.packUnit : 'л');
+    setEditPackUnit(entry ? entry.packUnit : expected);
     setEditCurrency(entry ? entry.currency : 'UAH');
-    setEditSourceName(entry?.sourceName || '');
     setEditSourceUrl(entry?.sourceUrl || '');
+    setEditSourceName(entry?.sourceName || '');
     setRowError(null);
   };
 
@@ -693,7 +830,14 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                 type="text"
                 list="catalog-products-datalist"
                 value={manualProductName}
-                onChange={(e) => setManualProductName(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setManualProductName(val);
+                  const expected = expectedUnitMap.get(val.trim().toLowerCase());
+                  if (expected) {
+                    setManualPackUnit(expected);
+                  }
+                }}
                 placeholder={isUk ? 'Оберіть або введіть препарат...' : 'Select or type product...'}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
@@ -1062,6 +1206,38 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
         </div>
       )}
 
+      {/* Mismatched Unit Alert Banner */}
+      {mismatchedRows.length > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-amber-900 space-y-1">
+            <div className="font-bold text-sm text-amber-950">
+              {isUk
+                ? `Виявлено невідповідність одиниць фасування (${mismatchedRows.length} поз.)`
+                : `Pack unit mismatch detected (${mismatchedRows.length} item(s))`}
+            </div>
+            <p>
+              {isUk
+                ? `Для препаратів (${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}${mismatchedRows.length > 5 ? '…' : ''}) вказані одиниці не збігаються з нормою витрати (напр., л замість кг), через що не рахується вартість у плані.`
+                : `Saved pack units do not match application rate units for ${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isFixingUnits}
+            onClick={() => void handleFixMismatchedUnits()}
+            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+          >
+            {isFixingUnits
+              ? isUk
+                ? 'Виправлення...'
+                : 'Fixing...'
+              : isUk
+                ? `Виправити одиниці (${mismatchedRows.length})`
+                : `Fix Units (${mismatchedRows.length})`}
+          </button>
+        </div>
+      )}
+
       {/* Main Price Catalog Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1234,11 +1410,39 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                               </div>
                             </div>
                           ) : entry ? (
-                            <div className="font-semibold text-slate-900 tabular-nums">
-                              {formatMoney(entry.price, entry.currency, language)}{' '}
-                              <span className="text-slate-500 font-normal">
-                                / {entry.packAmount} {entry.packUnit}
-                              </span>
+                            <div>
+                              <div className="font-semibold text-slate-900 tabular-nums">
+                                {formatMoney(entry.price, entry.currency, language)}{' '}
+                                <span
+                                  className={
+                                    row.hasUnitMismatch
+                                      ? 'text-amber-700 font-bold'
+                                      : 'text-slate-500 font-normal'
+                                  }
+                                >
+                                  / {entry.packAmount} {entry.packUnit}
+                                </span>
+                              </div>
+                              {row.hasUnitMismatch && row.expectedUnit && (
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                  <span className="text-amber-700 font-medium">
+                                    {isUk
+                                      ? `Норма в ${row.expectedUnit} — змініть одиниці`
+                                      : `Rate uses ${row.expectedUnit}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleFixSingleRowUnit(entry, row.expectedUnit!)
+                                    }
+                                    className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold border border-amber-300"
+                                  >
+                                    {isUk
+                                      ? `Змінити на ${convertMismatchedPackUnit(entry.packUnit, row.expectedUnit)}`
+                                      : `Switch to ${convertMismatchedPackUnit(entry.packUnit, row.expectedUnit)}`}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <span className="text-xs text-amber-700 font-medium">

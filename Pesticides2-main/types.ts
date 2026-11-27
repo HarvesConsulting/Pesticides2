@@ -224,6 +224,7 @@ export interface ScrapedPriceOffer {
   sourceName: string;
   sourceUrl: string;
   inStock?: boolean;
+  packInferred?: boolean;
 }
 
 export interface ProductCostItem {

@@ -38,6 +38,7 @@ interface IntegratedSystemTableProps {
   onOpenCompatibilityDb?: () => void;
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  readOnly?: boolean;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -58,7 +59,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     compatibilityDb,
     onOpenCompatibilityDb,
     productPrices = [],
-    onOpenPriceDb
+    onOpenPriceDb,
+    readOnly = false
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate;
@@ -170,7 +172,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     }
 
     const renderIntervalHeaderControls = () => {
-        if (!onUpdateAllTreatmentIntervals || foliarTreatments.length === 0) return null;
+        if (readOnly || !onUpdateAllTreatmentIntervals || foliarTreatments.length === 0) return null;
 
         if (isCustomIntervalOpen) {
             return (
@@ -561,7 +563,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs align-top">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span>{t('products')}</span>
-                          {!showDateColumn && onUpdateAllTreatmentIntervals && foliarTreatments.length > 0 && (
+                          {!readOnly && !showDateColumn && onUpdateAllTreatmentIntervals && foliarTreatments.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-[11px] font-semibold text-gray-500 normal-case">
                                 {language === 'uk' ? 'Інтервал:' : 'Interval:'}
@@ -615,13 +617,15 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
                                 <div className="flex flex-col items-center gap-2 text-center">
                                     <span>{treatmentLabel}</span>
-                                    <button
-                                        onClick={() => onDeleteTreatment(treatmentIndex)}
-                                        className="text-gray-400 hover:text-red-500 transition-colors p-1"
-                                        title={t('deleteTreatment')}
-                                    >
-                                        <TrashIcon className="w-4 h-4" />
-                                    </button>
+                                    {!readOnly && (
+                                      <button
+                                          onClick={() => onDeleteTreatment(treatmentIndex)}
+                                          className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                                          title={t('deleteTreatment')}
+                                      >
+                                          <TrashIcon className="w-4 h-4" />
+                                      </button>
+                                    )}
                                 </div>
                               </td>
                               {showDateColumn && (
@@ -630,7 +634,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                         <span className="text-sm font-bold">{treatmentDateStr}</span>
                                         {treatmentIndex >= 0 && treatment.treatmentNumber > -1 && (
                                             <div className="mt-1">
-                                                {editingIntervalIdx === treatmentIndex ? (
+                                                {readOnly ? (
+                                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block">
+                                                        +{treatment.interval || 0} дн.
+                                                    </span>
+                                                ) : editingIntervalIdx === treatmentIndex ? (
                                                     <div className="flex items-center gap-1">
                                                         <input 
                                                             type="number"
@@ -761,7 +769,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                       {isUkrainian && subHeading && (
                                                           <span className="text-gray-500 text-xs block mt-0.5">
                                                               {subHeading} <span className="mx-1">•</span> 
-                                                              {isEditing ? (
+                                                              {readOnly ? (
+                                                                  <span className="font-semibold text-gray-700">
+                                                                    {localizedRate || t('manualReference')}
+                                                                  </span>
+                                                              ) : isEditing ? (
                                                                   <input 
                                                                     type="text"
                                                                     value={editValue}
@@ -784,27 +796,29 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           </span>
                                                       )}
                                                   </div>
-                                                  <div className="flex items-center ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
-                                                      <button
-                                                          onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                          className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
-                                                          aria-label={`${t('replacePreparation')} ${displayName}`}
-                                                      >
-                                                          <PencilIcon className="w-4 h-4" />
-                                                      </button>
-                                                      <button
-                                                          onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
-                                                          className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
-                                                          aria-label={`${t('delete')} ${displayName}`}
-                                                      >
-                                                          <TrashIcon className="w-4 h-4" />
-                                                      </button>
-                                                  </div>
+                                                  {!readOnly && (
+                                                    <div className="flex items-center ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                                                        <button
+                                                            onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                                            className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
+                                                            aria-label={`${t('replacePreparation')} ${displayName}`}
+                                                        >
+                                                            <PencilIcon className="w-4 h-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
+                                                            className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
+                                                            aria-label={`${t('delete')} ${displayName}`}
+                                                        >
+                                                            <TrashIcon className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                  )}
                                               </li>
                                           );
                                       })}
                                   </ul>
-                                  {products.length < 4 && (
+                                  {!readOnly && products.length < 4 && (
                                       <button
                                         onClick={() => onOpenReplacementModal(treatmentIndex, null)}
                                         className="mt-3 w-full text-center text-xs font-semibold text-green-600 hover:text-green-800 hover:bg-green-50 py-1.5 rounded border border-dashed border-green-300 hover:border-green-500 transition-all"
@@ -858,9 +872,20 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                     {language === 'uk' ? 'На тонну' : 'Per ton'}
                                                   </span>
                                                 ) : item?.reason === 'unit_mismatch' ? (
-                                                  <span className="text-[11px] text-amber-700" title={language === 'uk' ? 'Невідповідність одиниць (л / кг)' : 'Unit mismatch'}>
-                                                    {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
-                                                  </span>
+                                                  onOpenPriceDb ? (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => onOpenPriceDb([p.productName])}
+                                                      className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
+                                                      title={language === 'uk' ? 'Невідповідність одиниць (л / кг) — натисніть для виправлення' : 'Unit mismatch — click to fix'}
+                                                    >
+                                                      {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
+                                                    </button>
+                                                  ) : (
+                                                    <span className="text-[11px] text-amber-700" title={language === 'uk' ? 'Невідповідність одиниць (л / кг)' : 'Unit mismatch'}>
+                                                      {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
+                                                    </span>
+                                                  )
                                                 ) : onOpenPriceDb ? (
                                                   <button
                                                     type="button"
@@ -945,7 +970,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           </table>
       </div>
       
-      <div className="mt-6 flex flex-wrap gap-3 justify-center sm:justify-start">
+      {!readOnly && (
+        <div className="mt-6 flex flex-wrap gap-3 justify-center sm:justify-start">
           <button
               onClick={() => onAddTreatment('foliar')}
               className="flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-sm font-bold rounded-lg hover:bg-green-700 transition-all shadow hover:shadow-md transform hover:-translate-y-0.5"
@@ -985,7 +1011,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               </svg>
               <span>+ {t('addPostHerbicide')}</span>
           </button>
-      </div>
+        </div>
+      )}
     </>
   );
 };
