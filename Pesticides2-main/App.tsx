@@ -28,6 +28,7 @@ import {
   createProtectionPlan,
   deleteProtectionPlan,
   subscribeProtectionPlans,
+  updateProtectionPlanLock,
 } from './services/planDbService';
 import {
   createProtectionTemplate,
@@ -443,10 +444,24 @@ const App: React.FC = () => {
   }, [firebaseUser, handleSignInWithGoogle]);
   
   const handleDeletePlan = useCallback(async (planId: string) => {
+    const targetPlan = savedPlans.find(plan => plan.id === planId);
+    if (targetPlan?.isLocked) {
+      return;
+    }
     if (firebaseUser || auth.currentUser) {
       await deleteProtectionPlan(planId);
     } else {
       setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
+    }
+  }, [firebaseUser, savedPlans]);
+
+  const handleTogglePlanLock = useCallback(async (planId: string, isLocked: boolean) => {
+    if ((firebaseUser || auth.currentUser) && !planId.startsWith('local_')) {
+      await updateProtectionPlanLock(planId, isLocked);
+    } else {
+      setSavedPlans(prev =>
+        prev.map(plan => (plan.id === planId ? { ...plan, isLocked } : plan))
+      );
     }
   }, [firebaseUser]);
 
@@ -875,6 +890,7 @@ const App: React.FC = () => {
                   onLoadPlanHandled={onLoadPlanHandled}
                   onLoadPlan={handleLoadPlan}
                   onDeletePlan={handleDeletePlan}
+                  onTogglePlanLock={handleTogglePlanLock}
                   firebaseUser={firebaseUser}
                   isDbLoading={isDbLoading}
                   dbError={dbError}
@@ -1062,6 +1078,7 @@ const App: React.FC = () => {
         savedPlans={savedPlans}
         productPrices={productPrices}
         onDeletePlan={handleDeletePlan}
+        onTogglePlanLock={handleTogglePlanLock}
         onLoadPlan={handleLoadPlan}
         onImportProfile={handleImportMultiplePlans}
       />

@@ -12,6 +12,7 @@
 9. ProductPrice `price` MUST be `> 0` and `<= 10000000`, `packAmount` MUST be `> 0` and `<= 10000`, `currency` in `['UAH', 'USD', 'EUR']`, `packUnit` in `['л', 'кг', 'г', 'мл']`, `sourceType` in `['manual', 'parsed']`, and optional `sourceUrl` MUST start with `https://`.
 10. CustomProduct `productType` MUST be in `['fungicide', 'insecticide', 'herbicide']`, `crops` MUST be a non-empty list of 1–20 crop strings, `sourceType` in `['manual', 'parsed']`, and optional `sourceUrl` MUST start with `https://`.
 11. Unknown / shadow fields are strictly blocked via `keys().hasAll(...) && keys().hasOnly(...)` on create and `affectedKeys().hasOnly(...)` on update across all seven collections.
+12. Locked ProtectionPlans (`isLocked == true`) CANNOT be deleted (`allow delete` requires `!('isLocked' in existing()) || existing().isLocked == false`).
 
 ## 2. Dirty Dozen Adversarial Payloads (Must Return `PERMISSION_DENIED`)
 1. **Unauthenticated read/write**: `auth = null` reading or writing `/compatibility_rules/r1`, `/product_formulations/pf1`, `/product_rotation_limits/prl1`, `/protection_templates/tpl1`, `/product_prices/p1`, or `/custom_products/cp1`.

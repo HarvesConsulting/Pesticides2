@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -80,6 +81,7 @@ function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
     areaUnit,
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
+    isLocked: Boolean(input.isLocked),
     plan: sanitizedTreatments,
   };
 
@@ -130,6 +132,7 @@ export function subscribeProtectionPlans(
           period: typeof data.period === 'number' ? data.period : undefined,
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
+          isLocked: typeof data.isLocked === 'boolean' ? data.isLocked : false,
         };
         return {
           plan,
@@ -180,9 +183,22 @@ export async function createProtectionPlan(
       period: sanitized.period as number | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
+      isLocked: sanitized.isLocked as boolean,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function updateProtectionPlanLock(planId: string, isLocked: boolean): Promise<void> {
+  const docPath = `${COLLECTION_NAME}/${planId}`;
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, planId), {
+      isLocked: Boolean(isLocked),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
 }
 

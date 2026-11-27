@@ -59,6 +59,7 @@ interface CollectiveAgronomistPageProps {
   onLoadPlanHandled: () => void;
   onLoadPlan: (plan: SavedPlan) => void;
   onDeletePlan: (planId: string) => Promise<void> | void;
+  onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   firebaseUser: User | null;
   isDbLoading: boolean;
   dbError: string | null;
@@ -112,6 +113,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onLoadPlanHandled,
   onLoadPlan,
   onDeletePlan,
+  onTogglePlanLock,
   firebaseUser,
   isDbLoading,
   dbError,
@@ -929,6 +931,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onSignInGoogle={onSignInGoogle}
             onLoadPlan={onLoadPlan}
             onDeletePlan={onDeletePlan}
+            onTogglePlanLock={onTogglePlanLock}
             onCreateNewPlan={() => setStep('plot')}
           />
         );

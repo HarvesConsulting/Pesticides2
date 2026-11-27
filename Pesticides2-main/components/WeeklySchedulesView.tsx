@@ -10,6 +10,7 @@ import {
 import { formatAmount, localizeRate } from '../services/calculationService';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 
 interface WeeklySchedulesViewProps {
   savedPlans: SavedPlan[];
@@ -19,6 +20,7 @@ interface WeeklySchedulesViewProps {
   onSignInGoogle: () => Promise<User | null>;
   onLoadPlan: (plan: SavedPlan) => void;
   onDeletePlan: (planId: string) => Promise<void> | void;
+  onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   onCreateNewPlan: () => void;
 }
 
@@ -30,6 +32,7 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
   onSignInGoogle,
   onLoadPlan,
   onDeletePlan,
+  onTogglePlanLock,
   onCreateNewPlan,
 }) => {
   const { t, language } = useTranslation();
@@ -42,6 +45,8 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
+  const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
+  const [togglingLockPlanId, setTogglingLockPlanId] = useState<string | null>(null);
 
   const uniqueFields = useMemo(() => {
     const map = new Map<string, string>();
@@ -173,12 +178,24 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
     }
   };
 
-  const handleDelete = async (planId: string) => {
-    setDeletingPlanId(planId);
+  const handleConfirmDelete = async () => {
+    if (!planPendingDelete || planPendingDelete.isLocked) return;
+    setDeletingPlanId(planPendingDelete.id);
     try {
-      await onDeletePlan(planId);
+      await onDeletePlan(planPendingDelete.id);
+      setPlanPendingDelete(null);
     } finally {
       setDeletingPlanId(null);
+    }
+  };
+
+  const handleToggleLock = async (plan: SavedPlan) => {
+    if (!onTogglePlanLock) return;
+    setTogglingLockPlanId(plan.id);
+    try {
+      await onTogglePlanLock(plan.id, !plan.isLocked);
+    } finally {
+      setTogglingLockPlanId(null);
     }
   };
 
@@ -308,15 +325,24 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {savedPlans.map((plan) => {
                 const sowingParsed = parseLocalDate(plan.sowingDate);
+                const isLocked = Boolean(plan.isLocked);
+                const isTogglingLock = togglingLockPlanId === plan.id;
                 return (
                   <div
                     key={plan.id}
                     className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50/70"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-gray-800 text-sm truncate">
-                        {plan.fieldName || t(plan.cropType)} • {t(plan.cropType)}
-                        {plan.hybridName ? ` (${plan.hybridName})` : ''}
+                      <div className="font-bold text-gray-800 text-sm truncate flex items-center gap-1.5">
+                        <span className="truncate">
+                          {plan.fieldName || t(plan.cropType)} • {t(plan.cropType)}
+                          {plan.hybridName ? ` (${plan.hybridName})` : ''}
+                        </span>
+                        {isLocked && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                            {t('planProtectedBadge')}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-gray-500 mt-0.5">
                         {plan.area} {plan.areaUnit}
@@ -334,11 +360,33 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
                       >
                         {t('openInBuilder')}
                       </button>
+                      {onTogglePlanLock && (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleLock(plan)}
+                          disabled={isTogglingLock}
+                          title={isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 ${
+                            isLocked
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-100'
+                          }`}
+                        >
+                          {isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => handleDelete(plan.id)}
-                        disabled={deletingPlanId === plan.id}
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors disabled:opacity-50"
+                        onClick={() => {
+                          if (!isLocked) setPlanPendingDelete(plan);
+                        }}
+                        disabled={isLocked || deletingPlanId === plan.id}
+                        title={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
+                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                          isLocked
+                            ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-white border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50'
+                        }`}
                       >
                         {t('delete')}
                       </button>
@@ -680,6 +728,12 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
           </div>
         </div>
       )}
+      <ConfirmDeletePlanModal
+        plan={planPendingDelete}
+        isDeleting={!!deletingPlanId}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPlanPendingDelete(null)}
+      />
     </div>
   );
 };

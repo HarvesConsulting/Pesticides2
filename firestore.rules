@@ -35,7 +35,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'plan', 'createdAt', 'updatedAt'
+          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -49,6 +49,7 @@ service cloud.firestore {
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
+        && (!('isLocked' in data) || data.isLocked is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -202,10 +203,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'plan', 'updatedAt'
+          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
-      allow delete: if isValidId(planId) && isOwner(existing().ownerId);
+      allow delete: if isValidId(planId)
+        && isOwner(existing().ownerId)
+        && (!('isLocked' in existing()) || existing().isLocked == false);
     }
 
     match /compatibility_rules/{ruleId} {

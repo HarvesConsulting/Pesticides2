@@ -8,10 +8,23 @@ import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
 import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
+import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+    </svg>
+);
+
+const LockClosedIcon: React.FC<{ className?: string }> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+    </svg>
+);
+
+const LockOpenIcon: React.FC<{ className?: string }> = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
     </svg>
 );
 
@@ -26,7 +39,8 @@ interface ConsolidatedResultsModalProps {
   onClose: () => void;
   savedPlans: SavedPlan[];
   productPrices?: ProductPriceEntry[];
-  onDeletePlan: (planId: string) => void;
+  onDeletePlan: (planId: string) => Promise<void> | void;
+  onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   onLoadPlan: (plan: SavedPlan) => void;
   onImportProfile: (plans: SavedPlan[]) => void;
 }
@@ -162,18 +176,48 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onLoadPlan, onImportProfile }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onTogglePlanLock, onLoadPlan, onImportProfile }) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+  const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
+  const [isDeletingPlan, setIsDeletingPlan] = useState(false);
+  const [togglingLockPlanId, setTogglingLockPlanId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
         setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
+        setPlanPendingDelete(null);
     }
   }, [isOpen, savedPlans]);
 
   if (!isOpen) return null;
+
+  const handleRequestDelete = (planData: SavedPlan) => {
+    if (planData.isLocked) return;
+    setPlanPendingDelete(planData);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!planPendingDelete || planPendingDelete.isLocked) return;
+    setIsDeletingPlan(true);
+    try {
+      await onDeletePlan(planPendingDelete.id);
+      setPlanPendingDelete(null);
+    } finally {
+      setIsDeletingPlan(false);
+    }
+  };
+
+  const handleToggleLock = async (planData: SavedPlan) => {
+    if (!onTogglePlanLock) return;
+    setTogglingLockPlanId(planData.id);
+    try {
+      await onTogglePlanLock(planData.id, !planData.isLocked);
+    } finally {
+      setTogglingLockPlanId(null);
+    }
+  };
 
   const handleToggleSelection = (planId: string) => {
     setSelectedPlanIds(prev => {
@@ -604,7 +648,14 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             Обрано: {selectedPlanIds.size}
                         </span>
                     </div>
-                    {savedPlans.map(planData => (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
+                        <LockClosedIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <span>{t('planProtectionHint')}</span>
+                    </div>
+                    {savedPlans.map(planData => {
+                        const isLocked = Boolean(planData.isLocked);
+                        const isTogglingLock = togglingLockPlanId === planData.id;
+                        return (
                         <div key={planData.id} className="flex items-start gap-2 pt-2 animate-fade-in-up">
                              <input
                                 type="checkbox"
@@ -618,6 +669,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             </div>
                             <div className="flex items-center gap-1.5 mt-1 shrink-0">
                                 <button
+                                    type="button"
                                     onClick={() => onLoadPlan(planData)}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
                                     aria-label={t('openInBuilder')}
@@ -626,17 +678,51 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                                     <ExternalLinkIcon className="h-4 w-4" />
                                     <span>{t('openInBuilder')}</span>
                                 </button>
+                                {onTogglePlanLock && (
+                                  <button
+                                      type="button"
+                                      onClick={() => void handleToggleLock(planData)}
+                                      disabled={isTogglingLock}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 has-tooltip ${
+                                        isLocked
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                          : 'bg-white text-gray-500 border-gray-200 hover:text-gray-700 hover:bg-gray-50'
+                                      } disabled:opacity-50`}
+                                      aria-label={isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
+                                  >
+                                      {isLocked ? (
+                                        <LockClosedIcon className="h-4 w-4 text-emerald-600" />
+                                      ) : (
+                                        <LockOpenIcon className="h-4 w-4" />
+                                      )}
+                                      <span className="hidden sm:inline">
+                                        {isLocked ? t('planProtectedBadge') : t('planProtectBtn')}
+                                      </span>
+                                      <span role="tooltip" className="tooltip font-normal">
+                                        {isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
+                                      </span>
+                                  </button>
+                                )}
                                 <button
-                                    onClick={() => onDeletePlan(planData.id)}
-                                    className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg has-tooltip transition-all"
-                                    aria-label={t('delete')}
+                                    type="button"
+                                    onClick={() => handleRequestDelete(planData)}
+                                    disabled={isLocked}
+                                    className={`p-2 rounded-lg has-tooltip transition-all ${
+                                      isLocked
+                                        ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
+                                        : 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                                    }`}
+                                    aria-label={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
                                 >
                                     <TrashIcon className="h-4 w-4" />
-                                    <span role="tooltip" className="tooltip font-normal">{t('tooltipDelete')}</span>
+                                    <span role="tooltip" className="tooltip font-normal">
+                                      {isLocked ? t('tooltipDeleteLockedPlan') : t('tooltipDelete')}
+                                    </span>
                                 </button>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </>
             ) : (
                 <div className="flex flex-col items-center justify-center py-16 opacity-60">
@@ -666,6 +752,12 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             </button>
         </div>
       </div>
+      <ConfirmDeletePlanModal
+        plan={planPendingDelete}
+        isDeleting={isDeletingPlan}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPlanPendingDelete(null)}
+      />
     </div>
   );
 };

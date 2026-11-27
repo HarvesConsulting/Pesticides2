@@ -62,6 +62,10 @@
           "type": "boolean",
           "description": "Whether ADAMA-only portfolio mode was enabled."
         },
+        "isLocked": {
+          "type": "boolean",
+          "description": "When true, protects this saved protection system against accidental deletion."
+        },
         "plan": {
           "type": "array",
           "description": "Ordered list of treatments with intervals, targets, and tank-mix products."

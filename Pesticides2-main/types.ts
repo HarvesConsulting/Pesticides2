@@ -120,6 +120,7 @@ export interface SavedPlan {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isLocked?: boolean;
 }
 
 export interface IdentificationResult {
