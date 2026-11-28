@@ -2,6 +2,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnalogCandidate, CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
+import { isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
 import { getEffectiveCropData, getUnifiedCatalogProducts } from '../services/productCatalogService';
 import { analogToSaveCustomProductInput, isProductInCropCatalog } from '../services/analogService';
@@ -473,13 +474,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const isSeedlingTreatment = useMemo(() => {
     if (activeTreatmentIdx === null || !editablePlan) return false;
     const treatment = editablePlan[activeTreatmentIdx];
-    return (
-      !!treatment &&
-      treatment.treatmentNumber === -1 &&
-      selectedCrop !== CropType.Potato &&
-      selectedCrop !== CropType.Beet &&
-      selectedCrop !== CropType.Carrot
-    );
+    return !!treatment && isSeedlingTreatmentStage(selectedCrop ?? undefined, treatment.treatmentNumber);
   }, [activeTreatmentIdx, editablePlan, selectedCrop]);
 
   const isFertigationTreatment = useMemo(() => {

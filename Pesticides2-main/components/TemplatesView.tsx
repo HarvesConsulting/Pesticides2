@@ -13,6 +13,7 @@ import { getProductFormulation } from '../services/compatibilityService';
 import { getManufacturer } from '../data/manufacturers';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import CollapsibleInfo from './CollapsibleInfo';
+import { getSeedlingOffsetDays, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 
 interface TemplatesViewProps {
   templates: ProtectionTemplate[];
@@ -111,7 +112,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
 
   const getStageLabel = (cropType: CropType, treatmentNumber: number): string => {
     if (treatmentNumber === -1) {
-      if (cropType === CropType.Beet || cropType === CropType.Carrot) {
+      if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
         return t('stageSoilApplication');
       }
       if (cropType === CropType.Potato) {
@@ -577,8 +578,14 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                                     className="px-3 py-2 align-top font-semibold text-gray-800 whitespace-nowrap"
                                   >
                                     <div>{stageLabel}</div>
-                                    {tr.treatmentNumber > 0 && tr.interval ? (
-                                      <div className="text-[11px] font-normal text-gray-500">
+                                    {isSeedlingTreatmentStage(tpl.cropType, tr.treatmentNumber) ? (
+                                      <div className="text-[11px] font-normal text-emerald-700 tabular-nums">
+                                        {t('seedlingDaysBeforePlanting', {
+                                          days: getSeedlingOffsetDays(tr, tpl.cropType),
+                                        })}
+                                      </div>
+                                    ) : tr.treatmentNumber > 0 && tr.interval ? (
+                                      <div className="text-[11px] font-normal text-gray-500 tabular-nums">
                                         +{tr.interval} {isUk ? 'дн.' : 'd'}
                                       </div>
                                     ) : null}

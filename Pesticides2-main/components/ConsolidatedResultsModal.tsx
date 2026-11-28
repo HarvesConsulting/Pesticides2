@@ -6,7 +6,10 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
-import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
+import {
+  getCumulativeTreatmentDate,
+  getSeedlingOffsetDays,
+} from '../services/weeklyScheduleService';
 import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 import CollapsibleInfo from './CollapsibleInfo';
@@ -54,7 +57,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
   const costReport = calculatePlanCostReport(planData.plan, planData.plotType, planData.area, productPrices);
 
   const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
-    const date = getCumulativeTreatmentDate(baseDateString, planData.plan, currentIdx);
+    const date = getCumulativeTreatmentDate(baseDateString, planData.plan, currentIdx, planData.cropType);
     if (!date) return '';
     return date.toLocaleDateString('uk-UA');
   };
@@ -101,12 +104,20 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
                  
                  let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
                  if (treatment.treatmentNumber === -1) {
-                     if (planData.cropType === CropType.Beet || planData.cropType === CropType.Carrot) {
+                     if (planData.cropType === CropType.Beet || planData.cropType === CropType.Carrot || planData.cropType === CropType.Corn) {
                          treatmentLabel = <span className="font-bold text-orange-700">{t('stageSoilApplication')}</span>;
                      } else if (planData.cropType === CropType.Potato) {
                          treatmentLabel = <span className="font-bold text-indigo-700">{t('stageTuberTreatment')}</span>;
                      } else {
-                         treatmentLabel = <span className="font-bold text-green-700">{t('stageSeedling')}</span>;
+                         const seedlingOffset = getSeedlingOffsetDays(treatment, planData.cropType);
+                         treatmentLabel = (
+                           <span className="inline-flex flex-col">
+                             <span className="font-bold text-green-700">{t('stageSeedling')}</span>
+                             <span className="text-[11px] font-medium text-emerald-700 tabular-nums">
+                               {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
+                             </span>
+                           </span>
+                         );
                      }
                  } else if (treatment.treatmentNumber === 0) {
                      treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
@@ -344,7 +355,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         if (!treatment) return;
         
         if (plan.sowingDate) {
-            const date = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex);
+            const date = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex, plan.cropType);
             if (date) {
               treatment.products.forEach(p => {
                  const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
@@ -488,15 +499,15 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
               ${plan.plan.map((tr, trIdx) => {
                 let trDateStr = '';
                 if (showDates) {
-                    const d = getCumulativeTreatmentDate(plan.sowingDate!, plan.plan, trIdx);
+                    const d = getCumulativeTreatmentDate(plan.sowingDate!, plan.plan, trIdx, plan.cropType);
                     trDateStr = d ? d.toLocaleDateString('uk-UA') : '';
                 }
 
                 let label = tr.treatmentNumber.toString();
                 if (tr.treatmentNumber === -1) {
-                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot) label = t('stageSoilApplication');
+                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot || plan.cropType === CropType.Corn) label = t('stageSoilApplication');
                     else if (plan.cropType === CropType.Potato) label = t('stageTuberTreatment');
-                    else label = t('stageSeedling');
+                    else label = `${t('stageSeedling')} (${t('seedlingDaysBeforePlanting', { days: getSeedlingOffsetDays(tr, plan.cropType) })})`;
                 } else if (tr.treatmentNumber === 0) {
                     label = t('stageFertigation');
                 } else if (tr.treatmentNumber === -2) {

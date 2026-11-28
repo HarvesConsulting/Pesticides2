@@ -88,16 +88,67 @@ export function formatDateISO(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export const DEFAULT_SEEDLING_OFFSET_DAYS = -2;
+
+export function isSeedlingTreatmentStage(
+  cropType: CropType | undefined,
+  treatmentNumber: number
+): boolean {
+  if (treatmentNumber !== -1) return false;
+  return (
+    cropType !== CropType.Beet &&
+    cropType !== CropType.Carrot &&
+    cropType !== CropType.Potato &&
+    cropType !== CropType.Corn
+  );
+}
+
+export function getSeedlingOffsetDays(
+  treatment: Plan | undefined,
+  cropType?: CropType
+): number {
+  if (!treatment || treatment.treatmentNumber !== -1) {
+    return treatment?.interval || 0;
+  }
+  if (cropType && !isSeedlingTreatmentStage(cropType, treatment.treatmentNumber)) {
+    return treatment.interval || 0;
+  }
+  return typeof treatment.interval === 'number' && treatment.interval !== 0
+    ? treatment.interval
+    : DEFAULT_SEEDLING_OFFSET_DAYS;
+}
+
 export function getCumulativeTreatmentDate(
   sowingDateString: string | undefined,
   plan: Plan[],
-  treatmentIndex: number
+  treatmentIndex: number,
+  cropType?: CropType
 ): Date | null {
   const baseDate = parseLocalDate(sowingDateString);
   if (!baseDate) return null;
+
+  const target = plan[treatmentIndex];
+  if (!target) return null;
+
+  // Seedling treatment (-1 for seedling crops) is scheduled relative to transplanting date
+  // (default: -2 days before transplanting) and must not shift post-transplanting dates.
+  if (target.treatmentNumber === -1) {
+    const isSeedling = cropType
+      ? isSeedlingTreatmentStage(cropType, target.treatmentNumber)
+      : typeof target.interval === 'number' && target.interval < 0;
+    const offsetDays = isSeedling
+      ? getSeedlingOffsetDays(target, cropType)
+      : target.interval || 0;
+    const result = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+    result.setDate(result.getDate() + offsetDays);
+    return result;
+  }
+
   let totalDays = 0;
   for (let j = 0; j <= treatmentIndex; j++) {
-    totalDays += plan[j]?.interval || 0;
+    const item = plan[j];
+    if (!item || item.treatmentNumber === -1) continue;
+    totalDays += item.interval || 0;
   }
   const result = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
   result.setDate(result.getDate() + totalDays);
@@ -189,7 +240,7 @@ export function buildWeeklySchedules(savedPlans: SavedPlan[]): {
         return;
       }
 
-      const eventDate = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex);
+      const eventDate = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex, plan.cropType);
       if (!eventDate) return;
 
       const dateISO = formatDateISO(eventDate);

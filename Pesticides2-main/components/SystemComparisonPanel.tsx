@@ -12,6 +12,7 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { compareProtectionPlans, TreatmentDiffRow } from '../services/planComparisonService';
 import { formatMoney } from '../services/priceCalculationService';
 import { localizeRate } from '../services/calculationService';
+import { FreeStockRemainder } from '../services/systemsAnalyticsService';
 import IntegratedSystemTable from './IntegratedSystemTable';
 import CollapsibleInfo from './CollapsibleInfo';
 
@@ -28,8 +29,10 @@ interface SystemComparisonPanelProps {
   isPreCare?: boolean;
   compatibilityDb?: TankMixCompatibilityDatabase;
   productPrices?: ProductPriceEntry[];
+  freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  onOpenStockDb?: (planProducts?: string[]) => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
@@ -64,8 +67,10 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
   isPreCare = false,
   compatibilityDb,
   productPrices = [],
+  freeStockMap,
   onOpenCompatibilityDb,
   onOpenPriceDb,
+  onOpenStockDb,
   onOpenAnalogModal,
   onOpenReplacementModal,
   onDeleteProduct,
@@ -125,7 +130,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
 
   const getStageLabel = (treatmentNumber: number): string => {
     if (treatmentNumber === -1) {
-      if (cropType === CropType.Beet || cropType === CropType.Carrot) return t('stageSoilApplication');
+      if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) return t('stageSoilApplication');
       if (cropType === CropType.Potato) return t('stageTuberTreatment');
       return t('stageSeedling');
     }
@@ -846,6 +851,8 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenCompatibilityDb={onOpenCompatibilityDb}
             productPrices={productPrices}
             onOpenPriceDb={onOpenPriceDb}
+            freeStockMap={freeStockMap}
+            onOpenStockDb={onOpenStockDb}
             onOpenAnalogModal={onOpenAnalogModal}
             readOnly={true}
           />
@@ -871,6 +878,8 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenCompatibilityDb={onOpenCompatibilityDb}
             productPrices={productPrices}
             onOpenPriceDb={onOpenPriceDb}
+            freeStockMap={freeStockMap}
+            onOpenStockDb={onOpenStockDb}
             onOpenAnalogModal={onOpenAnalogModal}
             canUndo={canUndo}
             canRedo={canRedo}

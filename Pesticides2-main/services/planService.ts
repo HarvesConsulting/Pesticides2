@@ -5,6 +5,7 @@ import { checkCandidateAgainstMix, getProductMaxApplications } from './compatibi
 import { getNumericAmountForArea } from './calculationService';
 import { normalizeProductNameKey } from './priceCalculationService';
 import { FreeStockRemainder, toBaseDimensionAmount } from './systemsAnalyticsService';
+import { DEFAULT_SEEDLING_OFFSET_DAYS, isSeedlingTreatmentStage } from './weeklyScheduleService';
 
 export interface FreeStockPrioritizationOptions {
     freeStockMap?: Map<string, FreeStockRemainder>;
@@ -316,7 +317,7 @@ export const generateLocalProtectionPlan = (
             treatmentNumber: -1,
             products: seedlingProducts,
             uncoveredTargets: [],
-            interval: 0
+            interval: isSeedlingTreatmentStage(cropType, -1) ? DEFAULT_SEEDLING_OFFSET_DAYS : 0
         });
         seedlingProducts.forEach(p => {
              const canonicalName = getCanonicalName(p.productName);

@@ -4,6 +4,8 @@ import { CropType, SavedPlan } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   buildWeeklySchedules,
+  getSeedlingOffsetDays,
+  isSeedlingTreatmentStage,
   parseLocalDate,
   WeekScheduleBucket,
 } from '../services/weeklyScheduleService';
@@ -123,7 +125,7 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
 
   const getStageLabel = (cropType: CropType, treatmentNumber: number): string => {
     if (treatmentNumber === -1) {
-      if (cropType === CropType.Beet || cropType === CropType.Carrot) {
+      if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
         return t('stageSoilApplication');
       }
       if (cropType === CropType.Potato) {
@@ -634,6 +636,11 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
                               <span className="text-xs text-gray-500 font-medium">
                                 • {t(ev.cropType)}
                                 {ev.hybridName ? ` (${ev.hybridName})` : ''} • {ev.area} {ev.areaUnit}
+                                {isSeedlingTreatmentStage(ev.cropType, ev.treatmentNumber)
+                                  ? ` • ${t('seedlingDaysBeforePlanting', {
+                                      days: getSeedlingOffsetDays(ev.plan.plan[ev.treatmentIndex], ev.cropType),
+                                    })}`
+                                  : ''}
                               </span>
                             </div>
                             <button

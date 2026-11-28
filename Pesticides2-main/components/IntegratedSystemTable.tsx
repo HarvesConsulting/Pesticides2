@@ -1,7 +1,12 @@
 
 import React, { useState, useMemo } from 'react';
 import { PlotType, Plan, CropType, TankMixCompatibilityDatabase, ProductPriceEntry, PriceCurrency, Product } from '../types';
-import { calculateAmountForArea, localizeRate } from '../services/calculationService';
+import {
+  calculateAmountForArea,
+  formatAmount,
+  getNumericAmountForArea,
+  localizeRate,
+} from '../services/calculationService';
 import { PencilIcon } from './icons/PencilIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { TrashIcon } from './icons/TrashIcon';
@@ -9,7 +14,11 @@ import { LeafIcon } from './icons';
 import { getManufacturer } from '../data/manufacturers';
 import { analyzePlanResistance, getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
-import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
+import {
+  getCumulativeTreatmentDate,
+  getSeedlingOffsetDays,
+  isSeedlingTreatmentStage,
+} from '../services/weeklyScheduleService';
 import {
   analyzePlanCompatibility,
   analyzePlanRotationLimits,
@@ -21,6 +30,7 @@ import { calculatePlanCostReport, formatMoney, normalizeProductNameKey } from '.
 import {
   formatAggregatedProductQuantity,
   FreeStockRemainder,
+  toBaseDimensionAmount,
 } from '../services/systemsAnalyticsService';
 import CollapsibleInfo from './CollapsibleInfo';
 
@@ -44,6 +54,7 @@ interface IntegratedSystemTableProps {
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
   freeStockMap?: Map<string, FreeStockRemainder>;
+  onOpenStockDb?: (planProducts?: string[]) => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   readOnly?: boolean;
   canUndo?: boolean;
@@ -74,6 +85,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     productPrices = [],
     onOpenPriceDb,
     freeStockMap,
+    onOpenStockDb,
     onOpenAnalogModal,
     readOnly = false,
     canUndo = false,
@@ -112,6 +124,36 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       return Array.from(names);
     }, [plan]);
 
+    const planStockConsumption = useMemo(() => {
+      const totalByKey = new Map<string, { massG: number; volumeMl: number }>();
+      const appNeedByCell = new Map<string, { dimension: 'mass' | 'volume'; baseAmount: number }>();
+
+      if (!area || area <= 0) {
+        return { totalByKey, appNeedByCell };
+      }
+
+      (plan || []).forEach((tr, tIdx) => {
+        if (!tr) return;
+        (tr.products || []).forEach((p, pIdx) => {
+          const rate = (plotType === 'home' ? p.rateHome : p.rateField) || '';
+          const numeric = getNumericAmountForArea(rate, area, plotType);
+          if (!numeric) return;
+          const base = toBaseDimensionAmount(numeric.value, numeric.unit);
+          if (!base) return;
+
+          const key = normalizeProductNameKey(p.productName);
+          const prev = totalByKey.get(key) || { massG: 0, volumeMl: 0 };
+          if (base.dimension === 'mass') prev.massG += base.baseAmount;
+          else prev.volumeMl += base.baseAmount;
+          totalByKey.set(key, prev);
+
+          appNeedByCell.set(`${tIdx}-${pIdx}`, base);
+        });
+      });
+
+      return { totalByKey, appNeedByCell };
+    }, [plan, plotType, area]);
+
     const foliarTreatments = useMemo(
       () => (plan || []).filter((tr) => tr && tr.treatmentNumber > 0),
       [plan]
@@ -137,7 +179,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     };
 
     const calculateCumulativeDate = (baseDateString: string, currentIdx: number): string => {
-      const date = getCumulativeTreatmentDate(baseDateString, plan, currentIdx);
+      const date = getCumulativeTreatmentDate(baseDateString, plan, currentIdx, cropType);
       if (!date) return '';
       return date.toLocaleDateString(language === 'uk' ? 'uk-UA' : 'en-US');
     };
@@ -160,7 +202,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const saveInterval = (idx: number) => {
         const val = parseInt(intervalValue, 10);
         if (!isNaN(val)) {
-            onUpdateTreatmentInterval(idx, val);
+            const tr = plan[idx];
+            const isSeedling = tr ? isSeedlingTreatmentStage(cropType, tr.treatmentNumber) : false;
+            const normalizedVal = isSeedling && val > 0 ? -val : val;
+            onUpdateTreatmentInterval(idx, normalizedVal);
         }
         setEditingIntervalIdx(null);
     };
@@ -683,6 +728,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                         </div>
                       </th>
                       {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">{t('amountPerArea')}</th>}
+                      <th className="px-4 py-3 text-right font-semibold text-gray-700 uppercase tracking-wider text-xs w-44 align-top">
+                        {t('freeStockColHeader')}
+                      </th>
                       <th className="px-4 py-3 text-right font-semibold text-gray-700 uppercase tracking-wider text-xs w-36 align-top">
                         {t('systemCostColHeader')}
                       </th>
@@ -697,9 +745,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       const coveredTargets = Object.keys(targetNameMap).filter(t => !uncoveredTargets.includes(t));
                       const treatmentDateStr = showDateColumn ? calculateCumulativeDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
                       
+                      const isSeedlingRow = isSeedlingTreatmentStage(cropType, treatment.treatmentNumber);
+                      const seedlingOffset = isSeedlingRow ? getSeedlingOffsetDays(treatment, cropType) : 0;
+
                       let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
                       if (treatment.treatmentNumber === -1) {
-                          if (cropType === CropType.Beet || cropType === CropType.Carrot) {
+                          if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
                               treatmentLabel = <span className="text-xs font-bold text-orange-700 uppercase">{t('stageSoilApplication')}</span>;
                           } else if (cropType === CropType.Potato) {
                               treatmentLabel = <span className="text-xs font-bold text-indigo-700 uppercase">{t('stageTuberTreatment')}</span>;
@@ -719,8 +770,13 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       return (
                           <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
                               <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
-                                <div className="flex flex-col items-center gap-2 text-center">
+                                <div className="flex flex-col items-center gap-1.5 text-center">
                                     <span>{treatmentLabel}</span>
+                                    {isSeedlingRow && !showDateColumn && (
+                                      <span className="text-[11px] font-medium text-emerald-700 normal-case tabular-nums">
+                                        {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
+                                      </span>
+                                    )}
                                     {!readOnly && (
                                       <button
                                           onClick={() => onDeleteTreatment(treatmentIndex)}
@@ -735,12 +791,14 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               {showDateColumn && (
                                 <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-bold">{treatmentDateStr}</span>
-                                        {treatmentIndex >= 0 && treatment.treatmentNumber > -1 && (
+                                        <span className="text-sm font-bold tabular-nums">{treatmentDateStr}</span>
+                                        {treatmentIndex >= 0 && (treatment.treatmentNumber > -1 || isSeedlingRow) && (
                                             <div className="mt-1">
                                                 {readOnly ? (
-                                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block">
-                                                        +{treatment.interval || 0} дн.
+                                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block tabular-nums">
+                                                        {isSeedlingRow
+                                                          ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
+                                                          : `+${treatment.interval || 0} дн.`}
                                                     </span>
                                                 ) : editingIntervalIdx === treatmentIndex ? (
                                                     <div className="flex items-center gap-1">
@@ -750,18 +808,24 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                             onChange={(e) => setIntervalValue(e.target.value)}
                                                             onBlur={() => saveInterval(treatmentIndex)}
                                                             onKeyDown={(e) => handleIntervalKeyDown(e, treatmentIndex)}
-                                                            className="w-12 border border-blue-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                                                            className="w-14 border border-blue-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-blue-500 outline-none tabular-nums"
                                                             autoFocus
                                                         />
                                                         <span className="text-[10px] text-gray-400">дн.</span>
                                                     </div>
                                                 ) : (
                                                     <button 
-                                                        onClick={() => startEditingInterval(treatmentIndex, treatment.interval || 0)}
-                                                        className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 transition-colors flex items-center gap-1"
-                                                        title="Змінити інтервал"
+                                                        onClick={() => startEditingInterval(treatmentIndex, isSeedlingRow ? seedlingOffset : (treatment.interval || 0))}
+                                                        className={`text-[10px] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1 tabular-nums ${
+                                                          isSeedlingRow
+                                                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                                            : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                                                        }`}
+                                                        title={isSeedlingRow ? (language === 'uk' ? 'Змінити строк до висадки (дн.)' : 'Edit days before planting') : 'Змінити інтервал'}
                                                     >
-                                                        +{treatment.interval || 0} дн.
+                                                        {isSeedlingRow
+                                                          ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
+                                                          : `+${treatment.interval || 0} дн.`}
                                                         <PencilIcon className="w-2.5 h-2.5" />
                                                     </button>
                                                 )}
@@ -796,17 +860,6 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                             compatibilityDb
                                           );
                                           const isRotationExceeded = rotationCount > rotationMax;
-                                          const freeStockRec = freeStockMap?.get(normalizeProductNameKey(p.productName));
-                                          const freeStockQtyLabel =
-                                            freeStockRec &&
-                                            !freeStockRec.unitMismatch &&
-                                            (freeStockRec.freeMassG > 0.0001 || freeStockRec.freeVolumeMl > 0.0001)
-                                              ? formatAggregatedProductQuantity(
-                                                  freeStockRec.freeMassG,
-                                                  freeStockRec.freeVolumeMl,
-                                                  language
-                                                )
-                                              : '';
 
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
@@ -815,11 +868,6 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           <span className="font-bold text-gray-900 text-base">
                                                               {displayName}
                                                           </span>
-                                                          {freeStockQtyLabel && (
-                                                            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
-                                                              {t('freeStockBadge', { qty: freeStockQtyLabel })}
-                                                            </span>
-                                                          )}
                                                           {resistance.displayBadge && resistance.system && (
                                                             <ResistanceClassBadge
                                                               system={resistance.system}
@@ -847,10 +895,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           {isPreCare &&
                                                             p.type === 'insecticide' &&
                                                             !p.preCare &&
-                                                            treatment.treatmentNumber === -1 &&
-                                                            cropType !== CropType.Potato &&
-                                                            cropType !== CropType.Beet &&
-                                                            cropType !== CropType.Carrot &&
+                                                            isSeedlingRow &&
                                                             (p.productName.trim().toLowerCase() === 'актара' ||
                                                               p.productName.trim().toLowerCase().startsWith('актара ')) && (
                                                             <span
@@ -977,6 +1022,195 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                       </ul>
                                   </td>
                               )}
+                              <td className="px-4 py-4 align-top whitespace-nowrap text-right text-sm bg-teal-50/20 tabular-nums">
+                                  <ul className="space-y-3">
+                                    {products.map((p, pIdx) => {
+                                      const stockKey = normalizeProductNameKey(p.productName);
+                                      const stockRec = freeStockMap?.get(stockKey);
+                                      const appNeed = planStockConsumption.appNeedByCell.get(`${treatmentIndex}-${pIdx}`);
+                                      const planTotal = planStockConsumption.totalByKey.get(stockKey);
+
+                                      if (
+                                        !stockRec ||
+                                        (stockRec.warehouseMassG <= 0.0001 && stockRec.warehouseVolumeMl <= 0.0001)
+                                      ) {
+                                        return (
+                                          <li
+                                            key={`${p.productName}-${pIdx}-stock`}
+                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
+                                          >
+                                            <span className="font-semibold text-slate-400">0</span>
+                                            {onOpenStockDb ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => onOpenStockDb([p.productName])}
+                                                className="text-[11px] font-medium text-slate-500 hover:text-teal-700 underline"
+                                              >
+                                                {t('stockNoneInWarehouse')}
+                                              </button>
+                                            ) : (
+                                              <span className="text-[11px] text-slate-400">
+                                                {t('stockNoneInWarehouse')}
+                                              </span>
+                                            )}
+                                          </li>
+                                        );
+                                      }
+
+                                      const warehouseLabel = formatAggregatedProductQuantity(
+                                        stockRec.warehouseMassG,
+                                        stockRec.warehouseVolumeMl,
+                                        language
+                                      );
+                                      const allocatedLabel = formatAggregatedProductQuantity(
+                                        stockRec.allocatedMassG,
+                                        stockRec.allocatedVolumeMl,
+                                        language
+                                      );
+                                      const hasCellDimensionMismatch = Boolean(
+                                        appNeed &&
+                                          ((appNeed.dimension === 'mass' &&
+                                            stockRec.warehouseVolumeMl > 0.0001 &&
+                                            stockRec.warehouseMassG <= 0.0001) ||
+                                            (appNeed.dimension === 'volume' &&
+                                              stockRec.warehouseMassG > 0.0001 &&
+                                              stockRec.warehouseVolumeMl <= 0.0001))
+                                      );
+
+                                      if (stockRec.unitMismatch || hasCellDimensionMismatch) {
+                                        return (
+                                          <li
+                                            key={`${p.productName}-${pIdx}-stock`}
+                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
+                                            title={warehouseLabel}
+                                          >
+                                            <span className="font-bold text-amber-700">{warehouseLabel}</span>
+                                            {onOpenStockDb ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => onOpenStockDb([p.productName])}
+                                                className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
+                                              >
+                                                {t('stockUnitMismatchShort')}
+                                              </button>
+                                            ) : (
+                                              <span className="text-[11px] text-amber-700">
+                                                {t('stockUnitMismatchShort')}
+                                              </span>
+                                            )}
+                                          </li>
+                                        );
+                                      }
+
+                                      const hasFree =
+                                        stockRec.freeMassG > 0.0001 || stockRec.freeVolumeMl > 0.0001;
+
+                                      if (!hasFree) {
+                                        return (
+                                          <li
+                                            key={`${p.productName}-${pIdx}-stock`}
+                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
+                                            title={t('stockWarehouseAndAllocated', {
+                                              warehouse: warehouseLabel,
+                                              allocated: allocatedLabel || '0',
+                                            })}
+                                          >
+                                            <span className="font-bold text-amber-700">0</span>
+                                            <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
+                                              {t('stockWarehouseAndAllocated', {
+                                                warehouse: warehouseLabel,
+                                                allocated: allocatedLabel || '0',
+                                              })}
+                                            </span>
+                                          </li>
+                                        );
+                                      }
+
+                                      const freeLabel = formatAggregatedProductQuantity(
+                                        stockRec.freeMassG,
+                                        stockRec.freeVolumeMl,
+                                        language
+                                      );
+                                      const isVolume = stockRec.freeVolumeMl > 0.0001;
+                                      const freeBase = isVolume ? stockRec.freeVolumeMl : stockRec.freeMassG;
+                                      const needBase = isVolume
+                                        ? planTotal?.volumeMl || 0
+                                        : planTotal?.massG || 0;
+                                      const baseUnit = isVolume ? 'ml' : 'g';
+
+                                      const tooltipParts = [
+                                        `${t('analyticsColStock')}: ${warehouseLabel}`,
+                                        ...(allocatedLabel
+                                          ? [`${language === 'uk' ? 'Зайнято іншими системами' : 'Reserved by other plans'}: ${allocatedLabel}`]
+                                          : []),
+                                        `${t('freeStockColHeader')}: ${freeLabel}`,
+                                      ];
+
+                                      let subLine: React.ReactNode;
+                                      let primaryColorClass = 'text-teal-800';
+
+                                      if (area && area > 0 && needBase > 0.0001) {
+                                        const needLabel = formatAmount(needBase, baseUnit, language);
+                                        tooltipParts.push(
+                                          `${language === 'uk' ? 'Потреба цього плану' : 'This plan need'}: ${needLabel}`
+                                        );
+                                        if (freeBase + 0.0001 >= needBase) {
+                                          const afterVal = Math.max(0, freeBase - needBase);
+                                          const afterLabel =
+                                            afterVal > 0.0001 ? formatAmount(afterVal, baseUnit, language) : '0';
+                                          subLine = (
+                                            <span className="text-[11px] text-emerald-700 whitespace-normal text-right leading-tight">
+                                              {t('stockAfterPlanLabel', { qty: afterLabel })}
+                                            </span>
+                                          );
+                                        } else {
+                                          primaryColorClass = 'text-amber-700';
+                                          const deficitLabel = formatAmount(
+                                            needBase - freeBase,
+                                            baseUnit,
+                                            language
+                                          );
+                                          subLine = (
+                                            <span className="text-[11px] font-medium text-amber-700 whitespace-normal text-right leading-tight">
+                                              {t('stockShortfallLabel', {
+                                                deficit: deficitLabel,
+                                                need: needLabel,
+                                              })}
+                                            </span>
+                                          );
+                                        }
+                                      } else if (allocatedLabel) {
+                                        subLine = (
+                                          <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
+                                            {t('stockWarehouseAndAllocated', {
+                                              warehouse: warehouseLabel,
+                                              allocated: allocatedLabel,
+                                            })}
+                                          </span>
+                                        );
+                                      } else {
+                                        subLine = (
+                                          <span className="text-[11px] text-teal-700">
+                                            {t('stockAvailableOnWarehouse')}
+                                          </span>
+                                        );
+                                      }
+
+                                      return (
+                                        <li
+                                          key={`${p.productName}-${pIdx}-stock`}
+                                          className="flex flex-col items-end justify-center min-h-[2.5rem]"
+                                          title={tooltipParts.join(' • ')}
+                                        >
+                                          <span className={`font-bold ${primaryColorClass}`}>
+                                            {freeLabel}
+                                          </span>
+                                          {subLine}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                              </td>
                               <td className="px-4 py-4 align-top whitespace-nowrap text-right text-sm bg-emerald-50/20 tabular-nums">
                                   {(() => {
                                     const trCost = costReport.treatmentCosts[treatmentIndex];
