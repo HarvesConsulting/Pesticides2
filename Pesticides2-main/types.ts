@@ -349,6 +349,15 @@ export interface ScrapedProductCandidate {
   detailsLoaded: boolean;
 }
 
+export interface UnifiedCatalogCropDetail {
+  crop: CropType;
+  rateField?: string;
+  rateHome?: string;
+  applicationInfo?: string;
+  controls?: ProductControlsMap;
+  description?: string;
+}
+
 export interface UnifiedCatalogProduct {
   productName: string;
   productType: CustomProductType;
@@ -363,9 +372,19 @@ export interface UnifiedCatalogProduct {
   preCare?: boolean;
   rateHome?: string;
   rateField?: string;
+  applicationTime?: 'до' | 'після' | 'до/після';
+  registrationUA?: '+' | '-';
+  registrationWorld?: '+' | '-';
+  description?: string;
   applicationInfo?: string;
+  spectrum?: {
+    sensitive: string[];
+    moderatelySensitive: string[];
+    resistant: string[];
+  };
   controls?: ProductControlsMap;
   crops: CropType[];
+  cropDetails?: UnifiedCatalogCropDetail[];
   isCustom: boolean;
   customEntry?: CustomProductEntry;
   sourceType?: 'manual' | 'parsed';

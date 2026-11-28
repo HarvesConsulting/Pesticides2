@@ -8,6 +8,8 @@ import {
   Fungicide,
   Herbicide,
   Insecticide,
+  ProductControlsMap,
+  UnifiedCatalogCropDetail,
   UnifiedCatalogProduct,
 } from '../types';
 
@@ -87,6 +89,24 @@ function entryToHerbicide(entry: CustomProductEntry): Herbicide {
       resistant: [],
     },
   };
+}
+
+function mergeControls(
+  base?: ProductControlsMap,
+  incoming?: ProductControlsMap
+): ProductControlsMap | undefined {
+  if (!base && !incoming) return undefined;
+  const merged: ProductControlsMap = { ...(base || {}) };
+  if (incoming) {
+    (Object.keys(incoming) as Array<keyof ProductControlsMap>).forEach((key) => {
+      if (incoming[key]) {
+        merged[key] = true;
+      } else if (merged[key] === undefined) {
+        merged[key] = false;
+      }
+    });
+  }
+  return merged;
 }
 
 export function getEffectiveCropData(
@@ -172,7 +192,10 @@ export function getUnifiedCatalogProducts(
   const effective = getEffectiveCropData(customProducts);
   const map = new Map<
     string,
-    UnifiedCatalogProduct & { cropSet: Set<CropType> }
+    UnifiedCatalogProduct & {
+      cropSet: Set<CropType>;
+      cropDetailMap: Map<CropType, UnifiedCatalogCropDetail>;
+    }
   >();
 
   const customByKey = new Map<string, CustomProductEntry>();
@@ -185,10 +208,26 @@ export function getUnifiedCatalogProducts(
       const key = `${f.productName.trim().toLowerCase()}::fungicide`;
       const customMatch = customByKey.get(key);
       const existing = map.get(key);
+      const cropDetail: UnifiedCatalogCropDetail = {
+        crop,
+        rateField: f.rateField,
+        rateHome: f.rateHome,
+        controls: f.controls,
+      };
       if (existing) {
         existing.cropSet.add(crop);
+        if (!existing.cropDetailMap.has(crop)) {
+          existing.cropDetailMap.set(crop, cropDetail);
+        }
         if (!existing.rateField && f.rateField) existing.rateField = f.rateField;
         if (!existing.rateHome && f.rateHome) existing.rateHome = f.rateHome;
+        if (!existing.activeIngredientEN && f.activeIngredientEN) {
+          existing.activeIngredientEN = f.activeIngredientEN;
+        }
+        if (!existing.resistanceCode && f.fracCode) {
+          existing.resistanceCode = f.fracCode;
+        }
+        existing.controls = mergeControls(existing.controls, f.controls);
       } else {
         const mfr = f.manufacturer || getManufacturer(f.productName);
         const form = f.formulation || getDefaultFormulation(f.productName);
@@ -204,9 +243,10 @@ export function getUnifiedCatalogProducts(
           category: f.category,
           rateHome: f.rateHome,
           rateField: f.rateField,
-          controls: f.controls,
+          controls: { ...f.controls },
           crops: [],
           cropSet: new Set([crop]),
+          cropDetailMap: new Map([[crop, cropDetail]]),
           isCustom: Boolean(customMatch),
           customEntry: customMatch,
           sourceType: customMatch?.sourceType,
@@ -220,10 +260,27 @@ export function getUnifiedCatalogProducts(
       const key = `${i.productName.trim().toLowerCase()}::insecticide`;
       const customMatch = customByKey.get(key);
       const existing = map.get(key);
+      const cropDetail: UnifiedCatalogCropDetail = {
+        crop,
+        rateField: i.rateField,
+        rateHome: i.rateHome,
+        controls: i.controls,
+      };
       if (existing) {
         existing.cropSet.add(crop);
+        if (!existing.cropDetailMap.has(crop)) {
+          existing.cropDetailMap.set(crop, cropDetail);
+        }
         if (!existing.rateField && i.rateField) existing.rateField = i.rateField;
         if (!existing.rateHome && i.rateHome) existing.rateHome = i.rateHome;
+        if (!existing.activeIngredientEN && i.activeIngredientEN) {
+          existing.activeIngredientEN = i.activeIngredientEN;
+        }
+        if (!existing.resistanceCode && i.iracCode) {
+          existing.resistanceCode = i.iracCode;
+        }
+        if (i.preCare) existing.preCare = true;
+        existing.controls = mergeControls(existing.controls, i.controls);
       } else {
         const mfr = i.manufacturer || getManufacturer(i.productName);
         const form = i.formulation || getDefaultFormulation(i.productName);
@@ -240,9 +297,10 @@ export function getUnifiedCatalogProducts(
           preCare: i.preCare,
           rateHome: i.rateHome,
           rateField: i.rateField,
-          controls: i.controls,
+          controls: { ...i.controls },
           crops: [],
           cropSet: new Set([crop]),
+          cropDetailMap: new Map([[crop, cropDetail]]),
           isCustom: Boolean(customMatch),
           customEntry: customMatch,
           sourceType: customMatch?.sourceType,
@@ -257,8 +315,45 @@ export function getUnifiedCatalogProducts(
       const key = `${h.productName.trim().toLowerCase()}::herbicide`;
       const customMatch = customByKey.get(key);
       const existing = map.get(key);
+      const cropDetail: UnifiedCatalogCropDetail = {
+        crop,
+        applicationInfo: h.applicationInfo,
+        description: h.description,
+      };
       if (existing) {
         existing.cropSet.add(crop);
+        if (!existing.cropDetailMap.has(crop)) {
+          existing.cropDetailMap.set(crop, cropDetail);
+        }
+        if (!existing.applicationInfo && h.applicationInfo) {
+          existing.applicationInfo = h.applicationInfo;
+          existing.rateField = h.applicationInfo;
+        }
+        if (!existing.description && h.description) {
+          existing.description = h.description;
+        }
+        if (!existing.activeIngredientEN && h.activeIngredientEN) {
+          existing.activeIngredientEN = h.activeIngredientEN;
+        }
+        if (!existing.registrationWorld && h.registrationWorld) {
+          existing.registrationWorld = h.registrationWorld;
+        }
+        if (existing.spectrum && h.spectrum) {
+          existing.spectrum = {
+            sensitive: Array.from(
+              new Set([...existing.spectrum.sensitive, ...(h.spectrum.sensitive || [])])
+            ),
+            moderatelySensitive: Array.from(
+              new Set([
+                ...existing.spectrum.moderatelySensitive,
+                ...(h.spectrum.moderatelySensitive || []),
+              ])
+            ),
+            resistant: Array.from(
+              new Set([...existing.spectrum.resistant, ...(h.spectrum.resistant || [])])
+            ),
+          };
+        }
       } else {
         const mfr = h.manufacturer || getManufacturer(h.productName);
         const form = h.formulation || getDefaultFormulation(h.productName);
@@ -269,10 +364,22 @@ export function getUnifiedCatalogProducts(
           formulation: form,
           activeIngredient: h.activeIngredient,
           activeIngredientEN: h.activeIngredientEN,
+          applicationTime: h.applicationTime,
+          registrationUA: h.registrationUA,
+          registrationWorld: h.registrationWorld,
+          description: h.description,
           applicationInfo: h.applicationInfo,
           rateField: h.applicationInfo,
+          spectrum: h.spectrum
+            ? {
+                sensitive: [...(h.spectrum.sensitive || [])],
+                moderatelySensitive: [...(h.spectrum.moderatelySensitive || [])],
+                resistant: [...(h.spectrum.resistant || [])],
+              }
+            : undefined,
           crops: [],
           cropSet: new Set([crop]),
+          cropDetailMap: new Map([[crop, cropDetail]]),
           isCustom: Boolean(customMatch),
           customEntry: customMatch,
           sourceType: customMatch?.sourceType,
@@ -284,9 +391,10 @@ export function getUnifiedCatalogProducts(
   });
 
   return Array.from(map.values())
-    .map(({ cropSet, ...rest }) => ({
+    .map(({ cropSet, cropDetailMap, ...rest }) => ({
       ...rest,
       crops: Array.from(cropSet),
+      cropDetails: Array.from(cropDetailMap.values()),
     }))
     .sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
 }

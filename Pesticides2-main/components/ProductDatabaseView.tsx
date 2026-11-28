@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  CompatibilityRule,
   CropType,
   CustomProductEntry,
   CustomProductType,
   MonitoringSiteInfo,
   ProductControlsMap,
+  ProductPriceEntry,
+  ProductStockEntry,
   ScrapedProductCandidate,
   SystemicType,
+  TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -22,11 +26,35 @@ import {
   parseProductDetailFromUrl,
   parseVegetableProductsFromSites,
 } from '../services/productMonitoringApi';
-import { STANDARD_FORMULATIONS } from '../services/compatibilityService';
+import {
+  activeIngredientMatchesRuleItem,
+  getEffectiveCompatibilityRules,
+  getFormulationLabel,
+  getProductFormulation,
+  getProductMaxApplications,
+  isNotApplicableGranularRule,
+  normalizeFormulationCode,
+  STANDARD_FORMULATIONS,
+} from '../services/compatibilityService';
+import {
+  getProductResistanceSummary,
+  splitActiveIngredients,
+} from '../services/resistanceService';
+import {
+  computeNormalizedUnitPrice,
+  findProductPriceEntry,
+  formatMoney,
+} from '../services/priceCalculationService';
+import { findProductStockEntry } from '../services/systemsAnalyticsService';
+import { localizeRate } from '../services/calculationService';
+import ResistanceClassBadge from './ResistanceClassBadge';
 import CollapsibleInfo from './CollapsibleInfo';
 
 interface ProductDatabaseViewProps {
   customProducts: CustomProductEntry[];
+  compatibilityDb?: TankMixCompatibilityDatabase;
+  productPrices?: ProductPriceEntry[];
+  productStock?: ProductStockEntry[];
   firebaseUser: User | null;
   isLoading: boolean;
   dbError: string | null;
@@ -117,6 +145,9 @@ function toReviewItem(candidate: ScrapedProductCandidate, autoSelectNew = false)
 
 const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   customProducts,
+  compatibilityDb,
+  productPrices = [],
+  productStock = [],
   firebaseUser,
   isLoading,
   dbError,
@@ -138,6 +169,94 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     () => Array.from(new Set(unifiedProducts.map((p) => p.productName))),
     [unifiedProducts]
   );
+
+  const effectiveCompatibilityRules = useMemo(
+    () => getEffectiveCompatibilityRules(compatibilityDb),
+    [compatibilityDb]
+  );
+
+  const getProductCatalogMeta = useMemo(() => {
+    const cache = new Map<
+      string,
+      {
+        formulation: string;
+        formulationFull: string;
+        resistance: ReturnType<typeof getProductResistanceSummary>;
+        maxApplications: number;
+        priceEntry?: ProductPriceEntry;
+        normalizedUnitPrice?: { pricePerStandard: number; standardUnit: 'л' | 'кг' };
+        stockEntry?: ProductStockEntry;
+        compatibilityWarnings: CompatibilityRule[];
+      }
+    >();
+
+    unifiedProducts.forEach((item) => {
+      const key = `${item.productName}::${item.productType}`;
+      const formulation = getProductFormulation(item.productName, compatibilityDb, item.formulation);
+      const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
+      const resistance = getProductResistanceSummary({
+        productName: item.productName,
+        activeIngredient: item.activeIngredient,
+        activeIngredientEN: item.activeIngredientEN,
+        type: item.productType,
+        fracCode: item.productType === 'fungicide' ? item.resistanceCode : undefined,
+        iracCode: item.productType === 'insecticide' ? item.resistanceCode : undefined,
+        category: item.category,
+        systemicType: item.systemicType,
+        controls: item.controls as any,
+      });
+      const maxApplications = getProductMaxApplications(item.productName, compatibilityDb);
+      const priceEntry = findProductPriceEntry(item.productName, productPrices);
+      const normalizedUnitPrice = priceEntry
+        ? computeNormalizedUnitPrice(priceEntry.price, priceEntry.packAmount, priceEntry.packUnit)
+        : undefined;
+      const stockEntry = findProductStockEntry(item.productName, productStock);
+
+      const normForm = normalizeFormulationCode(formulation);
+      const aiTokens = Array.from(
+        new Set([
+          ...splitActiveIngredients(item.activeIngredient),
+          ...splitActiveIngredients(item.activeIngredientEN || ''),
+        ])
+      );
+
+      const compatibilityWarnings = effectiveCompatibilityRules.filter((rule) => {
+        if (rule.status === 'compatible' || isNotApplicableGranularRule(rule)) return false;
+        if (rule.ruleType === 'formulation') {
+          if (!normForm) return false;
+          return (
+            normalizeFormulationCode(rule.itemA) === normForm ||
+            normalizeFormulationCode(rule.itemB) === normForm
+          );
+        }
+        return aiTokens.some(
+          (tok) =>
+            activeIngredientMatchesRuleItem(tok, rule.itemA) ||
+            activeIngredientMatchesRuleItem(tok, rule.itemB)
+        );
+      });
+
+      cache.set(key, {
+        formulation,
+        formulationFull,
+        resistance,
+        maxApplications,
+        priceEntry,
+        normalizedUnitPrice,
+        stockEntry,
+        compatibilityWarnings,
+      });
+    });
+
+    return cache;
+  }, [
+    unifiedProducts,
+    compatibilityDb,
+    language,
+    productPrices,
+    productStock,
+    effectiveCompatibilityRules,
+  ]);
 
   const stats = useMemo(() => {
     let fungicides = 0;
@@ -164,6 +283,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | CustomProductType>('all');
   const [cropFilter, setCropFilter] = useState<'all' | CropType>('all');
   const [originFilter, setOriginFilter] = useState<'all' | 'custom' | 'builtin'>('all');
+  const [expandedRowKeys, setExpandedRowKeys] = useState<Record<string, boolean>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
 
@@ -175,14 +295,46 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
       if (originFilter === 'custom' && !p.isCustom) return false;
       if (originFilter === 'builtin' && p.isCustom) return false;
       if (!q) return true;
+      const meta = getProductCatalogMeta.get(`${p.productName}::${p.productType}`);
+      const weedMatch = p.spectrum
+        ? [...p.spectrum.sensitive, ...p.spectrum.moderatelySensitive, ...p.spectrum.resistant].some(
+            (w) => w.toLowerCase().includes(q)
+          )
+        : false;
       return (
         p.productName.toLowerCase().includes(q) ||
         p.activeIngredient.toLowerCase().includes(q) ||
+        (p.activeIngredientEN || '').toLowerCase().includes(q) ||
         p.manufacturer.toLowerCase().includes(q) ||
-        (p.resistanceCode || '').toLowerCase().includes(q)
+        (meta?.formulation || p.formulation || '').toLowerCase().includes(q) ||
+        (meta?.resistance.displayBadge || p.resistanceCode || '').toLowerCase().includes(q) ||
+        (p.description || '').toLowerCase().includes(q) ||
+        (p.applicationInfo || '').toLowerCase().includes(q) ||
+        weedMatch
       );
     });
-  }, [unifiedProducts, searchTerm, typeFilter, cropFilter, originFilter]);
+  }, [unifiedProducts, searchTerm, typeFilter, cropFilter, originFilter, getProductCatalogMeta]);
+
+  const areAllVisibleExpanded = useMemo(() => {
+    if (filteredCatalog.length === 0) return false;
+    return filteredCatalog.every((item) => Boolean(expandedRowKeys[`${item.productName}::${item.productType}`]));
+  }, [filteredCatalog, expandedRowKeys]);
+
+  const toggleExpandRow = (key: string) => {
+    setExpandedRowKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const toggleExpandAllVisible = () => {
+    if (areAllVisibleExpanded) {
+      setExpandedRowKeys({});
+      return;
+    }
+    const next: Record<string, boolean> = { ...expandedRowKeys };
+    filteredCatalog.forEach((item) => {
+      next[`${item.productName}::${item.productType}`] = true;
+    });
+    setExpandedRowKeys(next);
+  };
 
   // Manual Add / Edit Form State
   const [editingCustomId, setEditingCustomId] = useState<string | undefined>(undefined);
@@ -844,10 +996,27 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
             </select>
           </div>
 
-          <div className="text-xs text-slate-500 tabular-nums">
-            {isUk
-              ? `Показано ${filteredCatalog.length} з ${unifiedProducts.length} препаратів`
-              : `Showing ${filteredCatalog.length} of ${unifiedProducts.length} products`}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs text-slate-500 tabular-nums">
+              {isUk
+                ? `Показано ${filteredCatalog.length} з ${unifiedProducts.length} препаратів`
+                : `Showing ${filteredCatalog.length} of ${unifiedProducts.length} products`}
+            </div>
+            {filteredCatalog.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleExpandAllVisible}
+                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
+              >
+                {areAllVisibleExpanded
+                  ? isUk
+                    ? 'Згорнути повні характеристики'
+                    : 'Collapse full details'
+                  : isUk
+                    ? 'Розгорнути повні характеристики всіх'
+                    : 'Expand all product details'}
+              </button>
+            )}
           </div>
 
           {isLoading ? (
@@ -879,120 +1048,705 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <th className="py-2.5 pr-4">{isUk ? 'Препарат' : 'Product'}</th>
-                    <th className="py-2.5 pr-4">{isUk ? 'Тип' : 'Type'}</th>
-                    <th className="py-2.5 pr-4">{isUk ? 'Діюча речовина' : 'Active Ingredient'}</th>
-                    <th className="py-2.5 pr-4">{isUk ? 'Норми' : 'Rates'}</th>
-                    <th className="py-2.5 pr-4">{isUk ? 'Культури' : 'Crops'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Препарат і виробник' : 'Product & Manufacturer'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Тип, дія і спосіб' : 'Type, Mode & Timing'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Форма / FRAC-IRAC / Ліміт' : 'Form / FRAC-IRAC / Limit'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Діюча речовина' : 'Active Ingredient'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Спектр дії' : 'Control Spectrum'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Норми витрати' : 'Application Rates'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Культури' : 'Crops'}</th>
+                    <th className="py-2.5 pr-3">{isUk ? 'Ціна, склад і сумісність' : 'Price, Stock & Mix'}</th>
                     <th className="py-2.5 text-right">{isUk ? 'Дії' : 'Actions'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {filteredCatalog.map((item) => {
-                    const cropsPreview = item.crops.slice(0, 4).map((c) => t(c)).join(', ');
-                    const remainingCrops = item.crops.length - 4;
+                    const rowKey = `${item.productName}::${item.productType}`;
+                    const meta = getProductCatalogMeta.get(rowKey);
+                    const isExpanded = Boolean(expandedRowKeys[rowKey]);
+                    const effFormulation = meta?.formulation || item.formulation;
+                    const effFormulationFull = meta?.formulationFull || '';
+                    const resistance = meta?.resistance;
+                    const maxApps = meta?.maxApplications ?? 2;
+                    const priceEntry = meta?.priceEntry;
+                    const normalizedUnitPrice = meta?.normalizedUnitPrice;
+                    const stockEntry = meta?.stockEntry;
+                    const compatWarnings = meta?.compatibilityWarnings || [];
+
+                    const fungicideCategoryText =
+                      item.productType === 'fungicide'
+                        ? item.category === 1
+                          ? isUk ? 'Контактний' : 'Contact'
+                          : item.category === 3
+                            ? isUk ? 'Біологічний' : 'Biological'
+                            : isUk ? 'Системний' : 'Systemic'
+                        : '';
+
+                    const applicationMethodText =
+                      item.productType !== 'herbicide'
+                        ? item.applicationType === 'soil'
+                          ? isUk ? 'Ґрунтовий / під корінь' : 'Soil / drench'
+                          : isUk ? 'Листковий' : 'Foliar'
+                        : '';
+
+                    const herbicideTimeText =
+                      item.productType === 'herbicide'
+                        ? item.applicationTime === 'до'
+                          ? isUk ? 'До сходів' : 'Pre-emergence'
+                          : item.applicationTime === 'до/після'
+                            ? isUk ? 'До / після сходів' : 'Pre / Post-emergence'
+                            : isUk ? 'Після сходів' : 'Post-emergence'
+                        : '';
+
+                    const activeControlsList =
+                      item.productType === 'fungicide'
+                        ? FUNGICIDE_CONTROLS.filter((c) => Boolean(item.controls?.[c.key])).map((c) =>
+                            isUk ? c.uk : c.en
+                          )
+                        : item.productType === 'insecticide'
+                          ? INSECTICIDE_CONTROLS.filter((c) => Boolean(item.controls?.[c.key])).map((c) =>
+                              isUk ? c.uk : c.en
+                            )
+                          : [];
+
+                    const cropDetails = item.cropDetails || [];
+                    const hasPerCropRateDifferences =
+                      cropDetails.length > 1 &&
+                      new Set(
+                        cropDetails.map(
+                          (cd) =>
+                            `${cd.rateField || cd.applicationInfo || ''}||${cd.rateHome || ''}`
+                        )
+                      ).size > 1;
+
+                    const localizedRateField = item.rateField
+                      ? localizeRate(item.rateField, language)
+                      : '';
+                    const localizedRateHome = item.rateHome
+                      ? localizeRate(item.rateHome, language)
+                      : '';
+
+                    const allCropsLabel = item.crops.map((c) => t(c)).join(', ');
+
                     return (
-                      <tr
-                        key={`${item.productName}-${item.productType}`}
-                        className="hover:bg-slate-50/70 transition-colors align-top"
-                      >
-                        <td className="py-3 pr-4">
-                          <div className="font-semibold text-slate-900">{item.productName}</div>
-                          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
-                            <span>{item.manufacturer || 'Інше'}</span>
-                            {item.formulation && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span>{item.formulation}</span>
-                              </>
-                            )}
-                            {item.resistanceCode && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-mono">{item.resistanceCode}</span>
-                              </>
-                            )}
-                            {item.isCustom && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-emerald-700 font-medium">
-                                  {item.sourceType === 'parsed'
+                      <React.Fragment key={rowKey}>
+                        <tr className="hover:bg-slate-50/70 transition-colors align-top">
+                          {/* 1. Product & Manufacturer */}
+                          <td className="py-3 pr-3 min-w-[160px]">
+                            <div className="font-semibold text-slate-900">{item.productName}</div>
+                            <div className="text-xs text-slate-500 mt-0.5 space-y-0.5">
+                              <div>{item.manufacturer || (isUk ? 'Інше' : 'Other')}</div>
+                              <div className={item.isCustom ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                                {item.isCustom
+                                  ? item.sourceType === 'parsed'
                                     ? isUk
                                       ? `Спарсено (${item.sourceName || 'сайт'})`
                                       : `Parsed (${item.sourceName || 'web'})`
                                     : isUk
                                       ? 'Додано вручну'
-                                      : 'Custom'}
-                                </span>
-                              </>
+                                      : 'Custom'
+                                  : isUk
+                                    ? 'Базовий каталог'
+                                    : 'Built-in'}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 2. Type, Mode, Application Method, PreCare, Registration */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 min-w-[155px]">
+                            <div className="font-semibold text-slate-900">{typeLabel(item.productType)}</div>
+                            {item.productType === 'fungicide' && (
+                              <div className="text-slate-600 mt-0.5 space-y-0.5">
+                                <div>{fungicideCategoryText}</div>
+                                <div className="text-slate-500">{applicationMethodText}</div>
+                              </div>
                             )}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4 whitespace-nowrap text-xs font-medium text-slate-700">
-                          {typeLabel(item.productType)}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-slate-700 max-w-xs">
-                          <div>{item.activeIngredient}</div>
-                          {item.activeIngredientEN && (
-                            <div className="text-slate-400 mt-0.5">{item.activeIngredientEN}</div>
-                          )}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-slate-700 tabular-nums whitespace-nowrap">
-                          {item.rateField && (
+                            {item.productType === 'insecticide' && (
+                              <div className="text-slate-600 mt-0.5 space-y-0.5">
+                                <div>{item.systemicType || (isUk ? 'контактний' : 'contact')}</div>
+                                <div className="text-slate-500">{applicationMethodText}</div>
+                                {item.preCare && (
+                                  <div className="text-emerald-700 font-semibold">
+                                    {isUk ? 'PreCare (безпечний для бджіл)' : 'PreCare (pollinator-safe)'}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {item.productType === 'herbicide' && (
+                              <div className="text-slate-600 mt-0.5 space-y-0.5">
+                                <div>{herbicideTimeText}</div>
+                                <div className="text-slate-500 tabular-nums">
+                                  {isUk ? 'Реєстр. UA:' : 'Reg. UA:'}{' '}
+                                  <span className="font-semibold text-slate-800">
+                                    {item.registrationUA || '+'}
+                                  </span>
+                                  {item.registrationWorld && (
+                                    <>
+                                      {' · '}
+                                      {isUk ? 'Світ:' : 'World:'}{' '}
+                                      <span className="font-semibold text-slate-800">
+                                        {item.registrationWorld}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 3. Formulation, FRAC/IRAC & Rotation Limit */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 min-w-[140px]">
+                            <div className="font-medium text-slate-800">
+                              {effFormulation ? (
+                                <span title={effFormulationFull}>{effFormulation}</span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </div>
+                            {resistance && resistance.displayBadge && resistance.system && (
+                              <div className="mt-1">
+                                <ResistanceClassBadge
+                                  system={resistance.system}
+                                  codes={resistance.codes}
+                                  label={resistance.displayBadge}
+                                />
+                              </div>
+                            )}
+                            {!resistance?.displayBadge && item.resistanceCode && (
+                              <div className="font-mono text-slate-700 mt-0.5">{item.resistanceCode}</div>
+                            )}
+                            <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                              {isUk ? `Ротація: макс. ${maxApps}×` : `Rotation: max ${maxApps}×`}
+                            </div>
+                          </td>
+
+                          {/* 4. Active Ingredient (UK + EN) */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 max-w-[200px]">
+                            <div className="font-medium text-slate-800">{item.activeIngredient || '—'}</div>
+                            {item.activeIngredientEN && (
+                              <div className="text-slate-400 mt-0.5">{item.activeIngredientEN}</div>
+                            )}
+                          </td>
+
+                          {/* 5. Control Spectrum / Herbicide Target */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 max-w-[210px]">
+                            {item.productType !== 'herbicide' ? (
+                              activeControlsList.length > 0 ? (
+                                <div>{activeControlsList.join(', ')}</div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )
+                            ) : (
+                              <div className="space-y-1">
+                                {item.spectrum ? (
+                                  <div className="tabular-nums text-slate-700">
+                                    {isUk
+                                      ? `Чутл.: ${item.spectrum.sensitive.length} · Помір.: ${item.spectrum.moderatelySensitive.length} · Стійк.: ${item.spectrum.resistant.length}`
+                                      : `Sens.: ${item.spectrum.sensitive.length} · Mod.: ${item.spectrum.moderatelySensitive.length} · Res.: ${item.spectrum.resistant.length}`}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                                {item.description && (
+                                  <div className="text-slate-500 line-clamp-2" title={item.description}>
+                                    {item.description}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 6. Application Rates */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 tabular-nums max-w-[190px]">
+                            {localizedRateField && (
+                              <div className={item.productType === 'herbicide' ? 'line-clamp-2' : ''}>
+                                <span className="text-slate-500">{isUk ? 'Поле: ' : 'Field: '}</span>
+                                <span className="font-medium text-slate-800">{localizedRateField}</span>
+                              </div>
+                            )}
+                            {localizedRateHome && (
+                              <div className="text-slate-600 mt-0.5">
+                                <span className="text-slate-400">{isUk ? 'Дім: ' : 'Home: '}</span>
+                                {localizedRateHome}
+                              </div>
+                            )}
+                            {!localizedRateField && !localizedRateHome && (
+                              <span className="text-slate-400">—</span>
+                            )}
+                            {hasPerCropRateDifferences && (
+                              <div className="text-[11px] text-amber-700 font-medium mt-0.5">
+                                {isUk ? 'Є норми по культурах' : 'Varies by crop'}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 7. Crops */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 max-w-[180px]">
+                            <div className="font-medium text-slate-800 tabular-nums">
+                              {item.crops.length} {isUk ? 'культ.' : 'crops'}
+                            </div>
+                            <div className="text-slate-500 mt-0.5 line-clamp-2" title={allCropsLabel}>
+                              {allCropsLabel}
+                            </div>
+                          </td>
+
+                          {/* 8. Price, Warehouse Stock & Tank-Mix Compatibility */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 tabular-nums min-w-[155px]">
                             <div>
-                              {isUk ? 'Поле: ' : 'Field: '}
-                              {item.rateField}
+                              {priceEntry ? (
+                                <div>
+                                  <span className="font-semibold text-slate-900">
+                                    {formatMoney(priceEntry.price, priceEntry.currency, language)}
+                                  </span>
+                                  <span className="text-slate-500">
+                                    {' '}
+                                    / {priceEntry.packAmount} {priceEntry.packUnit}
+                                  </span>
+                                  {normalizedUnitPrice && (
+                                    <div className="text-[11px] text-emerald-700">
+                                      {formatMoney(
+                                        normalizedUnitPrice.pricePerStandard,
+                                        priceEntry.currency,
+                                        language
+                                      )}{' '}
+                                      / {normalizedUnitPrice.standardUnit}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">
+                                  {isUk ? 'Ціна: —' : 'Price: —'}
+                                </span>
+                              )}
                             </div>
-                          )}
-                          {item.rateHome && (
-                            <div className="text-slate-500">
-                              {isUk ? 'Дім: ' : 'Home: '}
-                              {item.rateHome}
+                            <div className="mt-0.5">
+                              {stockEntry && stockEntry.quantity > 0 ? (
+                                <span className="text-sky-700 font-medium">
+                                  {isUk ? 'Склад: ' : 'Stock: '}
+                                  {stockEntry.quantity} {stockEntry.unit}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">
+                                  {isUk ? 'Склад: 0' : 'Stock: 0'}
+                                </span>
+                              )}
                             </div>
-                          )}
-                          {!item.rateField && !item.rateHome && (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-slate-700 max-w-xs">
-                          <div className="font-medium text-slate-800 tabular-nums">
-                            {item.crops.length} {isUk ? 'культ.' : 'crops'}
-                          </div>
-                          <div className="text-slate-500 mt-0.5" title={item.crops.map((c) => t(c)).join(', ')}>
-                            {cropsPreview}
-                            {remainingCrops > 0 ? ` (+${remainingCrops})` : ''}
-                          </div>
-                        </td>
-                        <td className="py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditOrExtendProduct(item)}
-                              className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
-                            >
-                              {item.isCustom
+                            <div className="mt-0.5 text-[11px] text-slate-500">
+                              {compatWarnings.length > 0
                                 ? isUk
-                                  ? 'Редагувати'
-                                  : 'Edit'
+                                  ? `Сумісність: ${compatWarnings.length} застер.`
+                                  : `Mix alerts: ${compatWarnings.length}`
                                 : isUk
-                                  ? '+ Культури'
-                                  : '+ Crops'}
-                            </button>
-                            {item.customEntry && (
+                                  ? 'Сумісність: без зауваж.'
+                                  : 'Mix: no alerts'}
+                            </div>
+                          </td>
+
+                          {/* 9. Actions */}
+                          <td className="py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                disabled={deletingId === item.customEntry.id}
-                                onClick={() =>
-                                  void handleDeleteCustom(item.customEntry!.id, item.productName)
-                                }
-                                className="px-2.5 py-1 rounded-md border border-red-200 bg-white hover:bg-red-50 text-xs font-semibold text-red-700 disabled:opacity-50"
+                                onClick={() => toggleExpandRow(rowKey)}
+                                aria-expanded={isExpanded}
+                                className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                                  isExpanded
+                                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                    : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+                                }`}
                               >
-                                {isUk ? 'Видалити' : 'Delete'}
+                                {isExpanded ? t('collapseAction') : t('expandAction')}
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              <button
+                                type="button"
+                                onClick={() => openEditOrExtendProduct(item)}
+                                className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0"
+                              >
+                                {item.isCustom
+                                  ? isUk
+                                    ? 'Редагувати'
+                                    : 'Edit'
+                                  : isUk
+                                    ? '+ Культури'
+                                    : '+ Crops'}
+                              </button>
+                              {item.customEntry && (
+                                <button
+                                  type="button"
+                                  disabled={deletingId === item.customEntry.id}
+                                  onClick={() =>
+                                    void handleDeleteCustom(item.customEntry!.id, item.productName)
+                                  }
+                                  className="px-2.5 py-1 rounded-md border border-red-200 bg-white hover:bg-red-50 text-xs font-semibold text-red-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                >
+                                  {isUk ? 'Видалити' : 'Delete'}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+
+                        {/* Expanded Full Product Characteristics Passport */}
+                        {isExpanded && (
+                          <tr className="bg-slate-50/80">
+                            <td colSpan={9} className="px-4 py-4">
+                              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs text-slate-700">
+                                {/* Block A: Identity, Formulation, Resistance & Registration */}
+                                <div className="space-y-2.5">
+                                  <div className="font-bold text-slate-900 text-xs pb-1 border-b border-slate-200">
+                                    {isUk ? 'Загальні характеристики та резистентність' : 'General Specifications & Resistance'}
+                                  </div>
+                                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+                                    <dt className="text-slate-500">{isUk ? 'Виробник:' : 'Manufacturer:'}</dt>
+                                    <dd className="font-medium text-slate-900">{item.manufacturer || '—'}</dd>
+
+                                    <dt className="text-slate-500">{isUk ? 'Форма:' : 'Formulation:'}</dt>
+                                    <dd className="font-medium text-slate-900">
+                                      {effFormulationFull || effFormulation || '—'}
+                                    </dd>
+
+                                    <dt className="text-slate-500">{isUk ? 'Діюча речовина:' : 'Active ingredient:'}</dt>
+                                    <dd className="font-medium text-slate-900">
+                                      {item.activeIngredient}
+                                      {item.activeIngredientEN ? ` (${item.activeIngredientEN})` : ''}
+                                    </dd>
+
+                                    {item.productType === 'fungicide' && (
+                                      <>
+                                        <dt className="text-slate-500">{isUk ? 'Категорія дії:' : 'Action category:'}</dt>
+                                        <dd className="font-medium text-slate-900">{fungicideCategoryText}</dd>
+                                        <dt className="text-slate-500">{isUk ? 'Спосіб внесення:' : 'Application:'}</dt>
+                                        <dd className="font-medium text-slate-900">{applicationMethodText}</dd>
+                                      </>
+                                    )}
+
+                                    {item.productType === 'insecticide' && (
+                                      <>
+                                        <dt className="text-slate-500">{isUk ? 'Механізм дії:' : 'Action type:'}</dt>
+                                        <dd className="font-medium text-slate-900">{item.systemicType || '—'}</dd>
+                                        <dt className="text-slate-500">{isUk ? 'Спосіб внесення:' : 'Application:'}</dt>
+                                        <dd className="font-medium text-slate-900">{applicationMethodText}</dd>
+                                        <dt className="text-slate-500">{isUk ? 'Запилювачі (PreCare):' : 'Pollinator safety:'}</dt>
+                                        <dd className="font-medium text-slate-900">
+                                          {item.preCare
+                                            ? isUk ? 'Так (безпечний)' : 'Yes (safe)'
+                                            : isUk ? 'Ні / стандартний регламент' : 'No / standard precautions'}
+                                        </dd>
+                                      </>
+                                    )}
+
+                                    {item.productType === 'herbicide' && (
+                                      <>
+                                        <dt className="text-slate-500">{isUk ? 'Період внесення:' : 'Timing:'}</dt>
+                                        <dd className="font-medium text-slate-900">{herbicideTimeText}</dd>
+                                        <dt className="text-slate-500">{isUk ? 'Реєстрація:' : 'Registration:'}</dt>
+                                        <dd className="font-medium text-slate-900 tabular-nums">
+                                          UA: {item.registrationUA || '+'}
+                                          {item.registrationWorld ? ` · ${isUk ? 'Світ' : 'World'}: ${item.registrationWorld}` : ''}
+                                        </dd>
+                                      </>
+                                    )}
+
+                                    <dt className="text-slate-500">{isUk ? 'Ліміт у ротації:' : 'Rotation limit:'}</dt>
+                                    <dd className="font-medium text-slate-900 tabular-nums">
+                                      {isUk ? `${maxApps}× за систему захисту` : `${maxApps}× per protection plan`}
+                                    </dd>
+
+                                    {item.sourceUrl && (
+                                      <>
+                                        <dt className="text-slate-500">{isUk ? 'Джерело:' : 'Source URL:'}</dt>
+                                        <dd>
+                                          <a
+                                            href={item.sourceUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-emerald-700 hover:underline break-all"
+                                          >
+                                            {item.sourceName || item.sourceUrl} ↗
+                                          </a>
+                                        </dd>
+                                      </>
+                                    )}
+                                  </dl>
+
+                                  {/* FRAC / IRAC Details */}
+                                  {resistance && resistance.codes.length > 0 && (
+                                    <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                                      <div className="font-semibold text-slate-900">
+                                        {resistance.displayBadge}
+                                        {resistance.isMultiSiteOnly
+                                          ? isUk ? ' · Багатосайтова дія' : ' · Multi-site'
+                                          : isUk ? ' · Односайтова дія' : ' · Single-site'}
+                                      </div>
+                                      {resistance.codes.map((metaCode) => (
+                                        <div key={metaCode.code} className="text-[11px] text-slate-600 space-y-0.5">
+                                          <div>
+                                            <span className="font-semibold text-slate-800">
+                                              {resistance.system} {metaCode.code}:
+                                            </span>{' '}
+                                            {isUk ? metaCode.groupNameUK : metaCode.groupNameEN}
+                                            {' · '}
+                                            <span>
+                                              {isUk ? 'Ризик:' : 'Risk:'}{' '}
+                                              {metaCode.risk === 'high'
+                                                ? isUk ? 'високий' : 'high'
+                                                : metaCode.risk === 'medium'
+                                                  ? isUk ? 'середній' : 'medium'
+                                                  : isUk ? 'низький' : 'low'}
+                                            </span>
+                                            {metaCode.maxPerSeason && (
+                                              <span>
+                                                {' · '}
+                                                {isUk
+                                                  ? `макс. ${metaCode.maxPerSeason}×/сезон`
+                                                  : `max ${metaCode.maxPerSeason}×/season`}
+                                              </span>
+                                            )}
+                                          </div>
+                                          {metaCode.noteUK && isUk && (
+                                            <div className="text-amber-800">{metaCode.noteUK}</div>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Block B: Full Control Spectrum / Herbicide Description & Weed Spectrum */}
+                                <div className="space-y-2.5">
+                                  <div className="font-bold text-slate-900 text-xs pb-1 border-b border-slate-200">
+                                    {item.productType === 'herbicide'
+                                      ? isUk ? 'Опис, регламент та спектр бур’янів' : 'Description, Usage & Weed Spectrum'
+                                      : isUk ? 'Повний спектр контрольованих об’єктів' : 'Full Control Spectrum'}
+                                  </div>
+
+                                  {item.productType === 'fungicide' && (
+                                    <div className="grid grid-cols-2 gap-2">
+                                      {FUNGICIDE_CONTROLS.map((ctrl) => {
+                                        const isOn = Boolean(item.controls?.[ctrl.key]);
+                                        return (
+                                          <div
+                                            key={ctrl.key}
+                                            className={`flex items-center gap-1.5 ${
+                                              isOn ? 'text-slate-900 font-medium' : 'text-slate-400'
+                                            }`}
+                                          >
+                                            <span>{isOn ? '✓' : '—'}</span>
+                                            <span>{isUk ? ctrl.uk : ctrl.en}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {item.productType === 'insecticide' && (
+                                    <div className="grid grid-cols-2 gap-2">
+                                      {INSECTICIDE_CONTROLS.map((ctrl) => {
+                                        const isOn = Boolean(item.controls?.[ctrl.key]);
+                                        return (
+                                          <div
+                                            key={ctrl.key}
+                                            className={`flex items-center gap-1.5 ${
+                                              isOn ? 'text-slate-900 font-medium' : 'text-slate-400'
+                                            }`}
+                                          >
+                                            <span>{isOn ? '✓' : '—'}</span>
+                                            <span>{isUk ? ctrl.uk : ctrl.en}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {item.productType === 'herbicide' && (
+                                    <div className="space-y-2">
+                                      {item.description && (
+                                        <div>
+                                          <div className="text-[11px] font-semibold text-slate-500">
+                                            {isUk ? 'Характеристика:' : 'Description:'}
+                                          </div>
+                                          <p className="text-slate-700 leading-relaxed mt-0.5">
+                                            {item.description}
+                                          </p>
+                                        </div>
+                                      )}
+                                      {item.applicationInfo && (
+                                        <div>
+                                          <div className="text-[11px] font-semibold text-slate-500">
+                                            {isUk ? 'Рекомендації застосування:' : 'Application guidelines:'}
+                                          </div>
+                                          <p className="text-slate-700 leading-relaxed mt-0.5">
+                                            {localizeRate(item.applicationInfo, language)}
+                                          </p>
+                                        </div>
+                                      )}
+                                      {item.spectrum && (
+                                        <div className="space-y-1.5 pt-1">
+                                          {item.spectrum.sensitive.length > 0 && (
+                                            <div>
+                                              <span className="font-semibold text-emerald-800">
+                                                {isUk ? `Чутливі (${item.spectrum.sensitive.length}): ` : `Sensitive (${item.spectrum.sensitive.length}): `}
+                                              </span>
+                                              <span className="text-slate-600">
+                                                {item.spectrum.sensitive.join(', ')}
+                                              </span>
+                                            </div>
+                                          )}
+                                          {item.spectrum.moderatelySensitive.length > 0 && (
+                                            <div>
+                                              <span className="font-semibold text-amber-800">
+                                                {isUk
+                                                  ? `Середньочутливі (${item.spectrum.moderatelySensitive.length}): `
+                                                  : `Moderately sensitive (${item.spectrum.moderatelySensitive.length}): `}
+                                              </span>
+                                              <span className="text-slate-600">
+                                                {item.spectrum.moderatelySensitive.join(', ')}
+                                              </span>
+                                            </div>
+                                          )}
+                                          {item.spectrum.resistant.length > 0 && (
+                                            <div>
+                                              <span className="font-semibold text-rose-800">
+                                                {isUk
+                                                  ? `Стійкі (${item.spectrum.resistant.length}): `
+                                                  : `Resistant (${item.spectrum.resistant.length}): `}
+                                              </span>
+                                              <span className="text-slate-600">
+                                                {item.spectrum.resistant.join(', ')}
+                                              </span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Block C: Per-Crop Rates, Price/Stock & Tank-Mix Compatibility */}
+                                <div className="space-y-3">
+                                  <div>
+                                    <div className="font-bold text-slate-900 text-xs pb-1 border-b border-slate-200 mb-2">
+                                      {isUk
+                                        ? `Норми та культури (${cropDetails.length || item.crops.length})`
+                                        : `Rates & Crops (${cropDetails.length || item.crops.length})`}
+                                    </div>
+                                    <div className="max-h-40 overflow-y-auto divide-y divide-slate-200/70 border border-slate-200 rounded-md bg-white">
+                                      {(cropDetails.length > 0
+                                        ? cropDetails
+                                        : item.crops.map((crop) => ({
+                                            crop,
+                                            rateField: item.rateField,
+                                            rateHome: item.rateHome,
+                                            applicationInfo: item.applicationInfo,
+                                          }))
+                                      ).map((cd) => (
+                                        <div
+                                          key={cd.crop}
+                                          className="px-2.5 py-1.5 flex items-start justify-between gap-2 text-[11px] tabular-nums"
+                                        >
+                                          <span className="font-semibold text-slate-800 shrink-0">
+                                            {t(cd.crop)}
+                                          </span>
+                                          <span className="text-slate-600 text-right">
+                                            {item.productType === 'herbicide'
+                                              ? localizeRate(cd.applicationInfo || '', language) || '—'
+                                              : [
+                                                  cd.rateField
+                                                    ? `${isUk ? 'Поле' : 'Field'}: ${localizeRate(cd.rateField, language)}`
+                                                    : null,
+                                                  cd.rateHome
+                                                    ? `${isUk ? 'Дім' : 'Home'}: ${localizeRate(cd.rateHome, language)}`
+                                                    : null,
+                                                ]
+                                                  .filter(Boolean)
+                                                  .join(' · ') || '—'}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Price & Warehouse Stock */}
+                                  <div className="pt-2 border-t border-slate-200 space-y-1 tabular-nums">
+                                    <div className="font-bold text-slate-900 text-xs">
+                                      {isUk ? 'Економіка та склад' : 'Pricing & Stock'}
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500">{isUk ? 'Ціна: ' : 'Price: '}</span>
+                                      {priceEntry ? (
+                                        <span className="text-slate-800">
+                                          {formatMoney(priceEntry.price, priceEntry.currency, language)} /{' '}
+                                          {priceEntry.packAmount} {priceEntry.packUnit}
+                                          {normalizedUnitPrice
+                                            ? ` (${formatMoney(
+                                                normalizedUnitPrice.pricePerStandard,
+                                                priceEntry.currency,
+                                                language
+                                              )} / ${normalizedUnitPrice.standardUnit})`
+                                            : ''}
+                                          {priceEntry.sourceName ? ` · ${priceEntry.sourceName}` : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-400">
+                                          {isUk ? 'не задано в БД цін' : 'not set'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500">{isUk ? 'Залишок на складі: ' : 'Warehouse stock: '}</span>
+                                      {stockEntry && stockEntry.quantity > 0 ? (
+                                        <span className="text-slate-800 font-medium">
+                                          {stockEntry.quantity} {stockEntry.unit}
+                                          {stockEntry.batchNote ? ` · ${stockEntry.batchNote}` : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-400">0</span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Compatibility Rules Affecting This Product */}
+                                  {compatWarnings.length > 0 && (
+                                    <div className="pt-2 border-t border-slate-200 space-y-1">
+                                      <div className="font-bold text-slate-900 text-xs">
+                                        {isUk
+                                          ? `Застереження бакових сумішей (${compatWarnings.length})`
+                                          : `Tank-Mix Alerts (${compatWarnings.length})`}
+                                      </div>
+                                      <ul className="space-y-1 max-h-28 overflow-y-auto text-[11px]">
+                                        {compatWarnings.slice(0, 8).map((rule) => (
+                                          <li key={rule.id} className="text-slate-700">
+                                            <span
+                                              className={
+                                                rule.status === 'incompatible'
+                                                  ? 'font-semibold text-red-700'
+                                                  : 'font-semibold text-amber-800'
+                                              }
+                                            >
+                                              {rule.status === 'incompatible'
+                                                ? isUk ? 'Несумісно' : 'Incompatible'
+                                                : isUk ? 'Умовно' : 'Conditional'}
+                                            </span>
+                                            {`: ${rule.itemA} + ${rule.itemB}`}
+                                            {rule.note ? ` — ${rule.note}` : ''}
+                                          </li>
+                                        ))}
+                                        {compatWarnings.length > 8 && (
+                                          <li className="text-slate-500">
+                                            {isUk
+                                              ? `…та ще ${compatWarnings.length - 8} правил(а) у Базі сумісності`
+                                              : `…and ${compatWarnings.length - 8} more in Compatibility DB`}
+                                          </li>
+                                        )}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

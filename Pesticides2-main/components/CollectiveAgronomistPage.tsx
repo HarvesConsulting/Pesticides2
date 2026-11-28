@@ -1425,6 +1425,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         return (
           <ProductDatabaseView
             customProducts={customProducts}
+            compatibilityDb={compatibilityDb}
+            productPrices={productPrices}
+            productStock={productStock}
             firebaseUser={firebaseUser}
             isLoading={isCustomProductsLoading}
             dbError={customProductsError}
