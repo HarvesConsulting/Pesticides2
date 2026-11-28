@@ -42,7 +42,7 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
   return (
     <div className="flex flex-col items-center justify-center p-4 animate-fade-in">
         <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('problemSelectorTitle')}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full max-w-5xl">
             {options.map(option => (
                 <button
                     key={option.type}

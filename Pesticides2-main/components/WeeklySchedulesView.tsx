@@ -11,6 +11,7 @@ import { formatAmount, localizeRate } from '../services/calculationService';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface WeeklySchedulesViewProps {
   savedPlans: SavedPlan[];
@@ -226,7 +227,9 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
                 <h2 className="text-xl md:text-2xl font-bold text-gray-800">
                   {t('weeklySchedulesTitle')}
                 </h2>
-                <p className="text-sm text-gray-500">{t('weeklySchedulesDesc')}</p>
+                <CollapsibleInfo variant="inline" className="mt-1">
+                  <p className="text-sm text-gray-500">{t('weeklySchedulesDesc')}</p>
+                </CollapsibleInfo>
               </div>
             </div>
           </div>
@@ -302,20 +305,24 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
         )}
 
         {!firebaseUser && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-sm text-amber-900">
-              <span className="font-bold">{t('dbAuthRequiredTitle')}: </span>
-              <span>{t('dbAuthRequiredDesc')}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isSigningIn}
-              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold whitespace-nowrap transition-colors"
-            >
-              {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
-            </button>
-          </div>
+          <CollapsibleInfo
+            variant="banner"
+            tone="amber"
+            className="mt-4"
+            title={t('dbAuthRequiredTitle')}
+            actionSlot={
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+              >
+                {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
+              </button>
+            }
+          >
+            <span className="text-xs sm:text-sm text-amber-900">{t('dbAuthRequiredDesc')}</span>
+          </CollapsibleInfo>
         )}
 
         {/* Saved Fields Accordion */}
@@ -713,7 +720,9 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
       {plansWithoutDates.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
           <div className="font-bold mb-1">{t('plansWithoutDatesTitle')}</div>
-          <p className="text-xs text-amber-800 mb-2">{t('plansWithoutDatesDesc')}</p>
+          <CollapsibleInfo variant="inline" className="mb-2">
+            <p className="text-xs text-amber-800">{t('plansWithoutDatesDesc')}</p>
+          </CollapsibleInfo>
           <div className="flex flex-wrap gap-2">
             {plansWithoutDates.map((p) => (
               <button

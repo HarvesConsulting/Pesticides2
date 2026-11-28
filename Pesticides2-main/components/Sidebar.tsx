@@ -21,6 +21,7 @@ interface SidebarProps {
   onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: () => void;
+  onOpenStockDb?: () => void;
   onOpenProductDb?: () => void;
   onShowAbout: () => void;
   onShowHelp: () => void;
@@ -28,7 +29,7 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenStockDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -87,6 +88,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
   const handleOpenPriceDb = () => {
     if (onOpenPriceDb) {
       onOpenPriceDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenStockDb = () => {
+    if (onOpenStockDb) {
+      onOpenStockDb();
     } else {
       onNavigate('builder');
     }
@@ -280,6 +290,21 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
                 <span className="font-semibold text-left">{t('menuPriceDb')}</span>
                 <span id="tooltip-price-db" role="tooltip" className="tooltip font-normal">
                   {t('tooltipPriceDb')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={handleOpenStockDb}
+                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-cyan-50 hover:text-cyan-800 transition-colors group has-tooltip"
+                aria-describedby="tooltip-stock-db"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-cyan-700 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+                <span className="font-semibold text-left">{t('menuStockDb')}</span>
+                <span id="tooltip-stock-db" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipStockDb')}
                 </span>
               </button>
             </li>

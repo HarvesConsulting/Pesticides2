@@ -17,7 +17,12 @@ import {
   getProductFormulation,
   getProductMaxApplications,
 } from '../services/compatibilityService';
-import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
+import { calculatePlanCostReport, formatMoney, normalizeProductNameKey } from '../services/priceCalculationService';
+import {
+  formatAggregatedProductQuantity,
+  FreeStockRemainder,
+} from '../services/systemsAnalyticsService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -38,6 +43,7 @@ interface IntegratedSystemTableProps {
   onOpenCompatibilityDb?: () => void;
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   readOnly?: boolean;
   canUndo?: boolean;
@@ -67,6 +73,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onOpenCompatibilityDb,
     productPrices = [],
     onOpenPriceDb,
+    freeStockMap,
     onOpenAnalogModal,
     readOnly = false,
     canUndo = false,
@@ -85,7 +92,6 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [intervalValue, setIntervalValue] = useState('');
     const [isCustomIntervalOpen, setIsCustomIntervalOpen] = useState(false);
     const [customIntervalInput, setCustomIntervalInput] = useState('');
-    const [showResistanceBreakdown, setShowResistanceBreakdown] = useState(false);
 
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
     const compatibilityReport = useMemo(
@@ -268,151 +274,171 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
 
   return (
     <>
-      <div
-        className={`mb-4 rounded-lg border p-3.5 text-sm ${
+      <CollapsibleInfo
+        className="mb-3"
+        variant="banner"
+        tone={
           resistanceReport.issues.length === 0
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            ? 'emerald'
             : resistanceReport.isCompliant
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-red-50 border-red-200 text-red-900'
-        }`}
+              ? 'amber'
+              : 'red'
+        }
+        title={t('resistanceControlTitle')}
+        badge={
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded border tabular-nums ${
+              resistanceReport.issues.length === 0
+                ? 'bg-white text-emerald-800 border-emerald-200'
+                : resistanceReport.isCompliant
+                  ? 'bg-white text-amber-800 border-amber-200'
+                  : 'bg-white text-red-800 border-red-200'
+            }`}
+          >
+            {resistanceReport.issues.length === 0 ? 'OK' : resistanceReport.issues.length}
+          </span>
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-bold">
-            <span>{t('resistanceControlTitle')}:</span>
-            <span className="font-medium">
-              {resistanceReport.issues.length === 0
-                ? t('resistanceCompliant')
-                : t('resistanceConflictsFound', { count: resistanceReport.issues.length })}
-            </span>
-          </div>
+        <div className="space-y-2.5">
+          <p className="font-medium">
+            {resistanceReport.issues.length === 0
+              ? t('resistanceCompliant')
+              : t('resistanceConflictsFound', { count: resistanceReport.issues.length })}
+          </p>
+          {resistanceReport.issues.length > 0 && (
+            <ul className="space-y-1 text-xs list-disc list-inside">
+              {resistanceReport.issues.map((issue, idx) => (
+                <li key={idx}>
+                  <span className="font-bold">[{issue.system} {issue.code}]</span>{' '}
+                  {language === 'uk' ? issue.messageUK : issue.messageEN}
+                </li>
+              ))}
+            </ul>
+          )}
           {(resistanceReport.fracUsage.length > 0 || resistanceReport.iracUsage.length > 0) && (
-            <button
-              type="button"
-              onClick={() => setShowResistanceBreakdown((prev) => !prev)}
-              className="text-xs font-semibold underline hover:opacity-80"
-            >
-              {t('resistanceSeasonalSummary')} {showResistanceBreakdown ? '▲' : '▼'}
-            </button>
+            <div className="pt-2 border-t border-black/10 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {resistanceReport.fracUsage.length > 0 && (
+                <div>
+                  <p className="font-bold text-indigo-900 mb-1.5">FRAC ({t('fungicides')}):</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {resistanceReport.fracUsage.map((item) => (
+                      <ResistanceClassBadge
+                        key={item.code}
+                        system="FRAC"
+                        codes={[item.meta]}
+                        label={`FRAC ${item.code}: ${item.count}×`}
+                        className="px-2 py-0.5 rounded bg-white/90 border border-indigo-200 text-indigo-900 font-semibold hover:bg-indigo-100"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {resistanceReport.iracUsage.length > 0 && (
+                <div>
+                  <p className="font-bold text-rose-900 mb-1.5">IRAC ({t('insecticides')}):</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {resistanceReport.iracUsage.map((item) => (
+                      <ResistanceClassBadge
+                        key={item.code}
+                        system="IRAC"
+                        codes={[item.meta]}
+                        label={`IRAC ${item.code}: ${item.count}×`}
+                        className="px-2 py-0.5 rounded bg-white/90 border border-rose-200 text-rose-900 font-semibold hover:bg-rose-100"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
-        {resistanceReport.issues.length > 0 && (
-          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
-            {resistanceReport.issues.map((issue, idx) => (
-              <li key={idx}>
-                <span className="font-bold">[{issue.system} {issue.code}]</span>{' '}
-                {language === 'uk' ? issue.messageUK : issue.messageEN}
-              </li>
-            ))}
-          </ul>
-        )}
-        {showResistanceBreakdown && (
-          <div className="mt-3 pt-3 border-t border-black/10 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            {resistanceReport.fracUsage.length > 0 && (
-              <div>
-                <p className="font-bold text-indigo-900 mb-1.5">FRAC ({t('fungicides')}):</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {resistanceReport.fracUsage.map((item) => (
-                    <ResistanceClassBadge
-                      key={item.code}
-                      system="FRAC"
-                      codes={[item.meta]}
-                      label={`FRAC ${item.code}: ${item.count}×`}
-                      className="px-2 py-0.5 rounded bg-white/90 border border-indigo-200 text-indigo-900 font-semibold hover:bg-indigo-100"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {resistanceReport.iracUsage.length > 0 && (
-              <div>
-                <p className="font-bold text-rose-900 mb-1.5">IRAC ({t('insecticides')}):</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {resistanceReport.iracUsage.map((item) => (
-                    <ResistanceClassBadge
-                      key={item.code}
-                      system="IRAC"
-                      codes={[item.meta]}
-                      label={`IRAC ${item.code}: ${item.count}×`}
-                      className="px-2 py-0.5 rounded bg-white/90 border border-rose-200 text-rose-900 font-semibold hover:bg-rose-100"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      </CollapsibleInfo>
 
-      <div
-        className={`mb-4 rounded-lg border p-3.5 text-sm ${
+      <CollapsibleInfo
+        className="mb-3"
+        variant="banner"
+        tone={
           compatibilityReport.errorCount > 0
-            ? 'bg-red-50 border-red-200 text-red-900'
+            ? 'red'
             : compatibilityReport.warningCount > 0
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
-        }`}
+              ? 'amber'
+              : 'indigo'
+        }
+        title={t('compatPlanControlTitle')}
+        badge={
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded border tabular-nums ${
+              compatibilityReport.allIssues.length === 0
+                ? 'bg-white text-indigo-800 border-indigo-200'
+                : compatibilityReport.errorCount > 0
+                  ? 'bg-white text-red-800 border-red-200'
+                  : 'bg-white text-amber-800 border-amber-200'
+            }`}
+          >
+            {compatibilityReport.allIssues.length === 0 ? 'OK' : compatibilityReport.allIssues.length}
+          </span>
+        }
+        actionSlot={
+          onOpenCompatibilityDb ? (
+            <button
+              type="button"
+              onClick={onOpenCompatibilityDb}
+              className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 transition-colors"
+            >
+              {t('compatManageDbLink')}
+            </button>
+          ) : undefined
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold">{t('compatPlanControlTitle')}:</span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium">
               {compatibilityReport.allIssues.length === 0
                 ? t('compatPlanCompliant')
                 : t('compatPlanIssuesFound', { count: compatibilityReport.allIssues.length })}
             </span>
-          </div>
-          <div className="flex items-center gap-2">
             <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/80 border border-black/10">
               {t('compatRulesCountBadge', { count: compatibilityReport.activeRulesCount })}
             </span>
-            {onOpenCompatibilityDb && (
-              <button
-                type="button"
-                onClick={onOpenCompatibilityDb}
-                className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 transition-colors"
-              >
-                {t('compatManageDbLink')}
-              </button>
-            )}
           </div>
+          {compatibilityReport.allIssues.length > 0 && (
+            <ul className="space-y-1 text-xs list-disc list-inside">
+              {compatibilityReport.allIssues.map((issue, idx) => (
+                <li key={`${issue.ruleId}-${issue.treatmentIndex}-${idx}`}>
+                  <span className="font-bold">
+                    [{issue.treatmentNumber > 0 ? `#${issue.treatmentNumber}` : t('stageSoilApplication')} •{' '}
+                    {issue.direction === 'formulation' ? t('compatDirectionFormulation') : t('compatDirectionAi')}]
+                  </span>{' '}
+                  <span className="font-semibold">
+                    {issue.productAName} + {issue.productBName}
+                  </span>{' '}
+                  ({issue.matchedA} + {issue.matchedB})
+                  {issue.note ? ` — ${issue.note}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        {compatibilityReport.allIssues.length > 0 && (
-          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
-            {compatibilityReport.allIssues.map((issue, idx) => (
-              <li key={`${issue.ruleId}-${issue.treatmentIndex}-${idx}`}>
-                <span className="font-bold">
-                  [{issue.treatmentNumber > 0 ? `#${issue.treatmentNumber}` : t('stageSoilApplication')} •{' '}
-                  {issue.direction === 'formulation' ? t('compatDirectionFormulation') : t('compatDirectionAi')}]
-                </span>{' '}
-                <span className="font-semibold">
-                  {issue.productAName} + {issue.productBName}
-                </span>{' '}
-                ({issue.matchedA} + {issue.matchedB})
-                {issue.note ? ` — ${issue.note}` : ''}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      </CollapsibleInfo>
 
-      <div
-        className={`mb-4 rounded-lg border p-3.5 text-sm ${
-          rotationReport.exceededProducts.length > 0
-            ? 'bg-red-50 border-red-200 text-red-900'
-            : 'bg-slate-50 border-slate-200 text-slate-800'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold">{t('rotationPlanControlTitle')}:</span>
-            <span className="font-medium">
-              {rotationReport.isCompliant
-                ? t('rotationPlanCompliant')
-                : t('rotationPlanIssuesFound', { count: rotationReport.exceededProducts.length })}
-            </span>
-          </div>
-          {onOpenCompatibilityDb && (
+      <CollapsibleInfo
+        className="mb-4"
+        variant="banner"
+        tone={rotationReport.exceededProducts.length > 0 ? 'red' : 'neutral'}
+        title={t('rotationPlanControlTitle')}
+        badge={
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded border tabular-nums ${
+              rotationReport.exceededProducts.length > 0
+                ? 'bg-white text-red-800 border-red-200'
+                : 'bg-white text-slate-700 border-slate-200'
+            }`}
+          >
+            {rotationReport.isCompliant ? 'OK' : rotationReport.exceededProducts.length}
+          </span>
+        }
+        actionSlot={
+          onOpenCompatibilityDb ? (
             <button
               type="button"
               onClick={onOpenCompatibilityDb}
@@ -420,34 +446,35 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
             >
               {t('rotationManageDbLink')}
             </button>
+          ) : undefined
+        }
+      >
+        <div className="space-y-2">
+          <p className="font-medium">
+            {rotationReport.isCompliant
+              ? t('rotationPlanCompliant')
+              : t('rotationPlanIssuesFound', { count: rotationReport.exceededProducts.length })}
+          </p>
+          {rotationReport.exceededProducts.length > 0 && (
+            <ul className="space-y-1 text-xs list-disc list-inside">
+              {rotationReport.exceededProducts.map((item) => (
+                <li key={item.productName}>
+                  {t('rotationExceededLine', {
+                    name: item.productName,
+                    count: item.count,
+                    max: item.maxAllowed,
+                  })}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-        {rotationReport.exceededProducts.length > 0 && (
-          <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
-            {rotationReport.exceededProducts.map((item) => (
-              <li key={item.productName}>
-                {t('rotationExceededLine', {
-                  name: item.productName,
-                  count: item.count,
-                  max: item.maxAllowed,
-                })}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      </CollapsibleInfo>
 
       {/* Protection System Cost Evaluation Panel */}
       <div className="mb-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div>
-            <h4 className="font-bold text-slate-900 text-base">{t('systemCostTitle')}</h4>
-            {!costReport.hasArea && (
-              <p className="text-xs text-slate-500 mt-0.5">
-                {t('systemCostEnterAreaHint', { unit: costReport.areaUnit })}
-              </p>
-            )}
-          </div>
+          <h4 className="font-bold text-slate-900 text-base">{t('systemCostTitle')}</h4>
           {onOpenPriceDb && (
             <button
               type="button"
@@ -507,54 +534,78 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           </div>
         </div>
 
-        {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies && (
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
-            <span className="font-semibold text-slate-700">{t('systemCostCategoryBreakdown')}:</span>
-            <span>
-              {t('fungicides')}:{' '}
-              <strong className="text-slate-900">
-                {formatMoney(costReport.categoryTotals.fungicide, costReport.primaryCurrency, language)}
-              </strong>
-            </span>
-            <span>·</span>
-            <span>
-              {t('insecticides')}:{' '}
-              <strong className="text-slate-900">
-                {formatMoney(costReport.categoryTotals.insecticide, costReport.primaryCurrency, language)}
-              </strong>
-            </span>
-            {costReport.categoryTotals.herbicide > 0 && (
-              <>
-                <span>·</span>
-                <span>
-                  {language === 'uk' ? 'Гербіциди' : 'Herbicides'}:{' '}
-                  <strong className="text-slate-900">
-                    {formatMoney(costReport.categoryTotals.herbicide, costReport.primaryCurrency, language)}
-                  </strong>
+        {(!costReport.hasArea ||
+          (costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies) ||
+          costReport.missingPriceProducts.length > 0) && (
+          <CollapsibleInfo
+            className="mt-3"
+            variant="subtle"
+            tone={costReport.missingPriceProducts.length > 0 ? 'amber' : 'neutral'}
+            title={t('additionalInfoLabel')}
+            badge={
+              costReport.missingPriceProducts.length > 0 ? (
+                <span className="text-xs font-bold text-amber-800 tabular-nums">
+                  ({costReport.missingPriceProducts.length})
                 </span>
-              </>
-            )}
-          </div>
-        )}
-
-        {costReport.missingPriceProducts.length > 0 && (
-          <div className="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-            <div>
-              <span className="font-semibold">
-                {t('systemCostMissingNotice', { count: costReport.missingPriceProducts.length })}
-              </span>{' '}
-              <span>{costReport.missingPriceProducts.join(', ')}</span>
+              ) : undefined
+            }
+          >
+            <div className="space-y-2.5 text-xs">
+              {!costReport.hasArea && (
+                <p className="text-slate-600">
+                  {t('systemCostEnterAreaHint', { unit: costReport.areaUnit })}
+                </p>
+              )}
+              {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 tabular-nums">
+                  <span className="font-semibold text-slate-700">{t('systemCostCategoryBreakdown')}:</span>
+                  <span>
+                    {t('fungicides')}:{' '}
+                    <strong className="text-slate-900">
+                      {formatMoney(costReport.categoryTotals.fungicide, costReport.primaryCurrency, language)}
+                    </strong>
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {t('insecticides')}:{' '}
+                    <strong className="text-slate-900">
+                      {formatMoney(costReport.categoryTotals.insecticide, costReport.primaryCurrency, language)}
+                    </strong>
+                  </span>
+                  {costReport.categoryTotals.herbicide > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        {language === 'uk' ? 'Гербіциди' : 'Herbicides'}:{' '}
+                        <strong className="text-slate-900">
+                          {formatMoney(costReport.categoryTotals.herbicide, costReport.primaryCurrency, language)}
+                        </strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+              {costReport.missingPriceProducts.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900 pt-1 border-t border-amber-200/70">
+                  <div>
+                    <span className="font-semibold">
+                      {t('systemCostMissingNotice', { count: costReport.missingPriceProducts.length })}
+                    </span>{' '}
+                    <span>{costReport.missingPriceProducts.join(', ')}</span>
+                  </div>
+                  {onOpenPriceDb && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPriceDb(costReport.missingPriceProducts)}
+                      className="font-bold underline hover:text-amber-950 whitespace-nowrap"
+                    >
+                      {language === 'uk' ? 'Вказати / спарсити ціни →' : 'Set or scrape prices →'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-            {onOpenPriceDb && (
-              <button
-                type="button"
-                onClick={() => onOpenPriceDb(costReport.missingPriceProducts)}
-                className="font-bold underline hover:text-amber-950 whitespace-nowrap"
-              >
-                {language === 'uk' ? 'Вказати / спарсити ціни →' : 'Set or scrape prices →'}
-              </button>
-            )}
-          </div>
+          </CollapsibleInfo>
         )}
       </div>
 
@@ -745,6 +796,17 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                             compatibilityDb
                                           );
                                           const isRotationExceeded = rotationCount > rotationMax;
+                                          const freeStockRec = freeStockMap?.get(normalizeProductNameKey(p.productName));
+                                          const freeStockQtyLabel =
+                                            freeStockRec &&
+                                            !freeStockRec.unitMismatch &&
+                                            (freeStockRec.freeMassG > 0.0001 || freeStockRec.freeVolumeMl > 0.0001)
+                                              ? formatAggregatedProductQuantity(
+                                                  freeStockRec.freeMassG,
+                                                  freeStockRec.freeVolumeMl,
+                                                  language
+                                                )
+                                              : '';
 
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
@@ -753,6 +815,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           <span className="font-bold text-gray-900 text-base">
                                                               {displayName}
                                                           </span>
+                                                          {freeStockQtyLabel && (
+                                                            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
+                                                              {t('freeStockBadge', { qty: freeStockQtyLabel })}
+                                                            </span>
+                                                          )}
                                                           {resistance.displayBadge && resistance.system && (
                                                             <ResistanceClassBadge
                                                               system={resistance.system}

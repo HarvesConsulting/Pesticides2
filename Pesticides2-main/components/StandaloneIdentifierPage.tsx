@@ -5,6 +5,7 @@ import BackButton from './BackButton';
 import { cropData } from '../data/cropData';
 import FungicideCard from './FungicideCard';
 import InsecticideCard from './InsecticideCard';
+import CollapsibleInfo from './CollapsibleInfo';
 
 
 const ConfidenceMeter: React.FC<{ confidence: number }> = ({ confidence }) => {
@@ -157,8 +158,10 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
         
         {!image && (
              <div className="text-center p-8 animate-fade-in">
-                 <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-4">Визначити проблему за фото</h2>
-                 <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Зробіть фото або завантажте зображення ураженої рослини, і наш ШІ-агроном спробує визначити проблему.</p>
+                 <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-3">Визначити проблему за фото</h2>
+                 <CollapsibleInfo variant="inline" align="center" className="mb-6 max-w-2xl mx-auto">
+                   <p className="text-gray-600">Зробіть фото або завантажте зображення ураженої рослини, і наш ШІ-агроном спробує визначити проблему.</p>
+                 </CollapsibleInfo>
                  
                 <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-lg mx-auto">
                     <input
@@ -192,7 +195,9 @@ const StandaloneIdentifierPage: React.FC<StandaloneIdentifierPageProps> = ({ onB
                         <span>Обрати з галереї</span>
                     </button>
                 </div>
-                <p className="text-xs text-gray-500 mt-4">Для найкращих результатів робіть чіткі знімки при денному світлі.</p>
+                <CollapsibleInfo variant="inline" align="center" className="mt-4">
+                  <p className="text-xs text-gray-500">Для найкращих результатів робіть чіткі знімки при денному світлі.</p>
+                </CollapsibleInfo>
              </div>
         )}
 

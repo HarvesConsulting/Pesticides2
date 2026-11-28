@@ -185,6 +185,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidProductStock(data) {
+      return data.keys().hasAll([
+          'ownerId', 'productName', 'quantity', 'unit', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'productName', 'quantity', 'unit', 'batchNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 1000000
+        && data.unit in ['л', 'кг', 'г', 'мл']
+        && (!('batchNote' in data) || (data.batchNote is string && data.batchNote.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /protection_plans/{planId} {
       allow get: if isValidId(planId) && isOwner(existing().ownerId);
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
@@ -352,6 +369,29 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(productId) && isOwner(existing().ownerId);
+    }
+
+    match /product_stock/{stockId} {
+      allow get: if isValidId(stockId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(stockId)
+        && isSignedIn()
+        && isValidProductStock(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(stockId)
+        && isOwner(existing().ownerId)
+        && isValidProductStock(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'quantity', 'unit', 'batchNote', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(stockId) && isOwner(existing().ownerId);
     }
   }
 }

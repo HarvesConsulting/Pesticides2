@@ -13,6 +13,7 @@ import { compareProtectionPlans, TreatmentDiffRow } from '../services/planCompar
 import { formatMoney } from '../services/priceCalculationService';
 import { localizeRate } from '../services/calculationService';
 import IntegratedSystemTable from './IntegratedSystemTable';
+import CollapsibleInfo from './CollapsibleInfo';
 
 type ComparisonSubView = 'edit_clone' | 'diff_table' | 'view_base';
 
@@ -198,9 +199,11 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
                   : t('compareNoChangesYet')}
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">
-              {t('compareSubtitle')}
-            </p>
+            <CollapsibleInfo variant="dark" className="mt-1">
+              <p className="text-xs text-slate-300">
+                {t('compareSubtitle')}
+              </p>
+            </CollapsibleInfo>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -578,14 +581,18 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
           </div>
 
           {activeSubView === 'edit_clone' && (
-            <span className="text-[11px] font-medium text-emerald-800 py-1">
-              {t('compareEditingCloneHint')}
-            </span>
+            <CollapsibleInfo variant="inline" className="py-1" title={t('expandNoteAndInfo')}>
+              <span className="text-[11px] font-medium text-emerald-800">
+                {t('compareEditingCloneHint')}
+              </span>
+            </CollapsibleInfo>
           )}
           {activeSubView === 'view_base' && (
-            <span className="text-[11px] font-medium text-slate-600 py-1">
-              {t('compareBaseReadonlyHint')}
-            </span>
+            <CollapsibleInfo variant="inline" className="py-1" title={t('expandNoteAndInfo')}>
+              <span className="text-[11px] font-medium text-slate-600">
+                {t('compareBaseReadonlyHint')}
+              </span>
+            </CollapsibleInfo>
           )}
         </div>
       </div>

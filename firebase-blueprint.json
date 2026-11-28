@@ -520,6 +520,57 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProductStock": {
+      "title": "ProductStock",
+      "description": "Stores warehouse inventory remainder quantities for crop protection products per authenticated agronomist.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this stock record.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Commercial product name matching catalog or custom entry.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Remaining quantity currently available in stock (0 or positive)."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit of the stock remainder.",
+          "enum": ["л", "кг", "г", "мл"]
+        },
+        "batchNote": {
+          "type": "string",
+          "description": "Optional warehouse location, batch, or expiry note.",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "quantity",
+        "unit",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -564,6 +615,12 @@
         "$ref": "#/entities/CustomProduct"
       },
       "description": "Stores user-added and website-parsed vegetable pesticides assigned to chosen crops per authenticated agronomist."
+    },
+    "/product_stock/{stockId}": {
+      "schema": {
+        "$ref": "#/entities/ProductStock"
+      },
+      "description": "Stores current warehouse stock remainders of pesticides per authenticated agronomist for net procurement calculations."
     }
   }
 }

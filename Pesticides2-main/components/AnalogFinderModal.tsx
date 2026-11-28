@@ -18,6 +18,7 @@ import {
   mergeLocalAndOnlineAnalogs,
 } from '../services/analogService';
 import { SaveCustomProductInput } from '../services/productDbService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 type AnalogFilterTab = 'all' | 'exact' | 'with_price' | 'in_catalog';
 
@@ -300,9 +301,9 @@ const AnalogFinderModal: React.FC<AnalogFinderModalProps> = ({
             </div>
 
             {sourcesChecked.length > 0 && (
-              <div className="text-[11px] text-slate-500">
-                {t('analogSourcesLabel')}: {sourcesChecked.join(' · ')}
-              </div>
+              <CollapsibleInfo variant="inline" title={t('analogSourcesLabel')} contentClassName="text-[11px] text-slate-500">
+                <p>{sourcesChecked.join(' · ')}</p>
+              </CollapsibleInfo>
             )}
           </div>
         </div>
@@ -316,9 +317,9 @@ const AnalogFinderModal: React.FC<AnalogFinderModalProps> = ({
           )}
 
           {readOnly && (
-            <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
-              {t('analogReadonlyHint')}
-            </div>
+            <CollapsibleInfo variant="subtle" tone="neutral" title={t('footerNoteTitle')}>
+              <p>{t('analogReadonlyHint')}</p>
+            </CollapsibleInfo>
           )}
 
           {isSearching ? (
@@ -540,11 +541,13 @@ const AnalogFinderModal: React.FC<AnalogFinderModalProps> = ({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-600">
-            {!readOnly
-              ? t('analogAutoSaveHint', { crop: t(cropType) })
-              : t('analogFooterNote')}
-          </span>
+          <CollapsibleInfo variant="inline" title={t('footerNoteTitle')} contentClassName="text-[11px] text-slate-600">
+            <p>
+              {!readOnly
+                ? t('analogAutoSaveHint', { crop: t(cropType) })
+                : t('analogFooterNote')}
+            </p>
+          </CollapsibleInfo>
           <button
             type="button"
             onClick={onClose}

@@ -9,6 +9,7 @@ import {
   TankMixCompatibilityDatabase,
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import CollapsibleInfo from './CollapsibleInfo';
 import {
   activeIngredientMatchesRuleItem,
   CatalogActiveIngredientEntry,
@@ -690,7 +691,9 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
               <h2 className="text-xl md:text-2xl font-bold text-gray-800">
                 {t('compatDbTitle')}
               </h2>
-              <p className="text-sm text-gray-500 mt-0.5">{t('compatDbDesc')}</p>
+              <CollapsibleInfo variant="inline" className="mt-1">
+                <p className="text-sm text-gray-500">{t('compatDbDesc')}</p>
+              </CollapsibleInfo>
             </div>
           </div>
 
@@ -755,20 +758,24 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
         </div>
 
         {!firebaseUser && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-sm text-amber-900">
-              <span className="font-bold">{t('dbAuthRequiredTitle')}: </span>
-              <span>{t('compatDbAuthDesc')}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isSigningIn}
-              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold whitespace-nowrap transition-colors"
-            >
-              {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
-            </button>
-          </div>
+          <CollapsibleInfo
+            variant="banner"
+            tone="amber"
+            className="mt-4"
+            title={t('dbAuthRequiredTitle')}
+            actionSlot={
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+              >
+                {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
+              </button>
+            }
+          >
+            <span className="text-xs sm:text-sm text-amber-900">{t('compatDbAuthDesc')}</span>
+          </CollapsibleInfo>
         )}
 
         {dbError && (
@@ -863,9 +870,11 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                       ? t('compatAddAiRuleTitle')
                       : t('compatAddFormulationRuleTitle')}
                   </h3>
-                  <span className="text-xs text-gray-500">
-                    {t('compatDefaultBehaviorHint')}
-                  </span>
+                  <CollapsibleInfo variant="inline" title={t('expandNoteAndInfo')}>
+                    <span className="text-xs text-gray-500">
+                      {t('compatDefaultBehaviorHint')}
+                    </span>
+                  </CollapsibleInfo>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1001,7 +1010,9 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                           })}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-600 mt-1">{t('compatAiBaseDesc')}</p>
+                      <CollapsibleInfo variant="inline" className="mt-1">
+                        <p className="text-xs text-gray-600">{t('compatAiBaseDesc')}</p>
+                      </CollapsibleInfo>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -1060,7 +1071,9 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                           })}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-600 mt-1">{t('compatMatrixDesc')}</p>
+                      <CollapsibleInfo variant="inline" className="mt-1">
+                        <p className="text-xs text-gray-600">{t('compatMatrixDesc')}</p>
+                      </CollapsibleInfo>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -1114,26 +1127,32 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
                   </div>
 
                   {/* Legend */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-white/90 rounded-lg p-3 border border-violet-100">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-block w-3.5 h-3.5 rounded-full bg-emerald-500 flex-shrink-0" />
-                      <span className="text-gray-800 font-medium">{t('compatLegendCompatible')}</span>
+                  <CollapsibleInfo
+                    variant="subtle"
+                    tone="violet"
+                    title={isUk ? 'Легенда матриці сумісності' : 'Compatibility matrix legend'}
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block w-3.5 h-3.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                        <span className="text-gray-800 font-medium">{t('compatLegendCompatible')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block w-3.5 h-3.5 rounded-full bg-amber-400 flex-shrink-0" />
+                        <span className="text-gray-800 font-medium">{t('compatLegendConditional')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block w-3.5 h-3.5 rounded-full bg-red-500 flex-shrink-0" />
+                        <span className="text-gray-800 font-medium">{t('compatLegendIncompatible')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex-shrink-0">
+                          —
+                        </span>
+                        <span className="text-gray-800 font-medium">{t('compatLegendNotApplicable')}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-block w-3.5 h-3.5 rounded-full bg-amber-400 flex-shrink-0" />
-                      <span className="text-gray-800 font-medium">{t('compatLegendConditional')}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-block w-3.5 h-3.5 rounded-full bg-red-500 flex-shrink-0" />
-                      <span className="text-gray-800 font-medium">{t('compatLegendIncompatible')}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex-shrink-0">
-                        —
-                      </span>
-                      <span className="text-gray-800 font-medium">{t('compatLegendNotApplicable')}</span>
-                    </div>
-                  </div>
+                  </CollapsibleInfo>
 
                   {formulationViewMode === 'matrix' && (
                     <div className="overflow-x-auto rounded-xl border border-gray-300 bg-slate-900 text-slate-100 shadow-inner">
@@ -1347,9 +1366,9 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
           {/* TAB 3: Product -> Formulation Mapping */}
           {activeTab === 'products' && (
             <div className="space-y-4">
-              <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 text-xs text-indigo-900">
-                {t('compatProductMappingHelp')}
-              </div>
+              <CollapsibleInfo variant="banner" tone="indigo" title={t('expandNoteAndInfo')}>
+                <span className="text-xs text-indigo-900">{t('compatProductMappingHelp')}</span>
+              </CollapsibleInfo>
 
               <div className="flex flex-col md:flex-row gap-3">
                 <input
@@ -1622,12 +1641,18 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
           {/* TAB 2B: All Active Ingredients Directory */}
           {activeTab === 'all_ai' && (
             <div className="space-y-4">
-              <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 text-xs text-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>{t('compatAllAiHelp')}</span>
-                <span className="px-2.5 py-1 rounded-md bg-white border border-indigo-200 text-indigo-800 font-bold whitespace-nowrap self-start sm:self-auto">
-                  {filteredCatalogActiveIngredients.length} / {allActiveIngredientEntries.length}
-                </span>
-              </div>
+              <CollapsibleInfo
+                variant="banner"
+                tone="indigo"
+                title={t('expandNoteAndInfo')}
+                badge={
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-800 text-xs font-bold whitespace-nowrap">
+                    {filteredCatalogActiveIngredients.length} / {allActiveIngredientEntries.length}
+                  </span>
+                }
+              >
+                <span className="text-xs text-indigo-900">{t('compatAllAiHelp')}</span>
+              </CollapsibleInfo>
 
               <div className="flex flex-col md:flex-row gap-3">
                 <input

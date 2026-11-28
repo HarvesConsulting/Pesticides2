@@ -102,8 +102,8 @@ const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="container mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {cards.map((card, index) => (
                 <div key={card.title} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
                     <ProductCard {...card} />

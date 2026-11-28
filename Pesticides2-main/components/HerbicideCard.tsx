@@ -60,10 +60,12 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide, compatibilityD
             </div>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="mt-3 sm:mt-0 flex items-center justify-center p-2 rounded-full hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                className="mt-3 sm:mt-0 inline-flex items-center justify-center px-3 py-1.5 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
                 aria-expanded={isOpen}
             >
-                <span className="mr-2 text-gray-600 text-sm font-medium">{t('details')}</span>
+                <span className="mr-1.5 text-gray-700 text-xs font-semibold">
+                  {isOpen ? t('collapseAction') : t('expandAction')}
+                </span>
                 <div className={`transform transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
                     <ChevronDownIcon />
                 </div>

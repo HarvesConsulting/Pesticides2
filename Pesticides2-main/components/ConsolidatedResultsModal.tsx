@@ -9,6 +9,7 @@ import ResistanceClassBadge from './ResistanceClassBadge';
 import { getCumulativeTreatmentDate } from '../services/weeklyScheduleService';
 import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
+import CollapsibleInfo from './CollapsibleInfo';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
     <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -597,7 +598,9 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
             <div>
                 <h2 className="text-2xl font-bold text-blue-800">{t('savedSystemsBlockTitle')}</h2>
-                <p className="text-xs text-gray-500 mt-1">Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
+                <CollapsibleInfo variant="inline" className="mt-1" contentClassName="text-xs text-gray-500">
+                  <p>Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
+                </CollapsibleInfo>
             </div>
             <div className="flex gap-2">
                  <input 
@@ -649,10 +652,18 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
                             Обрано: {selectedPlanIds.size}
                         </span>
                     </div>
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
-                        <LockClosedIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>{t('planProtectionHint')}</span>
-                    </div>
+                    <CollapsibleInfo
+                        variant="subtle"
+                        tone="emerald"
+                        title={
+                          <span className="inline-flex items-center gap-1.5">
+                            <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                            <span>{t('planProtectedBadge')}</span>
+                          </span>
+                        }
+                    >
+                        <p>{t('planProtectionHint')}</p>
+                    </CollapsibleInfo>
                     {savedPlans.map(planData => {
                         const isLocked = Boolean(planData.isLocked);
                         const isTogglingLock = togglingLockPlanId === planData.id;

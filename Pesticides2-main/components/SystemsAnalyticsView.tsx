@@ -4,6 +4,7 @@ import {
   CustomProductType,
   PriceCurrency,
   ProductPriceEntry,
+  ProductStockEntry,
   SavedPlan,
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -15,14 +16,17 @@ import {
 } from '../services/systemsAnalyticsService';
 import { formatMoney } from '../services/priceCalculationService';
 import { User } from 'firebase/auth';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface SystemsAnalyticsViewProps {
   savedPlans: SavedPlan[];
   productPrices: ProductPriceEntry[];
+  stockEntries?: ProductStockEntry[];
   firebaseUser?: User | null;
   isDbLoading?: boolean;
   onLoadPlan: (plan: SavedPlan) => void;
   onOpenPriceDb: (highlightProducts?: string[]) => void;
+  onOpenStockDb?: (highlightProducts?: string[]) => void;
   onOpenSavedPlans: () => void;
   onCreateNewPlan: () => void;
 }
@@ -55,9 +59,11 @@ const CATEGORY_LABELS: Record<CustomProductType, { uk: string; en: string; dot: 
 const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   savedPlans,
   productPrices,
+  stockEntries = [],
   isDbLoading = false,
   onLoadPlan,
   onOpenPriceDb,
+  onOpenStockDb,
   onOpenSavedPlans,
   onCreateNewPlan,
 }) => {
@@ -65,6 +71,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   const isUkrainian = language === 'uk';
 
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('products');
+  const [accountForStock, setAccountForStock] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [cropFilter, setCropFilter] = useState<string>('ALL');
   const [plotFilter, setPlotFilter] = useState<'all' | 'field' | 'home'>('all');
@@ -114,8 +121,8 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   }, [savedPlans, selectedPlanIds, cropFilter, plotFilter]);
 
   const analytics = useMemo(
-    () => buildSystemsAnalytics(filteredPlans, productPrices),
-    [filteredPlans, productPrices]
+    () => buildSystemsAnalytics(filteredPlans, productPrices, accountForStock ? stockEntries : []),
+    [filteredPlans, productPrices, stockEntries, accountForStock]
   );
 
   const visibleProducts = useMemo(() => {
@@ -134,15 +141,18 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
     const sorted = [...filtered].sort((a, b) => {
       let cmp = 0;
       if (sortField === 'cost') {
-        cmp = a.primaryTotalCost - b.primaryTotalCost;
+        const costA = accountForStock ? a.netPrimaryTotalCost : a.primaryTotalCost;
+        const costB = accountForStock ? b.netPrimaryTotalCost : b.primaryTotalCost;
+        cmp = costA - costB;
+        if (cmp === 0) cmp = a.primaryTotalCost - b.primaryTotalCost;
         if (cmp === 0) cmp = a.applicationsCount - b.applicationsCount;
       } else if (sortField === 'applications') {
         cmp = a.applicationsCount - b.applicationsCount;
       } else if (sortField === 'systems') {
         cmp = a.systemsCount - b.systemsCount;
       } else if (sortField === 'quantity') {
-        const qtyA = a.totalVolumeMl + a.totalMassG;
-        const qtyB = b.totalVolumeMl + b.totalMassG;
+        const qtyA = accountForStock ? a.netVolumeMl + a.netMassG : a.totalVolumeMl + a.totalMassG;
+        const qtyB = accountForStock ? b.netVolumeMl + b.netMassG : b.totalVolumeMl + b.totalMassG;
         cmp = qtyA - qtyB;
       } else {
         cmp = a.productName.localeCompare(b.productName, language);
@@ -151,7 +161,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
     });
 
     return sorted;
-  }, [analytics.productRows, categoryFilter, searchQuery, sortField, sortDir, language]);
+  }, [analytics.productRows, categoryFilter, searchQuery, sortField, sortDir, language, accountForStock]);
 
   const visibleSystems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -235,9 +245,20 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
       t('analyticsColSystems'),
       t('analyticsColApplications'),
       t('analyticsColQuantity'),
-      t('analyticsColPacks'),
-      t('analyticsColUnitPrice'),
-      t('analyticsColTotalCost'),
+      ...(accountForStock
+        ? [
+            t('analyticsColStock'),
+            t('analyticsColNetQuantity'),
+            t('analyticsColPacks'),
+            t('analyticsColUnitPrice'),
+            t('analyticsColNetCost'),
+            t('analyticsColTotalCost'),
+          ]
+        : [
+            t('analyticsColPacks'),
+            t('analyticsColUnitPrice'),
+            t('analyticsColTotalCost'),
+          ]),
       'UAH',
       'USD',
       'EUR',
@@ -252,14 +273,25 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
       const qty =
         formatAggregatedProductQuantity(row.totalMassG, row.totalVolumeMl, language) ||
         (row.nonAreaOccurrences > 0 ? t('manualReference') : '—');
+      const stockStr =
+        row.stockEntry && row.stockEntry.quantity > 0
+          ? `${row.stockEntry.quantity} ${row.stockEntry.unit}`
+          : '0';
+      const netQty = row.isCoveredByStock
+        ? t('stockCoveredLabel')
+        : formatAggregatedProductQuantity(row.netMassG, row.netVolumeMl, language) ||
+          (row.nonAreaOccurrences > 0 ? t('manualReference') : '—');
+      const packsCeil = accountForStock ? row.netEstimatedPacksCeil : row.estimatedPacksCeil;
+      const packsExact = accountForStock ? row.netEstimatedPacksExact : row.estimatedPacksExact;
       const packs =
-        row.estimatedPacksCeil !== null && row.priceEntry
-          ? `${row.estimatedPacksCeil} × ${row.priceEntry.packAmount} ${row.priceEntry.packUnit} (${row.estimatedPacksExact})`
+        packsCeil !== null && row.priceEntry
+          ? `${packsCeil} × ${row.priceEntry.packAmount} ${row.priceEntry.packUnit} (${packsExact})`
           : '—';
       const unitPrice =
         row.unitPricePerStandard !== null && row.standardUnit
           ? `${formatMoney(row.unitPricePerStandard, row.priceEntry?.currency || 'UAH', language)}/${row.standardUnit}`
           : '—';
+      const activeTotals = accountForStock ? row.netCurrencyTotals : row.currencyTotals;
       return [
         row.productName,
         isUkrainian ? CATEGORY_LABELS[row.productType].uk : CATEGORY_LABELS[row.productType].en,
@@ -268,12 +300,19 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
         row.systemsCount,
         row.applicationsCount,
         qty,
-        packs,
-        unitPrice,
-        formatCurrencySummary(row.currencyTotals),
-        row.currencyTotals.UAH,
-        row.currencyTotals.USD,
-        row.currencyTotals.EUR,
+        ...(accountForStock
+          ? [
+              stockStr,
+              netQty,
+              packs,
+              unitPrice,
+              row.isCoveredByStock ? '0' : formatCurrencySummary(row.netCurrencyTotals),
+              formatCurrencySummary(row.currencyTotals),
+            ]
+          : [packs, unitPrice, formatCurrencySummary(row.currencyTotals)]),
+        activeTotals.UAH,
+        activeTotals.USD,
+        activeTotals.EUR,
       ]
         .map(escapeCsv)
         .join(';');
@@ -299,15 +338,28 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
         const qty =
           formatAggregatedProductQuantity(row.totalMassG, row.totalVolumeMl, language) ||
           (row.nonAreaOccurrences > 0 ? t('manualReference') : '—');
+        const stockStr =
+          row.stockEntry && row.stockEntry.quantity > 0
+            ? `${row.stockEntry.quantity} ${row.stockEntry.unit}`
+            : '0';
+        const netQty = row.isCoveredByStock
+          ? t('stockCoveredLabel')
+          : formatAggregatedProductQuantity(row.netMassG, row.netVolumeMl, language) ||
+            (row.nonAreaOccurrences > 0 ? t('manualReference') : '—');
+        const packsCeil = accountForStock ? row.netEstimatedPacksCeil : row.estimatedPacksCeil;
         const packs =
-          row.estimatedPacksCeil !== null && row.priceEntry
-            ? `${row.estimatedPacksCeil} шт. (${row.priceEntry.packAmount} ${row.priceEntry.packUnit})`
+          packsCeil !== null && row.priceEntry
+            ? `${packsCeil} шт. (${row.priceEntry.packAmount} ${row.priceEntry.packUnit})`
             : '—';
         const unitPrice =
           row.unitPricePerStandard !== null && row.standardUnit
             ? `${formatMoney(row.unitPricePerStandard, row.priceEntry?.currency || 'UAH', language)}/${row.standardUnit}`
             : '—';
-        const costStr = formatCurrencySummary(row.currencyTotals);
+        const costStr = accountForStock
+          ? row.isCoveredByStock
+            ? '0'
+            : formatCurrencySummary(row.netCurrencyTotals)
+          : formatCurrencySummary(row.currencyTotals);
         const typeLabel = isUkrainian
           ? CATEGORY_LABELS[row.productType].uk
           : CATEGORY_LABELS[row.productType].en;
@@ -325,7 +377,13 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
             <td style="border:1px solid #cbd5e1;padding:8px;vertical-align:top;"><b>${row.productName}</b><br/><span style="font-size:11px;color:#475569;">${row.activeIngredient} • ${row.manufacturer}</span></td>
             <td style="border:1px solid #cbd5e1;padding:8px;vertical-align:top;">${typeLabel}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;">${row.systemsCount} / ${row.applicationsCount}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;font-weight:bold;color:#15803d;">${qty}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;">${qty}</td>
+            ${
+              accountForStock
+                ? `<td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;">${stockStr}</td>
+                   <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;font-weight:bold;color:#15803d;">${netQty}</td>`
+                : ''
+            }
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;">${packs}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;">${unitPrice}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;vertical-align:top;font-weight:bold;">${costStr}</td>
@@ -372,7 +430,11 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
 <body style="font-family: Arial, Helvetica, sans-serif; color:#0f172a; padding:24px;">
   <h1 style="color:#15803d; margin:0 0 6px 0;">${t('analyticsTitle')}</h1>
   <p style="margin:0 0 18px 0; font-size:13px; color:#475569;">
-    ${t('analyticsKpiSystems')}: <b>${analytics.systemsCount}</b> • ${t('areaLabel')}: <b>${areaSummary || '—'}</b> • ${t('analyticsKpiProducts')}: <b>${analytics.uniqueProductsCount}</b> • ${t('analyticsKpiTotalCost')}: <b>${formatCurrencySummary(analytics.currencyTotals)}</b>
+    ${t('analyticsKpiSystems')}: <b>${analytics.systemsCount}</b> • ${t('areaLabel')}: <b>${areaSummary || '—'}</b> • ${t('analyticsKpiProducts')}: <b>${analytics.uniqueProductsCount}</b> • ${t('analyticsKpiTotalCost')}: <b>${formatCurrencySummary(analytics.currencyTotals)}</b>${
+      accountForStock
+        ? ` • ${t('analyticsKpiNetCost')}: <b>${formatCurrencySummary(analytics.netCurrencyTotals)}</b>`
+        : ''
+    }
   </p>
   <h2 style="font-size:16px; margin:18px 0 8px 0;">${t('analyticsTabProducts')}</h2>
   <table style="border-collapse:collapse; width:100%; font-size:12px;">
@@ -382,9 +444,15 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
         <th style="border:1px solid #334155;padding:8px;text-align:left;">${t('analyticsColType')}</th>
         <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColSystems')} / ${t('analyticsColApplications')}</th>
         <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColQuantity')}</th>
+        ${
+          accountForStock
+            ? `<th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColStock')}</th>
+               <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColNetQuantity')}</th>`
+            : ''
+        }
         <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColPacks')}</th>
         <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColUnitPrice')}</th>
-        <th style="border:1px solid #334155;padding:8px;text-align:right;">${t('analyticsColTotalCost')}</th>
+        <th style="border:1px solid #334155;padding:8px;text-align:right;">${accountForStock ? t('analyticsColNetCost') : t('analyticsColTotalCost')}</th>
         <th style="border:1px solid #334155;padding:8px;text-align:left;">${t('analyticsColDistribution')}</th>
       </tr>
     </thead>
@@ -470,14 +538,15 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
     );
   }
 
-  const maxProductCost = visibleProducts.reduce(
-    (max, r) => (r.primaryTotalCost > max ? r.primaryTotalCost : max),
-    0
-  );
+  const maxProductCost = visibleProducts.reduce((max, r) => {
+    const val = accountForStock ? r.netPrimaryTotalCost : r.primaryTotalCost;
+    return val > max ? val : max;
+  }, 0);
   const totalPrimaryCost = analytics.currencyTotals[analytics.primaryCurrency] || 0;
   const issueProductsToFix = Array.from(
     new Set([...analytics.missingPriceProducts, ...analytics.unitMismatchProducts])
   );
+  const activeStockPositions = stockEntries.filter((s) => s.quantity > 0).length;
 
   const areaParts: string[] = [];
   if (analytics.totalAreaHa > 0) {
@@ -496,27 +565,39 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
             <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
               {t('analyticsTitle')}
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
-              {t('analyticsSubtitle')} ·{' '}
-              <span className="font-semibold text-slate-800 tabular-nums">
-                {analytics.systemsCount} {t('analyticsSystemsShort')}
-              </span>{' '}
-              ·{' '}
-              <span className="font-semibold text-slate-800 tabular-nums">
-                {analytics.cropsCount} {t('analyticsCropsShort')}
-              </span>
-              {areaParts.length > 0 ? (
-                <>
-                  {' '}
-                  ·{' '}
-                  <span className="font-semibold text-slate-800 tabular-nums">
-                    {areaParts.join(' + ')}
-                  </span>
-                </>
-              ) : null}
-            </p>
+            <CollapsibleInfo
+              variant="inline"
+              className="mt-1"
+              title={
+                <span className="tabular-nums text-slate-600">
+                  {analytics.systemsCount} {t('analyticsSystemsShort')} · {analytics.cropsCount} {t('analyticsCropsShort')}
+                  {areaParts.length > 0 ? ` · ${areaParts.join(' + ')}` : ''}
+                </span>
+              }
+              contentClassName="text-sm text-slate-600"
+            >
+              <p>{t('analyticsSubtitle')}</p>
+            </CollapsibleInfo>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer select-none whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={accountForStock}
+                onChange={(e) => setAccountForStock(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>{t('analyticsUseStockToggle')}</span>
+            </label>
+            {onOpenStockDb && (
+              <button
+                type="button"
+                onClick={() => onOpenStockDb()}
+                className="px-3.5 py-2 rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 tabular-nums"
+              >
+                {t('analyticsOpenStockDbBtn')} ({activeStockPositions})
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenSavedPlans}
@@ -686,7 +767,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-white rounded-xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${accountForStock ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} bg-white rounded-xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden`}>
         <div className="p-4">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             {t('analyticsKpiSystems')}
@@ -718,7 +799,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             {t('analyticsKpiTotalCost')}
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">
+          <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {analytics.usedCurrencies.length > 0
               ? formatMoney(
                   analytics.currencyTotals[analytics.primaryCurrency],
@@ -743,15 +824,49 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
           </div>
         </div>
 
+        {accountForStock && (
+          <div className="p-4 bg-emerald-50/40">
+            <div className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+              {t('analyticsKpiNetCost')}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">
+              {analytics.usedCurrencies.length > 0
+                ? formatMoney(
+                    analytics.netCurrencyTotals[analytics.primaryCurrency],
+                    analytics.primaryCurrency,
+                    language
+                  )
+                : '—'}
+            </div>
+            <div className="mt-1 text-xs text-emerald-800 tabular-nums">
+              {analytics.stockSavedCurrencyTotals[analytics.primaryCurrency] > 0
+                ? t('analyticsStockSavedHint', {
+                    saved: formatMoney(
+                      analytics.stockSavedCurrencyTotals[analytics.primaryCurrency],
+                      analytics.primaryCurrency,
+                      language
+                    ),
+                  })
+                : t('analyticsStockPositionsHint', { count: activeStockPositions })}
+            </div>
+          </div>
+        )}
+
         <div className="p-4">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {t('analyticsKpiPriceCoverage')}
+            {accountForStock ? t('analyticsKpiCoveredByStock') : t('analyticsKpiPriceCoverage')}
           </div>
           <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums">
-              {analytics.pricedProductsCount}/{analytics.uniqueProductsCount}
-            </span>
-            {analytics.uniqueProductsCount > 0 && (
+            {accountForStock ? (
+              <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                {analytics.fullyCoveredProductsCount}/{analytics.uniqueProductsCount}
+              </span>
+            ) : (
+              <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                {analytics.pricedProductsCount}/{analytics.uniqueProductsCount}
+              </span>
+            )}
+            {!accountForStock && analytics.uniqueProductsCount > 0 && (
               <span className="text-xs font-semibold text-slate-500 tabular-nums">
                 ({Math.round((analytics.pricedProductsCount / analytics.uniqueProductsCount) * 100)}%)
               </span>
@@ -775,8 +890,24 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
         </div>
       </div>
 
-      {/* Category Breakdown Strip */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4">
+      {/* Collapsible Category Breakdown & Explanatory Notices */}
+      <CollapsibleInfo
+        variant="card"
+        tone={
+          (accountForStock && analytics.stockUnitMismatchProducts.length > 0) || issueProductsToFix.length > 0
+            ? 'amber'
+            : 'neutral'
+        }
+        title={t('additionalInfoLabel')}
+        badge={
+          issueProductsToFix.length > 0 || (accountForStock && analytics.stockUnitMismatchProducts.length > 0) ? (
+            <span className="text-xs font-bold text-amber-800 tabular-nums">
+              ({issueProductsToFix.length + (accountForStock ? analytics.stockUnitMismatchProducts.length : 0)})
+            </span>
+          ) : undefined
+        }
+        contentClassName="space-y-4"
+      >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {analytics.categoryBreakdown.map((cat) => {
             const meta = CATEGORY_LABELS[cat.type];
@@ -792,7 +923,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                 onClick={() =>
                   setCategoryFilter((prev) => (prev === cat.type ? 'all' : cat.type))
                 }
-                className={`text-left p-3 rounded-lg border transition-colors ${
+                className={`text-left p-3 rounded-lg border transition-colors bg-white ${
                   isActiveFilter
                     ? 'border-slate-900 bg-slate-50'
                     : 'border-slate-200 hover:bg-slate-50'
@@ -829,29 +960,50 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
             );
           })}
         </div>
-      </div>
 
-      {/* Missing / Unit Mismatch Alert Banner */}
-      {issueProductsToFix.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
-          <div className="text-xs sm:text-sm">
-            <span className="font-bold">{t('analyticsIncompleteBannerTitle')}: </span>
-            <span className="text-amber-800">
-              {issueProductsToFix.slice(0, 5).join(', ')}
-              {issueProductsToFix.length > 5
-                ? ` (+${issueProductsToFix.length - 5})`
-                : ''}
-            </span>
+        {issueProductsToFix.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
+            <div className="text-xs sm:text-sm">
+              <span className="font-bold">{t('analyticsIncompleteBannerTitle')}: </span>
+              <span className="text-amber-800">
+                {issueProductsToFix.slice(0, 5).join(', ')}
+                {issueProductsToFix.length > 5
+                  ? ` (+${issueProductsToFix.length - 5})`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenPriceDb(issueProductsToFix)}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              {t('analyticsSetPricesBtn')}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenPriceDb(issueProductsToFix)}
-            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
-          >
-            {t('analyticsSetPricesBtn')}
-          </button>
-        </div>
-      )}
+        )}
+
+        {accountForStock && analytics.stockUnitMismatchProducts.length > 0 && onOpenStockDb && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-900">
+            <div className="text-xs sm:text-sm">
+              <span className="font-bold">
+                {t('analyticsStockMismatchBanner', {
+                  count: analytics.stockUnitMismatchProducts.length,
+                })}{' '}
+              </span>
+              <span className="text-red-800">
+                {analytics.stockUnitMismatchProducts.slice(0, 5).join(', ')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenStockDb(analytics.stockUnitMismatchProducts)}
+              className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              {t('analyticsFixStockUnitsBtn')}
+            </button>
+          </div>
+        )}
+      </CollapsibleInfo>
 
       {/* Main Data Workspace */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -977,6 +1129,16 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                           )}
                         </button>
                       </th>
+                      {accountForStock && (
+                        <>
+                          <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                            {t('analyticsColStock')}
+                          </th>
+                          <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                            {t('analyticsColNetQuantity')}
+                          </th>
+                        </>
+                      )}
                       <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
                         {t('analyticsColPacks')}
                       </th>
@@ -989,7 +1151,11 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                           onClick={() => handleSortClick('cost')}
                           className="inline-flex items-center gap-1 hover:text-slate-900"
                         >
-                          <span>{t('analyticsColTotalCost')}</span>
+                          <span>
+                            {accountForStock
+                              ? t('analyticsColNetCost')
+                              : t('analyticsColTotalCost')}
+                          </span>
                           {sortField === 'cost' && (
                             <span>{sortDir === 'asc' ? '↑' : '↓'}</span>
                           )}
@@ -1006,9 +1172,31 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                         row.totalVolumeMl,
                         language
                       );
+                      const formattedNetQty = formatAggregatedProductQuantity(
+                        row.netMassG,
+                        row.netVolumeMl,
+                        language
+                      );
+                      const formattedSurplus = formatAggregatedProductQuantity(
+                        row.surplusMassG,
+                        row.surplusVolumeMl,
+                        language
+                      );
+                      const displayedPacksCeil = accountForStock
+                        ? row.netEstimatedPacksCeil
+                        : row.estimatedPacksCeil;
+                      const displayedPacksExact = accountForStock
+                        ? row.netEstimatedPacksExact
+                        : row.estimatedPacksExact;
+                      const displayedCostValue = accountForStock
+                        ? row.netPrimaryTotalCost
+                        : row.primaryTotalCost;
+                      const displayedCurrencyTotals = accountForStock
+                        ? row.netCurrencyTotals
+                        : row.currencyTotals;
                       const costBarPct =
                         maxProductCost > 0
-                          ? Math.round((row.primaryTotalCost / maxProductCost) * 100)
+                          ? Math.round((displayedCostValue / maxProductCost) * 100)
                           : 0;
 
                       return (
@@ -1066,7 +1254,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
 
                             <td className="px-3 py-3 text-right align-top tabular-nums">
                               {formattedQty ? (
-                                <span className="font-bold text-emerald-700 whitespace-nowrap">
+                                <span className={`font-bold whitespace-nowrap ${accountForStock ? 'text-slate-700' : 'text-emerald-700'}`}>
                                   {formattedQty}
                                 </span>
                               ) : (
@@ -1081,17 +1269,83 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                               )}
                             </td>
 
+                            {accountForStock && (
+                              <>
+                                <td
+                                  className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {row.stockEntry && row.stockEntry.quantity > 0 ? (
+                                    <div>
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenStockDb?.([row.productName])}
+                                        className="font-semibold text-cyan-800 hover:underline"
+                                      >
+                                        {row.stockEntry.quantity.toLocaleString(language, {
+                                          maximumFractionDigits: 3,
+                                        })}{' '}
+                                        {row.stockEntry.unit}
+                                      </button>
+                                      {row.stockUnitMismatch && (
+                                        <div className="text-[11px] font-semibold text-red-600">
+                                          {t('analyticsCheckUnitsLink')}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : onOpenStockDb ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenStockDb([row.productName])}
+                                      className="text-xs font-medium text-slate-400 hover:text-cyan-700 hover:underline"
+                                    >
+                                      {t('stockSetRemainderBtn')}
+                                    </button>
+                                  ) : (
+                                    <span className="text-slate-400">0</span>
+                                  )}
+                                </td>
+
+                                <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
+                                  {row.isCoveredByStock ? (
+                                    <div>
+                                      <span className="font-bold text-emerald-700">
+                                        {t('stockCoveredLabel')}
+                                      </span>
+                                      {formattedSurplus && (
+                                        <div className="text-[11px] text-slate-500">
+                                          {t('stockSurplusShort', { qty: formattedSurplus })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : formattedNetQty ? (
+                                    <span className="font-bold text-emerald-700">
+                                      {formattedNetQty}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-slate-500">
+                                      {row.nonAreaOccurrences > 0 ? t('manualReference') : '—'}
+                                    </span>
+                                  )}
+                                </td>
+                              </>
+                            )}
+
                             <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
-                              {row.estimatedPacksCeil !== null && row.priceEntry ? (
-                                <div>
-                                  <span className="font-semibold text-slate-900">
-                                    {row.estimatedPacksCeil} {t('analyticsUnitsShort')}
-                                  </span>
-                                  <div className="text-[11px] text-slate-500">
-                                    ({row.estimatedPacksExact} × {row.priceEntry.packAmount}{' '}
-                                    {row.priceEntry.packUnit})
+                              {displayedPacksCeil !== null && row.priceEntry ? (
+                                displayedPacksCeil === 0 ? (
+                                  <span className="text-xs font-semibold text-emerald-700">0</span>
+                                ) : (
+                                  <div>
+                                    <span className="font-semibold text-slate-900">
+                                      {displayedPacksCeil} {t('analyticsUnitsShort')}
+                                    </span>
+                                    <div className="text-[11px] text-slate-500">
+                                      ({displayedPacksExact} × {row.priceEntry.packAmount}{' '}
+                                      {row.priceEntry.packUnit})
+                                    </div>
                                   </div>
-                                </div>
+                                )
                               ) : (
                                 <span className="text-slate-400">—</span>
                               )}
@@ -1135,11 +1389,24 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                             </td>
 
                             <td className="px-4 py-3 text-right align-top tabular-nums whitespace-nowrap">
-                              {row.primaryTotalCost > 0 ? (
+                              {accountForStock && row.isCoveredByStock && row.primaryTotalCost > 0 ? (
                                 <div className="inline-flex flex-col items-end min-w-[96px]">
-                                  <span className="font-bold text-slate-900">
+                                  <span className="font-bold text-emerald-700">0</span>
+                                  <span className="text-[11px] text-slate-400 line-through">
                                     {formatCurrencySummary(row.currencyTotals)}
                                   </span>
+                                </div>
+                              ) : displayedCostValue > 0 ? (
+                                <div className="inline-flex flex-col items-end min-w-[96px]">
+                                  <span className="font-bold text-slate-900">
+                                    {formatCurrencySummary(displayedCurrencyTotals)}
+                                  </span>
+                                  {accountForStock &&
+                                    row.primaryTotalCost > displayedCostValue + 0.01 && (
+                                      <span className="text-[11px] text-slate-400 line-through">
+                                        {formatCurrencySummary(row.currencyTotals)}
+                                      </span>
+                                    )}
                                   <div className="mt-1 w-24 h-1.5 bg-slate-100 rounded-sm overflow-hidden">
                                     <div
                                       className="h-full bg-emerald-600"
@@ -1160,7 +1427,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                           {/* Expanded per-system usage detail */}
                           {isExpanded && (
                             <tr className="bg-slate-50/90">
-                              <td colSpan={7} className="px-6 py-3 border-t border-slate-200">
+                              <td colSpan={accountForStock ? 9 : 7} className="px-6 py-3 border-t border-slate-200">
                                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                                   {t('analyticsUsageBySystemsHeading')}
                                 </div>

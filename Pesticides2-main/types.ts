@@ -200,6 +200,15 @@ export interface ProductPriceEntry {
   updatedAtMs?: number;
 }
 
+export interface ProductStockEntry {
+  id: string;
+  productName: string;
+  quantity: number;
+  unit: PricePackUnit;
+  batchNote?: string;
+  updatedAtMs?: number;
+}
+
 export interface MonitoringSiteInfo {
   id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter';
   name: string;

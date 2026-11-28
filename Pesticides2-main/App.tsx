@@ -15,6 +15,7 @@ import {
   ProductFormulationMapping,
   ProductPriceEntry,
   ProductRotationLimitMapping,
+  ProductStockEntry,
   ProtectionTemplate,
   SavedPlan,
   TankMixCompatibilityDatabase,
@@ -28,6 +29,7 @@ import {
   createProtectionPlan,
   deleteProtectionPlan,
   subscribeProtectionPlans,
+  updateProtectionPlan,
   updateProtectionPlanLock,
 } from './services/planDbService';
 import {
@@ -67,6 +69,13 @@ import {
   SaveProductPriceInput,
   subscribeProductPrices,
 } from './services/priceDbService';
+import {
+  deleteProductStock,
+  sanitizeProductStockInput,
+  saveProductStock,
+  SaveProductStockInput,
+  subscribeProductStock,
+} from './services/stockDbService';
 import {
   deleteCustomProduct,
   sanitizeCustomProductInput,
@@ -115,13 +124,16 @@ const App: React.FC = () => {
   const [productPrices, setProductPrices] = useState<ProductPriceEntry[]>([]);
   const [isPricesLoading, setIsPricesLoading] = useState(false);
   const [pricesError, setPricesError] = useState<string | null>(null);
+  const [productStock, setProductStock] = useState<ProductStockEntry[]>([]);
+  const [isStockLoading, setIsStockLoading] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
   const [customProducts, setCustomProducts] = useState<CustomProductEntry[]>([]);
   const [isCustomProductsLoading, setIsCustomProductsLoading] = useState(false);
   const [customProductsError, setCustomProductsError] = useState<string | null>(null);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics' | null
+    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null
   >(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
@@ -182,11 +194,13 @@ const App: React.FC = () => {
       setProductFormulations([]);
       setProductRotationLimits([]);
       setProductPrices([]);
+      setProductStock([]);
       setCustomProducts([]);
       setIsDbLoading(false);
       setIsTemplatesLoading(false);
       setIsCompatLoading(false);
       setIsPricesLoading(false);
+      setIsStockLoading(false);
       setIsCustomProductsLoading(false);
       return;
     }
@@ -199,6 +213,8 @@ const App: React.FC = () => {
     setCompatError(null);
     setIsPricesLoading(true);
     setPricesError(null);
+    setIsStockLoading(true);
+    setStockError(null);
     setIsCustomProductsLoading(true);
     setCustomProductsError(null);
 
@@ -333,6 +349,23 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribeStock = subscribeProductStock(
+      firebaseUser.uid,
+      (entries) => {
+        setProductStock(entries);
+        setIsStockLoading(false);
+        setStockError(null);
+      },
+      (err) => {
+        setIsStockLoading(false);
+        setStockError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження бази залишків із бази даних.'
+        );
+      }
+    );
+
     const unsubscribeCustomProducts = subscribeCustomProducts(
       firebaseUser.uid,
       (entries) => {
@@ -357,6 +390,7 @@ const App: React.FC = () => {
       unsubscribeFormulations();
       unsubscribeRotationLimits();
       unsubscribePrices();
+      unsubscribeStock();
       unsubscribeCustomProducts();
     };
   }, [isAuthReady, firebaseUser]);
@@ -406,6 +440,7 @@ const App: React.FC = () => {
     setProductFormulations([]);
     setProductRotationLimits([]);
     setProductPrices([]);
+    setProductStock([]);
     setIsAuthenticated(false);
     localStorage.removeItem('is_auth');
     setPasswordInput('');
@@ -441,6 +476,23 @@ const App: React.FC = () => {
       throw new Error('Для збереження системи в базу даних увійдіть через Google.');
     }
     await createProtectionPlan(activeUser.uid, plan);
+  }, [firebaseUser, handleSignInWithGoogle]);
+
+  const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
+    if (planId.startsWith('local_')) {
+      setSavedPlans(prev =>
+        prev.map(existing => (existing.id === planId ? { ...plan, id: planId } : existing))
+      );
+      return;
+    }
+    let activeUser = firebaseUser || auth.currentUser;
+    if (!activeUser) {
+      activeUser = await handleSignInWithGoogle();
+    }
+    if (!activeUser) {
+      throw new Error('Для оновлення системи в базі даних увійдіть через Google.');
+    }
+    await updateProtectionPlan(activeUser.uid, planId, plan);
   }, [firebaseUser, handleSignInWithGoogle]);
   
   const handleDeletePlan = useCallback(async (planId: string) => {
@@ -753,6 +805,59 @@ const App: React.FC = () => {
     [firebaseUser]
   );
 
+  const handleSaveProductStock = useCallback(
+    async (input: SaveProductStockInput, existingId?: string) => {
+      const clean = sanitizeProductStockInput(input);
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        const match =
+          existingId ||
+          productStock.find(
+            (s) => s.productName.trim().toLowerCase() === clean.productName.trim().toLowerCase()
+          )?.id;
+        await saveProductStock(activeUser.uid, input, match);
+        return;
+      }
+
+      setProductStock((prev) => {
+        const key = clean.productName.trim().toLowerCase();
+        const existingIdx = prev.findIndex(
+          (s) => (existingId && s.id === existingId) || s.productName.trim().toLowerCase() === key
+        );
+        const nextEntry: ProductStockEntry = {
+          id:
+            existingIdx >= 0
+              ? prev[existingIdx].id
+              : `local_ps_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          productName: clean.productName,
+          quantity: clean.quantity,
+          unit: clean.unit,
+          batchNote: clean.batchNote,
+          updatedAtMs: Date.now(),
+        };
+        if (existingIdx >= 0) {
+          const copy = [...prev];
+          copy[existingIdx] = nextEntry;
+          return copy.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+        }
+        return [...prev, nextEntry].sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      });
+    },
+    [firebaseUser, productStock]
+  );
+
+  const handleDeleteProductStock = useCallback(
+    async (stockId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !stockId.startsWith('local_')) {
+        await deleteProductStock(stockId);
+      } else {
+        setProductStock((prev) => prev.filter((s) => s.id !== stockId));
+      }
+    },
+    [firebaseUser]
+  );
+
   const handleSaveCustomProduct = useCallback(
     async (input: SaveCustomProductInput, existingId?: string) => {
       const clean = sanitizeCustomProductInput(input);
@@ -857,6 +962,11 @@ const App: React.FC = () => {
     setCurrentPage('builder');
   }, []);
 
+  const handleOpenStockDbFromSidebar = useCallback(() => {
+    setRequestedBuilderSection('stockDb');
+    setCurrentPage('builder');
+  }, []);
+
   const handleOpenProductDbFromSidebar = useCallback(() => {
     setRequestedBuilderSection('productDb');
     setCurrentPage('builder');
@@ -882,6 +992,7 @@ const App: React.FC = () => {
         return <CollectiveAgronomistPage 
                   onBackToLanding={() => setCurrentPage('landing')} 
                   onSavePlan={handleSavePlan}
+                  onUpdatePlan={handleUpdateSavedPlan}
                   savedPlans={savedPlans}
                   savedTemplates={savedTemplates}
                   isTemplatesLoading={isTemplatesLoading}
@@ -918,6 +1029,11 @@ const App: React.FC = () => {
                   onSaveProductPrice={handleSaveProductPrice}
                   onSaveProductPricesBatch={handleSaveProductPricesBatch}
                   onDeleteProductPrice={handleDeleteProductPrice}
+                  productStock={productStock}
+                  isStockLoading={isStockLoading}
+                  stockError={stockError}
+                  onSaveProductStock={handleSaveProductStock}
+                  onDeleteProductStock={handleDeleteProductStock}
                   customProducts={customProducts}
                   isCustomProductsLoading={isCustomProductsLoading}
                   customProductsError={customProductsError}
@@ -1058,6 +1174,7 @@ const App: React.FC = () => {
         onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
+        onOpenStockDb={handleOpenStockDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}

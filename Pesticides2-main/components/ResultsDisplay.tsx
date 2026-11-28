@@ -17,6 +17,9 @@ import { getTodayDateISO } from '../services/weeklyScheduleService';
 import SaveTemplateModal from './SaveTemplateModal';
 import { CreateProtectionTemplateInput } from '../services/templateDbService';
 import SystemComparisonPanel from './SystemComparisonPanel';
+import { FreeStockRemainder } from '../services/systemsAnalyticsService';
+import { normalizeProductNameKey } from '../services/priceCalculationService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -24,6 +27,9 @@ interface ResultsDisplayProps {
   plotType: PlotType;
   integratedSystemPlan?: Plan[] | null;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
+  editingPlanId?: string | null;
+  editingPlanIsLocked?: boolean;
+  onUpdatePlan?: (planId: string, plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   allSavedPlans: SavedPlan[];
   onSaveTemplate?: (input: CreateProtectionTemplateInput) => Promise<void>;
   savedTemplatesCount?: number;
@@ -35,6 +41,8 @@ interface ResultsDisplayProps {
   onOpenCompatibilityDb?: () => void;
   productPrices?: ProductPriceEntry[];
   onOpenPriceDb?: (planProducts?: string[]) => void;
+  freeStockMap?: Map<string, FreeStockRemainder>;
+  onOpenStockDb?: (highlightProducts?: string[]) => void;
   customCropData?: Record<CropType, CropData>;
   analogAutoSavedNotice?: string | null;
   onOpenProductDb?: () => void;
@@ -72,6 +80,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   plotType, 
   integratedSystemPlan,
   onSavePlan,
+  editingPlanId = null,
+  editingPlanIsLocked = false,
+  onUpdatePlan,
   allSavedPlans,
   onSaveTemplate,
   savedTemplatesCount = 0,
@@ -83,6 +94,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onOpenCompatibilityDb,
   productPrices = [],
   onOpenPriceDb,
+  freeStockMap,
+  onOpenStockDb,
   customCropData,
   analogAutoSavedNotice,
   onOpenProductDb,
@@ -115,6 +128,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUpdatingChanges, setIsUpdatingChanges] = useState(false);
+  const [isChangesSaved, setIsChangesSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [hasSavedThisSession, setHasSavedThisSession] = useState(false);
   const [isCloneSaved, setIsCloneSaved] = useState(false);
@@ -143,6 +158,25 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsCloneSaved(false);
     setCloneSaveError(null);
   }, [comparedSystemPlan]);
+
+  const usedFreeStockProducts = useMemo(() => {
+    if (!integratedSystemPlan || !freeStockMap || freeStockMap.size === 0) return [];
+    const seen = new Set<string>();
+    const names: string[] = [];
+    integratedSystemPlan.forEach((tr) => {
+      (tr?.products || []).forEach((p) => {
+        if (!p?.productName) return;
+        const key = normalizeProductNameKey(p.productName);
+        if (seen.has(key)) return;
+        const rem = freeStockMap.get(key);
+        if (rem && !rem.unitMismatch && (rem.freeMassG > 0.0001 || rem.freeVolumeMl > 0.0001)) {
+          seen.add(key);
+          names.push(p.productName);
+        }
+      });
+    });
+    return names;
+  }, [integratedSystemPlan, freeStockMap]);
 
   const data = (customCropData || cropData)[cropType];
 
@@ -311,6 +345,59 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       );
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSaveChangesInternal = async () => {
+    if (!integratedSystemPlan || !editingPlanId || !onUpdatePlan || isUpdatingChanges || isChangesSaved) {
+      return;
+    }
+
+    if (!numericArea || numericArea <= 0) {
+      setSaveError(t('areaValidationHint'));
+      const areaEl = document.getElementById('area-input');
+      areaEl?.focus();
+      return;
+    }
+
+    const effectiveFieldName = fieldName.trim() || t(cropType);
+    const effectiveSowingDate = sowingDate || getTodayDateISO();
+
+    if (!fieldName.trim()) setFieldName(effectiveFieldName);
+    if (!sowingDate) setSowingDate(effectiveSowingDate);
+
+    const planData: Omit<SavedPlan, 'id'> = {
+      cropType,
+      plotType,
+      area: numericArea,
+      areaUnit,
+      plan: integratedSystemPlan,
+      sowingDate: effectiveSowingDate,
+      fieldName: effectiveFieldName,
+      hybridName: hybridName.trim() || undefined,
+      period: growingPeriod,
+      isPreCare,
+      isAdamaOnly,
+      isLocked: editingPlanIsLocked,
+    };
+
+    setIsUpdatingChanges(true);
+    setSaveError(null);
+    try {
+      await onUpdatePlan(editingPlanId, planData);
+      setIsChangesSaved(true);
+      setHasSavedThisSession(true);
+      setTimeout(() => setIsChangesSaved(false), 3000);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : language === 'uk'
+            ? 'Помилка оновлення системи в базі даних.'
+            : 'Failed to update system in database.'
+      );
+    } finally {
+      setIsUpdatingChanges(false);
     }
   };
 
@@ -591,12 +678,14 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         return integratedSystemPlan ? (
           <>
             {activeTemplateName && (
-              <div className="mb-4 p-3 rounded-lg bg-violet-50 border border-violet-200 text-violet-900 text-xs font-medium flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-violet-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                </svg>
-                <span>{t('templateAppliedBanner', { name: activeTemplateName })}</span>
-              </div>
+              <CollapsibleInfo
+                variant="subtle"
+                tone="violet"
+                title={activeTemplateName}
+                className="mb-4"
+              >
+                <p>{t('templateAppliedBanner', { name: activeTemplateName })}</p>
+              </CollapsibleInfo>
             )}
             <div className="my-6 p-4 bg-gray-50 rounded-lg border shadow-sm space-y-3">
               <div className="flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between">
@@ -760,13 +849,38 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         step="any"
                       />
                     </div>
+                    {editingPlanId && onUpdatePlan && (
+                      <button
+                        type="button"
+                        onClick={handleSaveChangesInternal}
+                        disabled={isChangesSaved || isUpdatingChanges}
+                        className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm whitespace-nowrap shrink-0 ${
+                          isChangesSaved
+                            ? 'bg-teal-600 text-white cursor-default scale-100'
+                            : 'bg-emerald-700 text-white hover:bg-emerald-800 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
+                        }`}
+                      >
+                        {isUpdatingChanges ? (
+                          <span>{t('savingToDb')}</span>
+                        ) : isChangesSaved ? (
+                          <>
+                            <CheckCircleIcon className="w-5 h-5 mr-2" />
+                            {t('changesSavedSuccess')}
+                          </>
+                        ) : (
+                          t('saveChangesBtn')
+                        )}
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={handleSaveInternal}
                     disabled={isPlanSaved || isSaving}
-                    className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm ${
+                    className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm whitespace-nowrap shrink-0 ${
                       isPlanSaved 
                         ? 'bg-teal-600 text-white cursor-default scale-100' 
+                        : editingPlanId
+                        ? 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm disabled:opacity-50'
                         : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
                     }`}
                   >
@@ -778,7 +892,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                             {t('savedToDbSuccess')} 
                         </>
                     ) : (
-                        t('saveCurrentSystemDb')
+                        editingPlanId ? t('saveAsNewPlanBtn') : t('saveCurrentSystemDb')
                     )}
                   </button>
                 </div>
@@ -803,18 +917,44 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               )}
               {analogAutoSavedNotice && (
-                <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{analogAutoSavedNotice}</span>
-                  {onOpenProductDb && (
-                    <button
-                      type="button"
-                      onClick={onOpenProductDb}
-                      className="font-bold underline hover:text-emerald-950 whitespace-nowrap shrink-0"
-                    >
-                      {t('analogOpenProductDbLink')} →
-                    </button>
-                  )}
-                </div>
+                <CollapsibleInfo
+                  variant="subtle"
+                  tone="emerald"
+                  title={t('analogOpenProductDbLink')}
+                  actionSlot={
+                    onOpenProductDb ? (
+                      <button
+                        type="button"
+                        onClick={onOpenProductDb}
+                        className="text-xs font-bold underline text-emerald-900 hover:text-emerald-950 whitespace-nowrap shrink-0"
+                      >
+                        {t('analogOpenProductDbLink')} →
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  <p className="font-medium">{analogAutoSavedNotice}</p>
+                </CollapsibleInfo>
+              )}
+              {usedFreeStockProducts.length > 0 && (
+                <CollapsibleInfo
+                  variant="subtle"
+                  tone="teal"
+                  title={t('freeStockUsedBannerTitle', { count: usedFreeStockProducts.length })}
+                  actionSlot={
+                    onOpenStockDb ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenStockDb(usedFreeStockProducts)}
+                        className="text-xs font-bold underline text-teal-900 hover:text-teal-950 whitespace-nowrap shrink-0"
+                      >
+                        {t('analyticsOpenStockDbBtn')} →
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  <p>{usedFreeStockProducts.join(', ')}</p>
+                </CollapsibleInfo>
               )}
             </div>
             {comparedSystemPlan && onResetComparisonClone && onPromoteCloneToBase && onExitComparison ? (
@@ -855,10 +995,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               />
             ) : (
               <>
-                <p className="text-left text-gray-600 mb-4 text-sm flex items-center gap-2">
-                  <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">{t('footerNoteTitle')}</span>
-                  {t('noteInterval')}
-                </p>
+                <CollapsibleInfo
+                  variant="inline"
+                  tone="amber"
+                  title={t('footerNoteTitle')}
+                  className="mb-4"
+                  contentClassName="text-sm text-gray-600"
+                >
+                  <p>{t('noteInterval')}</p>
+                </CollapsibleInfo>
                 <IntegratedSystemTable 
                   plan={integratedSystemPlan} 
                   plotType={plotType}
@@ -878,6 +1023,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   onOpenCompatibilityDb={onOpenCompatibilityDb}
                   productPrices={productPrices}
                   onOpenPriceDb={onOpenPriceDb}
+                  freeStockMap={freeStockMap}
                   onOpenAnalogModal={onOpenAnalogModal}
                   canUndo={canUndo}
                   canRedo={canRedo}

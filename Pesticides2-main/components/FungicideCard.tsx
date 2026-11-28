@@ -6,6 +6,7 @@ import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -79,9 +80,6 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
           {subHeading && (
             <p className="text-sm text-gray-500 italic mb-1">{subHeading}</p>
           )}
-          {groupDescription && (
-            <p className="text-xs text-indigo-700 font-medium mb-2">{groupDescription}</p>
-          )}
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-2">
             {isUkrainian && rate && (
@@ -109,6 +107,12 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
               )}
             </div>
           </div>
+          {(groupDescription || formulationFull) && (
+            <CollapsibleInfo variant="inline" className="mt-2.5" contentClassName="text-xs text-gray-600 space-y-1">
+              {groupDescription && <p className="text-indigo-700 font-medium">{groupDescription}</p>}
+              {formulationFull && <p>{t('formulationLabel')}: {formulationFull}</p>}
+            </CollapsibleInfo>
+          )}
         </div>
 
         {/* --- Right Column --- */}

@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   onSnapshot,
   query,
@@ -187,6 +188,52 @@ export async function createProtectionPlan(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function updateProtectionPlan(
+  uid: string,
+  planId: string,
+  planData: Omit<SavedPlan, 'id'>
+): Promise<SavedPlan> {
+  const docPath = `${COLLECTION_NAME}/${planId}`;
+  const sanitized = sanitizePlanPayload(uid, planData);
+
+  const updatePayload: Record<string, unknown> = {
+    cropType: sanitized.cropType,
+    plotType: sanitized.plotType,
+    fieldName: sanitized.fieldName,
+    sowingDate: sanitized.sowingDate,
+    area: sanitized.area,
+    areaUnit: sanitized.areaUnit,
+    isPreCare: sanitized.isPreCare,
+    isAdamaOnly: sanitized.isAdamaOnly,
+    isLocked: sanitized.isLocked,
+    plan: sanitized.plan,
+    hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
+    period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, planId), updatePayload);
+    return {
+      id: planId,
+      cropType: sanitized.cropType as CropType,
+      plotType: sanitized.plotType as PlotType,
+      area: sanitized.area as number,
+      areaUnit: sanitized.areaUnit as 'соток' | 'га',
+      plan: sanitized.plan as Plan[],
+      sowingDate: sanitized.sowingDate as string,
+      fieldName: sanitized.fieldName as string,
+      hybridName: sanitized.hybridName as string | undefined,
+      period: sanitized.period as number | undefined,
+      isPreCare: sanitized.isPreCare as boolean,
+      isAdamaOnly: sanitized.isAdamaOnly as boolean,
+      isLocked: sanitized.isLocked as boolean,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
 }
 

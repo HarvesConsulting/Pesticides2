@@ -23,6 +23,7 @@ import {
   parseVegetableProductsFromSites,
 } from '../services/productMonitoringApi';
 import { STANDARD_FORMULATIONS } from '../services/compatibilityService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface ProductDatabaseViewProps {
   customProducts: CustomProductEntry[];
@@ -650,11 +651,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
             <h2 className="text-2xl font-bold text-slate-900">
               {isUk ? 'База даних усіх препаратів' : 'Complete Pesticide Products Database'}
             </h2>
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-              {isUk
-                ? 'Єдиний довідник усіх препаратів бази даних із підтримкою ручного додавання, парсингу нових препаратів для овочів та прив’язки до конкретних культур.'
-                : 'Centralized directory of all pesticides supporting manual additions, live vegetable pesticide scraping, and selective crop assignment.'}
-            </p>
+            <CollapsibleInfo variant="inline" className="mt-1.5">
+              <p className="text-sm text-slate-600 max-w-2xl">
+                {isUk
+                  ? 'Єдиний довідник усіх препаратів бази даних із підтримкою ручного додавання, парсингу нових препаратів для овочів та прив’язки до конкретних культур.'
+                  : 'Centralized directory of all pesticides supporting manual additions, live vegetable pesticide scraping, and selective crop assignment.'}
+              </p>
+            </CollapsibleInfo>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -706,20 +709,27 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
 
         {/* Auth Sync Notice */}
         {!firebaseUser && (
-          <div className="mt-4 p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <CollapsibleInfo
+            variant="banner"
+            tone="neutral"
+            className="mt-4"
+            title={t('dbAuthRequiredTitle')}
+            actionSlot={
+              <button
+                type="button"
+                onClick={() => void onSignInGoogle().catch(() => {})}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                {isUk ? 'Увійти через Google' : 'Sign in with Google'}
+              </button>
+            }
+          >
             <p className="text-xs text-slate-600">
               {isUk
                 ? 'Ви працюєте у локальній сесії. Увійдіть через Google, щоб нові та спарсені препарати зберігалися у хмарній базі Firestore постійно.'
                 : 'Working in local session. Sign in with Google to persist custom and parsed products in Firestore.'}
             </p>
-            <button
-              type="button"
-              onClick={() => void onSignInGoogle().catch(() => {})}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-            >
-              {isUk ? 'Увійти через Google' : 'Sign in with Google'}
-            </button>
-          </div>
+          </CollapsibleInfo>
         )}
 
         {dbError && (
@@ -1003,11 +1013,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                   ? '1. Запуск парсингу нових препаратів для овочів'
                   : '1. Launch Vegetable Pesticide Parsing'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isUk
-                  ? 'Оберіть сайти або введіть ключове слово (наприклад, «томат», «огірок», «фітофтороз»), запустіть парсинг, а потім виберіть зі списку потрібні препарати та культури.'
-                  : 'Select websites or enter a crop/target keyword, run parsing, then choose which products and crops to add.'}
-              </p>
+              <CollapsibleInfo variant="inline" className="mt-1">
+                <p className="text-xs text-slate-500">
+                  {isUk
+                    ? 'Оберіть сайти або введіть ключове слово (наприклад, «томат», «огірок», «фітофтороз»), запустіть парсинг, а потім виберіть зі списку потрібні препарати та культури.'
+                    : 'Select websites or enter a crop/target keyword, run parsing, then choose which products and crops to add.'}
+                </p>
+              </CollapsibleInfo>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1151,11 +1163,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                       ? '2. Вибір препаратів та культур для додавання'
                       : '2. Select Parsed Products & Assign Crops'}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {isUk
-                      ? 'Поставте галочку біля потрібного препарату, перевірте діючу речовину і відмітьте культури, на які його додати.'
-                      : 'Check the products to import, verify the active ingredient, and select which vegetable crops each product applies to.'}
-                  </p>
+                  <CollapsibleInfo variant="inline" className="mt-1">
+                    <p className="text-xs text-slate-500">
+                      {isUk
+                        ? 'Поставте галочку біля потрібного препарату, перевірте діючу речовину і відмітьте культури, на які його додати.'
+                        : 'Check the products to import, verify the active ingredient, and select which vegetable crops each product applies to.'}
+                    </p>
+                  </CollapsibleInfo>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1702,11 +1716,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                     ? 'Додати новий препарат вручну'
                     : 'Add New Pesticide Manually'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isUk
-                  ? 'Заповніть характеристики препарату та вкажіть овочеві культури, для яких він буде доступний при побудові системи захисту.'
-                  : 'Enter product specifications and choose which vegetable crops it can be used on.'}
-              </p>
+              <CollapsibleInfo variant="inline" className="mt-1">
+                <p className="text-xs text-slate-500">
+                  {isUk
+                    ? 'Заповніть характеристики препарату та вкажіть овочеві культури, для яких він буде доступний при побудові системи захисту.'
+                    : 'Enter product specifications and choose which vegetable crops it can be used on.'}
+                </p>
+              </CollapsibleInfo>
             </div>
             {editingCustomId && (
               <button

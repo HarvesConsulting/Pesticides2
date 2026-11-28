@@ -1,6 +1,7 @@
 import React from 'react';
 import { PlotType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import CollapsibleInfo from './CollapsibleInfo';
 
 const GardenIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" className="w-12 h-12 mb-3 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -59,10 +60,17 @@ const AnalyticsChartIcon = () => (
     </svg>
 );
 
+const StockDbIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-cyan-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+    </svg>
+);
+
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
   onOpenSavedPlans: () => void;
   onOpenSystemsAnalytics: () => void;
+  onOpenStockDb: () => void;
   onOpenWeeklySchedules: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenTemplates: () => void;
@@ -72,6 +80,7 @@ interface PlotTypeSelectorProps {
   compatibilityRulesCount?: number;
   templatesCount?: number;
   pricedProductsCount?: number;
+  stockPositionsCount?: number;
   totalCatalogProductsCount?: number;
   customProductsCount?: number;
 }
@@ -81,6 +90,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onSelectPlotType,
   onOpenSavedPlans,
   onOpenSystemsAnalytics,
+  onOpenStockDb,
   onOpenWeeklySchedules,
   onOpenCompatibilityDb,
   onOpenTemplates,
@@ -90,35 +100,47 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   compatibilityRulesCount = 0,
   templatesCount = 0,
   pricedProductsCount = 0,
+  stockPositionsCount = 0,
   totalCatalogProductsCount = 0,
   customProductsCount = 0,
 }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col items-center justify-center p-4 animate-fade-in w-full">
+    <div className="flex flex-col items-center justify-center py-4 animate-fade-in w-full">
         <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-8 text-center">{t('plotSelectorTitle')}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
-            <button
-                onClick={() => onSelectPlotType('home')}
-                className="p-8 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out transform hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group h-48"
-            >
-                <div className="transition-transform duration-300 group-hover:scale-110"><GardenIcon /></div>
-                <span className="text-xl font-bold text-gray-800 mb-2">{t('plotHomeTitle')}</span>
-                <p className="text-gray-500 text-sm">{t('plotHomeDesc')}</p>
-            </button>
-            <button
-                onClick={() => onSelectPlotType('field')}
-                className="p-8 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out transform hover:-translate-y-1 hover:border-blue-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group h-48"
-            >
-                 <div className="transition-transform duration-300 group-hover:scale-110"><FieldIcon /></div>
-                <span className="text-xl font-bold text-gray-800 mb-2">{t('plotFieldTitle')}</span>
-                <p className="text-gray-500 text-sm">{t('plotFieldDesc')}</p>
-            </button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl">
+            <div className="p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem]">
+                <button
+                    type="button"
+                    onClick={() => onSelectPlotType('home')}
+                    className="flex flex-col items-center justify-center text-center w-full focus:outline-none"
+                >
+                    <div className="transition-transform duration-300 group-hover:scale-110"><GardenIcon /></div>
+                    <span className="text-xl font-bold text-gray-800">{t('plotHomeTitle')}</span>
+                </button>
+                <CollapsibleInfo variant="inline" align="center" className="mt-3" contentClassName="text-gray-500 text-sm">
+                    <p>{t('plotHomeDesc')}</p>
+                </CollapsibleInfo>
+            </div>
+            <div className="p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-blue-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem]">
+                <button
+                    type="button"
+                    onClick={() => onSelectPlotType('field')}
+                    className="flex flex-col items-center justify-center text-center w-full focus:outline-none"
+                >
+                    <div className="transition-transform duration-300 group-hover:scale-110"><FieldIcon /></div>
+                    <span className="text-xl font-bold text-gray-800">{t('plotFieldTitle')}</span>
+                </button>
+                <CollapsibleInfo variant="inline" align="center" className="mt-3" contentClassName="text-gray-500 text-sm">
+                    <p>{t('plotFieldDesc')}</p>
+                </CollapsibleInfo>
+            </div>
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full mt-8">
         {/* Separate block for Saved Protection Systems */}
-        <div className="w-full max-w-2xl mt-8 p-6 rounded-2xl bg-gradient-to-br from-blue-50 via-white to-sky-50 border-2 border-blue-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-blue-50 via-white to-sky-50 border-2 border-blue-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-blue-100/80 border border-blue-200 flex-shrink-0">
@@ -133,9 +155,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('savedSystemsCountLabel')}: {savedPlansCount}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('savedSystemsBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('savedSystemsBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -149,7 +171,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
         </div>
 
         {/* Separate block for Systems Analytics (Products, Quantities & Cost) */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-slate-50 via-white to-emerald-50/60 border-2 border-slate-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-slate-50 via-white to-emerald-50/60 border-2 border-slate-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 flex-shrink-0">
@@ -161,9 +183,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('analyticsBlockTitle')}
                             </h3>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('analyticsBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('analyticsBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -176,8 +198,39 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
             </div>
         </div>
 
+        {/* Separate block for Warehouse Stock Remainders DB */}
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-cyan-50 via-white to-sky-50 border-2 border-cyan-200 shadow-sm flex flex-col justify-between">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
+                    <div className="p-3 rounded-xl bg-cyan-100/80 border border-cyan-200 flex-shrink-0">
+                        <StockDbIcon />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                            <h3 className="text-base font-bold text-gray-800">
+                                {t('stockDbBlockTitle')}
+                            </h3>
+                            <span className="px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-800 text-xs font-bold border border-cyan-200 tabular-nums">
+                                {t('stockDbCountBadge', { count: stockPositionsCount })}
+                            </span>
+                        </div>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('stockDbBlockDesc')}</p>
+                        </CollapsibleInfo>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpenStockDb}
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
+                >
+                    {t('stockDbOpenBtn')}
+                </button>
+            </div>
+        </div>
+
         {/* Separate block for Weekly Spray Schedules */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-teal-100/80 border border-teal-200 flex-shrink-0">
@@ -192,9 +245,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('savedSystemsCountLabel')}: {savedPlansCount}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('weeklySchedulesBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('weeklySchedulesBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -208,7 +261,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
         </div>
 
         {/* Separate block for Tank-Mix Compatibility Database */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50 border-2 border-indigo-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50 border-2 border-indigo-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-indigo-100/80 border border-indigo-200 flex-shrink-0">
@@ -223,9 +276,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('compatRulesCountBadge', { count: compatibilityRulesCount })}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('compatDbBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('compatDbBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -239,7 +292,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
         </div>
 
         {/* Separate block for Protection System Templates */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-violet-50 via-white to-purple-50 border-2 border-violet-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-violet-50 via-white to-purple-50 border-2 border-violet-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-violet-100/80 border border-violet-200 flex-shrink-0">
@@ -254,9 +307,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('templatesCountBadge', { count: templatesCount })}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('templatesBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('templatesBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -270,7 +323,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
         </div>
 
         {/* Separate block for Price Database & Store Monitoring */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-green-50 border-2 border-emerald-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-green-50 border-2 border-emerald-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-emerald-100/80 border border-emerald-200 flex-shrink-0">
@@ -285,9 +338,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('priceDbPricedBadge', { priced: pricedProductsCount, total: totalCatalogProductsCount })}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('priceDbBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('priceDbBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -301,7 +354,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
         </div>
 
         {/* Separate block for All Pesticides Database & Vegetable Product Parsing */}
-        <div className="w-full max-w-2xl mt-4 p-6 rounded-2xl bg-gradient-to-br from-lime-50 via-white to-emerald-50 border-2 border-lime-200 shadow-sm">
+        <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-lime-50 via-white to-emerald-50 border-2 border-lime-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
                     <div className="p-3 rounded-xl bg-lime-100/80 border border-lime-200 flex-shrink-0">
@@ -316,9 +369,9 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                                 {t('productDbCountBadge', { total: totalCatalogProductsCount, custom: customProductsCount })}
                             </span>
                         </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">
-                            {t('productDbBlockDesc')}
-                        </p>
+                        <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
+                            <p>{t('productDbBlockDesc')}</p>
+                        </CollapsibleInfo>
                     </div>
                 </div>
                 <button
@@ -329,6 +382,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                     {t('productDbOpenBtn')}
                 </button>
             </div>
+        </div>
         </div>
     </div>
   );

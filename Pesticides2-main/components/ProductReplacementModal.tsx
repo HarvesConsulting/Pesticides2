@@ -18,6 +18,12 @@ import {
 } from '../services/compatibilityService';
 import { cropData } from '../data/cropData';
 import { LeafIcon } from './icons';
+import { normalizeProductNameKey } from '../services/priceCalculationService';
+import {
+  formatAggregatedProductQuantity,
+  FreeStockRemainder,
+} from '../services/systemsAnalyticsService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
@@ -36,6 +42,7 @@ interface ProductReplacementModalProps {
   isFertigationTreatment?: boolean;
   planProductUsageCounts?: Record<string, number>;
   customCropData?: Record<CropType, CropData>;
+  freeStockMap?: Map<string, FreeStockRemainder>;
 }
 
 type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
@@ -67,6 +74,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   isFertigationTreatment = false,
   planProductUsageCounts = {},
   customCropData,
+  freeStockMap,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [catalogScope, setCatalogScope] = useState<'crop' | 'all'>('crop');
@@ -217,7 +225,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   const filteredProducts = useMemo(() => {
     const baseList = catalogScope === 'all' && allCatalogProducts.length > 0 ? generalTabProducts : cropTabProducts;
     const q = searchTerm.toLowerCase().trim();
-    return baseList.filter(p => {
+    const matched = baseList.filter(p => {
       if (!q) return true;
       const res = getProductResistanceSummary(p);
       const form = getProductFormulation(p.productName, compatibilityDb, p.formulation);
@@ -229,7 +237,15 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
         form.toLowerCase().includes(q)
       );
     });
-  }, [catalogScope, allCatalogProducts.length, generalTabProducts, cropTabProducts, searchTerm, compatibilityDb]);
+    if (!freeStockMap || freeStockMap.size === 0) return matched;
+    return [...matched].sort((a, b) => {
+      const remA = freeStockMap.get(normalizeProductNameKey(a.productName));
+      const remB = freeStockMap.get(normalizeProductNameKey(b.productName));
+      const hasA = remA && !remA.unitMismatch && (remA.freeMassG > 0.0001 || remA.freeVolumeMl > 0.0001) ? 1 : 0;
+      const hasB = remB && !remB.unitMismatch && (remB.freeMassG > 0.0001 || remB.freeVolumeMl > 0.0001) ? 1 : 0;
+      return hasB - hasA;
+    });
+  }, [catalogScope, allCatalogProducts.length, generalTabProducts, cropTabProducts, searchTerm, compatibilityDb, freeStockMap]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -331,16 +347,20 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             )}
           </div>
           {isPreCare && (
-            <div className="mt-2.5 px-3 py-2 rounded-md bg-green-50 border border-green-200 text-green-900 text-xs font-medium flex items-center gap-2">
-              <LeafIcon className="h-4 w-4 text-green-600 flex-shrink-0" />
-              <span>
+            <CollapsibleInfo
+              variant="subtle"
+              tone="emerald"
+              title={t('preCareTitle')}
+              className="mt-2.5"
+            >
+              <p>
                 {isSeedlingTreatment
                   ? t('preCareModalNoticeSeedling')
                   : isFertigationTreatment
                     ? t('preCareModalNoticeFertigation')
                     : t('preCareModalNotice')}
-              </span>
-            </div>
+              </p>
+            </CollapsibleInfo>
           )}
         </div>
 
@@ -431,9 +451,9 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                   />
                 </div>
                 {catalogScope === 'all' && allCatalogProducts.length > 0 && (
-                  <div className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-medium">
-                    {t('modalGeneralScopeNotice')}
-                  </div>
+                  <CollapsibleInfo variant="subtle" tone="indigo" title={t('modalScopeAll')}>
+                    <p>{t('modalGeneralScopeNotice')}</p>
+                  </CollapsibleInfo>
                 )}
               </div>
           ) : (
@@ -612,6 +632,17 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     const registeredCrops = productCropsMap[cropsKey] || [];
                     const isRegisteredForCurrentCrop = !selectedCrop || registeredCrops.length === 0 || registeredCrops.includes(selectedCrop);
                     const ratePreview = product.rateField || product.rateHome;
+                    const freeStockRec = freeStockMap?.get(normalizeProductNameKey(product.productName));
+                    const freeStockLabel =
+                      freeStockRec &&
+                      !freeStockRec.unitMismatch &&
+                      (freeStockRec.freeMassG > 0.0001 || freeStockRec.freeVolumeMl > 0.0001)
+                        ? formatAggregatedProductQuantity(
+                            freeStockRec.freeMassG,
+                            freeStockRec.freeVolumeMl,
+                            language
+                          )
+                        : '';
 
                     return (
                         <button
@@ -622,12 +653,19 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                             ? 'border-red-300 bg-red-50/40 hover:bg-red-50 hover:border-red-400'
                             : isConditional || hasMixConflict || hasAdjacentConflict || isRotationReached
                               ? 'border-amber-200 hover:bg-amber-50 hover:border-amber-400'
-                              : 'hover:bg-green-50 hover:border-green-400'
+                              : freeStockLabel
+                                ? 'border-teal-200 bg-teal-50/30 hover:bg-teal-50 hover:border-teal-400'
+                                : 'hover:bg-green-50 hover:border-green-400'
                         }`}
                         >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-gray-800">{displayName}</span>
+                            {freeStockLabel && (
+                              <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px] font-bold border border-teal-200 tabular-nums">
+                                {t('freeStockBadge', { qty: freeStockLabel })}
+                              </span>
+                            )}
                             {!isRegisteredForCurrentCrop && (
                               <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
                                 {t('modalOtherCropsTag')}

@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { AnalogCandidate, CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, CustomProductEntry } from '../types';
+import { AnalogCandidate, CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { cropData } from '../data/cropData';
 import { getEffectiveCropData, getUnifiedCatalogProducts } from '../services/productCatalogService';
@@ -10,27 +10,34 @@ import ProblemSelector from './ProblemSelector';
 import PlotTypeSelector from './PlotTypeSelector';
 import ResultsDisplay from './ResultsDisplay';
 import BackButton from './BackButton';
-import IntegratedSystemModal from './IntegratedSystemModal';
+import IntegratedSystemModal, { ModalFreeStockItem } from './IntegratedSystemModal';
 import IntegratedPlanLoader from './IntegratedPlanLoader';
 import ProductReplacementModal from './ProductReplacementModal';
 import AnalogFinderModal from './AnalogFinderModal';
 import { useTranslation } from '../contexts/LanguageContext';
+import {
+  computeFreeStockRemainders,
+  formatAggregatedProductQuantity,
+} from '../services/systemsAnalyticsService';
+import { normalizeProductNameKey } from '../services/priceCalculationService';
 import ProductListModal from './ProductListModal';
 import WeeklySchedulesView from './WeeklySchedulesView';
 import CompatibilityDatabaseView from './CompatibilityDatabaseView';
 import TemplatesView from './TemplatesView';
 import PriceDatabaseView from './PriceDatabaseView';
+import StockDatabaseView from './StockDatabaseView';
 import ProductDatabaseView from './ProductDatabaseView';
 import SystemsAnalyticsView from './SystemsAnalyticsView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { SaveProductPriceInput } from '../services/priceDbService';
+import { SaveProductStockInput } from '../services/stockDbService';
 import { SaveCustomProductInput } from '../services/productDbService';
 import { CreateProtectionTemplateInput } from '../services/templateDbService';
 import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -47,6 +54,7 @@ interface AnalogModalContext {
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
+  onUpdatePlan?: (planId: string, plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
   savedPlans: SavedPlan[];
   savedTemplates: ProtectionTemplate[];
   isTemplatesLoading: boolean;
@@ -83,13 +91,18 @@ interface CollectiveAgronomistPageProps {
   onSaveProductPrice: (input: SaveProductPriceInput, existingId?: string) => Promise<void>;
   onSaveProductPricesBatch: (items: SaveProductPriceInput[]) => Promise<number>;
   onDeleteProductPrice: (priceId: string) => Promise<void>;
+  productStock: ProductStockEntry[];
+  isStockLoading: boolean;
+  stockError: string | null;
+  onSaveProductStock: (input: SaveProductStockInput, existingId?: string) => Promise<void>;
+  onDeleteProductStock: (stockId: string) => Promise<void>;
   customProducts: CustomProductEntry[];
   isCustomProductsLoading: boolean;
   customProductsError: string | null;
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'productDb' | 'systemsAnalytics' | null;
+  requestedSection?: 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null;
   onRequestedSectionHandled?: () => void;
 }
 
@@ -101,6 +114,7 @@ const ALL_POSSIBLE_FOLIAR_TARGETS = [...ALL_FUNGICIDE_TARGETS, ...ALL_INSECTICID
 const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({ 
   onBackToLanding, 
   onSavePlan,
+  onUpdatePlan,
   savedPlans,
   savedTemplates,
   isTemplatesLoading,
@@ -137,6 +151,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onSaveProductPrice,
   onSaveProductPricesBatch,
   onDeleteProductPrice,
+  productStock,
+  isStockLoading,
+  stockError,
+  onSaveProductStock,
+  onDeleteProductStock,
   customProducts,
   isCustomProductsLoading,
   customProductsError,
@@ -203,6 +222,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [growingPeriod, setGrowingPeriod] = useState<number>(90);
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
+  const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
 
   const editablePlan = comparedPlan ?? integratedPlan;
   const setEditablePlan = (updater: React.SetStateAction<Plan[] | null>) => {
@@ -277,8 +297,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [productListModalTitle, setProductListModalTitle] = useState('');
   const [templateCropFilter, setTemplateCropFilter] = useState<CropType | 'ALL'>('ALL');
   const [activeTemplateName, setActiveTemplateName] = useState<string | null>(null);
+  const [loadedPlanId, setLoadedPlanId] = useState<string | null>(null);
+  const [loadedPlanIsLocked, setLoadedPlanIsLocked] = useState(false);
   const [priceDbHighlightProducts, setPriceDbHighlightProducts] = useState<string[]>([]);
   const [priceDbReturnStep, setPriceDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
+  const [stockDbHighlightProducts, setStockDbHighlightProducts] = useState<string[]>([]);
+  const [stockDbReturnStep, setStockDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const generationTimerRef = useRef<number | null>(null);
   const analogNoticeTimerRef = useRef<number | null>(null);
@@ -293,7 +317,40 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     [unifiedCatalogProducts]
   );
 
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+
+  const freeStockMapForNewPlan = useMemo(
+    () => computeFreeStockRemainders(productStock, savedPlans),
+    [productStock, savedPlans]
+  );
+
+  const freeStockMapForCurrentPlan = useMemo(
+    () => computeFreeStockRemainders(productStock, savedPlans, loadedPlanId),
+    [productStock, savedPlans, loadedPlanId]
+  );
+
+  const modalFreeStockItems = useMemo((): ModalFreeStockItem[] => {
+    if (!selectedCrop || freeStockMapForNewPlan.size === 0) return [];
+    const crop = effectiveCropData[selectedCrop] || cropData[selectedCrop];
+    if (!crop) return [];
+
+    const cropProductNames = new Set<string>();
+    [...crop.fungicides, ...crop.insecticides].forEach((p) => {
+      if (p?.productName) cropProductNames.add(normalizeProductNameKey(p.productName));
+    });
+
+    const items: ModalFreeStockItem[] = [];
+    freeStockMapForNewPlan.forEach((rem, key) => {
+      if (!cropProductNames.has(key)) return;
+      if (rem.unitMismatch || (rem.freeMassG <= 0.0001 && rem.freeVolumeMl <= 0.0001)) return;
+      const formattedQty = formatAggregatedProductQuantity(rem.freeMassG, rem.freeVolumeMl, language);
+      if (formattedQty) {
+        items.push({ productName: rem.productName, formattedQty });
+      }
+    });
+
+    return items.sort((a, b) => a.productName.localeCompare(b.productName, language));
+  }, [selectedCrop, effectiveCropData, freeStockMapForNewPlan, language]);
 
   useEffect(() => {
     return () => {
@@ -385,6 +442,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setFieldNameState(loadPlanRequest.fieldName || '');
       setHybridNameState(loadPlanRequest.hybridName || '');
       setActiveTemplateName(null);
+      setLoadedPlanId(loadPlanRequest.id);
+      setLoadedPlanIsLocked(!!loadPlanRequest.isLocked);
       
       setStep('results');
       onLoadPlanHandled();
@@ -399,6 +458,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       if (requestedSection === 'priceDb') {
         setPriceDbHighlightProducts([]);
         setPriceDbReturnStep('plot');
+      }
+      if (requestedSection === 'stockDb') {
+        setStockDbHighlightProducts([]);
+        setStockDbReturnStep('plot');
       }
       setStep(requestedSection);
       onRequestedSectionHandled?.();
@@ -574,12 +637,25 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     return { allCatalogProductsForModal: items, productCropsMapForModal: cropsMap };
   }, [availableProducts, unifiedCatalogProducts, isAdamaOnly]);
 
-  const handleGenerateIntegratedPlan = (period: number, isPreCareVal: boolean, isAdamaOnlyVal: boolean) => {
+  const handleGenerateIntegratedPlan = (
+    period: number,
+    isPreCareVal: boolean,
+    isAdamaOnlyVal: boolean,
+    prioritizeFreeStockVal: boolean = true,
+    optionalArea?: string
+  ) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
       if (generationTimerRef.current !== null) {
         window.clearTimeout(generationTimerRef.current);
       }
+      const nextAreaStr = optionalArea !== undefined ? optionalArea : area;
+      if (optionalArea !== undefined) {
+        setAreaState(optionalArea);
+      }
+      const parsedArea = parseFloat(nextAreaStr.replace(',', '.'));
+      const effectiveArea = Number.isFinite(parsedArea) && parsedArea > 0 ? parsedArea : undefined;
+
       setIsLoading(true);
       setError(null);
       setIntegratedPlanFresh(null);
@@ -587,7 +663,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setGrowingPeriod(period);
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
+      setPrioritizeFreeStock(prioritizeFreeStockVal);
       setActiveTemplateName(null);
+      setLoadedPlanId(null);
+      setLoadedPlanIsLocked(false);
       setStep('results');
       
       generationTimerRef.current = window.setTimeout(() => {
@@ -599,7 +678,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isAdamaOnlyVal,
           undefined,
           compatibilityDb,
-          effectiveCropData
+          effectiveCropData,
+          {
+            freeStockMap: freeStockMapForNewPlan,
+            area: effectiveArea,
+            prioritizeFreeStock: prioritizeFreeStockVal,
+          }
         );
         if (result.length === 0) {
           setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
@@ -867,6 +951,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       return;
     }
 
+    const parsedArea = parseFloat(area.replace(',', '.'));
+    const effectiveArea = Number.isFinite(parsedArea) && parsedArea > 0 ? parsedArea : undefined;
+
     setEditablePlan(prev => {
       if (!prev) return prev;
       const regenerated = generateLocalProtectionPlan(
@@ -877,7 +964,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         isAdamaOnly,
         newInterval,
         compatibilityDb,
-        effectiveCropData
+        effectiveCropData,
+        {
+          freeStockMap: freeStockMapForCurrentPlan,
+          area: effectiveArea,
+          prioritizeFreeStock,
+        }
       );
       if (regenerated.length === 0) {
         return prev.map(item =>
@@ -1046,6 +1138,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState('');
     setHybridNameState('');
     setActiveTemplateName(template.templateName);
+    setLoadedPlanId(null);
+    setLoadedPlanIsLocked(false);
     setStep('results');
   };
 
@@ -1056,6 +1150,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setPriceDbHighlightProducts(highlightProducts);
     setPriceDbReturnStep(returnTo);
     setStep('priceDb');
+  };
+
+  const handleOpenStockDbView = (
+    highlightProducts: string[] = [],
+    returnTo: 'plot' | 'results' | 'systemsAnalytics' = 'plot'
+  ) => {
+    setStockDbHighlightProducts(highlightProducts);
+    setStockDbReturnStep(returnTo);
+    setStep('stockDb');
   };
 
   const handleBack = () => {
@@ -1075,6 +1178,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setStep('plot');
         }
         break;
+      case 'stockDb':
+        if (stockDbReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (stockDbReturnStep === 'systemsAnalytics') {
+          setStep('systemsAnalytics');
+        } else {
+          setStep('plot');
+        }
+        break;
       case 'weeklySchedules':
       case 'compatibilityDb':
       case 'templates':
@@ -1087,6 +1199,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setComparedPlanFresh(null);
         setAnalogContext(null);
         setActiveTemplateName(null);
+        setLoadedPlanId(null);
+        setLoadedPlanIsLocked(false);
         setStep('problem');
         break;
       case 'problem':
@@ -1124,6 +1238,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState('');
     setHybridNameState('');
     setActiveTemplateName(null);
+    setLoadedPlanId(null);
+    setLoadedPlanIsLocked(false);
     setError(null);
   };
 
@@ -1156,6 +1272,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            setSowingDateState(planToLoad.sowingDate || '');
            setFieldNameState(planToLoad.fieldName || '');
            setHybridNameState(planToLoad.hybridName || '');
+           setLoadedPlanId(null);
+           setLoadedPlanIsLocked(false);
            setStep('results');
         } else {
             alert(t('importError'));
@@ -1174,6 +1292,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onSelectPlotType={handleSelectPlotType}
               onOpenSavedPlans={onShowConsolidated}
               onOpenSystemsAnalytics={() => setStep('systemsAnalytics')}
+              onOpenStockDb={() => handleOpenStockDbView([], 'plot')}
               onOpenWeeklySchedules={() => setStep('weeklySchedules')}
               onOpenCompatibilityDb={() => setStep('compatibilityDb')}
               onOpenTemplates={() => handleOpenTemplatesView('ALL')}
@@ -1183,6 +1302,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               compatibilityRulesCount={getEffectiveCompatibilityRules(compatibilityDb).length}
               templatesCount={savedTemplates.length}
               pricedProductsCount={productPrices.length}
+              stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
               totalCatalogProductsCount={totalCatalogProductsCount}
               customProductsCount={customProducts.length}
             />
@@ -1193,11 +1313,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           <SystemsAnalyticsView
             savedPlans={savedPlans}
             productPrices={productPrices}
+            stockEntries={productStock}
             firebaseUser={firebaseUser}
             isDbLoading={isDbLoading}
             onLoadPlan={onLoadPlan}
             onOpenPriceDb={(highlightProducts) =>
               handleOpenPriceDbView(highlightProducts || [], 'systemsAnalytics')
+            }
+            onOpenStockDb={(highlightProducts) =>
+              handleOpenStockDbView(highlightProducts || [], 'systemsAnalytics')
             }
             onOpenSavedPlans={onShowConsolidated}
             onCreateNewPlan={() => setStep('plot')}
@@ -1275,6 +1399,28 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             }
           />
         );
+      case 'stockDb':
+        return (
+          <StockDatabaseView
+            productStock={productStock}
+            customProducts={customProducts}
+            savedPlans={savedPlans}
+            firebaseUser={firebaseUser}
+            isLoading={isStockLoading}
+            dbError={stockError}
+            onSignInGoogle={onSignInGoogle}
+            onSaveProductStock={onSaveProductStock}
+            onDeleteProductStock={onDeleteProductStock}
+            highlightProducts={stockDbHighlightProducts}
+            onBackToAnalytics={
+              stockDbReturnStep === 'results' && integratedPlan
+                ? () => setStep('results')
+                : stockDbReturnStep === 'systemsAnalytics'
+                ? () => setStep('systemsAnalytics')
+                : undefined
+            }
+          />
+        );
       case 'productDb':
         return (
           <ProductDatabaseView
@@ -1333,6 +1479,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               plotType={selectedPlotType}
               integratedSystemPlan={integratedPlan}
               onSavePlan={onSavePlan}
+              editingPlanId={loadedPlanId}
+              editingPlanIsLocked={loadedPlanIsLocked}
+              onUpdatePlan={onUpdatePlan}
               allSavedPlans={savedPlans}
               onSaveTemplate={onSaveTemplate}
               savedTemplatesCount={savedTemplates.length}
@@ -1345,6 +1494,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               productPrices={productPrices}
               onOpenPriceDb={(planProducts) =>
                 handleOpenPriceDbView(planProducts || [], 'results')
+              }
+              freeStockMap={freeStockMapForCurrentPlan}
+              onOpenStockDb={(planProducts) =>
+                handleOpenStockDbView(planProducts || [], 'results')
               }
               customCropData={effectiveCropData}
               analogAutoSavedNotice={analogAutoSavedNotice}
@@ -1385,7 +1538,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-5xl">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap items-center gap-3">
           {step === 'plot' ? (
@@ -1434,6 +1587,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         isOpen={isIntegratedModalOpen}
         onClose={() => setIsIntegratedModalOpen(false)}
         onSubmit={handleGenerateIntegratedPlan}
+        cropType={selectedCrop}
+        plotType={selectedPlotType}
+        initialArea={area}
+        freeStockItems={modalFreeStockItems}
       />
       {replacementContext && editablePlan && (
         <ProductReplacementModal
@@ -1458,6 +1615,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isFertigationTreatment={isFertigationTreatment}
           planProductUsageCounts={planProductUsageCountsForModal}
           customCropData={effectiveCropData}
+          freeStockMap={freeStockMapForCurrentPlan}
         />
       )}
       {analogContext && editablePlan && selectedCrop && (

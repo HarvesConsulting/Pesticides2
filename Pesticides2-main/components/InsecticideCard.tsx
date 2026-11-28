@@ -7,6 +7,7 @@ import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface InsecticideCardProps {
   insecticide: Insecticide;
@@ -102,9 +103,6 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
             {subHeading && (
               <p className="text-sm text-gray-500 italic mb-1">{subHeading}</p>
             )}
-            {groupDescription && (
-              <p className="text-xs text-rose-700 font-medium mb-2">{groupDescription}</p>
-            )}
           </div>
           
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-2">
@@ -133,6 +131,12 @@ const InsecticideCard: React.FC<InsecticideCardProps> = ({ insecticide, plotType
               )}
             </div>
           </div>
+          {(groupDescription || formulationFull) && (
+            <CollapsibleInfo variant="inline" className="mt-2.5" contentClassName="text-xs text-gray-600 space-y-1">
+              {groupDescription && <p className="text-rose-700 font-medium">{groupDescription}</p>}
+              {formulationFull && <p>{t('formulationLabel')}: {formulationFull}</p>}
+            </CollapsibleInfo>
+          )}
         </div>
 
         <div className="sm:w-1/3 sm:border-l sm:pl-6 sm:border-gray-100">

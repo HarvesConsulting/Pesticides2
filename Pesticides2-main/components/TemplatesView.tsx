@@ -12,6 +12,7 @@ import { getProductResistanceSummary } from '../services/resistanceService';
 import { getProductFormulation } from '../services/compatibilityService';
 import { getManufacturer } from '../data/manufacturers';
 import ResistanceClassBadge from './ResistanceClassBadge';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface TemplatesViewProps {
   templates: ProtectionTemplate[];
@@ -221,7 +222,9 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
               <h2 className="text-xl md:text-2xl font-bold text-gray-800">
                 {t('templatesViewTitle')}
               </h2>
-              <p className="text-sm text-gray-500">{t('templatesViewDesc')}</p>
+              <CollapsibleInfo variant="inline" className="mt-1">
+                <p className="text-sm text-gray-500">{t('templatesViewDesc')}</p>
+              </CollapsibleInfo>
             </div>
           </div>
 
@@ -281,20 +284,24 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
         )}
 
         {!firebaseUser && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-sm text-amber-900">
-              <span className="font-bold">{t('dbAuthRequiredTitle')}: </span>
-              <span>{t('templateAuthDesc')}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isSigningIn}
-              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold whitespace-nowrap transition-colors"
-            >
-              {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
-            </button>
-          </div>
+          <CollapsibleInfo
+            variant="banner"
+            tone="amber"
+            className="mt-4"
+            title={t('dbAuthRequiredTitle')}
+            actionSlot={
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+              >
+                {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
+              </button>
+            }
+          >
+            <span className="text-xs sm:text-sm text-amber-900">{t('templateAuthDesc')}</span>
+          </CollapsibleInfo>
         )}
       </div>
 

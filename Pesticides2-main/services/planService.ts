@@ -2,6 +2,15 @@ import { CropData, CropType, PlotType, Fungicide, Insecticide, Product, Plan, Ta
 import { cropData } from '../data/cropData';
 import { getProductResistanceSummary } from './resistanceService';
 import { checkCandidateAgainstMix, getProductMaxApplications } from './compatibilityService';
+import { getNumericAmountForArea } from './calculationService';
+import { normalizeProductNameKey } from './priceCalculationService';
+import { FreeStockRemainder, toBaseDimensionAmount } from './systemsAnalyticsService';
+
+export interface FreeStockPrioritizationOptions {
+    freeStockMap?: Map<string, FreeStockRemainder>;
+    area?: number;
+    prioritizeFreeStock?: boolean;
+}
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
@@ -46,10 +55,104 @@ export const generateLocalProtectionPlan = (
     isAdamaOnly: boolean = false,
     customInterval?: number,
     compatibilityDb?: TankMixCompatibilityDatabase,
-    customCropData?: Record<CropType, CropData>
+    customCropData?: Record<CropType, CropData>,
+    freeStockOptions?: FreeStockPrioritizationOptions
 ): Plan[] => {
     const crop = (customCropData || cropData)[cropType];
     if (!crop) return [];
+
+    const prioritizeFreeStock = freeStockOptions?.prioritizeFreeStock ?? true;
+    const plannedArea = freeStockOptions?.area && freeStockOptions.area > 0 ? freeStockOptions.area : 0;
+    const workingFreeStock = new Map<string, { freeMassG: number; freeVolumeMl: number; assignedUses: number }>();
+
+    if (prioritizeFreeStock && freeStockOptions?.freeStockMap) {
+        freeStockOptions.freeStockMap.forEach((rem, key) => {
+            if (!rem.unitMismatch && (rem.freeMassG > 0.0001 || rem.freeVolumeMl > 0.0001)) {
+                workingFreeStock.set(key, {
+                    freeMassG: rem.freeMassG,
+                    freeVolumeMl: rem.freeVolumeMl,
+                    assignedUses: 0,
+                });
+            }
+        });
+    }
+
+    const getProductFreeStockBonus = (product: {
+        productName: string;
+        rateHome?: string;
+        rateField?: string;
+        applicationInfo?: string;
+    }): number => {
+        if (!prioritizeFreeStock || workingFreeStock.size === 0) return 0;
+        const key = normalizeProductNameKey(product.productName);
+        const entry = workingFreeStock.get(key);
+        if (!entry || (entry.freeMassG <= 0.0001 && entry.freeVolumeMl <= 0.0001)) {
+            return 0;
+        }
+
+        if (plannedArea > 0) {
+            const rate =
+                (plotType === 'home' ? product.rateHome : product.rateField) ||
+                product.applicationInfo ||
+                '';
+            const amt = getNumericAmountForArea(rate, plannedArea, plotType);
+            if (amt) {
+                const base = toBaseDimensionAmount(amt.value, amt.unit);
+                if (base?.dimension === 'mass') {
+                    if (entry.freeMassG <= 0.0001) return 0;
+                    if (entry.freeMassG >= base.baseAmount - 0.0001) {
+                        return entry.assignedUses === 0 ? 125 : 105;
+                    }
+                    return 70;
+                }
+                if (base?.dimension === 'volume') {
+                    if (entry.freeVolumeMl <= 0.0001) return 0;
+                    if (entry.freeVolumeMl >= base.baseAmount - 0.0001) {
+                        return entry.assignedUses === 0 ? 125 : 105;
+                    }
+                    return 70;
+                }
+            }
+        }
+
+        return entry.assignedUses === 0 ? 120 : 75;
+    };
+
+    const consumeFreeStockForProduct = (product: {
+        productName: string;
+        rateHome?: string;
+        rateField?: string;
+        applicationInfo?: string;
+    }) => {
+        if (!prioritizeFreeStock || workingFreeStock.size === 0) return;
+        const key = normalizeProductNameKey(product.productName);
+        const entry = workingFreeStock.get(key);
+        if (!entry) return;
+
+        entry.assignedUses += 1;
+        if (plannedArea > 0) {
+            const rate =
+                (plotType === 'home' ? product.rateHome : product.rateField) ||
+                product.applicationInfo ||
+                '';
+            const amt = getNumericAmountForArea(rate, plannedArea, plotType);
+            if (amt) {
+                const base = toBaseDimensionAmount(amt.value, amt.unit);
+                if (base?.dimension === 'mass' && entry.freeMassG > 0) {
+                    entry.freeMassG = Math.max(0, entry.freeMassG - base.baseAmount);
+                } else if (base?.dimension === 'volume' && entry.freeVolumeMl > 0) {
+                    entry.freeVolumeMl = Math.max(0, entry.freeVolumeMl - base.baseAmount);
+                }
+            }
+        }
+    };
+
+    const sortByFreeStockPriority = <T extends { productName: string; rateHome?: string; rateField?: string }>(
+        items: T[]
+    ): T[] => {
+        if (!prioritizeFreeStock || workingFreeStock.size === 0) return items;
+        return [...items].sort((a, b) => getProductFreeStockBonus(b) - getProductFreeStockBonus(a));
+    };
 
     const fungicidesList = isAdamaOnly ? crop.fungicides.filter(f => isAdamaProduct(f.productName)) : crop.fungicides;
     const insecticidesList = isAdamaOnly ? crop.insecticides.filter(i => isAdamaProduct(i.productName)) : crop.insecticides;
@@ -97,43 +200,103 @@ export const generateLocalProtectionPlan = (
     const seedlingProducts: Product[] = [];
     
     if (cropType === CropType.Potato) {
-        const selestTop = fungicidesList.find(f => f.productName === 'Селест Топ');
-        const aktaraSoil = !isPreCare
-            ? insecticidesList.find(i => i.productName === 'Актара' && i.applicationType === 'soil')
-            : undefined;
+        const potatoSoilFungicides = sortByFreeStockPriority([
+            ...fungicidesList.filter(f => f.productName === 'Селест Топ'),
+            ...fungicidesList.filter(f => f.applicationType === 'soil' && f.productName !== 'Селест Топ' && f.productName !== 'Юніформ'),
+        ]);
+        const selestTop = potatoSoilFungicides[0];
+        const potatoSoilInsecticides = !isPreCare
+            ? sortByFreeStockPriority([
+                ...insecticidesList.filter(i => i.productName === 'Актара' && i.applicationType === 'soil'),
+                ...insecticidesList.filter(i => i.applicationType === 'soil' && i.productName !== 'Актара'),
+              ])
+            : [];
+        const aktaraSoil = potatoSoilInsecticides[0];
         
-        if (selestTop) seedlingProducts.push({ ...selestTop, type: 'fungicide' });
+        if (selestTop) {
+            const stProd: Product = { ...selestTop, type: 'fungicide' };
+            seedlingProducts.push(stProd);
+            consumeFreeStockForProduct(stProd);
+        }
         if (aktaraSoil) {
             const aktProd: Product = { ...aktaraSoil, type: 'insecticide' };
             if (checkCandidateAgainstMix(aktProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
                 seedlingProducts.push(aktProd);
+                consumeFreeStockForProduct(aktProd);
             }
         }
     } else if (cropType === CropType.Corn) {
-        const force = insecticidesList.find(i => i.productName === 'Форс');
-        if (force) seedlingProducts.push({ ...force, type: 'insecticide' });
+        const cornSoilInsecticides = sortByFreeStockPriority([
+            ...insecticidesList.filter(i => i.productName === 'Форс'),
+            ...insecticidesList.filter(i => i.applicationType === 'soil' && i.productName !== 'Форс'),
+        ]);
+        const force = cornSoilInsecticides[0];
+        if (force) {
+            const fProd: Product = { ...force, type: 'insecticide' };
+            seedlingProducts.push(fProd);
+            consumeFreeStockForProduct(fProd);
+        }
     } else {
         const isRootCrop = cropType === CropType.Beet || cropType === CropType.Carrot;
 
         if (isRootCrop) {
             if (cropType === CropType.Carrot) {
-                const verango = fungicidesList.find(f => f.productName === 'Веранго');
+                const carrotSoilFungicides = sortByFreeStockPriority([
+                    ...fungicidesList.filter(f => f.productName === 'Веранго'),
+                    ...fungicidesList.filter(f => f.applicationType === 'soil' && f.productName !== 'Веранго' && f.productName !== 'Юніформ'),
+                ]);
+                const verango = carrotSoilFungicides[0];
                 if (verango) {
-                    seedlingProducts.push({ ...verango, type: 'fungicide' });
+                    const vProd: Product = { ...verango, type: 'fungicide' };
+                    seedlingProducts.push(vProd);
+                    consumeFreeStockForProduct(vProd);
                 }
             } else {
-                const regent = insecticidesList.find(i => i.productName === 'Регент');
-                if (regent) seedlingProducts.push({ ...regent, type: 'insecticide' });
+                const beetSoilInsecticides = sortByFreeStockPriority([
+                    ...insecticidesList.filter(i => i.productName === 'Регент'),
+                    ...insecticidesList.filter(i => i.applicationType === 'soil' && i.productName !== 'Регент'),
+                ]);
+                const regent = beetSoilInsecticides[0];
+                if (regent) {
+                    const rProd: Product = { ...regent, type: 'insecticide' };
+                    seedlingProducts.push(rProd);
+                    consumeFreeStockForProduct(rProd);
+                }
             }
         } else {
-            let seedlingInsecticide = insecticidesList.find(i => i.productName === 'Верімарк');
-            if (!seedlingInsecticide) {
-                seedlingInsecticide = insecticidesList.find(i => ['Актара', 'Конфідор', 'Конфідор Екстра'].includes(i.productName));
+            const preferredSeedlingInsecticides = ['Верімарк', 'Актара', 'Конфідор', 'Конфідор Екстра'];
+            const seedlingInsecticidePool = sortByFreeStockPriority([
+                ...preferredSeedlingInsecticides
+                    .map(name => insecticidesList.find(i => i.productName === name))
+                    .filter((i): i is Insecticide => Boolean(i)),
+                ...insecticidesList.filter(
+                    i =>
+                        i.applicationType === 'soil' &&
+                        !preferredSeedlingInsecticides.includes(i.productName) &&
+                        i.productName !== 'Пірінекс Супер'
+                ),
+            ]).filter(i => !isPreCare || i.preCare || i.productName === 'Актара');
+            const seedlingInsecticide = seedlingInsecticidePool[0];
+
+            const preferredSeedlingFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'];
+            const seedlingFungicidePool = sortByFreeStockPriority([
+                ...preferredSeedlingFungicides
+                    .map(name => fungicidesList.find(f => f.productName === name))
+                    .filter((f): f is Fungicide => Boolean(f)),
+                ...fungicidesList.filter(
+                    f =>
+                        f.applicationType === 'soil' &&
+                        !preferredSeedlingFungicides.includes(f.productName) &&
+                        !['Юніформ', 'Велум'].includes(f.productName)
+                ),
+            ]);
+            const seedlingFungicide = seedlingFungicidePool[0];
+
+            if (seedlingInsecticide) {
+                const siProd: Product = { ...seedlingInsecticide, type: 'insecticide' };
+                seedlingProducts.push(siProd);
+                consumeFreeStockForProduct(siProd);
             }
-
-            const seedlingFungicide = fungicidesList.find(f => ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'].includes(f.productName));
-
-            if (seedlingInsecticide) seedlingProducts.push({ ...seedlingInsecticide, type: 'insecticide' });
             if (seedlingFungicide) {
                  const sfProd: Product = {
                    ...seedlingFungicide,
@@ -142,15 +305,8 @@ export const generateLocalProtectionPlan = (
                  };
                  if (checkCandidateAgainstMix(sfProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
                     seedlingProducts.push(sfProd);
+                    consumeFreeStockForProduct(sfProd);
                  }
-            } else {
-                const genericSoilFungicide = fungicidesList.find(f => f.applicationType === 'soil' && !['Юніформ'].includes(f.productName));
-                if (genericSoilFungicide) {
-                    const gfProd: Product = { ...genericSoilFungicide, type: 'fungicide' };
-                    if (checkCandidateAgainstMix(gfProd, seedlingProducts, compatibilityDb).status !== 'incompatible') {
-                        seedlingProducts.push(gfProd);
-                    }
-                }
             }
         }
     }
@@ -171,7 +327,11 @@ export const generateLocalProtectionPlan = (
     }
 
     if (cropType === CropType.Carrot) {
-        const regent = insecticidesList.find(i => i.productName === 'Регент');
+        const carrotSoilInsecticides = sortByFreeStockPriority([
+            ...insecticidesList.filter(i => i.productName === 'Регент'),
+            ...insecticidesList.filter(i => i.applicationType === 'soil' && i.productName !== 'Регент'),
+        ]);
+        const regent = carrotSoilInsecticides[0];
         if (regent) {
             const regProd: Product = { ...regent, type: 'insecticide' };
             plan.push({
@@ -180,6 +340,7 @@ export const generateLocalProtectionPlan = (
                 uncoveredTargets: [],
                 interval: 0
             });
+            consumeFreeStockForProduct(regProd);
             const canonicalName = getCanonicalName(regProd.productName);
             productUsage[canonicalName] = (productUsage[canonicalName] || 0) + 1;
             const exactKey = regProd.productName.trim().toLowerCase();
@@ -191,19 +352,35 @@ export const generateLocalProtectionPlan = (
     const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato;
     if (!isRootCropForFertigation) {
         const fertigationProducts: Product[] = [];
-        const dripFungicide = fungicidesList.find(f => ['Юніформ', 'Велум'].includes(f.productName));
-        const dripInsecticide =
-            insecticidesList.find(
-                i =>
-                    ['Верімарк', 'Актара', 'Конфідор'].includes(i.productName) &&
-                    (!isPreCare || i.productName !== 'Актара') &&
-                    !seedlingProducts.some(sp => sp.productName === i.productName)
-            ) ||
-            (plotType === 'field'
-                ? insecticidesList.find(i => i.productName === 'Пірінекс Супер')
-                : undefined);
+        const preferredDripFungicides = ['Юніформ', 'Велум'];
+        const dripFungicidePool = sortByFreeStockPriority(
+            preferredDripFungicides
+                .map(name => fungicidesList.find(f => f.productName === name))
+                .filter((f): f is Fungicide => Boolean(f))
+        );
+        const dripFungicide = dripFungicidePool[0];
 
-        if (dripFungicide) fertigationProducts.push({ ...dripFungicide, type: 'fungicide' });
+        const preferredDripInsecticides = ['Верімарк', 'Актара', 'Конфідор'];
+        const dripInsecticidePool = sortByFreeStockPriority([
+            ...preferredDripInsecticides
+                .map(name => insecticidesList.find(i => i.productName === name))
+                .filter((i): i is Insecticide => Boolean(i))
+                .filter(
+                    i =>
+                        (!isPreCare || i.productName !== 'Актара') &&
+                        !seedlingProducts.some(sp => sp.productName === i.productName)
+                ),
+            ...(plotType === 'field'
+                ? insecticidesList.filter(i => i.productName === 'Пірінекс Супер')
+                : []),
+        ]);
+        const dripInsecticide = dripInsecticidePool[0];
+
+        if (dripFungicide) {
+            const dfProd: Product = { ...dripFungicide, type: 'fungicide' };
+            fertigationProducts.push(dfProd);
+            consumeFreeStockForProduct(dfProd);
+        }
         if (dripInsecticide) {
             const diProd: Product = {
                 ...dripInsecticide,
@@ -212,6 +389,7 @@ export const generateLocalProtectionPlan = (
             };
             if (checkCandidateAgainstMix(diProd, fertigationProducts, compatibilityDb).status !== 'incompatible') {
                 fertigationProducts.push(diProd);
+                consumeFreeStockForProduct(diProd);
             }
         }
 
@@ -267,6 +445,7 @@ export const generateLocalProtectionPlan = (
 
         const addProductToMix = (product: Product) => {
             currentMix.push(product);
+            consumeFreeStockForProduct(product);
             product.activeIngredient.split('+').forEach(ai => currentActiveIngredients.add(ai.trim().toLowerCase()));
             const res = getProductResistanceSummary(product);
             if (res.system === 'FRAC') {
@@ -397,7 +576,7 @@ export const generateLocalProtectionPlan = (
 
         const scoreFungicideForPreSelection = (f: Product): number => {
             const res = getProductResistanceSummary(f);
-            let s = 0;
+            let s = getProductFreeStockBonus(f);
             if (f.controls.phytophthora) s += 3;
             if (f.controls.rots) s += 3;
             if (f.controls.bacteriosis) s += 1;
@@ -419,7 +598,12 @@ export const generateLocalProtectionPlan = (
                 .filter(p => p.controls.phytophthora && p.controls.rots)
                 .sort((a, b) => scoreFungicideForPreSelection(b) - scoreFungicideForPreSelection(a));
 
-            if (broadSpectrumCandidates.length > 0) {
+            const hasFreeBroad = broadSpectrumCandidates.some(p => getProductFreeStockBonus(p) > 0);
+            const hasFreeSpecificSystemic = systemicCandidates.some(
+                p => getProductFreeStockBonus(p) > 0 && (p.controls.phytophthora || p.controls.rots)
+            );
+
+            if (broadSpectrumCandidates.length > 0 && (hasFreeBroad || !hasFreeSpecificSystemic)) {
                 addProductToMix(broadSpectrumCandidates[0]);
             } else {
                 const phytoCandidates = systemicCandidates
@@ -444,6 +628,11 @@ export const generateLocalProtectionPlan = (
 
             const mixHasFungicide = currentMix.some(p => p.type === 'fungicide');
             const mixHasInsecticide = currentMix.some(p => p.type === 'insecticide');
+            const hasFreeContactFungicide =
+                i <= 3 &&
+                candidates.some(
+                    c => c.type === 'fungicide' && c.category === 1 && getProductFreeStockBonus(c) > 0
+                );
 
             for (const product of candidates) {
                 let isRuleViolated = false;
@@ -454,6 +643,7 @@ export const generateLocalProtectionPlan = (
 
                 const mixHasContact = currentMix.some(p => p.type === 'fungicide' && p.category === 1);
                 const mixHasSpecialSystemic = currentMix.some(p => p.type === 'fungicide' && SPECIAL_SYSTEMIC_FUNGICIDES.includes(p.productName));
+                const productFreeBonus = getProductFreeStockBonus(product);
 
                 if (product.type === 'fungicide') {
                     if (product.category === 1 && mixHasContact) isRuleViolated = true;
@@ -461,7 +651,9 @@ export const generateLocalProtectionPlan = (
                     if (SPECIAL_SYSTEMIC_FUNGICIDES.includes(product.productName) && mixHasContact) isRuleViolated = true;
 
                     if (i <= 3) {
-                        if (TOP_5_FUNGICIDES.includes(product.productName) || product.category !== 1) {
+                        const allowFreeSystemicInShortSeason =
+                            numTreatments <= 3 && productFreeBonus > 0 && !hasFreeContactFungicide;
+                        if (!allowFreeSystemicInShortSeason && (TOP_5_FUNGICIDES.includes(product.productName) || product.category !== 1)) {
                             if (product.category === 2) isRuleViolated = true;
                         }
                     } else {
@@ -496,7 +688,7 @@ export const generateLocalProtectionPlan = (
                     }
                 }
 
-                let score = 0;
+                let score = productFreeBonus;
                 let penalty = 0;
                 let newTargetsCovered = 0;
                 const productControls = product.controls as Record<string, boolean>;
@@ -571,7 +763,7 @@ export const generateLocalProtectionPlan = (
                         i <= 2 &&
                         availableInsecticides.some(ai => ai.productName === 'Аркеро') &&
                         (exactProductUsage['аркеро'] || 0) === 0;
-                    if (arkeroAvailableUnused && product.productName !== 'Аркеро' && res.codeStrings.includes('3A')) {
+                    if (productFreeBonus === 0 && arkeroAvailableUnused && product.productName !== 'Аркеро' && res.codeStrings.includes('3A')) {
                         penalty += 25;
                     }
 
@@ -645,7 +837,7 @@ export const generateLocalProtectionPlan = (
                     let bScore = -1;
 
                     for (const candidate of systemicCandidates) {
-                        let sScore = 0;
+                        let sScore = getProductFreeStockBonus(candidate);
                         const cControls = candidate.controls as Record<string, boolean>;
                         for (const target of Object.keys(cControls)) {
                             if (cControls[target] && !coveredTargets.has(target)) sScore++;
@@ -664,7 +856,13 @@ export const generateLocalProtectionPlan = (
         }
 
         if (!coveredTargets.has('bacteriosis') && currentMix.length < 4) {
-            const candidate = getCandidatesForTier(2).find(p => p.productName === 'Серенада');
+            const tier2Fungicides = getCandidatesForTier(2).filter(
+                p => p.type === 'fungicide' && p.controls.bacteriosis
+            );
+            const freeBacteriosis = sortByFreeStockPriority(tier2Fungicides).find(
+                p => getProductFreeStockBonus(p) > 0
+            );
+            const candidate = freeBacteriosis || getCandidatesForTier(2).find(p => p.productName === 'Серенада');
             if (candidate) addProductToMix(candidate);
         }
 

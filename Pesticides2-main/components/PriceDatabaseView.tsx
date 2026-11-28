@@ -27,6 +27,7 @@ import {
   parseCustomPriceUrl,
   scrapeSourcePrices,
 } from '../services/priceMonitoringApi';
+import CollapsibleInfo from './CollapsibleInfo';
 
 interface PriceDatabaseViewProps {
   productPrices: ProductPriceEntry[];
@@ -730,9 +731,11 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
             <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
               {t('priceDbTitle')}
             </h2>
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-              {t('priceDbSubtitle')}
-            </p>
+            <CollapsibleInfo variant="inline" className="mt-1.5">
+              <p className="text-sm text-slate-600 max-w-2xl">
+                {t('priceDbSubtitle')}
+              </p>
+            </CollapsibleInfo>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {onBackToPlan && (
@@ -783,16 +786,23 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
         </div>
 
         {!firebaseUser && (
-          <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
-            <span>{t('priceDbAuthNotice')}</span>
-            <button
-              type="button"
-              onClick={() => void onSignInGoogle().catch(() => {})}
-              className="px-3 py-1.5 rounded-md bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap self-start sm:self-auto"
-            >
-              {isUk ? 'Увійти через Google' : 'Sign in with Google'}
-            </button>
-          </div>
+          <CollapsibleInfo
+            variant="banner"
+            tone="amber"
+            className="mt-4"
+            title={t('dbAuthRequiredTitle')}
+            actionSlot={
+              <button
+                type="button"
+                onClick={() => void onSignInGoogle().catch(() => {})}
+                className="px-3 py-1.5 rounded-md bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100 text-xs whitespace-nowrap"
+              >
+                {isUk ? 'Увійти через Google' : 'Sign in with Google'}
+              </button>
+            }
+          >
+            <span className="text-xs text-amber-900">{t('priceDbAuthNotice')}</span>
+          </CollapsibleInfo>
         )}
 
         {dbError && (
@@ -948,11 +958,13 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
             <h3 className="text-lg font-bold text-slate-900">
               {isUk ? 'Сайти для моніторингу та парсингу цін' : 'Monitoring Websites for Live Price Scraping'}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isUk
-                ? 'Прямий парсинг каталогів 4 перевірених українських агромагазинів, що охоплюють усі бренди бази даних.'
-                : 'Direct catalog scraping across 4 Ukrainian crop-protection stores covering all catalog manufacturers.'}
-            </p>
+            <CollapsibleInfo variant="inline" className="mt-1">
+              <p className="text-xs text-slate-500">
+                {isUk
+                  ? 'Прямий парсинг каталогів 4 перевірених українських агромагазинів, що охоплюють усі бренди бази даних.'
+                  : 'Direct catalog scraping across 4 Ukrainian crop-protection stores covering all catalog manufacturers.'}
+              </p>
+            </CollapsibleInfo>
           </div>
           <button
             type="button"
@@ -984,12 +996,14 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                       {site.name} ↗
                     </a>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                    {isUk ? site.descriptionUK : site.descriptionEN}
-                  </p>
-                  <p className="text-[11px] font-medium text-slate-500 mt-2">
-                    {site.brandsCovered.join(' · ')}
-                  </p>
+                  <CollapsibleInfo variant="inline" className="mt-2">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {isUk ? site.descriptionUK : site.descriptionEN}
+                    </p>
+                    <p className="text-[11px] font-medium text-slate-500 mt-1.5">
+                      {site.brandsCovered.join(' · ')}
+                    </p>
+                  </CollapsibleInfo>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
@@ -1062,11 +1076,13 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
               <h3 className="text-base font-bold text-slate-900">
                 {t('priceDbOffersFoundTitle')}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isUk
-                  ? 'Перевірте автоматично зіставлені препарати та фасування перед записом у базу цін.'
-                  : 'Review matched products and pack sizes before saving into your price database.'}
-              </p>
+              <CollapsibleInfo variant="inline" className="mt-1">
+                <p className="text-xs text-slate-500">
+                  {isUk
+                    ? 'Перевірте автоматично зіставлені препарати та фасування перед записом у базу цін.'
+                    : 'Review matched products and pack sizes before saving into your price database.'}
+                </p>
+              </CollapsibleInfo>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1208,34 +1224,37 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
 
       {/* Mismatched Unit Alert Banner */}
       {mismatchedRows.length > 0 && (
-        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-amber-900 space-y-1">
-            <div className="font-bold text-sm text-amber-950">
-              {isUk
-                ? `Виявлено невідповідність одиниць фасування (${mismatchedRows.length} поз.)`
-                : `Pack unit mismatch detected (${mismatchedRows.length} item(s))`}
-            </div>
-            <p>
-              {isUk
-                ? `Для препаратів (${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}${mismatchedRows.length > 5 ? '…' : ''}) вказані одиниці не збігаються з нормою витрати (напр., л замість кг), через що не рахується вартість у плані.`
-                : `Saved pack units do not match application rate units for ${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}.`}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={isFixingUnits}
-            onClick={() => void handleFixMismatchedUnits()}
-            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
-          >
-            {isFixingUnits
-              ? isUk
-                ? 'Виправлення...'
-                : 'Fixing...'
-              : isUk
-                ? `Виправити одиниці (${mismatchedRows.length})`
-                : `Fix Units (${mismatchedRows.length})`}
-          </button>
-        </div>
+        <CollapsibleInfo
+          variant="banner"
+          tone="amber"
+          title={
+            isUk
+              ? `Виявлено невідповідність одиниць фасування (${mismatchedRows.length} поз.)`
+              : `Pack unit mismatch detected (${mismatchedRows.length} item(s))`
+          }
+          actionSlot={
+            <button
+              type="button"
+              disabled={isFixingUnits}
+              onClick={() => void handleFixMismatchedUnits()}
+              className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              {isFixingUnits
+                ? isUk
+                  ? 'Виправлення...'
+                  : 'Fixing...'
+                : isUk
+                  ? `Виправити одиниці (${mismatchedRows.length})`
+                  : `Fix Units (${mismatchedRows.length})`}
+            </button>
+          }
+        >
+          <p className="text-xs text-amber-900">
+            {isUk
+              ? `Для препаратів (${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}${mismatchedRows.length > 5 ? '…' : ''}) вказані одиниці не збігаються з нормою витрати (напр., л замість кг), через що не рахується вартість у плані.`
+              : `Saved pack units do not match application rate units for ${mismatchedRows.slice(0, 5).map((r) => r.productName).join(', ')}.`}
+          </p>
+        </CollapsibleInfo>
       )}
 
       {/* Main Price Catalog Table */}

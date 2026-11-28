@@ -3,6 +3,7 @@ import {
   PlotType,
   PriceCurrency,
   ProductPriceEntry,
+  ProductStockEntry,
   SavedPlan,
 } from '../types';
 import { formatAmount, getNumericAmountForArea } from './calculationService';
@@ -62,6 +63,21 @@ export interface ProductAnalyticsRow {
   primaryCurrency: PriceCurrency;
   primaryTotalCost: number;
   costStatus: ProductCostStatus;
+  // Stock remainder & net procurement fields
+  stockEntry?: ProductStockEntry;
+  stockMassG: number;
+  stockVolumeMl: number;
+  stockUnitMismatch: boolean;
+  netMassG: number;
+  netVolumeMl: number;
+  surplusMassG: number;
+  surplusVolumeMl: number;
+  isCoveredByStock: boolean;
+  netEstimatedPacksExact: number | null;
+  netEstimatedPacksCeil: number | null;
+  netCurrencyTotals: Record<PriceCurrency, number>;
+  netPrimaryTotalCost: number;
+  stockSavingsCurrencyTotals: Record<PriceCurrency, number>;
   perSystemUsages: ProductPerSystemUsage[];
 }
 
@@ -86,6 +102,7 @@ export interface CategoryAnalyticsSummary {
   uniqueProductsCount: number;
   applicationsCount: number;
   currencyTotals: Record<PriceCurrency, number>;
+  netCurrencyTotals: Record<PriceCurrency, number>;
 }
 
 export interface SystemsAnalyticsReport {
@@ -101,6 +118,11 @@ export interface SystemsAnalyticsReport {
   unitMismatchProducts: string[];
   nonAreaProducts: string[];
   currencyTotals: Record<PriceCurrency, number>;
+  netCurrencyTotals: Record<PriceCurrency, number>;
+  stockSavedCurrencyTotals: Record<PriceCurrency, number>;
+  fullyCoveredProductsCount: number;
+  inStockProductsCount: number;
+  stockUnitMismatchProducts: string[];
   usedCurrencies: PriceCurrency[];
   primaryCurrency: PriceCurrency;
   productRows: ProductAnalyticsRow[];
@@ -116,7 +138,7 @@ function roundMoney(val: number): number {
   return Math.round(val * 100) / 100;
 }
 
-function toBaseDimensionAmount(
+export function toBaseDimensionAmount(
   value: number,
   unit: string
 ): { dimension: 'volume' | 'mass'; baseAmount: number } | null {
@@ -126,6 +148,115 @@ function toBaseDimensionAmount(
   if (u === 'kg' || u === 'кг') return { dimension: 'mass', baseAmount: value * 1000 };
   if (u === 'g' || u === 'г') return { dimension: 'mass', baseAmount: value };
   return null;
+}
+
+export interface FreeStockRemainder {
+  productKey: string;
+  productName: string;
+  warehouseMassG: number;
+  warehouseVolumeMl: number;
+  allocatedMassG: number;
+  allocatedVolumeMl: number;
+  freeMassG: number;
+  freeVolumeMl: number;
+  unitMismatch: boolean;
+}
+
+export function computeFreeStockRemainders(
+  stockEntries: ProductStockEntry[],
+  savedPlans: SavedPlan[],
+  excludePlanId?: string | null
+): Map<string, FreeStockRemainder> {
+  const result = new Map<string, FreeStockRemainder>();
+  if (!stockEntries || stockEntries.length === 0) return result;
+
+  for (const entry of stockEntries) {
+    if (!entry || entry.quantity <= 0 || !entry.productName) continue;
+    const base = toBaseDimensionAmount(entry.quantity, entry.unit);
+    if (!base) continue;
+
+    const key = normalizeProductNameKey(entry.productName);
+    let rec = result.get(key);
+    if (!rec) {
+      rec = {
+        productKey: key,
+        productName: entry.productName,
+        warehouseMassG: 0,
+        warehouseVolumeMl: 0,
+        allocatedMassG: 0,
+        allocatedVolumeMl: 0,
+        freeMassG: 0,
+        freeVolumeMl: 0,
+        unitMismatch: false,
+      };
+      result.set(key, rec);
+    }
+
+    if (base.dimension === 'mass') {
+      rec.warehouseMassG += base.baseAmount;
+    } else {
+      rec.warehouseVolumeMl += base.baseAmount;
+    }
+  }
+
+  for (const savedPlan of savedPlans || []) {
+    if (!savedPlan || (excludePlanId && savedPlan.id === excludePlanId)) continue;
+    if (!savedPlan.area || savedPlan.area <= 0) continue;
+
+    for (const treatment of savedPlan.plan || []) {
+      if (!treatment) continue;
+      for (const prod of treatment.products || []) {
+        if (!prod || !prod.productName) continue;
+        const key = normalizeProductNameKey(prod.productName);
+        const rec = result.get(key);
+        if (!rec) continue;
+
+        const rate = (savedPlan.plotType === 'home' ? prod.rateHome : prod.rateField) || '';
+        const numericAmount = getNumericAmountForArea(rate, savedPlan.area, savedPlan.plotType);
+        if (!numericAmount) continue;
+
+        const base = toBaseDimensionAmount(numericAmount.value, numericAmount.unit);
+        if (!base) continue;
+
+        if (base.dimension === 'mass') {
+          rec.allocatedMassG += base.baseAmount;
+          if (rec.warehouseVolumeMl > 0.0001 && rec.warehouseMassG <= 0.0001) {
+            rec.unitMismatch = true;
+          }
+        } else {
+          rec.allocatedVolumeMl += base.baseAmount;
+          if (rec.warehouseMassG > 0.0001 && rec.warehouseVolumeMl <= 0.0001) {
+            rec.unitMismatch = true;
+          }
+        }
+      }
+    }
+  }
+
+  result.forEach((rec) => {
+    if (rec.unitMismatch) {
+      rec.freeMassG = 0;
+      rec.freeVolumeMl = 0;
+    } else {
+      rec.freeMassG = Math.max(0, rec.warehouseMassG - rec.allocatedMassG);
+      rec.freeVolumeMl = Math.max(0, rec.warehouseVolumeMl - rec.allocatedVolumeMl);
+    }
+  });
+
+  return result;
+}
+
+export function findProductStockEntry(
+  productName: string,
+  stockEntries: ProductStockEntry[]
+): ProductStockEntry | undefined {
+  if (!stockEntries || stockEntries.length === 0) return undefined;
+  const exact = productName.trim().toLowerCase();
+  const direct = stockEntries.find((s) => s.productName.trim().toLowerCase() === exact);
+  if (direct) return direct;
+
+  const norm = normalizeProductNameKey(productName);
+  return stockEntries.find((s) => normalizeProductNameKey(s.productName) === norm);
 }
 
 export function formatAggregatedProductQuantity(
@@ -149,12 +280,16 @@ export function getActiveCurrencies(totals: Record<PriceCurrency, number>): Pric
 
 export function buildSystemsAnalytics(
   plans: SavedPlan[],
-  prices: ProductPriceEntry[]
+  prices: ProductPriceEntry[],
+  stockEntries: ProductStockEntry[] = []
 ): SystemsAnalyticsReport {
   const globalCurrencyTotals = emptyCurrencyRecord();
+  const globalNetCurrencyTotals = emptyCurrencyRecord();
+  const globalStockSavedCurrencyTotals = emptyCurrencyRecord();
   const missingPriceSet = new Set<string>();
   const unitMismatchSet = new Set<string>();
   const nonAreaSet = new Set<string>();
+  const stockUnitMismatchSet = new Set<string>();
   const allCropsSet = new Set<string>();
 
   let totalAreaHa = 0;
@@ -204,11 +339,31 @@ export function buildSystemsAnalytics(
   const productMap = new Map<string, MutableProductAcc>();
   const categoryAcc: Record<
     CustomProductType,
-    { products: Set<string>; applicationsCount: number; currencyTotals: Record<PriceCurrency, number> }
+    {
+      products: Set<string>;
+      applicationsCount: number;
+      currencyTotals: Record<PriceCurrency, number>;
+      netCurrencyTotals: Record<PriceCurrency, number>;
+    }
   > = {
-    fungicide: { products: new Set(), applicationsCount: 0, currencyTotals: emptyCurrencyRecord() },
-    insecticide: { products: new Set(), applicationsCount: 0, currencyTotals: emptyCurrencyRecord() },
-    herbicide: { products: new Set(), applicationsCount: 0, currencyTotals: emptyCurrencyRecord() },
+    fungicide: {
+      products: new Set(),
+      applicationsCount: 0,
+      currencyTotals: emptyCurrencyRecord(),
+      netCurrencyTotals: emptyCurrencyRecord(),
+    },
+    insecticide: {
+      products: new Set(),
+      applicationsCount: 0,
+      currencyTotals: emptyCurrencyRecord(),
+      netCurrencyTotals: emptyCurrencyRecord(),
+    },
+    herbicide: {
+      products: new Set(),
+      applicationsCount: 0,
+      currencyTotals: emptyCurrencyRecord(),
+      netCurrencyTotals: emptyCurrencyRecord(),
+    },
   };
 
   const systemSummaries: SystemAnalyticsSummary[] = [];
@@ -426,6 +581,9 @@ export function buildSystemsAnalytics(
     });
   }
 
+  let fullyCoveredProductsCount = 0;
+  let inStockProductsCount = 0;
+
   const productRows: ProductAnalyticsRow[] = Array.from(productMap.values()).map((acc) => {
     const roundedCurrencyTotals: Record<PriceCurrency, number> = {
       UAH: roundMoney(acc.currencyTotals.UAH),
@@ -436,10 +594,59 @@ export function buildSystemsAnalytics(
     const primaryCurrency: PriceCurrency = usedCurrencies[0] || acc.priceEntry?.currency || 'UAH';
     const primaryTotalCost = roundedCurrencyTotals[primaryCurrency];
 
+    // Stock remainder matching and net requirement math
+    const stockEntry = findProductStockEntry(acc.productName, stockEntries);
+    let stockMassG = 0;
+    let stockVolumeMl = 0;
+    let stockUnitMismatch = false;
+
+    if (stockEntry && stockEntry.quantity > 0) {
+      inStockProductsCount += 1;
+      const stockBase = toBaseDimensionAmount(stockEntry.quantity, stockEntry.unit);
+      if (stockBase?.dimension === 'mass') {
+        stockMassG = stockBase.baseAmount;
+        if (acc.totalVolumeMl > 0.0001 && acc.totalMassG <= 0.0001) {
+          stockUnitMismatch = true;
+        }
+      } else if (stockBase?.dimension === 'volume') {
+        stockVolumeMl = stockBase.baseAmount;
+        if (acc.totalMassG > 0.0001 && acc.totalVolumeMl <= 0.0001) {
+          stockUnitMismatch = true;
+        }
+      }
+    }
+
+    if (stockUnitMismatch) {
+      stockUnitMismatchSet.add(acc.productName);
+    }
+
+    const netMassG = stockUnitMismatch ? acc.totalMassG : Math.max(0, acc.totalMassG - stockMassG);
+    const netVolumeMl = stockUnitMismatch
+      ? acc.totalVolumeMl
+      : Math.max(0, acc.totalVolumeMl - stockVolumeMl);
+    const surplusMassG = stockUnitMismatch ? 0 : Math.max(0, stockMassG - acc.totalMassG);
+    const surplusVolumeMl = stockUnitMismatch ? 0 : Math.max(0, stockVolumeMl - acc.totalVolumeMl);
+
+    const hasGrossNeed = acc.totalMassG > 0.0001 || acc.totalVolumeMl > 0.0001;
+    const isCoveredByStock =
+      hasGrossNeed &&
+      !stockUnitMismatch &&
+      netMassG <= 0.0001 &&
+      netVolumeMl <= 0.0001;
+
+    if (isCoveredByStock) {
+      fullyCoveredProductsCount += 1;
+    }
+
     let unitPricePerStandard: number | null = null;
     let standardUnit: 'л' | 'кг' | null = null;
     let estimatedPacksExact: number | null = null;
     let estimatedPacksCeil: number | null = null;
+    let netEstimatedPacksExact: number | null = null;
+    let netEstimatedPacksCeil: number | null = null;
+
+    const netCurrencyTotals = emptyCurrencyRecord();
+    const stockSavingsCurrencyTotals = emptyCurrencyRecord();
 
     if (acc.priceEntry && acc.priceEntry.price > 0 && acc.priceEntry.packAmount > 0) {
       const normalized = computeNormalizedUnitPrice(
@@ -455,12 +662,42 @@ export function buildSystemsAnalytics(
         if (packBase.dimension === 'mass' && acc.totalMassG > 0) {
           estimatedPacksExact = Math.round((acc.totalMassG / packBase.baseAmount) * 100) / 100;
           estimatedPacksCeil = Math.ceil(acc.totalMassG / packBase.baseAmount);
+          netEstimatedPacksExact = Math.round((netMassG / packBase.baseAmount) * 100) / 100;
+          netEstimatedPacksCeil = netMassG > 0.0001 ? Math.ceil(netMassG / packBase.baseAmount) : 0;
         } else if (packBase.dimension === 'volume' && acc.totalVolumeMl > 0) {
           estimatedPacksExact = Math.round((acc.totalVolumeMl / packBase.baseAmount) * 100) / 100;
           estimatedPacksCeil = Math.ceil(acc.totalVolumeMl / packBase.baseAmount);
+          netEstimatedPacksExact = Math.round((netVolumeMl / packBase.baseAmount) * 100) / 100;
+          netEstimatedPacksCeil = netVolumeMl > 0.0001 ? Math.ceil(netVolumeMl / packBase.baseAmount) : 0;
         }
       }
     }
+
+    // Proportional net cost vs gross cost per currency
+    const grossTotalBase = acc.totalMassG + acc.totalVolumeMl;
+    const netTotalBase = netMassG + netVolumeMl;
+    const netRatio =
+      grossTotalBase > 0.0001 ? Math.min(1, Math.max(0, netTotalBase / grossTotalBase)) : 1;
+
+    (['UAH', 'USD', 'EUR'] as PriceCurrency[]).forEach((curr) => {
+      const grossCurr = roundedCurrencyTotals[curr];
+      if (grossCurr <= 0) return;
+      const netCurr = isCoveredByStock
+        ? 0
+        : stockUnitMismatch
+        ? grossCurr
+        : roundMoney(grossCurr * netRatio);
+      const savedCurr = roundMoney(Math.max(0, grossCurr - netCurr));
+
+      netCurrencyTotals[curr] = netCurr;
+      stockSavingsCurrencyTotals[curr] = savedCurr;
+
+      globalNetCurrencyTotals[curr] += netCurr;
+      globalStockSavedCurrencyTotals[curr] += savedCurr;
+      categoryAcc[acc.productType].netCurrencyTotals[curr] += netCurr;
+    });
+
+    const netPrimaryTotalCost = netCurrencyTotals[primaryCurrency];
 
     let costStatus: ProductCostStatus = 'priced';
     if (!acc.priceEntry || acc.noPriceCount === acc.applicationsCount) {
@@ -519,6 +756,20 @@ export function buildSystemsAnalytics(
       primaryCurrency,
       primaryTotalCost,
       costStatus,
+      stockEntry,
+      stockMassG,
+      stockVolumeMl,
+      stockUnitMismatch,
+      netMassG,
+      netVolumeMl,
+      surplusMassG,
+      surplusVolumeMl,
+      isCoveredByStock,
+      netEstimatedPacksExact,
+      netEstimatedPacksCeil,
+      netCurrencyTotals,
+      netPrimaryTotalCost,
+      stockSavingsCurrencyTotals,
       perSystemUsages,
     };
   });
@@ -528,6 +779,17 @@ export function buildSystemsAnalytics(
     USD: roundMoney(globalCurrencyTotals.USD),
     EUR: roundMoney(globalCurrencyTotals.EUR),
   };
+  const roundedGlobalNetCurrency: Record<PriceCurrency, number> = {
+    UAH: roundMoney(globalNetCurrencyTotals.UAH),
+    USD: roundMoney(globalNetCurrencyTotals.USD),
+    EUR: roundMoney(globalNetCurrencyTotals.EUR),
+  };
+  const roundedGlobalStockSaved: Record<PriceCurrency, number> = {
+    UAH: roundMoney(globalStockSavedCurrencyTotals.UAH),
+    USD: roundMoney(globalStockSavedCurrencyTotals.USD),
+    EUR: roundMoney(globalStockSavedCurrencyTotals.EUR),
+  };
+
   const usedCurrencies = getActiveCurrencies(roundedGlobalCurrency);
   const primaryCurrency: PriceCurrency = usedCurrencies[0] || 'UAH';
 
@@ -546,6 +808,11 @@ export function buildSystemsAnalytics(
       USD: roundMoney(categoryAcc[type].currencyTotals.USD),
       EUR: roundMoney(categoryAcc[type].currencyTotals.EUR),
     },
+    netCurrencyTotals: {
+      UAH: roundMoney(categoryAcc[type].netCurrencyTotals.UAH),
+      USD: roundMoney(categoryAcc[type].netCurrencyTotals.USD),
+      EUR: roundMoney(categoryAcc[type].netCurrencyTotals.EUR),
+    },
   }));
 
   return {
@@ -561,6 +828,11 @@ export function buildSystemsAnalytics(
     unitMismatchProducts: Array.from(unitMismatchSet),
     nonAreaProducts: Array.from(nonAreaSet),
     currencyTotals: roundedGlobalCurrency,
+    netCurrencyTotals: roundedGlobalNetCurrency,
+    stockSavedCurrencyTotals: roundedGlobalStockSaved,
+    fullyCoveredProductsCount,
+    inStockProductsCount,
+    stockUnitMismatchProducts: Array.from(stockUnitMismatchSet),
     usedCurrencies,
     primaryCurrency,
     productRows,
