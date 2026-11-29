@@ -107,7 +107,7 @@ export async function findProductAnalogsOnline(params: {
   catalogProductNames?: string[];
 }): Promise<FindAnalogsResponse> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 45000);
   try {
     const response = await fetch('/api/products/find-analogs', {
       method: 'POST',
@@ -120,12 +120,23 @@ export async function findProductAnalogsOnline(params: {
       ? await response.json().catch(() => ({}))
       : {};
     if (!response.ok || !contentType.includes('application/json')) {
+      const serverMsg =
+        data && typeof data.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : '';
       throw new Error(
-        (data && typeof data.error === 'string' && data.error) ||
-          'Не вдалося виконати пошук аналогів в інтернеті.'
+        serverMsg ||
+          (response.status
+            ? `Не вдалося виконати пошук аналогів в інтернеті (HTTP ${response.status}).`
+            : 'Не вдалося виконати пошук аналогів в інтернеті.')
       );
     }
     return data as FindAnalogsResponse;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Перевищено час очікування відповіді від реєстрів та інтернет-магазинів.');
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }

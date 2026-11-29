@@ -2,7 +2,7 @@ import * as cheerio from 'cheerio';
 import {
   fetchSafeHtml,
   matchCatalogProduct,
-  MonitoringSiteInfo,
+  type MonitoringSiteInfo,
   MONITORING_SITES,
   normalizeForMatch,
 } from './priceScraper.ts';

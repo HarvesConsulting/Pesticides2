@@ -41,6 +41,23 @@ export function createApiApp() {
   app.use((req, res, next) => {
     // Vercel Node.js serverless functions may pre-parse req.body before invoking Express
     if (req.body !== undefined) {
+      if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+        const raw = typeof req.body === 'string' ? req.body : req.body.toString('utf8');
+        if (Buffer.byteLength(raw, 'utf8') > 1024 * 1024) {
+          res.status(413).json({ error: 'Розмір запиту перевищує допустимий ліміт.' });
+          return;
+        }
+        if (!raw.trim()) {
+          req.body = {};
+        } else {
+          try {
+            req.body = JSON.parse(raw);
+          } catch {
+            res.status(400).json({ error: 'Некоректний формат JSON у тілі запиту.' });
+            return;
+          }
+        }
+      }
       next();
       return;
     }
@@ -283,6 +300,31 @@ export function createApiApp() {
       res.status(502).json({ error: message });
     }
   });
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (res.headersSent) return;
+      const status =
+        typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        typeof (err as { status?: unknown }).status === 'number'
+          ? (err as { status: number }).status
+          : 500;
+      const safeStatus = status >= 400 && status < 600 ? status : 500;
+      res.status(safeStatus).json({
+        error:
+          safeStatus === 400
+            ? 'Некоректний запит.'
+            : 'Внутрішня помилка сервера при обробці запиту.',
+      });
+    }
+  );
 
   return app;
 }

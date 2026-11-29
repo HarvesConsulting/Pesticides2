@@ -1,12 +1,12 @@
 import * as cheerio from 'cheerio';
 import {
   fetchSafeHtml,
-  MonitoringSiteInfo,
+  type MonitoringSiteInfo,
   normalizeForMatch,
 } from './priceScraper.ts';
 import {
   parseVegetableProductsAcrossSites,
-  ProductCategoryType,
+  type ProductCategoryType,
 } from './productScraper.ts';
 
 export interface AnalogCandidate {
@@ -635,13 +635,16 @@ export async function findAnalogsOnline(params: {
 
   const [agroxPages, agrospravkaPages] = await Promise.all([
     Promise.allSettled(
-      agroxFetchList.map(async (u) => ({ url: u, res: await fetchSafeHtml(u) }))
+      agroxFetchList.map(async (u) => ({
+        url: u,
+        res: await withSoftTimeout(fetchSafeHtml(u), 9000),
+      }))
     ),
     Promise.allSettled(
       agrospravkaFetchList.map(async ([u, tok]) => ({
         url: u,
         token: tok,
-        res: await fetchSafeHtml(u),
+        res: await withSoftTimeout(fetchSafeHtml(u), 9000),
       }))
     ),
   ]);

@@ -30,6 +30,15 @@ export default async function handler(
     };
     res.once('finish', done);
     res.once('close', done);
-    app(req as Parameters<typeof app>[0], res as Parameters<typeof app>[1]);
+    try {
+      app(req as Parameters<typeof app>[0], res as Parameters<typeof app>[1]);
+    } catch {
+      if (!res.headersSent) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: 'Помилка обробки API-запиту.' }));
+      }
+      done();
+    }
   });
 }
