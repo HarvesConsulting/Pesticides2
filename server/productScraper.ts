@@ -646,12 +646,13 @@ async function scrapeSyngentaCatalogCandidates(
   query?: string,
   catalogProductNames: string[] = []
 ): Promise<ScrapedProductCandidate[]> {
-  const pages = [1, 2, 3, 4];
+  const pages = query && query.trim() ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4];
   const results = await Promise.allSettled(
     pages.map((p) => fetchSafeHtml(`https://store.syngenta.ua/zzr/page=${p}`))
   );
   const list: ScrapedProductCandidate[] = [];
   const qNorm = query ? normalizeForMatch(query) : '';
+  const qTokens = qNorm ? qNorm.split(/\s+/).filter((t) => t.length >= 2) : [];
 
   for (const res of results) {
     if (res.status !== 'fulfilled') continue;
@@ -664,7 +665,13 @@ async function scrapeSyngentaCatalogCandidates(
       const desc = card.find('.product__desc').text().trim();
       if (!title || !href) return;
 
-      if (qNorm && !normalizeForMatch(`${title} ${desc}`).includes(qNorm)) return;
+      if (qNorm) {
+        const hay = normalizeForMatch(`${title} ${desc}`);
+        const matchesQuery =
+          hay.includes(qNorm) ||
+          (qTokens.length > 0 && qTokens.every((tok) => hay.includes(tok)));
+        if (!matchesQuery) return;
+      }
       const fullUrl = new URL(href, 'https://store.syngenta.ua').toString();
       if (isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${desc}`, fullUrl, 'fungicide');
@@ -1133,4 +1140,342 @@ export async function parseVegetableProductsAcrossSites(params: {
   });
 
   return { candidates: merged, siteStats };
+}
+
+const UK_TO_LATIN_SLUG: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'h',
+  ґ: 'g',
+  д: 'd',
+  е: 'e',
+  є: 'ye',
+  ж: 'zh',
+  з: 'z',
+  и: 'y',
+  і: 'i',
+  ї: 'yi',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ь: '',
+  ю: 'yu',
+  я: 'ya',
+  ы: 'y',
+  э: 'e',
+  ъ: '',
+  ё: 'e',
+};
+
+const GENERIC_SLUG_NOISE = new Set([
+  'top', 'super', 'gold', 'plus', 'pro', 'extra', 'ekstra', 'ultra',
+  'forte', 'maxi', 'maksi', 'duo', 'trio', 'neo', 'new', 'agro',
+]);
+
+let agroxProductUrlsCache: { urls: string[]; expiresAt: number } | null = null;
+
+async function getAgroxProductUrls(): Promise<string[]> {
+  const now = Date.now();
+  if (agroxProductUrlsCache && agroxProductUrlsCache.expiresAt > now) {
+    return agroxProductUrlsCache.urls;
+  }
+  const { html } = await fetchSafeHtml('https://agrox.com.ua/sitemap-products.xml');
+  const urls = [...html.matchAll(/<loc>(https:\/\/agrox\.com\.ua\/[^<]+)<\/loc>/g)]
+    .map((m) => m[1])
+    .filter((u) => !u.endsWith('/analog'));
+  agroxProductUrlsCache = { urls, expiresAt: now + 30 * 60 * 1000 };
+  return urls;
+}
+
+function transliterateWordVariants(word: string): string[] {
+  const clean = word.toLowerCase().replace(/[^a-zа-яіїєґ0-9]/g, '');
+  if (clean.length < 2) return [];
+  let primary = '';
+  for (const ch of clean) {
+    primary += UK_TO_LATIN_SLUG[ch] ?? ch;
+  }
+  if (primary.length < 2) return [];
+  const variants = new Set<string>([
+    primary,
+    primary.replace(/h/g, 'g'),
+    primary.replace(/g/g, 'h'),
+    primary.replace(/ks/g, 'x'),
+    primary.replace(/ts/g, 'c'),
+    primary.replace(/y/g, 'i'),
+    primary.replace(/i/g, 'y'),
+    primary.replace(/yi/g, 'i'),
+    primary.replace(/ya/g, 'ia'),
+    primary.replace(/yu/g, 'iu'),
+  ]);
+  return Array.from(variants).filter((v) => v.length >= 3);
+}
+
+function findMatchingAgroxUrlsForName(urls: string[], rawName: string, limit = 3): string[] {
+  const words = rawName
+    .toLowerCase()
+    .replace(/[®™©«»"'`]/g, '')
+    .split(/[\s-]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2 && !/^\d+(?:[.,]\d+)?$/.test(w));
+
+  const wordVariants = words
+    .map((w) => transliterateWordVariants(w).filter((v) => !GENERIC_SLUG_NOISE.has(v)))
+    .filter((arr) => arr.length > 0);
+  if (wordVariants.length === 0) return [];
+
+  const scored: Array<{ url: string; score: number }> = [];
+  for (const url of urls) {
+    const slug = url.toLowerCase().replace(/^https?:\/\/[^/]+\/[^/]+\//, '');
+    if (!slug) continue;
+
+    let score = 0;
+    let matchedWords = 0;
+    for (let i = 0; i < wordVariants.length; i++) {
+      const variants = wordVariants[i];
+      let bestForWord = 0;
+      for (const v of variants) {
+        if (new RegExp(`(?:^|-)${v}(?:$|-)`).test(slug)) {
+          bestForWord = Math.max(bestForWord, i === 0 ? 18 : 12);
+        } else if (slug.startsWith(v) || slug.includes(`-${v}`)) {
+          bestForWord = Math.max(bestForWord, i === 0 ? 12 : 8);
+        } else if (v.length >= 5 && slug.includes(v)) {
+          bestForWord = Math.max(bestForWord, 6);
+        }
+      }
+      if (bestForWord > 0) {
+        matchedWords += 1;
+        score += bestForWord;
+      }
+    }
+
+    if (matchedWords === 0) continue;
+    if (matchedWords === wordVariants.length && wordVariants.length > 1) {
+      score += 15;
+    }
+    if (score >= 12) {
+      scored.push({ url, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.url.length - b.url.length);
+  return scored.slice(0, limit).map((s) => s.url);
+}
+
+function scoreNameRelevance(candidateName: string, searchedNames: string[]): number {
+  const candNorm = normalizeForMatch(candidateName);
+  if (!candNorm) return 0;
+  let best = 0;
+  for (const raw of searchedNames) {
+    const qNorm = normalizeForMatch(raw);
+    if (!qNorm) continue;
+    if (candNorm === qNorm) {
+      best = Math.max(best, 100);
+      continue;
+    }
+    if (candNorm.startsWith(qNorm) || qNorm.startsWith(candNorm)) {
+      best = Math.max(best, 75);
+      continue;
+    }
+    if (candNorm.includes(qNorm) || qNorm.includes(candNorm)) {
+      best = Math.max(best, 60);
+      continue;
+    }
+    const qWords = qNorm.split(/\s+/).filter((w) => w.length >= 3);
+    if (qWords.length > 0) {
+      const hits = qWords.filter((w) => candNorm.includes(w)).length;
+      if (hits === qWords.length) {
+        best = Math.max(best, 50);
+      } else if (hits > 0) {
+        best = Math.max(best, hits * 20);
+      }
+    }
+  }
+  return best;
+}
+
+export async function parseProductsByName(params: {
+  names: string[];
+  sourceIds?: MonitoringSiteInfo['id'][];
+  catalogProductNames?: string[];
+  enrichDetails?: boolean;
+  includeAgrox?: boolean;
+}): Promise<{
+  candidates: ScrapedProductCandidate[];
+  siteStats: Array<{ sourceId: string; sourceName: string; count: number; newCount: number; error?: string }>;
+  searchedNames: string[];
+}> {
+  const searchedNames = Array.from(
+    new Set(
+      params.names
+        .map((n) => n.trim().slice(0, 120))
+        .filter((n) => n.length >= 2)
+    )
+  ).slice(0, 10);
+
+  const sourceIds: MonitoringSiteInfo['id'][] =
+    params.sourceIds && params.sourceIds.length > 0
+      ? params.sourceIds
+      : ['agriks', 'syngenta', 'agro-trade', 'fermercenter'];
+  const catalogNames = params.catalogProductNames || [];
+  const includeAgrox = params.includeAgrox !== false;
+
+  if (searchedNames.length === 0) {
+    return { candidates: [], siteStats: [], searchedNames: [] };
+  }
+
+  const rawAll: ScrapedProductCandidate[] = [];
+  const siteStatsMap = new Map<
+    string,
+    { sourceId: string; sourceName: string; count: number; newCount: number; error?: string }
+  >();
+
+  for (const sId of sourceIds) {
+    const meta = MONITORING_SITES.find((s) => s.id === sId);
+    siteStatsMap.set(sId, {
+      sourceId: sId,
+      sourceName: meta?.name || sId,
+      count: 0,
+      newCount: 0,
+    });
+  }
+
+  const agroxUrlsPromise = includeAgrox
+    ? getAgroxProductUrls().catch(() => [] as string[])
+    : Promise.resolve([] as string[]);
+
+  const storeFetchPromises = searchedNames.flatMap((name) => {
+    const firstWord = name
+      .split(/[\s-]+/)
+      .map((w) => w.trim())
+      .find((w) => w.length >= 3);
+
+    return sourceIds.map(async (sourceId) => {
+      const fetchForTerm = async (term: string): Promise<ScrapedProductCandidate[]> => {
+        switch (sourceId) {
+          case 'agriks':
+            return scrapeAgriksCatalogCandidates(term, catalogNames);
+          case 'syngenta':
+            return scrapeSyngentaCatalogCandidates(term, catalogNames);
+          case 'agro-trade':
+            return scrapeAgroTradeCatalogCandidates(term, catalogNames);
+          case 'fermercenter':
+            return scrapeFermerCenterCatalogCandidates(term, catalogNames);
+        }
+      };
+
+      try {
+        let items = await fetchForTerm(name);
+        if (items.length === 0 && firstWord && normalizeForMatch(firstWord) !== normalizeForMatch(name)) {
+          items = await fetchForTerm(firstWord);
+        }
+        const relevant = items.filter((item) => scoreNameRelevance(item.productName, [name]) >= 20);
+        return { sourceId, items: relevant, error: undefined as string | undefined };
+      } catch (err) {
+        return {
+          sourceId,
+          items: [] as ScrapedProductCandidate[],
+          error: err instanceof Error ? err.message : 'Помилка завантаження',
+        };
+      }
+    });
+  });
+
+  const [agroxUrls, storeResults] = await Promise.all([
+    agroxUrlsPromise,
+    Promise.all(storeFetchPromises),
+  ]);
+
+  const perSourceBuckets = new Map<string, ScrapedProductCandidate[]>();
+  for (const res of storeResults) {
+    const list = perSourceBuckets.get(res.sourceId) || [];
+    list.push(...res.items);
+    perSourceBuckets.set(res.sourceId, list);
+    if (res.error) {
+      const st = siteStatsMap.get(res.sourceId);
+      if (st) st.error = res.error;
+    }
+  }
+
+  perSourceBuckets.forEach((items, sourceId) => {
+    const dedupedSite = deduplicateCandidates(items);
+    const st = siteStatsMap.get(sourceId);
+    if (st) {
+      st.count = dedupedSite.length;
+      st.newCount = dedupedSite.filter((i) => !i.alreadyInCatalog).length;
+    }
+    rawAll.push(...dedupedSite);
+  });
+
+  // Also check Agrox product catalog sitemap for matching product pages
+  const agroxMatchedUrls = Array.from(
+    new Set(searchedNames.flatMap((name) => findMatchingAgroxUrlsForName(agroxUrls, name, 2)))
+  ).slice(0, 8);
+
+  let agroxEnriched: ScrapedProductCandidate[] = [];
+  if (agroxMatchedUrls.length > 0) {
+    const agroxResults = await Promise.allSettled(
+      agroxMatchedUrls.map((u) => enrichProductDetailFromUrl(u, catalogNames))
+    );
+    agroxEnriched = agroxResults
+      .filter((r): r is PromiseFulfilledResult<ScrapedProductCandidate> => r.status === 'fulfilled')
+      .map((r) => r.value)
+      .filter((c) => scoreNameRelevance(c.productName, searchedNames) >= 20);
+  }
+
+  let mergedStores = deduplicateCandidates(rawAll);
+  if (params.enrichDetails !== false && mergedStores.length > 0) {
+    // Prioritize most relevant store matches for enrichment
+    mergedStores.sort(
+      (a, b) =>
+        scoreNameRelevance(b.productName, searchedNames) -
+        scoreNameRelevance(a.productName, searchedNames)
+    );
+    mergedStores = await enrichCandidatesBatch(mergedStores, catalogNames, Math.min(mergedStores.length, 24));
+  }
+
+  const combined = deduplicateCandidates([...mergedStores, ...agroxEnriched]);
+  combined.sort((a, b) => {
+    const relDiff =
+      scoreNameRelevance(b.productName, searchedNames) -
+      scoreNameRelevance(a.productName, searchedNames);
+    if (relDiff !== 0) return relDiff;
+    if (a.alreadyInCatalog !== b.alreadyInCatalog) {
+      return a.alreadyInCatalog ? 1 : -1;
+    }
+    const aRich = (a.activeIngredient ? 2 : 0) + (a.suggestedCrops.length > 0 ? 1 : 0);
+    const bRich = (b.activeIngredient ? 2 : 0) + (b.suggestedCrops.length > 0 ? 1 : 0);
+    if (aRich !== bRich) return bRich - aRich;
+    return a.productName.localeCompare(b.productName, 'uk');
+  });
+
+  const siteStats = Array.from(siteStatsMap.values());
+  if (includeAgrox && agroxMatchedUrls.length > 0) {
+    siteStats.push({
+      sourceId: 'agrox.com.ua',
+      sourceName: 'Agrox (Каталог ЗЗР)',
+      count: agroxEnriched.length,
+      newCount: agroxEnriched.filter((c) => !c.alreadyInCatalog).length,
+    });
+  }
+
+  return {
+    candidates: combined,
+    siteStats,
+    searchedNames,
+  };
 }

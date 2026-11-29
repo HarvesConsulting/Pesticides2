@@ -8,6 +8,7 @@ import {
 import {
   enrichProductDetailFromUrl,
   parseCustomVegetableProductsUrl,
+  parseProductsByName,
   parseVegetableProductsAcrossSites,
 } from './productScraper.ts';
 import { findAnalogsOnline } from './analogScraper.ts';
@@ -243,6 +244,57 @@ export async function dispatchApiRequest(params: {
       const message =
         err instanceof Error ? err.message : 'Не вдалося розпарсити препарати за вказаним URL.';
       return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/products/parse-by-name') {
+    try {
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
+      const sourceIds = rawSources.filter(
+        (id: unknown): id is MonitoringSiteInfo['id'] =>
+          typeof id === 'string' && ALLOWED_SOURCE_IDS.has(id as MonitoringSiteInfo['id'])
+      );
+      const rawQuery = typeof body.query === 'string' ? body.query : '';
+      const rawNamesArray = sanitizeStringArray(body.names, 10).filter((s) => s.length >= 2);
+      const splitFromQuery = rawQuery
+        ? rawQuery
+            .split(/[,;\n]+/)
+            .map((s) => s.trim().slice(0, 120))
+            .filter((s) => s.length >= 2)
+        : [];
+      const names = Array.from(new Set([...rawNamesArray, ...splitFromQuery])).slice(0, 10);
+      if (names.length === 0) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву препарату (мінімум 2 символи) для парсингу.' },
+        };
+      }
+
+      const enrichDetails = body.enrichDetails !== false;
+      const includeAgrox = body.includeAgrox !== false;
+
+      const result = await parseProductsByName({
+        names,
+        sourceIds: sourceIds.length > 0 ? sourceIds : undefined,
+        catalogProductNames,
+        enrichDetails,
+        includeAgrox,
+      });
+
+      return {
+        status: 200,
+        payload: {
+          candidates: result.candidates,
+          siteStats: result.siteStats,
+          searchedNames: result.searchedNames,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Помилка парсингу препарату за назвою.';
+      return { status: 502, payload: { error: message } };
     }
   }
 

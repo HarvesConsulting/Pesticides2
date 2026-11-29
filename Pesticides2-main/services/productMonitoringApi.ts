@@ -22,6 +22,19 @@ export interface ParseProductUrlResponse {
   scrapedAt: string;
 }
 
+export interface ParseByNameResponse {
+  candidates: ScrapedProductCandidate[];
+  siteStats: Array<{
+    sourceId: string;
+    sourceName: string;
+    count: number;
+    newCount: number;
+    error?: string;
+  }>;
+  searchedNames: string[];
+  scrapedAt: string;
+}
+
 async function readJsonOrThrow<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -46,6 +59,21 @@ export async function parseVegetableProductsFromSites(params: {
     body: JSON.stringify(params),
   });
   return readJsonOrThrow<ParseVegetablesResponse>(res);
+}
+
+export async function parseProductsByNameFromSites(params: {
+  names: string[];
+  sourceIds?: MonitoringSiteInfo['id'][];
+  catalogProductNames: string[];
+  enrichDetails?: boolean;
+  includeAgrox?: boolean;
+}): Promise<ParseByNameResponse> {
+  const res = await fetch('/api/products/parse-by-name', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return readJsonOrThrow<ParseByNameResponse>(res);
 }
 
 export async function parseProductDetailFromUrl(

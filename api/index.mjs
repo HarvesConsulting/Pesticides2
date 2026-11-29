@@ -7985,12 +7985,13 @@ function buildListingCandidate(params) {
   };
 }
 async function scrapeSyngentaCatalogCandidates(query, catalogProductNames = []) {
-  const pages = [1, 2, 3, 4];
+  const pages = query && query.trim() ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4];
   const results = await Promise.allSettled(
     pages.map((p) => fetchSafeHtml(`https://store.syngenta.ua/zzr/page=${p}`))
   );
   const list = [];
   const qNorm = query ? normalizeForMatch(query) : "";
+  const qTokens = qNorm ? qNorm.split(/\s+/).filter((t) => t.length >= 2) : [];
   for (const res of results) {
     if (res.status !== "fulfilled") continue;
     const $ = load(res.value.html);
@@ -8001,7 +8002,11 @@ async function scrapeSyngentaCatalogCandidates(query, catalogProductNames = []) 
       const href = link.attr("href") || "";
       const desc = card.find(".product__desc").text().trim();
       if (!title || !href) return;
-      if (qNorm && !normalizeForMatch(`${title} ${desc}`).includes(qNorm)) return;
+      if (qNorm) {
+        const hay = normalizeForMatch(`${title} ${desc}`);
+        const matchesQuery = hay.includes(qNorm) || qTokens.length > 0 && qTokens.every((tok) => hay.includes(tok));
+        if (!matchesQuery) return;
+      }
       const fullUrl = new URL(href, "https://store.syngenta.ua").toString();
       if (isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${desc}`, fullUrl, "fungicide");
@@ -8380,6 +8385,287 @@ async function parseVegetableProductsAcrossSites(params) {
     return a.productName.localeCompare(b.productName, "uk");
   });
   return { candidates: merged, siteStats };
+}
+var UK_TO_LATIN_SLUG = {
+  \u0430: "a",
+  \u0431: "b",
+  \u0432: "v",
+  \u0433: "h",
+  \u0491: "g",
+  \u0434: "d",
+  \u0435: "e",
+  \u0454: "ye",
+  \u0436: "zh",
+  \u0437: "z",
+  \u0438: "y",
+  \u0456: "i",
+  \u0457: "yi",
+  \u0439: "y",
+  \u043A: "k",
+  \u043B: "l",
+  \u043C: "m",
+  \u043D: "n",
+  \u043E: "o",
+  \u043F: "p",
+  \u0440: "r",
+  \u0441: "s",
+  \u0442: "t",
+  \u0443: "u",
+  \u0444: "f",
+  \u0445: "kh",
+  \u0446: "ts",
+  \u0447: "ch",
+  \u0448: "sh",
+  \u0449: "shch",
+  \u044C: "",
+  \u044E: "yu",
+  \u044F: "ya",
+  \u044B: "y",
+  \u044D: "e",
+  \u044A: "",
+  \u0451: "e"
+};
+var GENERIC_SLUG_NOISE = /* @__PURE__ */ new Set([
+  "top",
+  "super",
+  "gold",
+  "plus",
+  "pro",
+  "extra",
+  "ekstra",
+  "ultra",
+  "forte",
+  "maxi",
+  "maksi",
+  "duo",
+  "trio",
+  "neo",
+  "new",
+  "agro"
+]);
+var agroxProductUrlsCache = null;
+async function getAgroxProductUrls() {
+  const now = Date.now();
+  if (agroxProductUrlsCache && agroxProductUrlsCache.expiresAt > now) {
+    return agroxProductUrlsCache.urls;
+  }
+  const { html: html3 } = await fetchSafeHtml("https://agrox.com.ua/sitemap-products.xml");
+  const urls = [...html3.matchAll(/<loc>(https:\/\/agrox\.com\.ua\/[^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => !u.endsWith("/analog"));
+  agroxProductUrlsCache = { urls, expiresAt: now + 30 * 60 * 1e3 };
+  return urls;
+}
+function transliterateWordVariants(word) {
+  const clean = word.toLowerCase().replace(/[^a-zа-яіїєґ0-9]/g, "");
+  if (clean.length < 2) return [];
+  let primary = "";
+  for (const ch of clean) {
+    primary += UK_TO_LATIN_SLUG[ch] ?? ch;
+  }
+  if (primary.length < 2) return [];
+  const variants = /* @__PURE__ */ new Set([
+    primary,
+    primary.replace(/h/g, "g"),
+    primary.replace(/g/g, "h"),
+    primary.replace(/ks/g, "x"),
+    primary.replace(/ts/g, "c"),
+    primary.replace(/y/g, "i"),
+    primary.replace(/i/g, "y"),
+    primary.replace(/yi/g, "i"),
+    primary.replace(/ya/g, "ia"),
+    primary.replace(/yu/g, "iu")
+  ]);
+  return Array.from(variants).filter((v) => v.length >= 3);
+}
+function findMatchingAgroxUrlsForName(urls, rawName, limit = 3) {
+  const words = rawName.toLowerCase().replace(/[®™©«»"'`]/g, "").split(/[\s-]+/).map((w) => w.trim()).filter((w) => w.length >= 2 && !/^\d+(?:[.,]\d+)?$/.test(w));
+  const wordVariants = words.map((w) => transliterateWordVariants(w).filter((v) => !GENERIC_SLUG_NOISE.has(v))).filter((arr) => arr.length > 0);
+  if (wordVariants.length === 0) return [];
+  const scored = [];
+  for (const url of urls) {
+    const slug = url.toLowerCase().replace(/^https?:\/\/[^/]+\/[^/]+\//, "");
+    if (!slug) continue;
+    let score = 0;
+    let matchedWords = 0;
+    for (let i = 0; i < wordVariants.length; i++) {
+      const variants = wordVariants[i];
+      let bestForWord = 0;
+      for (const v of variants) {
+        if (new RegExp(`(?:^|-)${v}(?:$|-)`).test(slug)) {
+          bestForWord = Math.max(bestForWord, i === 0 ? 18 : 12);
+        } else if (slug.startsWith(v) || slug.includes(`-${v}`)) {
+          bestForWord = Math.max(bestForWord, i === 0 ? 12 : 8);
+        } else if (v.length >= 5 && slug.includes(v)) {
+          bestForWord = Math.max(bestForWord, 6);
+        }
+      }
+      if (bestForWord > 0) {
+        matchedWords += 1;
+        score += bestForWord;
+      }
+    }
+    if (matchedWords === 0) continue;
+    if (matchedWords === wordVariants.length && wordVariants.length > 1) {
+      score += 15;
+    }
+    if (score >= 12) {
+      scored.push({ url, score });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score || a.url.length - b.url.length);
+  return scored.slice(0, limit).map((s) => s.url);
+}
+function scoreNameRelevance(candidateName, searchedNames) {
+  const candNorm = normalizeForMatch(candidateName);
+  if (!candNorm) return 0;
+  let best = 0;
+  for (const raw of searchedNames) {
+    const qNorm = normalizeForMatch(raw);
+    if (!qNorm) continue;
+    if (candNorm === qNorm) {
+      best = Math.max(best, 100);
+      continue;
+    }
+    if (candNorm.startsWith(qNorm) || qNorm.startsWith(candNorm)) {
+      best = Math.max(best, 75);
+      continue;
+    }
+    if (candNorm.includes(qNorm) || qNorm.includes(candNorm)) {
+      best = Math.max(best, 60);
+      continue;
+    }
+    const qWords = qNorm.split(/\s+/).filter((w) => w.length >= 3);
+    if (qWords.length > 0) {
+      const hits = qWords.filter((w) => candNorm.includes(w)).length;
+      if (hits === qWords.length) {
+        best = Math.max(best, 50);
+      } else if (hits > 0) {
+        best = Math.max(best, hits * 20);
+      }
+    }
+  }
+  return best;
+}
+async function parseProductsByName(params) {
+  const searchedNames = Array.from(
+    new Set(
+      params.names.map((n) => n.trim().slice(0, 120)).filter((n) => n.length >= 2)
+    )
+  ).slice(0, 10);
+  const sourceIds = params.sourceIds && params.sourceIds.length > 0 ? params.sourceIds : ["agriks", "syngenta", "agro-trade", "fermercenter"];
+  const catalogNames = params.catalogProductNames || [];
+  const includeAgrox = params.includeAgrox !== false;
+  if (searchedNames.length === 0) {
+    return { candidates: [], siteStats: [], searchedNames: [] };
+  }
+  const rawAll = [];
+  const siteStatsMap = /* @__PURE__ */ new Map();
+  for (const sId of sourceIds) {
+    const meta = MONITORING_SITES.find((s) => s.id === sId);
+    siteStatsMap.set(sId, {
+      sourceId: sId,
+      sourceName: meta?.name || sId,
+      count: 0,
+      newCount: 0
+    });
+  }
+  const agroxUrlsPromise = includeAgrox ? getAgroxProductUrls().catch(() => []) : Promise.resolve([]);
+  const storeFetchPromises = searchedNames.flatMap((name) => {
+    const firstWord = name.split(/[\s-]+/).map((w) => w.trim()).find((w) => w.length >= 3);
+    return sourceIds.map(async (sourceId) => {
+      const fetchForTerm = async (term) => {
+        switch (sourceId) {
+          case "agriks":
+            return scrapeAgriksCatalogCandidates(term, catalogNames);
+          case "syngenta":
+            return scrapeSyngentaCatalogCandidates(term, catalogNames);
+          case "agro-trade":
+            return scrapeAgroTradeCatalogCandidates(term, catalogNames);
+          case "fermercenter":
+            return scrapeFermerCenterCatalogCandidates(term, catalogNames);
+        }
+      };
+      try {
+        let items = await fetchForTerm(name);
+        if (items.length === 0 && firstWord && normalizeForMatch(firstWord) !== normalizeForMatch(name)) {
+          items = await fetchForTerm(firstWord);
+        }
+        const relevant = items.filter((item) => scoreNameRelevance(item.productName, [name]) >= 20);
+        return { sourceId, items: relevant, error: void 0 };
+      } catch (err) {
+        return {
+          sourceId,
+          items: [],
+          error: err instanceof Error ? err.message : "\u041F\u043E\u043C\u0438\u043B\u043A\u0430 \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0435\u043D\u043D\u044F"
+        };
+      }
+    });
+  });
+  const [agroxUrls, storeResults] = await Promise.all([
+    agroxUrlsPromise,
+    Promise.all(storeFetchPromises)
+  ]);
+  const perSourceBuckets = /* @__PURE__ */ new Map();
+  for (const res of storeResults) {
+    const list = perSourceBuckets.get(res.sourceId) || [];
+    list.push(...res.items);
+    perSourceBuckets.set(res.sourceId, list);
+    if (res.error) {
+      const st = siteStatsMap.get(res.sourceId);
+      if (st) st.error = res.error;
+    }
+  }
+  perSourceBuckets.forEach((items, sourceId) => {
+    const dedupedSite = deduplicateCandidates(items);
+    const st = siteStatsMap.get(sourceId);
+    if (st) {
+      st.count = dedupedSite.length;
+      st.newCount = dedupedSite.filter((i) => !i.alreadyInCatalog).length;
+    }
+    rawAll.push(...dedupedSite);
+  });
+  const agroxMatchedUrls = Array.from(
+    new Set(searchedNames.flatMap((name) => findMatchingAgroxUrlsForName(agroxUrls, name, 2)))
+  ).slice(0, 8);
+  let agroxEnriched = [];
+  if (agroxMatchedUrls.length > 0) {
+    const agroxResults = await Promise.allSettled(
+      agroxMatchedUrls.map((u) => enrichProductDetailFromUrl(u, catalogNames))
+    );
+    agroxEnriched = agroxResults.filter((r) => r.status === "fulfilled").map((r) => r.value).filter((c) => scoreNameRelevance(c.productName, searchedNames) >= 20);
+  }
+  let mergedStores = deduplicateCandidates(rawAll);
+  if (params.enrichDetails !== false && mergedStores.length > 0) {
+    mergedStores.sort(
+      (a, b) => scoreNameRelevance(b.productName, searchedNames) - scoreNameRelevance(a.productName, searchedNames)
+    );
+    mergedStores = await enrichCandidatesBatch(mergedStores, catalogNames, Math.min(mergedStores.length, 24));
+  }
+  const combined = deduplicateCandidates([...mergedStores, ...agroxEnriched]);
+  combined.sort((a, b) => {
+    const relDiff = scoreNameRelevance(b.productName, searchedNames) - scoreNameRelevance(a.productName, searchedNames);
+    if (relDiff !== 0) return relDiff;
+    if (a.alreadyInCatalog !== b.alreadyInCatalog) {
+      return a.alreadyInCatalog ? 1 : -1;
+    }
+    const aRich = (a.activeIngredient ? 2 : 0) + (a.suggestedCrops.length > 0 ? 1 : 0);
+    const bRich = (b.activeIngredient ? 2 : 0) + (b.suggestedCrops.length > 0 ? 1 : 0);
+    if (aRich !== bRich) return bRich - aRich;
+    return a.productName.localeCompare(b.productName, "uk");
+  });
+  const siteStats = Array.from(siteStatsMap.values());
+  if (includeAgrox && agroxMatchedUrls.length > 0) {
+    siteStats.push({
+      sourceId: "agrox.com.ua",
+      sourceName: "Agrox (\u041A\u0430\u0442\u0430\u043B\u043E\u0433 \u0417\u0417\u0420)",
+      count: agroxEnriched.length,
+      newCount: agroxEnriched.filter((c) => !c.alreadyInCatalog).length
+    });
+  }
+  return {
+    candidates: combined,
+    siteStats,
+    searchedNames
+  };
 }
 
 // server/analogScraper.ts
@@ -9160,6 +9446,46 @@ async function dispatchApiRequest(params) {
     } catch (err) {
       const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0440\u043E\u0437\u043F\u0430\u0440\u0441\u0438\u0442\u0438 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u0438 \u0437\u0430 \u0432\u043A\u0430\u0437\u0430\u043D\u0438\u043C URL.";
       return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path === "/api/products/parse-by-name") {
+    try {
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
+      const sourceIds = rawSources.filter(
+        (id) => typeof id === "string" && ALLOWED_SOURCE_IDS.has(id)
+      );
+      const rawQuery = typeof body.query === "string" ? body.query : "";
+      const rawNamesArray = sanitizeStringArray(body.names, 10).filter((s) => s.length >= 2);
+      const splitFromQuery = rawQuery ? rawQuery.split(/[,;\n]+/).map((s) => s.trim().slice(0, 120)).filter((s) => s.length >= 2) : [];
+      const names = Array.from(/* @__PURE__ */ new Set([...rawNamesArray, ...splitFromQuery])).slice(0, 10);
+      if (names.length === 0) {
+        return {
+          status: 400,
+          payload: { error: "\u0412\u043A\u0430\u0436\u0456\u0442\u044C \u043D\u0430\u0437\u0432\u0443 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u0443 (\u043C\u0456\u043D\u0456\u043C\u0443\u043C 2 \u0441\u0438\u043C\u0432\u043E\u043B\u0438) \u0434\u043B\u044F \u043F\u0430\u0440\u0441\u0438\u043D\u0433\u0443." }
+        };
+      }
+      const enrichDetails = body.enrichDetails !== false;
+      const includeAgrox = body.includeAgrox !== false;
+      const result = await parseProductsByName({
+        names,
+        sourceIds: sourceIds.length > 0 ? sourceIds : void 0,
+        catalogProductNames,
+        enrichDetails,
+        includeAgrox
+      });
+      return {
+        status: 200,
+        payload: {
+          candidates: result.candidates,
+          siteStats: result.siteStats,
+          searchedNames: result.searchedNames,
+          scrapedAt: (/* @__PURE__ */ new Date()).toISOString()
+        }
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041F\u043E\u043C\u0438\u043B\u043A\u0430 \u043F\u0430\u0440\u0441\u0438\u043D\u0433\u0443 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u0443 \u0437\u0430 \u043D\u0430\u0437\u0432\u043E\u044E.";
+      return { status: 502, payload: { error: message } };
     }
   }
   if (method === "POST" && path === "/api/products/find-analogs") {

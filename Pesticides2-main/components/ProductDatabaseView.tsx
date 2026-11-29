@@ -24,6 +24,7 @@ import { SaveCustomProductInput } from '../services/productDbService';
 import {
   parseCustomProductsUrl,
   parseProductDetailFromUrl,
+  parseProductsByNameFromSites,
   parseVegetableProductsFromSites,
 } from '../services/productMonitoringApi';
 import {
@@ -461,9 +462,11 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     'fermercenter',
   ]);
   const [parseQuery, setParseQuery] = useState('');
+  const [nameParseInput, setNameParseInput] = useState('');
   const [enrichDetails, setEnrichDetails] = useState(true);
   const [customUrl, setCustomUrl] = useState('');
   const [isParsingSites, setIsParsingSites] = useState(false);
+  const [isParsingByName, setIsParsingByName] = useState(false);
   const [isParsingUrl, setIsParsingUrl] = useState(false);
   const [enrichingKey, setEnrichingKey] = useState<string | null>(null);
   const [isBatchEnriching, setIsBatchEnriching] = useState(false);
@@ -517,6 +520,62 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
       setParseError(err instanceof Error ? err.message : 'Помилка парсингу сайтів.');
     } finally {
       setIsParsingSites(false);
+    }
+  };
+
+  const handleParseByName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const names = nameParseInput
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+    if (names.length === 0) {
+      setParseError(
+        isUk
+          ? 'Введіть назву препарату (мінімум 2 символи) для парсингу.'
+          : 'Enter at least one product name (min 2 chars).'
+      );
+      return;
+    }
+    if (selectedSourceIds.length === 0) {
+      setParseError(isUk ? 'Оберіть хоча б один сайт для пошуку.' : 'Select at least one site.');
+      return;
+    }
+
+    setIsParsingByName(true);
+    setParseError(null);
+    setParseNotice(null);
+    try {
+      const res = await parseProductsByNameFromSites({
+        names,
+        sourceIds: selectedSourceIds,
+        catalogProductNames: allCatalogNames,
+        enrichDetails,
+        includeAgrox: true,
+      });
+      setSiteStats(res.siteStats);
+      setParsedSearch('');
+      if (res.candidates.length === 0) {
+        setParseNotice(
+          isUk
+            ? `За назвою «${res.searchedNames.join(', ')}» на обраних сайтах препарати не знайдено. Спробуйте коротшу назву або вставте пряме посилання нижче.`
+            : `No products found matching "${res.searchedNames.join(', ')}". Try a shorter name or paste a direct product URL below.`
+        );
+      } else {
+        const mapped = res.candidates.map((c) => toReviewItem(c, !c.alreadyInCatalog));
+        setReviewItems(mapped);
+        setParsedFilterMode('all');
+        const newCount = res.candidates.filter((c) => !c.alreadyInCatalog).length;
+        setParseNotice(
+          isUk
+            ? `За запитом «${res.searchedNames.join(', ')}» знайдено ${res.candidates.length} варіант(ів) (нових у базі: ${newCount}). Перевірте характеристики та культури нижче.`
+            : `Found ${res.candidates.length} match(es) for "${res.searchedNames.join(', ')}" (${newCount} new). Review details and crops below.`
+        );
+      }
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Помилка парсингу препарату за назвою.');
+    } finally {
+      setIsParsingByName(false);
     }
   };
 
@@ -1803,6 +1862,53 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               })}
             </div>
 
+            {/* Parse by exact/partial product name(s) */}
+            <form
+              onSubmit={(e) => void handleParseByName(e)}
+              className="p-4 rounded-lg bg-emerald-50/50 border border-emerald-200 space-y-2.5"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <label
+                  htmlFor="parse-by-name-input"
+                  className="text-sm font-bold text-slate-900"
+                >
+                  {isUk ? 'Парсинг за назвою препарату' : 'Parse by Product Name'}
+                </label>
+                <span className="text-xs text-slate-500">
+                  {isUk
+                    ? 'Можна вказати кілька назв через кому (пошук по магазинах та Agrox)'
+                    : 'Comma-separated names supported (searches agro stores & Agrox)'}
+                </span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="parse-by-name-input"
+                  type="text"
+                  value={nameParseInput}
+                  onChange={(e) => setNameParseInput(e.target.value)}
+                  placeholder={
+                    isUk
+                      ? 'Введіть назву препарату (напр.: Луна Експіріенс, Ревус Топ, Світч)...'
+                      : 'Enter product name(s) (e.g. Luna Experience, Revus Top, Switch)...'
+                  }
+                  className="flex-grow px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isParsingByName || isParsingSites || !nameParseInput.trim()}
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                >
+                  {isParsingByName
+                    ? isUk
+                      ? 'Пошук за назвою...'
+                      : 'Searching by name...'
+                    : isUk
+                      ? 'Парсити за назвою'
+                      : 'Parse by Name'}
+                </button>
+              </div>
+            </form>
+
             <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
               <input
                 type="text"
@@ -1810,8 +1916,8 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                 onChange={(e) => setParseQuery(e.target.value)}
                 placeholder={
                   isUk
-                    ? 'Фільтр пошуку (необов’язково, напр.: томат, огірок, тріпс)...'
-                    : 'Optional search keyword (e.g. tomato, cucumber, thrips)...'
+                    ? 'Фільтр каталогу сайтів за культурою чи об’єктом (напр.: томат, огірок, тріпс)...'
+                    : 'Optional catalog filter by crop/pest (e.g. tomato, cucumber, thrips)...'
                 }
                 className="flex-grow px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
@@ -1830,9 +1936,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               </label>
               <button
                 type="button"
-                disabled={isParsingSites}
+                disabled={isParsingSites || isParsingByName}
                 onClick={() => void handleRunVegetableParsing()}
-                className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 {isParsingSites
                   ? isUk
