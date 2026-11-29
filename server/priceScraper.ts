@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import * as cheerio from 'cheerio/slim';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 

@@ -1,0 +1,301 @@
+import {
+  MONITORING_SITES,
+  monitorProductsAcrossSites,
+  scrapeCustomHttpsUrl,
+  scrapeMonitoringSource,
+  type MonitoringSiteInfo,
+} from './priceScraper.ts';
+import {
+  enrichProductDetailFromUrl,
+  parseCustomVegetableProductsUrl,
+  parseVegetableProductsAcrossSites,
+} from './productScraper.ts';
+import { findAnalogsOnline } from './analogScraper.ts';
+
+const ALLOWED_SOURCE_IDS = new Set<MonitoringSiteInfo['id']>([
+  'syngenta',
+  'agro-trade',
+  'agriks',
+  'fermercenter',
+]);
+
+function sanitizeStringArray(input: unknown, maxItems = 400): string[] {
+  if (!Array.isArray(input)) return [];
+  const result: string[] = [];
+  for (const item of input) {
+    if (typeof item === 'string') {
+      const trimmed = item.trim().slice(0, 160);
+      if (trimmed) result.push(trimmed);
+      if (result.length >= maxItems) break;
+    }
+  }
+  return result;
+}
+
+function isUrlValidationMessage(message: string): boolean {
+  return (
+    message.includes('URL') ||
+    message.includes('https://') ||
+    message.includes('IP') ||
+    message.includes('приватн') ||
+    message.includes('Локальні') ||
+    message.includes('порт')
+  );
+}
+
+export interface ApiDispatchResult {
+  status: number;
+  payload: unknown;
+}
+
+export async function dispatchApiRequest(params: {
+  method: string;
+  path: string;
+  body?: unknown;
+}): Promise<ApiDispatchResult> {
+  const method = params.method.toUpperCase();
+  const path = params.path.replace(/\/+$/, '') || '/';
+  const body: Record<string, unknown> =
+    params.body && typeof params.body === 'object' && !Array.isArray(params.body)
+      ? (params.body as Record<string, unknown>)
+      : {};
+
+  if (method === 'GET' && path === '/api/health') {
+    return { status: 200, payload: { ok: true } };
+  }
+
+  if (method === 'GET' && path === '/api/prices/sources') {
+    return { status: 200, payload: { sources: MONITORING_SITES } };
+  }
+
+  if (method === 'POST' && path === '/api/prices/scrape-source') {
+    try {
+      const sourceId = typeof body.sourceId === 'string' ? body.sourceId.trim() : '';
+      if (!ALLOWED_SOURCE_IDS.has(sourceId as MonitoringSiteInfo['id'])) {
+        return { status: 400, payload: { error: 'Невідоме джерело для парсингу.' } };
+      }
+
+      const query =
+        typeof body.query === 'string' && body.query.trim()
+          ? body.query.trim().slice(0, 120)
+          : undefined;
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 500);
+
+      const offers = await scrapeMonitoringSource(
+        sourceId as MonitoringSiteInfo['id'],
+        query,
+        catalogProductNames
+      );
+
+      return {
+        status: 200,
+        payload: {
+          sourceId,
+          offers,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Помилка завантаження прайсу з сайту.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/prices/monitor') {
+    try {
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 500);
+      const productNames = sanitizeStringArray(body.productNames, 500);
+      const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
+      const sourceIds = rawSources.filter(
+        (id: unknown): id is MonitoringSiteInfo['id'] =>
+          typeof id === 'string' && ALLOWED_SOURCE_IDS.has(id as MonitoringSiteInfo['id'])
+      );
+
+      const effectiveSources: MonitoringSiteInfo['id'][] =
+        sourceIds.length > 0
+          ? sourceIds
+          : ['syngenta', 'agro-trade', 'agriks', 'fermercenter'];
+
+      const result = await monitorProductsAcrossSites(
+        productNames.length > 0 ? productNames : catalogProductNames,
+        effectiveSources,
+        catalogProductNames
+      );
+
+      return {
+        status: 200,
+        payload: {
+          offers: result.offers,
+          siteStats: result.siteStats,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Помилка моніторингу сайтів.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/prices/parse-url') {
+    try {
+      const url = typeof body.url === 'string' ? body.url.trim() : '';
+      if (!url || url.length > 600) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть коректний HTTPS-посилання (до 600 символів).' },
+        };
+      }
+
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 500);
+      const offers = await scrapeCustomHttpsUrl(url, catalogProductNames);
+
+      return {
+        status: 200,
+        payload: {
+          offers,
+          finalUrl: offers[0]?.sourceUrl || url,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Не вдалося обробити вказану сторінку.';
+      return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/products/parse-vegetables') {
+    try {
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
+      const sourceIds = rawSources.filter(
+        (id: unknown): id is MonitoringSiteInfo['id'] =>
+          typeof id === 'string' && ALLOWED_SOURCE_IDS.has(id as MonitoringSiteInfo['id'])
+      );
+      const query =
+        typeof body.query === 'string' && body.query.trim()
+          ? body.query.trim().slice(0, 120)
+          : undefined;
+      const enrichDetails = body.enrichDetails !== false;
+
+      const result = await parseVegetableProductsAcrossSites({
+        sourceIds: sourceIds.length > 0 ? sourceIds : undefined,
+        catalogProductNames,
+        query,
+        enrichDetails,
+      });
+
+      return {
+        status: 200,
+        payload: {
+          candidates: result.candidates,
+          siteStats: result.siteStats,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Помилка парсингу препаратів для овочів.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/products/parse-detail') {
+    try {
+      const url = typeof body.url === 'string' ? body.url.trim() : '';
+      if (!url || url.length > 600) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть коректне HTTPS-посилання (до 600 символів).' },
+        };
+      }
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const candidate = await enrichProductDetailFromUrl(url, catalogProductNames);
+      return {
+        status: 200,
+        payload: { candidate, scrapedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити характеристики препарату.';
+      return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/products/parse-url') {
+    try {
+      const url = typeof body.url === 'string' ? body.url.trim() : '';
+      if (!url || url.length > 600) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть коректне HTTPS-посилання (до 600 символів).' },
+        };
+      }
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const candidates = await parseCustomVegetableProductsUrl(url, catalogProductNames);
+      return {
+        status: 200,
+        payload: {
+          candidates,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося розпарсити препарати за вказаним URL.';
+      return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/products/find-analogs') {
+    try {
+      const productName =
+        typeof body.productName === 'string' ? body.productName.trim().slice(0, 160) : '';
+      const activeIngredient =
+        typeof body.activeIngredient === 'string' ? body.activeIngredient.trim().slice(0, 300) : '';
+      const activeIngredientEN =
+        typeof body.activeIngredientEN === 'string'
+          ? body.activeIngredientEN.trim().slice(0, 300)
+          : undefined;
+      const rawType = typeof body.productType === 'string' ? body.productType.trim() : '';
+      const productType =
+        rawType === 'fungicide' || rawType === 'insecticide' || rawType === 'herbicide'
+          ? rawType
+          : 'fungicide';
+      const cropType =
+        typeof body.cropType === 'string' && body.cropType.trim()
+          ? body.cropType.trim().slice(0, 80)
+          : undefined;
+
+      if (!productName && !activeIngredient) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву препарату або діючу речовину для пошуку аналогів.' },
+        };
+      }
+
+      const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
+      const result = await findAnalogsOnline({
+        productName,
+        activeIngredient,
+        activeIngredientEN,
+        productType,
+        cropType,
+        catalogProductNames,
+      });
+
+      return {
+        status: 200,
+        payload: {
+          ...result,
+          searchedAt: new Date().toISOString(),
+        },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося виконати пошук аналогів в інтернеті.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  return { status: 404, payload: { error: 'API маршрут не знайдено.' } };
+}
