@@ -259,7 +259,6 @@ interface CachedUrls {
 const CACHE_TTL_MS = 30 * 60 * 1000;
 let agroxAnalogsCache: CachedUrls | null = null;
 let agrospravkaPagesCache: CachedUrls | null = null;
-let agrospravkaPostsCache: CachedUrls | null = null;
 
 async function getAgroxAnalogUrls(): Promise<string[]> {
   if (agroxAnalogsCache && agroxAnalogsCache.expiresAt > Date.now()) {
@@ -271,27 +270,15 @@ async function getAgroxAnalogUrls(): Promise<string[]> {
   return urls;
 }
 
-async function getAgrospravkaUrls(): Promise<{ pages: string[]; posts: string[] }> {
+async function getAgrospravkaUrls(): Promise<{ pages: string[] }> {
   const now = Date.now();
-  const [pages, posts] = await Promise.all([
-    agrospravkaPagesCache && agrospravkaPagesCache.expiresAt > now
-      ? Promise.resolve(agrospravkaPagesCache.urls)
-      : fetchSafeHtml('https://agrospravka.com.ua/page-sitemap.xml').then(({ html }) => {
-          const urls = [...html.matchAll(/<!\[CDATA\[(https:\/\/[^\]]+)\]\]>/g)].map((m) => m[1]);
-          agrospravkaPagesCache = { urls, expiresAt: now + CACHE_TTL_MS };
-          return urls;
-        }),
-    agrospravkaPostsCache && agrospravkaPostsCache.expiresAt > now
-      ? Promise.resolve(agrospravkaPostsCache.urls)
-      : fetchSafeHtml('https://agrospravka.com.ua/post-sitemap.xml').then(({ html }) => {
-          const urls = [...html.matchAll(/<!\[CDATA\[(https:\/\/[^\]]+)\]\]>/g)]
-            .map((m) => m[1])
-            .filter((u) => !u.includes('/wp-content/'));
-          agrospravkaPostsCache = { urls, expiresAt: now + CACHE_TTL_MS };
-          return urls;
-        }),
-  ]);
-  return { pages, posts };
+  if (agrospravkaPagesCache && agrospravkaPagesCache.expiresAt > now) {
+    return { pages: agrospravkaPagesCache.urls };
+  }
+  const { html } = await fetchSafeHtml('https://agrospravka.com.ua/page-sitemap.xml');
+  const urls = [...html.matchAll(/<!\[CDATA\[(https:\/\/[^\]]+)\]\]>/g)].map((m) => m[1]);
+  agrospravkaPagesCache = { urls, expiresAt: now + CACHE_TTL_MS };
+  return { pages: urls };
 }
 
 const GENERIC_BRAND_SUFFIXES = new Set([
@@ -572,20 +559,39 @@ export async function findAnalogsOnline(params: {
   const effectiveTokens = aiTokens.length > 0 ? aiTokens : [activeIngredient].filter(Boolean);
   const sourcesChecked: string[] = [];
 
+  const withSoftTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Source request timeout')), ms);
+      promise.then(
+        (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        }
+      );
+    });
+
   // Run Sitemap Discovery + DuckDuckGo Web Search + Monitored Agro Store search in parallel
   const primarySearchToken = effectiveTokens[0] || productName;
 
   const [agroxUrlsRes, agrospravkaUrlsRes, ddgRes, storeSearchRes] = await Promise.allSettled([
-    getAgroxAnalogUrls(),
-    getAgrospravkaUrls(),
-    searchDuckDuckGoForAnalogs(productName, activeIngredient),
+    withSoftTimeout(getAgroxAnalogUrls(), 9000),
+    withSoftTimeout(getAgrospravkaUrls(), 9000),
+    withSoftTimeout(searchDuckDuckGoForAnalogs(productName, activeIngredient), 9000),
     primarySearchToken.length >= 3
-      ? parseVegetableProductsAcrossSites({
-          query: primarySearchToken,
-          sourceIds: ['agriks', 'agro-trade', 'fermercenter'] as MonitoringSiteInfo['id'][],
-          catalogProductNames: catalogNames,
-          enrichDetails: true,
-        })
+      ? withSoftTimeout(
+          parseVegetableProductsAcrossSites({
+            query: primarySearchToken,
+            sourceIds: ['agriks', 'agro-trade', 'fermercenter'] as MonitoringSiteInfo['id'][],
+            catalogProductNames: catalogNames,
+            enrichDetails: true,
+            maxEnrich: 12,
+          }),
+          14000
+        )
       : Promise.resolve({ candidates: [], siteStats: [] }),
   ]);
 

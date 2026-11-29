@@ -1037,6 +1037,7 @@ export async function parseVegetableProductsAcrossSites(params: {
   catalogProductNames?: string[];
   query?: string;
   enrichDetails?: boolean;
+  maxEnrich?: number;
 }): Promise<{
   candidates: ScrapedProductCandidate[];
   siteStats: Array<{ sourceId: string; sourceName: string; count: number; newCount: number; error?: string }>;
@@ -1102,7 +1103,12 @@ export async function parseVegetableProductsAcrossSites(params: {
 
   let merged = deduplicateCandidates(rawAll);
   if (params.enrichDetails !== false && merged.length > 0) {
-    const enrichLimit = Math.min(merged.length, Math.max(40, sourceIds.length * 20));
+    const defaultLimit = Math.max(40, sourceIds.length * 20);
+    const requestedLimit =
+      typeof params.maxEnrich === 'number' && params.maxEnrich > 0
+        ? params.maxEnrich
+        : defaultLimit;
+    const enrichLimit = Math.min(merged.length, requestedLimit);
     merged = await enrichCandidatesBatch(merged, catalogNames, enrichLimit);
   }
 

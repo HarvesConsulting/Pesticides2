@@ -106,16 +106,29 @@ export async function findProductAnalogsOnline(params: {
   cropType?: CropType;
   catalogProductNames?: string[];
 }): Promise<FindAnalogsResponse> {
-  const response = await fetch('/api/products/find-analogs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || 'Не вдалося виконати пошук аналогів в інтернеті.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch('/api/products/find-analogs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal: controller.signal,
+    });
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await response.json().catch(() => ({}))
+      : {};
+    if (!response.ok || !contentType.includes('application/json')) {
+      throw new Error(
+        (data && typeof data.error === 'string' && data.error) ||
+          'Не вдалося виконати пошук аналогів в інтернеті.'
+      );
+    }
+    return data as FindAnalogsResponse;
+  } finally {
+    clearTimeout(timer);
   }
-  return data as FindAnalogsResponse;
 }
 
 export function findLocalCatalogAnalogs(
