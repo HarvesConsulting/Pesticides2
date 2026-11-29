@@ -571,6 +571,114 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "OperationalPlan": {
+      "title": "OperationalPlan",
+      "description": "Operational crop protection schedule and per-treatment execution tracking derived from an immutable Base ProtectionPlan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this operational plan.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "basePlanId": {
+          "type": "string",
+          "description": "Immutable ID of the Base ProtectionPlan from which this operational plan was created.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "basePlanSnapshot": {
+          "type": "array",
+          "description": "Immutable/synced snapshot of the base ProtectionPlan treatments for diff comparison."
+        },
+        "operationalName": {
+          "type": "string",
+          "description": "Optional operational system label.",
+          "maxLength": 140
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Vegetable crop name from CropType enum.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "plotType": {
+          "type": "string",
+          "description": "Plot scale type: home or field.",
+          "enum": ["home", "field"]
+        },
+        "fieldName": {
+          "type": "string",
+          "description": "Field or plot label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hybridName": {
+          "type": "string",
+          "description": "Optional cultivar or hybrid name.",
+          "maxLength": 120
+        },
+        "sowingDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Base sowing or transplanting date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "area": {
+          "type": "number",
+          "description": "Treated area size (greater than 0)."
+        },
+        "areaUnit": {
+          "type": "string",
+          "description": "Area measurement unit.",
+          "enum": ["соток", "га"]
+        },
+        "period": {
+          "type": "number",
+          "description": "Growing period duration in days."
+        },
+        "isPreCare": {
+          "type": "boolean",
+          "description": "Whether bee-safe PreCare filter was enabled."
+        },
+        "isAdamaOnly": {
+          "type": "boolean",
+          "description": "Whether ADAMA-only portfolio mode was enabled."
+        },
+        "plan": {
+          "type": "array",
+          "description": "Operational treatments with optional schedule date overrides, modifications, and actual execution status/records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "basePlanId",
+        "basePlanSnapshot",
+        "cropType",
+        "plotType",
+        "fieldName",
+        "sowingDate",
+        "area",
+        "areaUnit",
+        "plan",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -621,6 +729,12 @@
         "$ref": "#/entities/ProductStock"
       },
       "description": "Stores current warehouse stock remainders of pesticides per authenticated agronomist for net procurement calculations."
+    },
+    "/operational_plans/{operationalPlanId}": {
+      "schema": {
+        "$ref": "#/entities/OperationalPlan"
+      },
+      "description": "Stores operational protection systems derived from base plans, including weekly schedule modifications and actual execution records."
     }
   }
 }

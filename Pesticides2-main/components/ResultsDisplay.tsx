@@ -26,7 +26,7 @@ interface ResultsDisplayProps {
   cropType: CropType;
   plotType: PlotType;
   integratedSystemPlan?: Plan[] | null;
-  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
+  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
   editingPlanId?: string | null;
   editingPlanIsLocked?: boolean;
   onUpdatePlan?: (planId: string, plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
@@ -61,6 +61,19 @@ interface ResultsDisplayProps {
   initialSowingDate?: string;
   initialFieldName?: string;
   initialHybridName?: string;
+  onAreaChange?: (value: string) => void;
+  onSowingDateChange?: (value: string) => void;
+  onFieldNameChange?: (value: string) => void;
+  onHybridNameChange?: (value: string) => void;
+  onPlanSaved?: (meta: {
+    savedPlanId?: string;
+    area: string;
+    sowingDate: string;
+    fieldName: string;
+    hybridName: string;
+    isUpdate: boolean;
+  }) => void;
+  hasUnsavedChanges?: boolean;
   comparedSystemPlan?: Plan[] | null;
   onStartComparison?: () => void;
   onResetComparisonClone?: () => void;
@@ -114,6 +127,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   initialSowingDate = '',
   initialFieldName = '',
   initialHybridName = '',
+  onAreaChange,
+  onSowingDateChange,
+  onFieldNameChange,
+  onHybridNameChange,
+  onPlanSaved,
+  hasUnsavedChanges = false,
   comparedSystemPlan = null,
   onStartComparison,
   onResetComparisonClone,
@@ -331,7 +350,20 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsSaving(true);
     setSaveError(null);
     try {
-      await onSavePlan(planData);
+      const createdPlan = await onSavePlan(planData);
+      if (!fieldName.trim()) onFieldNameChange?.(effectiveFieldName);
+      if (!sowingDate) onSowingDateChange?.(effectiveSowingDate);
+      onPlanSaved?.({
+        savedPlanId:
+          createdPlan && typeof createdPlan === 'object' && 'id' in createdPlan
+            ? createdPlan.id
+            : undefined,
+        area,
+        sowingDate: effectiveSowingDate,
+        fieldName: effectiveFieldName,
+        hybridName,
+        isUpdate: false,
+      });
       setIsPlanSaved(true);
       setHasSavedThisSession(true);
       setTimeout(() => setIsPlanSaved(false), 3000);
@@ -385,6 +417,16 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setSaveError(null);
     try {
       await onUpdatePlan(editingPlanId, planData);
+      if (!fieldName.trim()) onFieldNameChange?.(effectiveFieldName);
+      if (!sowingDate) onSowingDateChange?.(effectiveSowingDate);
+      onPlanSaved?.({
+        savedPlanId: editingPlanId,
+        area,
+        sowingDate: effectiveSowingDate,
+        fieldName: effectiveFieldName,
+        hybridName,
+        isUpdate: true,
+      });
       setIsChangesSaved(true);
       setHasSavedThisSession(true);
       setTimeout(() => setIsChangesSaved(false), 3000);
@@ -792,63 +834,77 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
 
                 <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-4 flex-wrap">
-                   <div className="flex items-center gap-2">
-                       <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                           {t('fieldNameLabel')}:
-                       </label>
-                       <input
-                           id="field-name-input"
-                           type="text"
-                           value={fieldName}
-                           onChange={(e) => setFieldName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
-                           placeholder={t('fieldNamePlaceholder')}
-                       />
-                   </div>
-                   <div className="flex items-center gap-2">
-                       <label htmlFor="hybrid-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                           {t('hybridNameLabel')}:
-                       </label>
-                       <input
-                           id="hybrid-name-input"
-                           type="text"
-                           value={hybridName}
-                           onChange={(e) => setHybridName(e.target.value)}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
-                           placeholder={t('hybridNamePlaceholder')}
-                       />
-                   </div>
-                   <div className="flex items-center gap-2">
-                      <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                          {t('sowingDateLabel')}:
-                      </label>
-                      <input
-                          id="sowing-date-input"
-                          type="date"
-                          value={sowingDate}
-                          onChange={(e) => setSowingDate(e.target.value)}
-                          className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm bg-white"
-                          placeholder={t('sowingDatePlaceholder')}
-                      />
-                   </div>
-                   <div className="flex items-center gap-2">
-                       <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                        {t('areaLabel')} ({areaUnit}):
-                      </label>
-                      <input
-                        id="area-input"
-                        type="number"
-                        value={area}
-                        onChange={(e) => {
-                          setArea(e.target.value);
-                          if (saveError) setSaveError(null);
-                        }}
-                        className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24 bg-white"
-                        placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
-                        min="0"
-                        step="any"
-                      />
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
+                            {t('fieldNameLabel')}:
+                        </label>
+                        <input
+                            id="field-name-input"
+                            type="text"
+                            value={fieldName}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setFieldName(val);
+                              onFieldNameChange?.(val);
+                            }}
+                            className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
+                            placeholder={t('fieldNamePlaceholder')}
+                        />
                     </div>
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="hybrid-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
+                            {t('hybridNameLabel')}:
+                        </label>
+                        <input
+                            id="hybrid-name-input"
+                            type="text"
+                            value={hybridName}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setHybridName(val);
+                              onHybridNameChange?.(val);
+                            }}
+                            className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
+                            placeholder={t('hybridNamePlaceholder')}
+                        />
+                    </div>
+                    <div className="flex items-center gap-2">
+                       <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
+                           {t('sowingDateLabel')}:
+                       </label>
+                       <input
+                           id="sowing-date-input"
+                           type="date"
+                           value={sowingDate}
+                           onChange={(e) => {
+                             const val = e.target.value;
+                             setSowingDate(val);
+                             onSowingDateChange?.(val);
+                           }}
+                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm bg-white"
+                           placeholder={t('sowingDatePlaceholder')}
+                       />
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
+                         {t('areaLabel')} ({areaUnit}):
+                       </label>
+                       <input
+                         id="area-input"
+                         type="number"
+                         value={area}
+                         onChange={(e) => {
+                           const val = e.target.value;
+                           setArea(val);
+                           onAreaChange?.(val);
+                           if (saveError) setSaveError(null);
+                         }}
+                         className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24 bg-white"
+                         placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
+                         min="0"
+                         step="any"
+                       />
+                     </div>
                     {editingPlanId && onUpdatePlan && (
                       <button
                         type="button"
@@ -1071,6 +1127,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             >
               <LeafIcon className="h-3.5 w-3.5" />
               {t('preCareTitle')}
+            </span>
+          )}
+          {problemType === ProblemType.Integrated && hasUnsavedChanges && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+              {t('unsavedChangesBadge')}
             </span>
           )}
         </div>

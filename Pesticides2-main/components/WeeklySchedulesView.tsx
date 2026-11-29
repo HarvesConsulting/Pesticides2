@@ -25,6 +25,7 @@ interface WeeklySchedulesViewProps {
   onDeletePlan: (planId: string) => Promise<void> | void;
   onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   onCreateNewPlan: () => void;
+  onOpenOperationalLevel?: () => void;
 }
 
 const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
@@ -37,6 +38,7 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
   onDeletePlan,
   onTogglePlanLock,
   onCreateNewPlan,
+  onOpenOperationalLevel,
 }) => {
   const { t, language } = useTranslation();
 
@@ -303,6 +305,21 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
         {dbError && (
           <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
             {dbError}
+          </div>
+        )}
+
+        {onOpenOperationalLevel && (
+          <div className="mt-4 p-3.5 rounded-xl bg-teal-50 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-teal-900 font-medium">
+              {t('baseWeeklyReadOnlyHint')}
+            </p>
+            <button
+              type="button"
+              onClick={onOpenOperationalLevel}
+              className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-sm transition-colors"
+            >
+              {t('opPlotCardBtn')} →
+            </button>
           </div>
         )}
 

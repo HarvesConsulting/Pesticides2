@@ -1,6 +1,40 @@
-import { CropType, Plan, PlotType, Product, SavedPlan } from '../types';
+import {
+  CropData,
+  CropType,
+  OperationalPlan,
+  OperationalTreatment,
+  OperationalTreatmentStatus,
+  Plan,
+  PlotType,
+  Product,
+  SavedPlan,
+  TankMixCompatibilityDatabase,
+} from '../types';
 import { getNumericAmountForArea } from './calculationService';
 import { getManufacturer } from '../data/manufacturers';
+import { CompatibilityIssueDetail } from './compatibilityService';
+import { ResistanceIssue } from './resistanceService';
+import {
+  analyzeOperationalSystemRules,
+  DEFAULT_SEEDLING_OFFSET_DAYS,
+  formatDateISO,
+  getCumulativeTreatmentDate,
+  getSeedlingOffsetDays,
+  isSeedlingTreatmentStage,
+  OperationalRuleViolation,
+  parseLocalDate,
+  resolveOperationalTreatmentDate,
+} from './operationalRulesService';
+
+export {
+  DEFAULT_SEEDLING_OFFSET_DAYS,
+  formatDateISO,
+  getCumulativeTreatmentDate,
+  getSeedlingOffsetDays,
+  isSeedlingTreatmentStage,
+  parseLocalDate,
+  resolveOperationalTreatmentDate,
+};
 
 export interface WeeklySprayProductItem {
   product: Product;
@@ -51,108 +85,14 @@ export interface WeekScheduleBucket {
   productTotals: WeeklyProductTotal[];
 }
 
+// Date & seedling stage helpers re-exported from operationalRulesService.ts above.
+
 export function getTodayDateISO(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-export function parseLocalDate(dateString?: string): Date | null {
-  if (!dateString) return null;
-  const isoMatch = dateString.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (isoMatch) {
-    const y = parseInt(isoMatch[1], 10);
-    const m = parseInt(isoMatch[2], 10);
-    const d = parseInt(isoMatch[3], 10);
-    const parsed = new Date(y, m - 1, d);
-    if (
-      parsed.getFullYear() === y &&
-      parsed.getMonth() === m - 1 &&
-      parsed.getDate() === d
-    ) {
-      return parsed;
-    }
-    return null;
-  }
-  const fallback = new Date(dateString);
-  if (isNaN(fallback.getTime())) return null;
-  return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
-}
-
-export function formatDateISO(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export const DEFAULT_SEEDLING_OFFSET_DAYS = -2;
-
-export function isSeedlingTreatmentStage(
-  cropType: CropType | undefined,
-  treatmentNumber: number
-): boolean {
-  if (treatmentNumber !== -1) return false;
-  return (
-    cropType !== CropType.Beet &&
-    cropType !== CropType.Carrot &&
-    cropType !== CropType.Potato &&
-    cropType !== CropType.Corn
-  );
-}
-
-export function getSeedlingOffsetDays(
-  treatment: Plan | undefined,
-  cropType?: CropType
-): number {
-  if (!treatment || treatment.treatmentNumber !== -1) {
-    return treatment?.interval || 0;
-  }
-  if (cropType && !isSeedlingTreatmentStage(cropType, treatment.treatmentNumber)) {
-    return treatment.interval || 0;
-  }
-  return typeof treatment.interval === 'number' && treatment.interval !== 0
-    ? treatment.interval
-    : DEFAULT_SEEDLING_OFFSET_DAYS;
-}
-
-export function getCumulativeTreatmentDate(
-  sowingDateString: string | undefined,
-  plan: Plan[],
-  treatmentIndex: number,
-  cropType?: CropType
-): Date | null {
-  const baseDate = parseLocalDate(sowingDateString);
-  if (!baseDate) return null;
-
-  const target = plan[treatmentIndex];
-  if (!target) return null;
-
-  // Seedling treatment (-1 for seedling crops) is scheduled relative to transplanting date
-  // (default: -2 days before transplanting) and must not shift post-transplanting dates.
-  if (target.treatmentNumber === -1) {
-    const isSeedling = cropType
-      ? isSeedlingTreatmentStage(cropType, target.treatmentNumber)
-      : typeof target.interval === 'number' && target.interval < 0;
-    const offsetDays = isSeedling
-      ? getSeedlingOffsetDays(target, cropType)
-      : target.interval || 0;
-    const result = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
-    result.setDate(result.getDate() + offsetDays);
-    return result;
-  }
-
-  let totalDays = 0;
-  for (let j = 0; j <= treatmentIndex; j++) {
-    const item = plan[j];
-    if (!item || item.treatmentNumber === -1) continue;
-    totalDays += item.interval || 0;
-  }
-  const result = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
-  result.setDate(result.getDate() + totalDays);
-  return result;
 }
 
 export function getISOWeekInfo(date: Date): {
@@ -373,3 +313,342 @@ export function buildWeeklySchedules(savedPlans: SavedPlan[]): {
     totalEvents,
   };
 }
+
+export interface OperationalPlanVerificationReport {
+  isVerified: boolean;
+  compatibilityErrorCount: number;
+  compatibilityWarningCount: number;
+  resistanceErrorCount: number;
+  resistanceWarningCount: number;
+  rotationViolationCount: number;
+  ruleErrorCount: number;
+  ruleWarningCount: number;
+  totalErrorCount: number;
+  totalWarningCount: number;
+  compatibilityIssuesByTreatment: Record<number, CompatibilityIssueDetail[]>;
+  resistanceIssuesByTreatment: Record<number, ResistanceIssue[]>;
+  rotationViolationsByTreatment: Record<
+    number,
+    Array<{ productName: string; count: number; maxAllowed: number }>
+  >;
+  systemRuleIssues: OperationalRuleViolation[];
+  systemRuleIssuesByTreatment: Record<number, OperationalRuleViolation[]>;
+}
+
+export function verifyOperationalPlan(
+  operationalPlan: OperationalPlan,
+  compatibilityDb?: TankMixCompatibilityDatabase,
+  effectiveCropData?: Record<CropType, CropData>
+): OperationalPlanVerificationReport {
+  return analyzeOperationalSystemRules(operationalPlan, compatibilityDb, effectiveCropData);
+}
+
+export interface OperationalWeeklySprayEvent {
+  id: string;
+  operationalPlanId: string;
+  operationalPlan: OperationalPlan;
+  basePlan?: SavedPlan;
+  fieldName: string;
+  cropType: CropType;
+  hybridName?: string;
+  plotType: PlotType;
+  area: number;
+  effectiveArea: number;
+  areaUnit: 'соток' | 'га';
+  treatmentIndex: number;
+  treatmentNumber: number;
+  treatment: OperationalTreatment;
+  baseTreatment?: Plan;
+  date: Date;
+  dateISO: string;
+  baseDateISO: string | null;
+  status: OperationalTreatmentStatus;
+  products: WeeklySprayProductItem[];
+  actualProductItems: WeeklySprayProductItem[];
+  compatibilityIssues: CompatibilityIssueDetail[];
+  resistanceIssues: ResistanceIssue[];
+  rotationViolations: Array<{ productName: string; count: number; maxAllowed: number }>;
+  systemRuleIssues: OperationalRuleViolation[];
+}
+
+export interface OperationalWeekScheduleBucket {
+  weekKey: string;
+  weekYear: number;
+  weekNumber: number;
+  weekStart: Date;
+  weekEnd: Date;
+  events: OperationalWeeklySprayEvent[];
+  fieldsSummary: Array<{
+    operationalPlanId: string;
+    fieldName: string;
+    cropType: CropType;
+    area: number;
+    areaUnit: 'соток' | 'га';
+  }>;
+  productTotals: WeeklyProductTotal[];
+  statusCounts: Record<OperationalTreatmentStatus, number>;
+}
+
+export function buildOperationalWeeklySchedules(
+  operationalPlans: OperationalPlan[],
+  basePlans: SavedPlan[],
+  compatibilityDb?: TankMixCompatibilityDatabase,
+  effectiveCropData?: Record<CropType, CropData>
+): {
+  weeks: OperationalWeekScheduleBucket[];
+  plansWithoutDates: OperationalPlan[];
+  totalEvents: number;
+  statusCounts: Record<OperationalTreatmentStatus, number>;
+  verificationByPlanId: Record<string, OperationalPlanVerificationReport>;
+} {
+  const basePlanById = new Map<string, SavedPlan>();
+  basePlans.forEach((bp) => basePlanById.set(bp.id, bp));
+
+  const verificationByPlanId: Record<string, OperationalPlanVerificationReport> = {};
+  const overallStatusCounts: Record<OperationalTreatmentStatus, number> = {
+    planned: 0,
+    planned_modified: 0,
+    executed: 0,
+    executed_modified: 0,
+  };
+
+  const weekMap = new Map<
+    string,
+    {
+      weekKey: string;
+      weekYear: number;
+      weekNumber: number;
+      weekStart: Date;
+      weekEnd: Date;
+      events: OperationalWeeklySprayEvent[];
+      fieldsMap: Map<
+        string,
+        {
+          operationalPlanId: string;
+          fieldName: string;
+          cropType: CropType;
+          area: number;
+          areaUnit: 'соток' | 'га';
+        }
+      >;
+      productTotalsMap: Map<
+        string,
+        {
+          productName: string;
+          product: Product;
+          manufacturer: string;
+          totalValue: number;
+          unit: string;
+        }
+      >;
+      statusCounts: Record<OperationalTreatmentStatus, number>;
+    }
+  >();
+
+  const plansWithoutDates: OperationalPlan[] = [];
+  let totalEvents = 0;
+
+  operationalPlans.forEach((opPlan) => {
+    const verification = verifyOperationalPlan(opPlan, compatibilityDb, effectiveCropData);
+    verificationByPlanId[opPlan.id] = verification;
+
+    const basePlan = basePlanById.get(opPlan.basePlanId);
+    const fieldLabel =
+      (opPlan.fieldName || '').trim() ||
+      (opPlan.operationalName || '').trim() ||
+      opPlan.cropType;
+
+    let planHadAnyDatedEvent = false;
+
+    (opPlan.plan || []).forEach((treatment, treatmentIndex) => {
+      if (!treatment) return;
+      const products = treatment.products || [];
+      const actualProducts = treatment.actualProducts || [];
+      if (products.length === 0 && actualProducts.length === 0) return;
+
+      const { date, dateISO, baseDateISO } = resolveOperationalTreatmentDate(opPlan, treatmentIndex);
+      if (!date || !dateISO) return;
+
+      planHadAnyDatedEvent = true;
+
+      // For weekly calendar placement, if executed on an actual date we still group by scheduled week
+      // (or let user see actualDate inside card), keeping schedule week consistent with plan timeline.
+      const { weekKey, weekYear, weekNumber, weekStart, weekEnd } = getISOWeekInfo(date);
+
+      if (!weekMap.has(weekKey)) {
+        weekMap.set(weekKey, {
+          weekKey,
+          weekYear,
+          weekNumber,
+          weekStart,
+          weekEnd,
+          events: [],
+          fieldsMap: new Map(),
+          productTotalsMap: new Map(),
+          statusCounts: {
+            planned: 0,
+            planned_modified: 0,
+            executed: 0,
+            executed_modified: 0,
+          },
+        });
+      }
+
+      const bucket = weekMap.get(weekKey)!;
+      const effectiveArea =
+        treatment.status === 'executed_modified' &&
+        typeof treatment.actualArea === 'number' &&
+        treatment.actualArea > 0
+          ? treatment.actualArea
+          : opPlan.area;
+
+      const mapProducts = (list: Product[], calcArea: number): WeeklySprayProductItem[] =>
+        list.map((product) => {
+          const rate = (opPlan.plotType === 'home' ? product.rateHome : product.rateField) || '';
+          const amount = getNumericAmountForArea(rate, calcArea, opPlan.plotType);
+          const manufacturer = getManufacturer(product.productName);
+          return { product, rate, amount, manufacturer };
+        });
+
+      const plannedItems = mapProducts(products, opPlan.area);
+      const actualItems =
+        treatment.status === 'executed_modified' && actualProducts.length > 0
+          ? mapProducts(actualProducts, effectiveArea)
+          : [];
+
+      const activeItemsForTotals =
+        treatment.isCancelled
+          ? []
+          : actualItems.length > 0
+            ? actualItems
+            : plannedItems;
+
+      activeItemsForTotals.forEach(({ product, amount, manufacturer }) => {
+        if (!amount) return;
+        let normalizedVal = amount.value;
+        let normalizedUnit = amount.unit;
+        if (normalizedUnit === 'kg') {
+          normalizedVal *= 1000;
+          normalizedUnit = 'g';
+        } else if (normalizedUnit === 'l') {
+          normalizedVal *= 1000;
+          normalizedUnit = 'ml';
+        }
+
+        const existingTotal = bucket.productTotalsMap.get(product.productName);
+        if (existingTotal && existingTotal.unit === normalizedUnit) {
+          existingTotal.totalValue += normalizedVal;
+        } else if (!existingTotal) {
+          bucket.productTotalsMap.set(product.productName, {
+            productName: product.productName,
+            product,
+            manufacturer,
+            totalValue: normalizedVal,
+            unit: normalizedUnit,
+          });
+        } else {
+          const unitKey = `${product.productName}__${normalizedUnit}`;
+          const altExisting = bucket.productTotalsMap.get(unitKey);
+          if (altExisting) {
+            altExisting.totalValue += normalizedVal;
+          } else {
+            bucket.productTotalsMap.set(unitKey, {
+              productName: product.productName,
+              product,
+              manufacturer,
+              totalValue: normalizedVal,
+              unit: normalizedUnit,
+            });
+          }
+        }
+      });
+
+      const status: OperationalTreatmentStatus = treatment.status || 'planned';
+      bucket.statusCounts[status] = (bucket.statusCounts[status] || 0) + 1;
+      overallStatusCounts[status] = (overallStatusCounts[status] || 0) + 1;
+
+      const baseTreatment =
+        typeof treatment.baseTreatmentIndex === 'number' &&
+        treatment.baseTreatmentIndex >= 0 &&
+        treatment.baseTreatmentIndex < (opPlan.basePlanSnapshot || []).length
+          ? opPlan.basePlanSnapshot[treatment.baseTreatmentIndex]
+          : undefined;
+
+      bucket.events.push({
+        id: `${opPlan.id}_${treatment.operationalId || treatmentIndex}`,
+        operationalPlanId: opPlan.id,
+        operationalPlan: opPlan,
+        basePlan,
+        fieldName: fieldLabel,
+        cropType: opPlan.cropType,
+        hybridName: opPlan.hybridName,
+        plotType: opPlan.plotType,
+        area: opPlan.area,
+        effectiveArea,
+        areaUnit: opPlan.areaUnit,
+        treatmentIndex,
+        treatmentNumber: treatment.treatmentNumber,
+        treatment,
+        baseTreatment,
+        date,
+        dateISO,
+        baseDateISO,
+        status,
+        products: plannedItems,
+        actualProductItems: actualItems,
+        compatibilityIssues: verification.compatibilityIssuesByTreatment[treatmentIndex] || [],
+        resistanceIssues: verification.resistanceIssuesByTreatment[treatmentIndex] || [],
+        rotationViolations: verification.rotationViolationsByTreatment[treatmentIndex] || [],
+        systemRuleIssues: verification.systemRuleIssuesByTreatment[treatmentIndex] || [],
+      });
+
+      if (!bucket.fieldsMap.has(opPlan.id)) {
+        bucket.fieldsMap.set(opPlan.id, {
+          operationalPlanId: opPlan.id,
+          fieldName: fieldLabel,
+          cropType: opPlan.cropType,
+          area: opPlan.area,
+          areaUnit: opPlan.areaUnit,
+        });
+      }
+
+      totalEvents += 1;
+    });
+
+    if (!planHadAnyDatedEvent && !parseLocalDate(opPlan.sowingDate)) {
+      plansWithoutDates.push(opPlan);
+    }
+  });
+
+  const weeks: OperationalWeekScheduleBucket[] = Array.from(weekMap.values())
+    .sort((a, b) => a.weekStart.getTime() - b.weekStart.getTime())
+    .map((bucket) => ({
+      weekKey: bucket.weekKey,
+      weekYear: bucket.weekYear,
+      weekNumber: bucket.weekNumber,
+      weekStart: bucket.weekStart,
+      weekEnd: bucket.weekEnd,
+      events: bucket.events.sort((a, b) => {
+        if (a.dateISO !== b.dateISO) return a.dateISO.localeCompare(b.dateISO);
+        const fieldCmp = a.fieldName.localeCompare(b.fieldName);
+        if (fieldCmp !== 0) return fieldCmp;
+        return a.treatmentNumber - b.treatmentNumber;
+      }),
+      fieldsSummary: Array.from(bucket.fieldsMap.values()).sort((a, b) =>
+        a.fieldName.localeCompare(b.fieldName)
+      ),
+      productTotals: Array.from(bucket.productTotalsMap.values()).sort((a, b) =>
+        a.productName.localeCompare(b.productName)
+      ),
+      statusCounts: bucket.statusCounts,
+    }));
+
+  return {
+    weeks,
+    plansWithoutDates,
+    totalEvents,
+    statusCounts: overallStatusCounts,
+    verificationByPlanId,
+  };
+}
+

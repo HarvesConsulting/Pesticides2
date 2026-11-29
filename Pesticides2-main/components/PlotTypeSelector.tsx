@@ -72,11 +72,13 @@ interface PlotTypeSelectorProps {
   onOpenSystemsAnalytics: () => void;
   onOpenStockDb: () => void;
   onOpenWeeklySchedules: () => void;
+  onOpenOperationalLevel?: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenTemplates: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
   savedPlansCount?: number;
+  operationalPlansCount?: number;
   compatibilityRulesCount?: number;
   templatesCount?: number;
   pricedProductsCount?: number;
@@ -92,11 +94,13 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   onOpenSystemsAnalytics,
   onOpenStockDb,
   onOpenWeeklySchedules,
+  onOpenOperationalLevel,
   onOpenCompatibilityDb,
   onOpenTemplates,
   onOpenPriceDb,
   onOpenProductDb,
   savedPlansCount = 0,
+  operationalPlansCount = 0,
   compatibilityRulesCount = 0,
   templatesCount = 0,
   pricedProductsCount = 0,
@@ -229,7 +233,7 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
             </div>
         </div>
 
-        {/* Separate block for Weekly Spray Schedules */}
+        {/* Separate block for Operational Level & Weekly Spray Schedules */}
         <div className="w-full p-6 rounded-2xl bg-gradient-to-br from-teal-50 via-white to-emerald-50 border-2 border-teal-200 shadow-sm flex flex-col justify-between">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex items-start gap-4 text-center sm:text-left flex-col sm:flex-row items-center sm:items-start">
@@ -239,24 +243,35 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
                     <div>
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
                             <h3 className="text-base font-bold text-gray-800">
-                                {t('weeklySchedulesBlockTitle')}
+                                {t('opPlotCardBadge')}: {t('weeklySchedulesBlockTitle')}
                             </h3>
-                            <span className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs font-bold border border-teal-200">
-                                {t('savedSystemsCountLabel')}: {savedPlansCount}
+                            <span className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs font-bold border border-teal-200 tabular-nums">
+                                {operationalPlansCount} / {savedPlansCount}
                             </span>
                         </div>
                         <CollapsibleInfo variant="inline" className="mt-1.5" contentClassName="text-sm text-gray-600 leading-relaxed">
-                            <p>{t('weeklySchedulesBlockDesc')}</p>
+                            <p>{t('opPlotCardDesc')}</p>
                         </CollapsibleInfo>
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={onOpenWeeklySchedules}
-                    className="w-full sm:w-auto px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap flex-shrink-0"
-                >
-                    {t('weeklySchedulesButton')}
-                </button>
+                <div className="flex flex-col gap-2 w-full sm:w-auto flex-shrink-0">
+                    {onOpenOperationalLevel && (
+                        <button
+                            type="button"
+                            onClick={onOpenOperationalLevel}
+                            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                        >
+                            {t('opPlotCardBtn')}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={onOpenWeeklySchedules}
+                        className="w-full sm:w-auto px-4 py-2 rounded-lg border border-teal-300 bg-white hover:bg-teal-50 text-teal-800 font-semibold text-xs whitespace-nowrap transition-colors"
+                    >
+                        {t('weeklySchedulesButton')}
+                    </button>
+                </div>
             </div>
         </div>
 

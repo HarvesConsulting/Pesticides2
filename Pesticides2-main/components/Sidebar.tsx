@@ -18,6 +18,9 @@ interface SidebarProps {
   onOpenSavedPlans?: () => void;
   onOpenSystemsAnalytics?: () => void;
   savedPlansCount?: number;
+  operationalPlansCount?: number;
+  onOpenBaseLevel?: () => void;
+  onOpenOperationalLevel?: () => void;
   onOpenTemplates?: () => void;
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: () => void;
@@ -29,7 +32,7 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenStockDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, operationalPlansCount = 0, onOpenBaseLevel, onOpenOperationalLevel, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenStockDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
 
   // Lock body scroll when sidebar is open to prevent background scrolling
@@ -200,14 +203,44 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
             </li>
             <li className="mb-2">
               <button
-                onClick={() => handleNavigation('builder')}
+                onClick={() => {
+                  if (onOpenBaseLevel) onOpenBaseLevel();
+                  else onNavigate('builder');
+                  onClose();
+                }}
                 className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors group has-tooltip"
-                aria-describedby="tooltip-builder"
+                aria-describedby="tooltip-base-level"
               >
                 <BuildIcon />
-                <span className="font-semibold">{t('menuBuilder')}</span>
-                <span id="tooltip-builder" role="tooltip" className="tooltip font-normal">
-                  {t('tooltipBuilder')}
+                <span className="font-semibold text-left">{t('menuBaseLevel')}</span>
+                <span id="tooltip-base-level" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipBaseLevel')}
+                </span>
+              </button>
+            </li>
+            <li className="mb-2">
+              <button
+                onClick={() => {
+                  if (onOpenOperationalLevel) onOpenOperationalLevel();
+                  else onNavigate('builder');
+                  onClose();
+                }}
+                className="w-full flex items-center justify-between p-3 rounded-lg text-gray-700 hover:bg-teal-50 hover:text-teal-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-operational-level"
+              >
+                <span className="flex items-center min-w-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-teal-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                  </svg>
+                  <span className="font-semibold text-left">{t('menuOperationalLevel')}</span>
+                </span>
+                {operationalPlansCount > 0 && (
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-xs font-bold tabular-nums shrink-0">
+                    {operationalPlansCount}
+                  </span>
+                )}
+                <span id="tooltip-operational-level" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipOperationalLevel')}
                 </span>
               </button>
             </li>

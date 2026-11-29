@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
-import CollectiveAgronomistPage from './components/CollectiveAgronomistPage';
+import CollectiveAgronomistPage, { UnsavedChangesGuard } from './components/CollectiveAgronomistPage';
 import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
@@ -12,6 +12,8 @@ import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import {
   CompatibilityRule,
   CustomProductEntry,
+  OperationalPlan,
+  PlanningLevel,
   ProductFormulationMapping,
   ProductPriceEntry,
   ProductRotationLimitMapping,
@@ -84,6 +86,12 @@ import {
   SaveCustomProductInput,
   subscribeCustomProducts,
 } from './services/productDbService';
+import {
+  createOperationalPlan,
+  deleteOperationalPlan,
+  subscribeOperationalPlans,
+  updateOperationalPlan,
+} from './services/operationalPlanDbService';
 
 type Page = 'landing' | 'builder';
 
@@ -130,13 +138,26 @@ const App: React.FC = () => {
   const [customProducts, setCustomProducts] = useState<CustomProductEntry[]>([]);
   const [isCustomProductsLoading, setIsCustomProductsLoading] = useState(false);
   const [customProductsError, setCustomProductsError] = useState<string | null>(null);
+  const [operationalPlans, setOperationalPlans] = useState<OperationalPlan[]>([]);
+  const [isOperationalLoading, setIsOperationalLoading] = useState(false);
+  const [operationalError, setOperationalError] = useState<string | null>(null);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
     'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null
   >(null);
+  const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
+  const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
+
+  const runWithUnsavedGuard = useCallback((action: () => void) => {
+    if (unsavedGuardRef.current?.isDirty()) {
+      unsavedGuardRef.current.requestLeave(action);
+      return;
+    }
+    action();
+  }, []);
   
   const { language, t } = useTranslation();
 
@@ -196,12 +217,14 @@ const App: React.FC = () => {
       setProductPrices([]);
       setProductStock([]);
       setCustomProducts([]);
+      setOperationalPlans([]);
       setIsDbLoading(false);
       setIsTemplatesLoading(false);
       setIsCompatLoading(false);
       setIsPricesLoading(false);
       setIsStockLoading(false);
       setIsCustomProductsLoading(false);
+      setIsOperationalLoading(false);
       return;
     }
 
@@ -217,6 +240,8 @@ const App: React.FC = () => {
     setStockError(null);
     setIsCustomProductsLoading(true);
     setCustomProductsError(null);
+    setIsOperationalLoading(true);
+    setOperationalError(null);
 
     let rulesReady = false;
     let formulationsReady = false;
@@ -383,6 +408,23 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribeOperationalPlans = subscribeOperationalPlans(
+      firebaseUser.uid,
+      (plans) => {
+        setOperationalPlans(plans);
+        setIsOperationalLoading(false);
+        setOperationalError(null);
+      },
+      (err) => {
+        setIsOperationalLoading(false);
+        setOperationalError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження оперативних систем захисту з бази даних.'
+        );
+      }
+    );
+
     return () => {
       unsubscribePlans();
       unsubscribeTemplates();
@@ -392,6 +434,7 @@ const App: React.FC = () => {
       unsubscribePrices();
       unsubscribeStock();
       unsubscribeCustomProducts();
+      unsubscribeOperationalPlans();
     };
   }, [isAuthReady, firebaseUser]);
 
@@ -425,26 +468,31 @@ const App: React.FC = () => {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      if (auth.currentUser) {
-        await signOut(auth);
-      }
-    } catch (e) {
-      console.error('Sign out error:', e);
-    }
-    setFirebaseUser(null);
-    setSavedPlans([]);
-    setSavedTemplates([]);
-    setCompatibilityRules([]);
-    setProductFormulations([]);
-    setProductRotationLimits([]);
-    setProductPrices([]);
-    setProductStock([]);
-    setIsAuthenticated(false);
-    localStorage.removeItem('is_auth');
-    setPasswordInput('');
-  };
+  const handleLogout = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      void (async () => {
+        try {
+          if (auth.currentUser) {
+            await signOut(auth);
+          }
+        } catch (e) {
+          console.error('Sign out error:', e);
+        }
+        setFirebaseUser(null);
+        setSavedPlans([]);
+        setSavedTemplates([]);
+        setCompatibilityRules([]);
+        setProductFormulations([]);
+        setProductRotationLimits([]);
+        setProductPrices([]);
+        setProductStock([]);
+        setOperationalPlans([]);
+        setIsAuthenticated(false);
+        localStorage.removeItem('is_auth');
+        setPasswordInput('');
+      })();
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleAskAi = async (question: string) => {
     if (!chatSession || aiError) return;
@@ -463,11 +511,17 @@ const App: React.FC = () => {
     }
   };
 
-  const handleNavigation = (page: Page) => {
-    setCurrentPage(page);
-  }
+  const handleNavigation = useCallback(
+    (page: Page) => {
+      if (page === currentPage) return;
+      runWithUnsavedGuard(() => {
+        setCurrentPage(page);
+      });
+    },
+    [currentPage, runWithUnsavedGuard]
+  );
   
-  const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>) => {
+  const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
     let activeUser = firebaseUser || auth.currentUser;
     if (!activeUser) {
       activeUser = await handleSignInWithGoogle();
@@ -475,7 +529,7 @@ const App: React.FC = () => {
     if (!activeUser) {
       throw new Error('Для збереження системи в базу даних увійдіть через Google.');
     }
-    await createProtectionPlan(activeUser.uid, plan);
+    return createProtectionPlan(activeUser.uid, plan);
   }, [firebaseUser, handleSignInWithGoogle]);
 
   const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
@@ -543,10 +597,13 @@ const App: React.FC = () => {
   }, []);
 
   const handleLoadPlan = useCallback((plan: SavedPlan) => {
-    setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
-    setCurrentPage('builder');
-    setIsConsolidatedModalOpen(false);
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
+      setCurrentPage('builder');
+      setIsConsolidatedModalOpen(false);
+    });
+  }, [runWithUnsavedGuard]);
 
   const onLoadPlanHandled = useCallback(() => {
     setLoadPlanRequest(null);
@@ -952,38 +1009,131 @@ const App: React.FC = () => {
     [firebaseUser]
   );
 
+  const handleCreateOperationalPlan = useCallback(
+    async (planData: Omit<OperationalPlan, 'id'>): Promise<OperationalPlan> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return createOperationalPlan(activeUser.uid, planData);
+      }
+
+      const localEntry: OperationalPlan = {
+        ...JSON.parse(JSON.stringify(planData)),
+        id: `local_op_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        createdAtMs: Date.now(),
+        updatedAtMs: Date.now(),
+      };
+      setOperationalPlans((prev) => [localEntry, ...prev]);
+      return localEntry;
+    },
+    [firebaseUser]
+  );
+
+  const handleUpdateOperationalPlan = useCallback(
+    async (operationalPlanId: string, planData: Omit<OperationalPlan, 'id'>): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !operationalPlanId.startsWith('local_')) {
+        await updateOperationalPlan(activeUser.uid, operationalPlanId, planData);
+        return;
+      }
+
+      setOperationalPlans((prev) =>
+        prev.map((existing) =>
+          existing.id === operationalPlanId
+            ? {
+                ...JSON.parse(JSON.stringify(planData)),
+                id: operationalPlanId,
+                createdAtMs: existing.createdAtMs || Date.now(),
+                updatedAtMs: Date.now(),
+              }
+            : existing
+        )
+      );
+    },
+    [firebaseUser]
+  );
+
+  const handleDeleteOperationalPlan = useCallback(
+    async (operationalPlanId: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !operationalPlanId.startsWith('local_')) {
+        await deleteOperationalPlan(operationalPlanId);
+      } else {
+        setOperationalPlans((prev) => prev.filter((p) => p.id !== operationalPlanId));
+      }
+    },
+    [firebaseUser]
+  );
+
+  const handleOpenBaseLevelFromSidebar = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      setRequestedBuilderSection(null);
+      setRequestedPlanningLevel('base');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
+
+  const handleOpenOperationalLevelFromSidebar = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      setRequestedBuilderSection(null);
+      setRequestedPlanningLevel('operational');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
+
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
-    setRequestedBuilderSection('compatibilityDb');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('compatibilityDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleOpenPriceDbFromSidebar = useCallback(() => {
-    setRequestedBuilderSection('priceDb');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('priceDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleOpenStockDbFromSidebar = useCallback(() => {
-    setRequestedBuilderSection('stockDb');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('stockDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleOpenProductDbFromSidebar = useCallback(() => {
-    setRequestedBuilderSection('productDb');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('productDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleOpenTemplatesFromSidebar = useCallback(() => {
-    setRequestedBuilderSection('templates');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('templates');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleOpenSystemsAnalytics = useCallback(() => {
-    setRequestedBuilderSection('systemsAnalytics');
-    setCurrentPage('builder');
-  }, []);
+    runWithUnsavedGuard(() => {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('systemsAnalytics');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
 
   const handleRequestedSectionHandled = useCallback(() => {
     setRequestedBuilderSection(null);
+  }, []);
+
+  const handleRequestedPlanningLevelHandled = useCallback(() => {
+    setRequestedPlanningLevel(null);
   }, []);
 
   const renderCurrentPage = () => {
@@ -1042,6 +1192,15 @@ const App: React.FC = () => {
                   onDeleteCustomProduct={handleDeleteCustomProduct}
                   requestedSection={requestedBuilderSection}
                   onRequestedSectionHandled={handleRequestedSectionHandled}
+                  requestedPlanningLevel={requestedPlanningLevel}
+                  onRequestedPlanningLevelHandled={handleRequestedPlanningLevelHandled}
+                  operationalPlans={operationalPlans}
+                  isOperationalLoading={isOperationalLoading}
+                  operationalError={operationalError}
+                  onCreateOperationalPlan={handleCreateOperationalPlan}
+                  onUpdateOperationalPlan={handleUpdateOperationalPlan}
+                  onDeleteOperationalPlan={handleDeleteOperationalPlan}
+                  unsavedGuardRef={unsavedGuardRef}
                 />;
       case 'landing':
       default:
@@ -1171,6 +1330,9 @@ const App: React.FC = () => {
         onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
         onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
         savedPlansCount={savedPlans.length}
+        operationalPlansCount={operationalPlans.length}
+        onOpenBaseLevel={handleOpenBaseLevelFromSidebar}
+        onOpenOperationalLevel={handleOpenOperationalLevelFromSidebar}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}

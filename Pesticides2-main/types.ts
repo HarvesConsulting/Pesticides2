@@ -427,3 +427,48 @@ export interface FindAnalogsResponse {
   sourcesChecked: string[];
   searchedAt?: string;
 }
+
+export type PlanningLevel = 'base' | 'operational';
+
+export type OperationalTreatmentStatus =
+  | 'planned'
+  | 'planned_modified'
+  | 'executed'
+  | 'executed_modified';
+
+export interface OperationalTreatment extends Plan {
+  operationalId?: string;
+  baseTreatmentIndex?: number;
+  baseTreatmentNumber?: number;
+  scheduledDateOverride?: string;
+  status: OperationalTreatmentStatus;
+  modificationNote?: string;
+  actualDate?: string;
+  actualArea?: number;
+  actualProducts?: Product[];
+  executionNote?: string;
+  executedAtMs?: number;
+  isAddedOperationally?: boolean;
+  isCancelled?: boolean;
+}
+
+export interface OperationalPlan {
+  id: string;
+  basePlanId: string;
+  basePlanSnapshot: Plan[];
+  operationalName?: string;
+  cropType: CropType;
+  plotType: PlotType;
+  area: number;
+  areaUnit: 'соток' | 'га';
+  sowingDate?: string;
+  fieldName?: string;
+  hybridName?: string;
+  period?: number;
+  isPreCare?: boolean;
+  isAdamaOnly?: boolean;
+  plan: OperationalTreatment[];
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
