@@ -22,7 +22,6 @@ import {
   SavedPlan,
   TankMixCompatibilityDatabase,
 } from './types';
-import AnnouncementTicker from './components/AnnouncementTicker';
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
@@ -58,8 +57,10 @@ import {
 } from './services/compatibilityDbService';
 import {
   getActiveIngredientPairKey,
+  getEffectiveCompatibilityRules,
   getFormulationPairKey,
 } from './services/compatibilityService';
+import { getUnifiedCatalogProducts } from './services/productCatalogService';
 import {
   isBuiltInCompatibilityRuleId,
   ParsedCompatibilityCsvRule,
@@ -598,6 +599,7 @@ const App: React.FC = () => {
 
   const handleLoadPlan = useCallback((plan: SavedPlan) => {
     runWithUnsavedGuard(() => {
+      setRequestedBuilderSection(null);
       setRequestedPlanningLevel('base');
       setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
       setCurrentPage('builder');
@@ -638,6 +640,16 @@ const App: React.FC = () => {
       productRotationLimits,
     }),
     [compatibilityRules, productFormulations, productRotationLimits]
+  );
+
+  const effectiveCompatibilityRulesCount = useMemo(
+    () => getEffectiveCompatibilityRules(compatibilityDb).length,
+    [compatibilityDb]
+  );
+
+  const totalCatalogProductsCount = useMemo(
+    () => getUnifiedCatalogProducts(customProducts).length,
+    [customProducts]
   );
 
   const handleSaveCompatibilityRule = useCallback(
@@ -1204,7 +1216,27 @@ const App: React.FC = () => {
                 />;
       case 'landing':
       default:
-        return <LandingPage />;
+        return (
+          <LandingPage
+            onStartBuilder={handleOpenBaseLevelFromSidebar}
+            onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+            onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
+            onOpenTemplates={handleOpenTemplatesFromSidebar}
+            onOpenWeeklySchedules={handleOpenOperationalLevelFromSidebar}
+            onOpenStockDb={handleOpenStockDbFromSidebar}
+            onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
+            onOpenPriceDb={handleOpenPriceDbFromSidebar}
+            onOpenProductDb={handleOpenProductDbFromSidebar}
+            savedPlansCount={savedPlans.length}
+            operationalPlansCount={operationalPlans.length}
+            templatesCount={savedTemplates.length}
+            compatibilityRulesCount={effectiveCompatibilityRulesCount}
+            pricedProductsCount={productPrices.length}
+            stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
+            totalCatalogProductsCount={totalCatalogProductsCount}
+            customProductsCount={customProducts.length}
+          />
+        );
     }
   };
 
@@ -1322,7 +1354,6 @@ const App: React.FC = () => {
         onHomeClick={() => handleNavigation('landing')}
         onMenuClick={() => setIsSidebarOpen(true)} 
       />
-      <AnnouncementTicker />
       <Sidebar 
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}

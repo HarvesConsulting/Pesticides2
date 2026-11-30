@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
 import { InfoIcon } from './icons/InfoIcon';
+import { MenuIcon } from './icons/MenuIcon';
 import { useTranslation } from '../contexts/LanguageContext';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { CalculatorIcon } from './icons/CalculatorIcon';
@@ -34,6 +35,7 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSavedPlans, onOpenSystemsAnalytics, savedPlansCount = 0, operationalPlansCount = 0, onOpenBaseLevel, onOpenOperationalLevel, onOpenTemplates, onOpenCompatibilityDb, onOpenPriceDb, onOpenStockDb, onOpenProductDb, onShowAbout, onShowHelp, onShowSupport, onLogout }) => {
   const { t } = useTranslation();
+  const [isDbGroupOpen, setIsDbGroupOpen] = useState(false);
 
   // Lock body scroll when sidebar is open to prevent background scrolling
   useEffect(() => {
@@ -298,63 +300,85 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, onOpenSa
             </li>
             <li className="mb-2">
               <button
-                onClick={handleOpenCompatibilityDb}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors group has-tooltip"
-                aria-describedby="tooltip-compatibility-db"
+                type="button"
+                onClick={() => setIsDbGroupOpen((prev) => !prev)}
+                aria-expanded={isDbGroupOpen}
+                className="w-full flex items-center justify-between p-3 rounded-lg text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors group has-tooltip"
+                aria-describedby="tooltip-databases-group"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-indigo-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                </svg>
-                <span className="font-semibold text-left">{t('menuCompatibilityDb')}</span>
-                <span id="tooltip-compatibility-db" role="tooltip" className="tooltip font-normal">
-                  {t('tooltipCompatibilityDb')}
+                <span className="flex items-center min-w-0">
+                  <MenuIcon className="h-5 w-5 mr-3 text-gray-500 group-hover:text-emerald-600 transition-colors shrink-0" />
+                  <span className="font-semibold text-left">{t('databasesMenuTitle')}</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold tabular-nums">
+                    4
+                  </span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`h-4 w-4 text-gray-400 transition-transform duration-200 ${
+                      isDbGroupOpen ? 'rotate-180 text-emerald-600' : ''
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </span>
+                <span id="tooltip-databases-group" role="tooltip" className="tooltip font-normal">
+                  {t('tooltipDatabasesMenu')}
                 </span>
               </button>
-            </li>
-            <li className="mb-2">
-              <button
-                onClick={handleOpenPriceDb}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors group has-tooltip"
-                aria-describedby="tooltip-price-db"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-emerald-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="font-semibold text-left">{t('menuPriceDb')}</span>
-                <span id="tooltip-price-db" role="tooltip" className="tooltip font-normal">
-                  {t('tooltipPriceDb')}
-                </span>
-              </button>
-            </li>
-            <li className="mb-2">
-              <button
-                onClick={handleOpenStockDb}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-cyan-50 hover:text-cyan-800 transition-colors group has-tooltip"
-                aria-describedby="tooltip-stock-db"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-cyan-700 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-                <span className="font-semibold text-left">{t('menuStockDb')}</span>
-                <span id="tooltip-stock-db" role="tooltip" className="tooltip font-normal">
-                  {t('tooltipStockDb')}
-                </span>
-              </button>
-            </li>
-            <li className="mb-2">
-              <button
-                onClick={handleOpenProductDb}
-                className="w-full flex items-center p-3 rounded-lg text-gray-700 hover:bg-lime-50 hover:text-lime-700 transition-colors group has-tooltip"
-                aria-describedby="tooltip-product-db"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-gray-500 group-hover:text-lime-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-                </svg>
-                <span className="font-semibold text-left">{t('menuProductDb')}</span>
-                <span id="tooltip-product-db" role="tooltip" className="tooltip font-normal">
-                  {t('tooltipProductDb')}
-                </span>
-              </button>
+              {isDbGroupOpen && (
+                <ul className="mt-1 ml-3 pl-3 border-l-2 border-emerald-100 space-y-1">
+                  <li>
+                    <button
+                      onClick={handleOpenCompatibilityDb}
+                      className="w-full flex items-center p-2.5 rounded-lg text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors group"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2.5 text-gray-500 group-hover:text-indigo-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                      </svg>
+                      <span className="font-semibold text-left">{t('menuCompatibilityDb')}</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={handleOpenPriceDb}
+                      className="w-full flex items-center p-2.5 rounded-lg text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors group"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2.5 text-gray-500 group-hover:text-emerald-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span className="font-semibold text-left">{t('menuPriceDb')}</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={handleOpenStockDb}
+                      className="w-full flex items-center p-2.5 rounded-lg text-sm text-gray-700 hover:bg-cyan-50 hover:text-cyan-800 transition-colors group"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2.5 text-gray-500 group-hover:text-cyan-700 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                      </svg>
+                      <span className="font-semibold text-left">{t('menuStockDb')}</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={handleOpenProductDb}
+                      className="w-full flex items-center p-2.5 rounded-lg text-sm text-gray-700 hover:bg-lime-50 hover:text-lime-700 transition-colors group"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2.5 text-gray-500 group-hover:text-lime-600 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                      </svg>
+                      <span className="font-semibold text-left">{t('menuProductDb')}</span>
+                    </button>
+                  </li>
+                </ul>
+              )}
             </li>
             <li className="mb-2">
               <button

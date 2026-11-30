@@ -190,8 +190,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onDeleteOperationalPlan,
   unsavedGuardRef
 }) => {
-  const [planningLevel, setPlanningLevel] = useState<PlanningLevel>('base');
-  const [step, setStep] = useState<Step>('plot');
+  const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
+    loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
+  );
+  const [step, setStep] = useState<Step>(() =>
+    loadPlanRequest ? 'results' : requestedSection || 'plot'
+  );
+  const [enteredViaDirectSection, setEnteredViaDirectSection] = useState<boolean>(() =>
+    !loadPlanRequest && Boolean(requestedSection || requestedPlanningLevel === 'operational')
+  );
   const [selectedCrop, setSelectedCrop] = useState<CropType | null>(null);
   const [selectedProblem, setSelectedProblem] = useState<ProblemType | null>(null);
   const [selectedPlotType, setSelectedPlotType] = useState<PlotType | null>(null);
@@ -604,6 +611,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         })
       );
       
+      setEnteredViaDirectSection(false);
       setPlanningLevel('base');
       setStep('results');
       setForwardStack([]);
@@ -624,6 +632,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setStockDbHighlightProducts([]);
         setStockDbReturnStep('plot');
       }
+      setEnteredViaDirectSection(true);
       setPlanningLevel('base');
       setForwardStack([]);
       setStep(requestedSection);
@@ -631,13 +640,32 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   }, [requestedSection, onRequestedSectionHandled]);
 
+  const latestRouteStateRef = React.useRef({
+    step,
+    integratedPlan,
+    selectedCrop,
+  });
+  latestRouteStateRef.current = { step, integratedPlan, selectedCrop };
+
   useEffect(() => {
     if (requestedPlanningLevel) {
-      setPlanningLevel(requestedPlanningLevel);
+      if (requestedPlanningLevel === 'operational') {
+        const current = latestRouteStateRef.current;
+        if (current.step === 'plot' && !current.integratedPlan && !current.selectedCrop) {
+          setEnteredViaDirectSection(true);
+        }
+        setPlanningLevel('operational');
+      } else {
+        setPlanningLevel('base');
+        if (!loadPlanRequest && !requestedSection) {
+          setEnteredViaDirectSection(false);
+          setStep('plot');
+        }
+      }
       setForwardStack([]);
       onRequestedPlanningLevelHandled?.();
     }
-  }, [requestedPlanningLevel, onRequestedPlanningLevelHandled]);
+  }, [requestedPlanningLevel, requestedSection, loadPlanRequest, onRequestedPlanningLevelHandled]);
 
   const activeTreatmentIdx = replacementContext?.treatmentIndex ?? analogContext?.treatmentIndex ?? null;
 
@@ -1512,6 +1540,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleSwitchPlanningLevel = (nextLevel: PlanningLevel) => {
     if (nextLevel === planningLevel) return;
     runWithUnsavedGuard(() => {
+      if (nextLevel === 'base' && enteredViaDirectSection && step === 'plot') {
+        onBackToLanding();
+        return;
+      }
       const snap = captureCurrentStepSnapshot();
       setForwardStack((prev) => [...prev.slice(-19), snap]);
       setPlanningLevel(nextLevel);
@@ -1527,6 +1559,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setError(null);
 
     if (planningLevel === 'operational') {
+      if (enteredViaDirectSection && step === 'plot') {
+        onBackToLanding();
+        return;
+      }
       const snap = captureCurrentStepSnapshot();
       setForwardStack((prev) => [...prev.slice(-19), snap]);
       setPlanningLevel('base');
@@ -1543,6 +1579,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setStep('results');
         } else if (priceDbReturnStep === 'systemsAnalytics') {
           setStep('systemsAnalytics');
+        } else if (enteredViaDirectSection) {
+          onBackToLanding();
         } else {
           setStep('plot');
         }
@@ -1552,6 +1590,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setStep('results');
         } else if (stockDbReturnStep === 'systemsAnalytics') {
           setStep('systemsAnalytics');
+        } else if (enteredViaDirectSection) {
+          onBackToLanding();
         } else {
           setStep('plot');
         }
@@ -1561,7 +1601,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'templates':
       case 'productDb':
       case 'systemsAnalytics':
-        setStep('plot');
+        if (enteredViaDirectSection) {
+          onBackToLanding();
+        } else {
+          setStep('plot');
+        }
         break;
       case 'results':
         setIntegratedPlanFresh(null);
@@ -1696,6 +1740,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
     setIsLoading(false);
     setForwardStack([]);
+    setEnteredViaDirectSection(false);
     setPlanningLevel('base');
     setStep('plot');
     setSelectedCrop(null);
@@ -1781,38 +1826,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'plot':
         return (
           <div className="animate-fade-in flex flex-col items-center">
-            <PlotTypeSelector
-              onSelectPlotType={handleSelectPlotType}
-              onOpenSavedPlans={onShowConsolidated}
-              onOpenSystemsAnalytics={() => {
-                setForwardStack([]);
-                setStep('systemsAnalytics');
-              }}
-              onOpenStockDb={() => handleOpenStockDbView([], 'plot')}
-              onOpenWeeklySchedules={() => {
-                setForwardStack([]);
-                setStep('weeklySchedules');
-              }}
-              onOpenOperationalLevel={() => handleSwitchPlanningLevel('operational')}
-              onOpenCompatibilityDb={() => {
-                setForwardStack([]);
-                setStep('compatibilityDb');
-              }}
-              onOpenTemplates={() => handleOpenTemplatesView('ALL')}
-              onOpenPriceDb={() => handleOpenPriceDbView([], 'plot')}
-              onOpenProductDb={() => {
-                setForwardStack([]);
-                setStep('productDb');
-              }}
-              savedPlansCount={savedPlans.length}
-              operationalPlansCount={operationalPlans.length}
-              compatibilityRulesCount={getEffectiveCompatibilityRules(compatibilityDb).length}
-              templatesCount={savedTemplates.length}
-              pricedProductsCount={productPrices.length}
-              stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
-              totalCatalogProductsCount={totalCatalogProductsCount}
-              customProductsCount={customProducts.length}
-            />
+            <PlotTypeSelector onSelectPlotType={handleSelectPlotType} />
           </div>
         );
       case 'systemsAnalytics':
@@ -1831,7 +1845,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               handleOpenStockDbView(highlightProducts || [], 'systemsAnalytics')
             }
             onOpenSavedPlans={onShowConsolidated}
-            onCreateNewPlan={() => setStep('plot')}
+            onCreateNewPlan={() => {
+              setEnteredViaDirectSection(false);
+              setStep('plot');
+            }}
           />
         );
       case 'weeklySchedules':
@@ -1845,7 +1862,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onLoadPlan={onLoadPlan}
             onDeletePlan={onDeletePlan}
             onTogglePlanLock={onTogglePlanLock}
-            onCreateNewPlan={() => setStep('plot')}
+            onCreateNewPlan={() => {
+              setEnteredViaDirectSection(false);
+              setStep('plot');
+            }}
             onOpenOperationalLevel={() => handleSwitchPlanningLevel('operational')}
           />
         );
@@ -1881,7 +1901,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onApplyTemplate={handleApplyTemplate}
             onUpdateTemplate={onUpdateTemplate}
             onDeleteTemplate={onDeleteTemplate}
-            onCreateNewPlan={() => setStep('plot')}
+            onCreateNewPlan={() => {
+              setEnteredViaDirectSection(false);
+              setStep('plot');
+            }}
             compatibilityDb={compatibilityDb}
           />
         );
@@ -2076,116 +2099,107 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleBack}
-            className="inline-flex items-center gap-2 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
-            aria-label={t('back')}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            <span>{t('back')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleForward}
-            disabled={!canGoForward}
-            className="inline-flex items-center gap-2 bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
-            aria-label={t('forward')}
-            title={t('forward')}
-          >
-            <span>{t('forward')}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-            </svg>
-          </button>
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden shrink-0">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+              aria-label={t('back')}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              <span>{t('back')}</span>
+            </button>
+            <div className="w-px h-5 bg-slate-200" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={handleForward}
+              disabled={!canGoForward}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+              aria-label={t('forward')}
+              title={t('forward')}
+            >
+              <span>{t('forward')}</span>
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
+          </div>
           {planningLevel === 'base' && step !== 'plot' && (
-             <button
-               type="button"
-               onClick={handleNewCalculation}
-               className="inline-flex items-center gap-2 text-white bg-green-600 hover:bg-green-700 font-semibold transition-colors px-4 py-2 rounded-lg shadow-sm text-sm"
-               aria-label={t('newCalculation')}
-             >
-               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-               </svg>
-               <span>{t('newCalculation')}</span>
-             </button>
+            <button
+              type="button"
+              onClick={handleNewCalculation}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg text-white bg-emerald-600 hover:bg-emerald-700 font-semibold transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+              aria-label={t('newCalculation')}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{t('newCalculation')}</span>
+            </button>
           )}
         </div>
 
-        {/* Two-level planning switcher: Base level vs Operational level */}
-        <div
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-gray-100 border border-gray-200 shadow-inner"
-          role="tablist"
-          aria-label={t('planningLevelLabel')}
-        >
-          <span className="hidden xl:inline-block text-[11px] font-bold uppercase tracking-wider text-gray-500 px-2">
-            {t('planningLevelLabel')}:
-          </span>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={planningLevel === 'base'}
-            onClick={() => handleSwitchPlanningLevel('base')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-              planningLevel === 'base'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-gray-700 hover:bg-white/80'
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Two-level planning switcher: Base level vs Operational level */}
+          <div
+            className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200 shrink-0"
+            role="tablist"
+            aria-label={t('planningLevelLabel')}
           >
-            <span>{t('planningLevelBase')}</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
+            <button
+              type="button"
+              role="tab"
+              aria-selected={planningLevel === 'base'}
+              onClick={() => handleSwitchPlanningLevel('base')}
+              className={`inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap tabular-nums ${
                 planningLevel === 'base'
-                  ? 'bg-emerald-700/80 text-white'
-                  : 'bg-gray-200 text-gray-700'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:bg-white'
               }`}
             >
-              {savedPlans.length}
-            </span>
-          </button>
+              <span>{t('planningLevelBase')}</span>
+              <span className={planningLevel === 'base' ? 'text-emerald-100' : 'text-slate-400'} aria-hidden="true">·</span>
+              <span className={planningLevel === 'base' ? 'text-emerald-50 font-bold' : 'text-slate-600 font-bold'}>
+                {savedPlans.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={planningLevel === 'operational'}
+              onClick={() => handleSwitchPlanningLevel('operational')}
+              className={`inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                planningLevel === 'operational'
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              <span>{t('planningLevelOperational')}</span>
+              <span className={planningLevel === 'operational' ? 'text-teal-100' : 'text-slate-400'} aria-hidden="true">·</span>
+              <span className={planningLevel === 'operational' ? 'text-teal-50 font-bold' : 'text-teal-700 font-bold'}>
+                {operationalPlans.length}
+              </span>
+            </button>
+          </div>
+
           <button
             type="button"
-            role="tab"
-            aria-selected={planningLevel === 'operational'}
-            onClick={() => handleSwitchPlanningLevel('operational')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-              planningLevel === 'operational'
-                ? 'bg-teal-600 text-white shadow-sm'
-                : 'text-gray-700 hover:bg-white/80'
-            }`}
+            onClick={onShowConsolidated}
+            className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm transition-colors shadow-sm whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
-            <span>{t('planningLevelOperational')}</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
-                planningLevel === 'operational'
-                  ? 'bg-teal-700/80 text-white'
-                  : 'bg-teal-100 text-teal-800'
-              }`}
-            >
-              {operationalPlans.length}
-            </span>
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <span>{t('savedSystemsBlockTitle')}</span>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <span className="text-blue-700 font-bold">{savedPlans.length}</span>
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={onShowConsolidated}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-sm transition-colors shadow-sm whitespace-nowrap shrink-0 tabular-nums"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-          </svg>
-          <span>{t('savedSystemsBlockTitle')}</span>
-          <span className="px-1.5 py-0.5 rounded bg-white border border-blue-200 text-blue-700 text-xs font-bold">
-            {savedPlans.length}
-          </span>
-        </button>
       </div>
       {planningLevel === 'operational' ? (
         <OperationalLevelView
@@ -2205,10 +2219,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             setPlanningLevel('base');
             onLoadPlan(basePlan);
           }}
-          onSwitchToBaseLevel={() => {
-            setPlanningLevel('base');
-            setStep('plot');
-          }}
+          onSwitchToBaseLevel={() => handleSwitchPlanningLevel('base')}
         />
       ) : (
         renderStep()

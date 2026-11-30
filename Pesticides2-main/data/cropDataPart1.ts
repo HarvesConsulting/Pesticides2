@@ -226,7 +226,7 @@ export const tomatoInsecticides: Insecticide[] = [
     { activeIngredient: 'ацетаміприд', activeIngredientEN: 'acetamiprid', productName: 'Моспілан', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: false, coleoptera: true }, rateHome: '0,125 г/10л', rateField: '0,2 кг/га', preCare: true },
     { activeIngredient: 'лямбда-цигалотрин', activeIngredientEN: 'lambda-cyhalothrin', productName: 'Карате Зеон', applicationType: 'foliar', systemicType: 'контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: true }, rateHome: '0,5 мл/10л', rateField: '0,1 л/га' },
     { activeIngredient: 'циантраніліпрол', activeIngredientEN: 'cyantraniliprole', productName: 'Ексірель', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: '1 мл/10л', rateField: '0,5 л/га' },
-    { activeIngredient: 'циантраніліпрол', activeIngredientEN: 'cyantraniliprole', productName: 'Верімарк', applicationType: 'soil', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією' },
+    { activeIngredient: 'циантраніліпрол', activeIngredientEN: 'cyantraniliprole', productName: 'Верімарк', applicationType: 'soil', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: 'За рекомендацією', rateField: 'За рекомендацією', preCare: true },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
     { activeIngredient: 'ацетаміприд+новалурон', activeIngredientEN: 'acetamiprid + novaluron', productName: 'Корморан', applicationType: 'foliar', systemicType: 'шлунковий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,8 л/га' },
     { activeIngredient: 'циантраніліпрол+абамектин', activeIngredientEN: 'cyantraniliprole + abamectin', productName: 'Лірум', applicationType: 'foliar', systemicType: 'системно-контактний', controls: { aphids: true, thrips: true, whiteflies: true, mites: true, lepidoptera: true, coleoptera: false }, rateHome: null, rateField: '1,5 л/га' },
@@ -573,7 +573,8 @@ export const cabbageInsecticides: Insecticide[] = [
         systemicType: 'системний', 
         controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, 
         rateHome: 'За рекомендацією', 
-        rateField: '0,5 л/га' 
+        rateField: '0,5 л/га',
+        preCare: true 
     },
     { activeIngredient: 'ацетаміприд+біфентрин', activeIngredientEN: 'acetamiprid + bifenthrin', productName: 'Аркеро', applicationType: 'foliar', systemicType: 'системний', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '0,06 л/га' },
     { activeIngredient: 'хлорпірифос+біфентрин', activeIngredientEN: 'chlorpyrifos + bifenthrin', productName: 'Пірінекс Супер', applicationType: 'soil', systemicType: 'грунтовий', controls: { aphids: true, thrips: true, whiteflies: true, mites: false, lepidoptera: true, coleoptera: true }, rateHome: null, rateField: '2,5 л/га' },

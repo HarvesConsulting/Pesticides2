@@ -96,12 +96,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   editingPlanId = null,
   editingPlanIsLocked = false,
   onUpdatePlan,
-  allSavedPlans,
   onSaveTemplate,
   savedTemplatesCount = 0,
   onOpenTemplates,
   activeTemplateName = null,
-  onShowConsolidated,
   onOpenWeeklySchedules,
   compatibilityDb,
   onOpenCompatibilityDb,
@@ -729,67 +727,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 <p>{t('templateAppliedBanner', { name: activeTemplateName })}</p>
               </CollapsibleInfo>
             )}
-            <div className="my-6 p-4 bg-gray-50 rounded-lg border shadow-sm space-y-3">
-              <div className="flex flex-col lg:flex-row items-center gap-4 flex-wrap justify-between">
+            <div className="my-5 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200 overflow-hidden">
+              {/* Row 1: Editing History, Comparison, Schedules, Templates & Export */}
+              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <button 
-                    onClick={onShowConsolidated} 
-                    className="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors shadow-sm text-sm"
-                  >
-                    {t('savedPlansButton')} ({allSavedPlans.length})
-                  </button>
-                  {onSaveTemplate && (
-                    <button
-                      type="button"
-                      onClick={() => setIsSaveTemplateModalOpen(true)}
-                      className="px-4 py-2 bg-violet-600 text-white font-semibold rounded-lg hover:bg-violet-700 transition-colors flex items-center gap-1.5 shadow-sm text-sm"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                      </svg>
-                      <span>{t('saveAsTemplateBtn')}</span>
-                    </button>
-                  )}
-                  {onOpenTemplates && (
-                    <button
-                      type="button"
-                      onClick={onOpenTemplates}
-                      className="px-3.5 py-2 bg-violet-50 text-violet-800 border border-violet-200 font-semibold rounded-lg hover:bg-violet-100 transition-colors shadow-sm text-sm"
-                    >
-                      {t('templatesButton')} ({savedTemplatesCount})
-                    </button>
-                  )}
-                  <button 
-                    onClick={handleExportToFile} 
-                    className="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors flex items-center gap-2 has-tooltip shadow-sm text-sm"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    {t('exportCurrentSystem')}
-                    <span className="tooltip">{t('saveProfileTooltip')}</span>
-                  </button>
-                  {onOpenWeeklySchedules && (
-                    <button
-                      type="button"
-                      onClick={onOpenWeeklySchedules}
-                      className="px-4 py-2 bg-teal-600 text-white font-semibold rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm whitespace-nowrap shrink-0"
-                    >
-                      {t('weeklySchedulesButton')}
-                    </button>
-                  )}
-                  {onStartComparison && !comparedSystemPlan && (
-                    <button
-                      type="button"
-                      onClick={onStartComparison}
-                      className="px-4 py-2 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1.5 shadow-sm text-sm whitespace-nowrap shrink-0"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                      </svg>
-                      <span>{t('compareSystemsBtn')}</span>
-                    </button>
-                  )}
                   {onUndo && onRedo && (
                     <div
                       className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden shrink-0"
@@ -802,14 +743,14 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         disabled={!canUndo}
                         title={t('undoTooltip')}
                         aria-label={t('undoTooltip')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
                         </svg>
                         <span>{t('undoAction')}</span>
                         {undoCount > 0 && (
-                          <span className="text-[11px] font-bold text-slate-500">({undoCount})</span>
+                          <span className="text-xs font-semibold text-slate-500">({undoCount})</span>
                         )}
                       </button>
                       <div className="w-px h-5 bg-slate-200" aria-hidden="true" />
@@ -819,149 +760,220 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                         disabled={!canRedo}
                         title={t('redoTooltip')}
                         aria-label={t('redoTooltip')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap tabular-nums"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 14l4-4m0 0l-4-4m4 4H8a4 4 0 000 8h1" />
                         </svg>
                         <span>{t('redoAction')}</span>
                         {redoCount > 0 && (
-                          <span className="text-[11px] font-bold text-slate-500">({redoCount})</span>
+                          <span className="text-xs font-semibold text-slate-500">({redoCount})</span>
                         )}
                       </button>
                     </div>
                   )}
+
+                  {onStartComparison && !comparedSystemPlan && (
+                    <button
+                      type="button"
+                      onClick={onStartComparison}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                      </svg>
+                      <span>{t('compareSystemsBtn')}</span>
+                    </button>
+                  )}
+
+                  {onOpenWeeklySchedules && (
+                    <button
+                      type="button"
+                      onClick={onOpenWeeklySchedules}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-teal-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      <span>{t('weeklySchedulesButton')}</span>
+                    </button>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-4 flex-wrap">
-                    <div className="flex items-center gap-2">
-                        <label htmlFor="field-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                            {t('fieldNameLabel')}:
-                        </label>
-                        <input
-                            id="field-name-input"
-                            type="text"
-                            value={fieldName}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setFieldName(val);
-                              onFieldNameChange?.(val);
-                            }}
-                            className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
-                            placeholder={t('fieldNamePlaceholder')}
-                        />
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <label htmlFor="hybrid-name-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                            {t('hybridNameLabel')}:
-                        </label>
-                        <input
-                            id="hybrid-name-input"
-                            type="text"
-                            value={hybridName}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setHybridName(val);
-                              onHybridNameChange?.(val);
-                            }}
-                            className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-32 bg-white"
-                            placeholder={t('hybridNamePlaceholder')}
-                        />
-                    </div>
-                    <div className="flex items-center gap-2">
-                       <label htmlFor="sowing-date-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                           {t('sowingDateLabel')}:
-                       </label>
-                       <input
-                           id="sowing-date-input"
-                           type="date"
-                           value={sowingDate}
-                           onChange={(e) => {
-                             const val = e.target.value;
-                             setSowingDate(val);
-                             onSowingDateChange?.(val);
-                           }}
-                           className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm bg-white"
-                           placeholder={t('sowingDatePlaceholder')}
-                       />
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <label htmlFor="area-input" className="font-semibold text-gray-700 whitespace-nowrap text-sm">
-                         {t('areaLabel')} ({areaUnit}):
-                       </label>
-                       <input
-                         id="area-input"
-                         type="number"
-                         value={area}
-                         onChange={(e) => {
-                           const val = e.target.value;
-                           setArea(val);
-                           onAreaChange?.(val);
-                           if (saveError) setSaveError(null);
-                         }}
-                         className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm w-24 bg-white"
-                         placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
-                         min="0"
-                         step="any"
-                       />
-                     </div>
-                    {editingPlanId && onUpdatePlan && (
-                      <button
-                        type="button"
-                        onClick={handleSaveChangesInternal}
-                        disabled={isChangesSaved || isUpdatingChanges}
-                        className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm whitespace-nowrap shrink-0 ${
-                          isChangesSaved
-                            ? 'bg-teal-600 text-white cursor-default scale-100'
-                            : 'bg-emerald-700 text-white hover:bg-emerald-800 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
-                        }`}
-                      >
-                        {isUpdatingChanges ? (
-                          <span>{t('savingToDb')}</span>
-                        ) : isChangesSaved ? (
-                          <>
-                            <CheckCircleIcon className="w-5 h-5 mr-2" />
-                            {t('changesSavedSuccess')}
-                          </>
-                        ) : (
-                          t('saveChangesBtn')
-                        )}
-                      </button>
-                    )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {onSaveTemplate && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSaveTemplateModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-violet-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                      </svg>
+                      <span>{t('saveAsTemplateBtn')}</span>
+                    </button>
+                  )}
+
+                  {onOpenTemplates && (
+                    <button
+                      type="button"
+                      onClick={onOpenTemplates}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    >
+                      <span>{t('templatesButton')}</span>
+                      <span className="text-slate-300" aria-hidden="true">·</span>
+                      <span className="text-violet-700 font-semibold">{savedTemplatesCount}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleExportToFile}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 has-tooltip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>{t('exportCurrentSystem')}</span>
+                    <span className="tooltip">{t('saveProfileTooltip')}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2: Field Passport Inputs & Save Controls */}
+              <div className="px-4 py-3.5 bg-slate-50/70 flex flex-col xl:flex-row xl:items-end justify-between gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 min-w-0">
+                  <div className="min-w-0">
+                    <label htmlFor="field-name-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">
+                      {t('fieldNameLabel')}
+                    </label>
+                    <input
+                      id="field-name-input"
+                      type="text"
+                      value={fieldName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFieldName(val);
+                        onFieldNameChange?.(val);
+                      }}
+                      className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      placeholder={t('fieldNamePlaceholder')}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="hybrid-name-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">
+                      {t('hybridNameLabel')}
+                    </label>
+                    <input
+                      id="hybrid-name-input"
+                      type="text"
+                      value={hybridName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setHybridName(val);
+                        onHybridNameChange?.(val);
+                      }}
+                      className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      placeholder={t('hybridNamePlaceholder')}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="sowing-date-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">
+                      {t('sowingDateLabel')}
+                    </label>
+                    <input
+                      id="sowing-date-input"
+                      type="date"
+                      value={sowingDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSowingDate(val);
+                        onSowingDateChange?.(val);
+                      }}
+                      className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      placeholder={t('sowingDatePlaceholder')}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="area-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">
+                      {t('areaLabel')} ({areaUnit})
+                    </label>
+                    <input
+                      id="area-input"
+                      type="number"
+                      value={area}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setArea(val);
+                        onAreaChange?.(val);
+                        if (saveError) setSaveError(null);
+                      }}
+                      className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm bg-white text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      placeholder={`e.g., ${plotType === 'home' ? '5' : '10'}`}
+                      min="0"
+                      step="any"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                  {editingPlanId && onUpdatePlan && (
+                    <button
+                      type="button"
+                      onClick={handleSaveChangesInternal}
+                      disabled={isChangesSaved || isUpdatingChanges}
+                      className={`inline-flex items-center justify-center min-h-[40px] px-4 font-semibold rounded-lg transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
+                        isChangesSaved
+                          ? 'bg-teal-600 text-white cursor-default'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed'
+                      }`}
+                    >
+                      {isUpdatingChanges ? (
+                        <span>{t('savingToDb')}</span>
+                      ) : isChangesSaved ? (
+                        <>
+                          <CheckCircleIcon className="w-4 h-4 mr-1.5 shrink-0" />
+                          <span>{t('changesSavedSuccess')}</span>
+                        </>
+                      ) : (
+                        <span>{t('saveChangesBtn')}</span>
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleSaveInternal}
                     disabled={isPlanSaved || isSaving}
-                    className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center shadow-md text-sm whitespace-nowrap shrink-0 ${
-                      isPlanSaved 
-                        ? 'bg-teal-600 text-white cursor-default scale-100' 
+                    className={`inline-flex items-center justify-center min-h-[40px] px-4 font-semibold rounded-lg transition-colors text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
+                      isPlanSaved
+                        ? 'bg-teal-600 text-white cursor-default shadow-sm'
                         : editingPlanId
                         ? 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm disabled:opacity-50'
-                        : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-lg transform hover:-translate-y-0.5 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed'
                     }`}
                   >
                     {isSaving ? (
-                        <span>{t('savingToDb')}</span>
+                      <span>{t('savingToDb')}</span>
                     ) : isPlanSaved ? (
-                        <>
-                            <CheckCircleIcon className="w-5 h-5 mr-2"/>
-                            {t('savedToDbSuccess')} 
-                        </>
+                      <>
+                        <CheckCircleIcon className="w-4 h-4 mr-1.5 shrink-0" />
+                        <span>{t('savedToDbSuccess')}</span>
+                      </>
                     ) : (
-                        editingPlanId ? t('saveAsNewPlanBtn') : t('saveCurrentSystemDb')
+                      <span>{editingPlanId ? t('saveAsNewPlanBtn') : t('saveCurrentSystemDb')}</span>
                     )}
                   </button>
                 </div>
               </div>
 
               {saveError && (
-                <div className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                <div className="mx-4 mb-3 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                   {saveError}
                 </div>
               )}
 
               {hasSavedThisSession && !saveError && onOpenWeeklySchedules && (
-                <div className="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="mx-4 mb-3 text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                   <span>{t('savedToDbSuccess')}</span>
                   <button
                     type="button"
@@ -973,44 +985,48 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               )}
               {analogAutoSavedNotice && (
-                <CollapsibleInfo
-                  variant="subtle"
-                  tone="emerald"
-                  title={t('analogOpenProductDbLink')}
-                  actionSlot={
-                    onOpenProductDb ? (
-                      <button
-                        type="button"
-                        onClick={onOpenProductDb}
-                        className="text-xs font-bold underline text-emerald-900 hover:text-emerald-950 whitespace-nowrap shrink-0"
-                      >
-                        {t('analogOpenProductDbLink')} →
-                      </button>
-                    ) : undefined
-                  }
-                >
-                  <p className="font-medium">{analogAutoSavedNotice}</p>
-                </CollapsibleInfo>
+                <div className="px-4 py-2">
+                  <CollapsibleInfo
+                    variant="subtle"
+                    tone="emerald"
+                    title={t('analogOpenProductDbLink')}
+                    actionSlot={
+                      onOpenProductDb ? (
+                        <button
+                          type="button"
+                          onClick={onOpenProductDb}
+                          className="text-xs font-bold underline text-emerald-900 hover:text-emerald-950 whitespace-nowrap shrink-0"
+                        >
+                          {t('analogOpenProductDbLink')} →
+                        </button>
+                      ) : undefined
+                    }
+                  >
+                    <p className="font-medium">{analogAutoSavedNotice}</p>
+                  </CollapsibleInfo>
+                </div>
               )}
               {usedFreeStockProducts.length > 0 && (
-                <CollapsibleInfo
-                  variant="subtle"
-                  tone="teal"
-                  title={t('freeStockUsedBannerTitle', { count: usedFreeStockProducts.length })}
-                  actionSlot={
-                    onOpenStockDb ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenStockDb(usedFreeStockProducts)}
-                        className="text-xs font-bold underline text-teal-900 hover:text-teal-950 whitespace-nowrap shrink-0"
-                      >
-                        {t('analyticsOpenStockDbBtn')} →
-                      </button>
-                    ) : undefined
-                  }
-                >
-                  <p>{usedFreeStockProducts.join(', ')}</p>
-                </CollapsibleInfo>
+                <div className="px-4 py-2">
+                  <CollapsibleInfo
+                    variant="subtle"
+                    tone="teal"
+                    title={t('freeStockUsedBannerTitle', { count: usedFreeStockProducts.length })}
+                    actionSlot={
+                      onOpenStockDb ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenStockDb(usedFreeStockProducts)}
+                          className="text-xs font-bold underline text-teal-900 hover:text-teal-950 whitespace-nowrap shrink-0"
+                        >
+                          {t('analyticsOpenStockDbBtn')} →
+                        </button>
+                      ) : undefined
+                    }
+                  >
+                    <p>{usedFreeStockProducts.join(', ')}</p>
+                  </CollapsibleInfo>
+                </div>
               )}
             </div>
             {comparedSystemPlan && onResetComparisonClone && onPromoteCloneToBase && onExitComparison ? (
@@ -1084,12 +1100,6 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   freeStockMap={freeStockMap}
                   onOpenStockDb={onOpenStockDb}
                   onOpenAnalogModal={onOpenAnalogModal}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  undoCount={undoCount}
-                  redoCount={redoCount}
-                  onUndo={onUndo}
-                  onRedo={onRedo}
                 />
               </>
             )}
@@ -1117,26 +1127,28 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   }
 
   return (
-    <div className="mt-8 animate-fade-in">
-        <div className="flex flex-wrap items-center gap-3 mb-6 pb-2 border-b-2 border-green-200">
-          <h3 className="text-2xl font-bold text-left text-gray-700">{getTitle()}</h3>
+    <div className="mt-4 animate-fade-in">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{getTitle()}</h2>
           {problemType === ProblemType.Integrated && isPreCare && (
             <span
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-100 text-green-800 border border-green-300 text-xs font-bold"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 whitespace-nowrap"
               title={t('preCareTooltip')}
             >
-              <LeafIcon className="h-3.5 w-3.5" />
-              {t('preCareTitle')}
-            </span>
-          )}
-          {problemType === ProblemType.Integrated && hasUnsavedChanges && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-              {t('unsavedChangesBadge')}
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <LeafIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('preCareTitle')}</span>
             </span>
           )}
         </div>
-        {renderContent()}
+        {problemType === ProblemType.Integrated && hasUnsavedChanges && (
+          <span className="text-xs sm:text-sm font-semibold text-amber-700 whitespace-nowrap">
+            {t('unsavedChangesBadge')}
+          </span>
+        )}
+      </div>
+      {renderContent()}
     </div>
   );
 };
