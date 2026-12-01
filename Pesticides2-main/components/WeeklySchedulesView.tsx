@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import { CropType, SavedPlan } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -10,6 +10,7 @@ import {
   WeekScheduleBucket,
 } from '../services/weeklyScheduleService';
 import { formatAmount, localizeRate } from '../services/calculationService';
+import { exportBaseWeeksToPdf } from '../services/weeklySchedulePdfService';
 import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
@@ -44,8 +45,11 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
 
   const [selectedFieldFilter, setSelectedFieldFilter] = useState<string>('ALL');
   const [selectedCropFilter, setSelectedCropFilter] = useState<string>('ALL');
+  const [selectedWeekFilter, setSelectedWeekFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
+  const [exportingPdfKey, setExportingPdfKey] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [showSavedFieldsPanel, setShowSavedFieldsPanel] = useState<boolean>(false);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -103,6 +107,20 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
     [filteredPlans]
   );
 
+  useEffect(() => {
+    if (
+      selectedWeekFilter !== 'ALL' &&
+      !weeks.some((week) => week.weekKey === selectedWeekFilter)
+    ) {
+      setSelectedWeekFilter('ALL');
+    }
+  }, [weeks, selectedWeekFilter]);
+
+  const visibleWeeks = useMemo((): WeekScheduleBucket[] => {
+    if (selectedWeekFilter === 'ALL') return weeks;
+    return weeks.filter((week) => week.weekKey === selectedWeekFilter);
+  }, [weeks, selectedWeekFilter]);
+
   const locale = language === 'uk' ? 'uk-UA' : 'en-US';
 
   const formatShortDate = (date: Date): string =>
@@ -159,10 +177,80 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
 
   const collapseAllWeeks = () => {
     const next: Record<string, boolean> = {};
-    weeks.forEach((w) => {
+    visibleWeeks.forEach((w) => {
       next[w.weekKey] = true;
     });
     setCollapsedWeeks(next);
+  };
+
+  const handleExportWeeksToPdf = async (
+    weeksToExport: WeekScheduleBucket[],
+    triggerKey: string
+  ) => {
+    if (weeksToExport.length === 0 || exportingPdfKey !== null) return;
+    setExportingPdfKey(triggerKey);
+    setPdfError(null);
+    try {
+      const filterParts: string[] = [];
+      if (selectedFieldFilter !== 'ALL') filterParts.push(selectedFieldFilter);
+      if (selectedCropFilter !== 'ALL') filterParts.push(t(selectedCropFilter as CropType));
+      if (weeksToExport.length === 1) {
+        const w = weeksToExport[0];
+        filterParts.push(
+          `${t('weekLabel')} ${w.weekNumber} (${formatShortDate(w.weekStart)} – ${formatShortDate(
+            w.weekEnd
+          )})`
+        );
+      }
+
+      const filename =
+        weeksToExport.length === 1
+          ? `base-week-${weeksToExport[0].weekNumber}-${weeksToExport[0].weekKey}.pdf`
+          : 'base-weekly-schedules.pdf';
+
+      await exportBaseWeeksToPdf(weeksToExport, {
+        language,
+        title: t('pdfBaseScheduleTitle'),
+        filterSummary: filterParts.length > 0 ? filterParts.join(' • ') : undefined,
+        filename,
+        labels: {
+          generatedAt: t('pdfGeneratedAtLabel'),
+          filterLabel: t('pdfFilterSummaryLabel'),
+          weekHeader: (num, range) => t('pdfWeekHeaderLabel', { num, range }),
+          fieldsList: t('pdfFieldsListLabel'),
+          fieldsBadge: (count) => t('weeklyFieldsBadge', { count }),
+          spraysBadge: (count) => t('weeklySpraysBadge', { count }),
+          productTotalsTitle: t('weeklyProductTotalsTitle'),
+          colProduct: t('pdfColProduct'),
+          colActiveIngredient: t('pdfColActiveIngredient'),
+          colManufacturer: t('pdfColManufacturer'),
+          colTotalNeed: t('pdfColTotalNeed'),
+          colDate: t('pdfColDate'),
+          colFieldCrop: t('pdfColFieldCrop'),
+          colStage: t('pdfColStage'),
+          colStatus: t('pdfColStatus'),
+          colProductsRates: t('pdfColProductsRates'),
+          colNotesFact: t('pdfColNotesFact'),
+          colRate: t('pdfColRate'),
+          colAmount: t('pdfColAmount'),
+          manualReference: t('manualReference'),
+          cancelledBadge: t('opCancelledBadge'),
+          baseDateRef: (date) => t('opBaseDateRef', { date }),
+          actualDateLabel: t('opActualDateLabel'),
+          actualAreaLabel: t('opActualAreaLabel'),
+          actualProductsTitle: t('opActualProductsTitle'),
+          modNoteLabel: t('opModificationNoteLabel'),
+          execNoteLabel: t('opExecutionNoteLabel'),
+          pageFooter: (page, total) => t('pdfPageFooter', { page, total }),
+        },
+        getCropLabel: (crop) => t(crop),
+        getStageLabel,
+      });
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : t('pdfExportError'));
+    } finally {
+      setExportingPdfKey(null);
+    }
   };
 
   const handleGoogleSignIn = async () => {
@@ -308,6 +396,12 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
           </div>
         )}
 
+        {pdfError && (
+          <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            {pdfError}
+          </div>
+        )}
+
         {onOpenOperationalLevel && (
           <div className="mt-4 p-3.5 rounded-xl bg-teal-50 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs sm:text-sm text-teal-900 font-medium">
@@ -446,7 +540,7 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
             <select
               value={selectedCropFilter}
               onChange={(e) => setSelectedCropFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
               aria-label={t('cropSelectorTitle')}
             >
               <option value="ALL">{t('allCropsFilter')}</option>
@@ -457,28 +551,79 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
               ))}
             </select>
 
+            {weeks.length > 0 && (
+              <select
+                value={selectedWeekFilter}
+                onChange={(e) => {
+                  const nextWeek = e.target.value;
+                  setSelectedWeekFilter(nextWeek);
+                  if (nextWeek !== 'ALL') {
+                    setCollapsedWeeks((prev) => ({ ...prev, [nextWeek]: false }));
+                  }
+                }}
+                aria-label={t('weekLabel')}
+                className="px-3 py-2 min-h-[40px] border border-teal-300 rounded-lg text-sm font-medium bg-teal-50/40 text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              >
+                <option value="ALL">{t('allWeeksFilter')}</option>
+                {weeks.map((week) => (
+                  <option key={week.weekKey} value={week.weekKey}>
+                    {t('weekLabel')} {week.weekNumber} ({formatShortDate(week.weekStart)} –{' '}
+                    {formatShortDate(week.weekEnd)}) • {week.events.length}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchByNameOrAI')}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 flex-grow min-w-[200px]"
+              className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 flex-grow min-w-[200px]"
             />
           </div>
 
-          {weeks.length > 0 && (
-            <div className="flex items-center gap-2 flex-shrink-0">
+          {visibleWeeks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleExportWeeksToPdf(visibleWeeks, 'FILTERED')}
+                disabled={exportingPdfKey !== null}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white shadow-sm whitespace-nowrap shrink-0 transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                  />
+                </svg>
+                <span>
+                  {exportingPdfKey === 'FILTERED'
+                    ? t('exportingPdfBtn')
+                    : selectedWeekFilter !== 'ALL'
+                      ? t('saveWeekPdfBtn')
+                      : t('saveFilteredWeeksPdfBtn')}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={expandAllWeeks}
-                className="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 transition-colors"
+                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
               >
                 {t('expandAllWeeks')}
               </button>
               <button
                 type="button"
                 onClick={collapseAllWeeks}
-                className="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 transition-colors"
+                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
               >
                 {t('collapseAllWeeks')}
               </button>
@@ -521,13 +666,13 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
             <span>{t('createProtectionSystemCta')}</span>
           </button>
         </div>
-      ) : weeks.length === 0 ? (
+      ) : visibleWeeks.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center">
           <p className="text-gray-600 text-sm">{t('noFilteredWeeklyEvents')}</p>
         </div>
       ) : (
         <div className="space-y-4">
-          {weeks.map((week: WeekScheduleBucket) => {
+          {visibleWeeks.map((week: WeekScheduleBucket) => {
             const isCollapsed = !!collapsedWeeks[week.weekKey];
             return (
               <div
@@ -535,51 +680,89 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
                 className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
               >
                 {/* Week Header */}
-                <button
-                  type="button"
-                  onClick={() => toggleWeek(week.weekKey)}
-                  className="w-full px-5 py-4 bg-gradient-to-r from-teal-50 via-emerald-50/50 to-white border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-teal-50/80 transition-colors"
-                  aria-expanded={!isCollapsed}
-                >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="px-3 py-1 rounded-lg bg-teal-600 text-white font-bold text-sm shadow-sm">
-                      {t('weekLabel')} {week.weekNumber}
-                    </span>
-                    <div>
-                      <div className="font-bold text-gray-900 text-base">
-                        {formatShortDate(week.weekStart)} – {formatShortDate(week.weekEnd)}
-                      </div>
-                      <div className="text-xs text-gray-500 font-medium">
-                        {formatMonthLabel(week.weekStart)}
+                <div className="w-full px-5 py-4 bg-gradient-to-r from-teal-50 via-emerald-50/50 to-white border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleWeek(week.weekKey)}
+                    className="flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left rounded-lg hover:bg-teal-100/35 p-1 -m-1 transition-colors"
+                    aria-expanded={!isCollapsed}
+                  >
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="px-3 py-1 rounded-lg bg-teal-600 text-white font-bold text-sm shadow-sm tabular-nums">
+                        {t('weekLabel')} {week.weekNumber}
+                      </span>
+                      <div>
+                        <div className="font-bold text-gray-900 text-base tabular-nums">
+                          {formatShortDate(week.weekStart)} – {formatShortDate(week.weekEnd)}
+                        </div>
+                        <div className="text-xs text-gray-500 font-medium">
+                          {formatMonthLabel(week.weekStart)}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="px-2.5 py-1 rounded-md bg-white border border-gray-200 text-xs font-semibold text-gray-700">
-                      {t('weeklyFieldsBadge', { count: week.fieldsSummary.length })}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-md bg-emerald-100/80 border border-emerald-200 text-xs font-bold text-emerald-800">
-                      {t('weeklySpraysBadge', { count: week.events.length })}
-                    </span>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className={`h-5 w-5 text-gray-500 transition-transform ${
-                        isCollapsed ? '' : 'rotate-180'
-                      }`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
+                    <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
+                      <span className="px-2.5 py-1 rounded-md bg-white border border-gray-200 text-xs font-semibold text-gray-700">
+                        {t('weeklyFieldsBadge', { count: week.fieldsSummary.length })}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-md bg-emerald-100/80 border border-emerald-200 text-xs font-bold text-emerald-800">
+                        {t('weeklySpraysBadge', { count: week.events.length })}
+                      </span>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleExportWeeksToPdf([week], week.weekKey)}
+                      disabled={exportingPdfKey !== null}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-teal-300 bg-white hover:bg-teal-50 disabled:opacity-50 text-teal-800 text-xs font-bold shadow-sm whitespace-nowrap shrink-0 transition-colors"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
                         strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                        />
+                      </svg>
+                      <span>
+                        {exportingPdfKey === week.weekKey
+                          ? t('exportingPdfBtn')
+                          : t('saveWeekPdfBtn')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleWeek(week.weekKey)}
+                      aria-label={isCollapsed ? t('expandAllWeeks') : t('collapseAllWeeks')}
+                      className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-500 shrink-0 transition-colors"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className={`h-5 w-5 transition-transform ${
+                          isCollapsed ? '' : 'rotate-180'
+                        }`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 9l-7 7-7-7"
+                        />
+                      </svg>
+                    </button>
                   </div>
-                </button>
+                </div>
 
                 {!isCollapsed && (
                   <div className="p-5 space-y-5">

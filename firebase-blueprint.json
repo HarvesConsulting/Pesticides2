@@ -652,7 +652,7 @@
         },
         "plan": {
           "type": "array",
-          "description": "Operational treatments with optional schedule date overrides, modifications, and actual execution status/records."
+          "description": "Operational treatments with optional schedule date overrides, interim field/crop/area overrides, stock deductions, and actual execution status/records."
         },
         "createdAt": {
           "type": "string",
@@ -676,6 +676,114 @@
         "area",
         "areaUnit",
         "plan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProcurementRequest": {
+      "title": "ProcurementRequest",
+      "description": "Purchase request generated from an operational interim spray treatment for additional crop protection products not fully covered by warehouse stock.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this procurement request.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldName": {
+          "type": "string",
+          "description": "Target field or plot name for the interim treatment.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Vegetable crop name from CropType enum.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "plotType": {
+          "type": "string",
+          "description": "Plot scale type: home or field.",
+          "enum": ["home", "field"]
+        },
+        "area": {
+          "type": "number",
+          "description": "Treated area size (greater than 0)."
+        },
+        "areaUnit": {
+          "type": "string",
+          "description": "Area measurement unit.",
+          "enum": ["соток", "га"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Scheduled spray date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "operationalPlanId": {
+          "type": "string",
+          "description": "Optional linked OperationalPlan document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "treatmentOperationalId": {
+          "type": "string",
+          "description": "Optional operationalId of the linked interim treatment.",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Procurement fulfillment status.",
+          "enum": ["pending", "ordered", "received", "cancelled"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional agronomic or purchasing note.",
+          "maxLength": 400
+        },
+        "items": {
+          "type": "array",
+          "description": "Line items listing total need, stock deducted quantity, and quantity to purchase."
+        },
+        "totalEstimatedCost": {
+          "type": "number",
+          "description": "Optional estimated total purchase cost across items with known prices."
+        },
+        "primaryCurrency": {
+          "type": "string",
+          "description": "Primary currency of estimated purchase cost.",
+          "enum": ["UAH", "USD", "EUR"]
+        },
+        "stockRestockedAtMs": {
+          "type": "number",
+          "description": "Timestamp in milliseconds when received goods were added to warehouse stock."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "fieldName",
+        "cropType",
+        "plotType",
+        "area",
+        "areaUnit",
+        "scheduledDate",
+        "status",
+        "items",
         "createdAt",
         "updatedAt"
       ]
@@ -734,7 +842,13 @@
       "schema": {
         "$ref": "#/entities/OperationalPlan"
       },
-      "description": "Stores operational protection systems derived from base plans, including weekly schedule modifications and actual execution records."
+      "description": "Stores operational protection systems derived from base plans, including weekly schedule modifications, interim treatments, and actual execution records."
+    },
+    "/procurement_requests/{requestId}": {
+      "schema": {
+        "$ref": "#/entities/ProcurementRequest"
+      },
+      "description": "Stores purchase requests generated when adding interim treatments that require additional pesticide procurement beyond warehouse stock."
     }
   }
 }

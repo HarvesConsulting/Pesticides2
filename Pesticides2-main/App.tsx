@@ -10,10 +10,13 @@ import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import {
+  AppSection,
   CompatibilityRule,
   CustomProductEntry,
   OperationalPlan,
   PlanningLevel,
+  ProcurementRequest,
+  ProcurementRequestStatus,
   ProductFormulationMapping,
   ProductPriceEntry,
   ProductRotationLimitMapping,
@@ -90,9 +93,19 @@ import {
 import {
   createOperationalPlan,
   deleteOperationalPlan,
+  getBasePlanSyncSignature,
+  isOperationalBaseOutOfSync,
   subscribeOperationalPlans,
+  syncOperationalPlanWithBase,
   updateOperationalPlan,
 } from './services/operationalPlanDbService';
+import {
+  createProcurementRequest,
+  CreateProcurementRequestInput,
+  deleteProcurementRequest,
+  subscribeProcurementRequests,
+  updateProcurementRequestStatus,
+} from './services/procurementDbService';
 
 type Page = 'landing' | 'builder';
 
@@ -142,14 +155,22 @@ const App: React.FC = () => {
   const [operationalPlans, setOperationalPlans] = useState<OperationalPlan[]>([]);
   const [isOperationalLoading, setIsOperationalLoading] = useState(false);
   const [operationalError, setOperationalError] = useState<string | null>(null);
+  const [procurementRequests, setProcurementRequests] = useState<ProcurementRequest[]>([]);
+  const [isProcurementLoading, setIsProcurementLoading] = useState(false);
+  const [procurementError, setProcurementError] = useState<string | null>(null);
+  const [hasLoadedBasePlans, setHasLoadedBasePlans] = useState(false);
+  const [hasLoadedOperationalPlans, setHasLoadedOperationalPlans] = useState(false);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null
+    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null
   >(null);
   const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
+  const [builderActiveSection, setBuilderActiveSection] = useState<AppSection>('builder');
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
+  const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
+  const syncedBaseOpSignaturesRef = useRef<Set<string>>(new Set());
   const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
 
   const runWithUnsavedGuard = useCallback((action: () => void) => {
@@ -219,6 +240,7 @@ const App: React.FC = () => {
       setProductStock([]);
       setCustomProducts([]);
       setOperationalPlans([]);
+      setProcurementRequests([]);
       setIsDbLoading(false);
       setIsTemplatesLoading(false);
       setIsCompatLoading(false);
@@ -226,11 +248,17 @@ const App: React.FC = () => {
       setIsStockLoading(false);
       setIsCustomProductsLoading(false);
       setIsOperationalLoading(false);
+      setIsProcurementLoading(false);
+      setHasLoadedBasePlans(false);
+      setHasLoadedOperationalPlans(false);
+      cleanedOrphanOpIdsRef.current.clear();
+      syncedBaseOpSignaturesRef.current.clear();
       return;
     }
 
     setIsDbLoading(true);
     setDbError(null);
+    setHasLoadedBasePlans(false);
     setIsTemplatesLoading(true);
     setTemplatesError(null);
     setIsCompatLoading(true);
@@ -243,6 +271,11 @@ const App: React.FC = () => {
     setCustomProductsError(null);
     setIsOperationalLoading(true);
     setOperationalError(null);
+    setIsProcurementLoading(true);
+    setProcurementError(null);
+    setHasLoadedOperationalPlans(false);
+    cleanedOrphanOpIdsRef.current.clear();
+    syncedBaseOpSignaturesRef.current.clear();
 
     let rulesReady = false;
     let formulationsReady = false;
@@ -259,6 +292,7 @@ const App: React.FC = () => {
         setSavedPlans(plans);
         setIsDbLoading(false);
         setDbError(null);
+        setHasLoadedBasePlans(true);
       },
       (err) => {
         setIsDbLoading(false);
@@ -415,6 +449,7 @@ const App: React.FC = () => {
         setOperationalPlans(plans);
         setIsOperationalLoading(false);
         setOperationalError(null);
+        setHasLoadedOperationalPlans(true);
       },
       (err) => {
         setIsOperationalLoading(false);
@@ -422,6 +457,23 @@ const App: React.FC = () => {
           err instanceof Error
             ? err.message
             : 'Помилка завантаження оперативних систем захисту з бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeProcurementRequests = subscribeProcurementRequests(
+      firebaseUser.uid,
+      (reqs) => {
+        setProcurementRequests(reqs);
+        setIsProcurementLoading(false);
+        setProcurementError(null);
+      },
+      (err) => {
+        setIsProcurementLoading(false);
+        setProcurementError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження заявок на закупку із бази даних.'
         );
       }
     );
@@ -436,8 +488,75 @@ const App: React.FC = () => {
       unsubscribeStock();
       unsubscribeCustomProducts();
       unsubscribeOperationalPlans();
+      unsubscribeProcurementRequests();
     };
   }, [isAuthReady, firebaseUser]);
+
+  const savedPlanById = useMemo(() => {
+    const map = new Map<string, SavedPlan>();
+    savedPlans.forEach((plan) => map.set(plan.id, plan));
+    return map;
+  }, [savedPlans]);
+
+  // Never expose operational schedules whose base protection system no longer exists
+  const activeOperationalPlans = useMemo(() => {
+    if (isDbLoading) return [];
+    if (dbError) return operationalPlans;
+    return operationalPlans.filter((op) => savedPlanById.has(op.basePlanId));
+  }, [isDbLoading, dbError, operationalPlans, savedPlanById]);
+
+  // Reconcile orphaned or out-of-sync Firestore operational plans once both snapshots have loaded
+  useEffect(() => {
+    if (
+      !firebaseUser ||
+      !firebaseUser.emailVerified ||
+      !hasLoadedBasePlans ||
+      !hasLoadedOperationalPlans ||
+      isDbLoading ||
+      isOperationalLoading ||
+      dbError ||
+      operationalError
+    ) {
+      return;
+    }
+
+    operationalPlans.forEach((op) => {
+      const basePlan = savedPlanById.get(op.basePlanId);
+      if (!basePlan) {
+        if (!op.id.startsWith('local_op_') && !cleanedOrphanOpIdsRef.current.has(op.id)) {
+          cleanedOrphanOpIdsRef.current.add(op.id);
+          void deleteOperationalPlan(op.id).catch((err) => {
+            console.error('Failed to clean up orphaned operational plan:', err);
+          });
+        }
+        return;
+      }
+
+      if (isOperationalBaseOutOfSync(op, basePlan)) {
+        const syncKey = `${op.id}::${getBasePlanSyncSignature(basePlan)}`;
+        if (syncedBaseOpSignaturesRef.current.has(syncKey)) {
+          return;
+        }
+        syncedBaseOpSignaturesRef.current.add(syncKey);
+        const syncedPayload = syncOperationalPlanWithBase(op, basePlan);
+        if (!op.id.startsWith('local_op_')) {
+          void updateOperationalPlan(firebaseUser.uid, op.id, syncedPayload).catch((err) => {
+            console.error('Failed to sync operational plan with updated base plan:', err);
+          });
+        }
+      }
+    });
+  }, [
+    firebaseUser,
+    hasLoadedBasePlans,
+    hasLoadedOperationalPlans,
+    isDbLoading,
+    isOperationalLoading,
+    dbError,
+    operationalError,
+    operationalPlans,
+    savedPlanById,
+  ]);
 
   const handleSignInWithGoogle = useCallback(async (): Promise<User | null> => {
     setIsGoogleSigningIn(true);
@@ -488,6 +607,7 @@ const App: React.FC = () => {
         setProductPrices([]);
         setProductStock([]);
         setOperationalPlans([]);
+        setProcurementRequests([]);
         setIsAuthenticated(false);
         localStorage.removeItem('is_auth');
         setPasswordInput('');
@@ -514,12 +634,21 @@ const App: React.FC = () => {
 
   const handleNavigation = useCallback(
     (page: Page) => {
+      if (page === 'builder') {
+        if (currentPage === 'builder' && builderActiveSection === 'builder') return;
+        runWithUnsavedGuard(() => {
+          setRequestedPlanningLevel('base');
+          setRequestedBuilderSection('builder');
+          setCurrentPage('builder');
+        });
+        return;
+      }
       if (page === currentPage) return;
       runWithUnsavedGuard(() => {
         setCurrentPage(page);
       });
     },
-    [currentPage, runWithUnsavedGuard]
+    [currentPage, builderActiveSection, runWithUnsavedGuard]
   );
   
   const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
@@ -534,12 +663,30 @@ const App: React.FC = () => {
   }, [firebaseUser, handleSignInWithGoogle]);
 
   const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
+    const updatedBasePlan: SavedPlan = { ...plan, id: planId };
+    const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
+
     if (planId.startsWith('local_')) {
       setSavedPlans(prev =>
-        prev.map(existing => (existing.id === planId ? { ...plan, id: planId } : existing))
+        prev.map(existing => (existing.id === planId ? updatedBasePlan : existing))
       );
+      if (linkedOperational.length > 0) {
+        setOperationalPlans((prev) =>
+          prev.map((op) => {
+            if (op.basePlanId !== planId) return op;
+            const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
+            return {
+              ...syncedPayload,
+              id: op.id,
+              createdAtMs: op.createdAtMs || Date.now(),
+              updatedAtMs: Date.now(),
+            };
+          })
+        );
+      }
       return;
     }
+
     let activeUser = firebaseUser || auth.currentUser;
     if (!activeUser) {
       activeUser = await handleSignInWithGoogle();
@@ -547,20 +694,57 @@ const App: React.FC = () => {
     if (!activeUser) {
       throw new Error('Для оновлення системи в базі даних увійдіть через Google.');
     }
+
     await updateProtectionPlan(activeUser.uid, planId, plan);
-  }, [firebaseUser, handleSignInWithGoogle]);
+
+    if (linkedOperational.length > 0) {
+      const baseSignature = getBasePlanSyncSignature(updatedBasePlan);
+      await Promise.all(
+        linkedOperational.map(async (op) => {
+          const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
+          if (!op.id.startsWith('local_op_') && activeUser!.emailVerified) {
+            syncedBaseOpSignaturesRef.current.add(`${op.id}::${baseSignature}`);
+            await updateOperationalPlan(activeUser!.uid, op.id, syncedPayload);
+          } else {
+            setOperationalPlans((prev) =>
+              prev.map((existing) =>
+                existing.id === op.id
+                  ? {
+                      ...syncedPayload,
+                      id: op.id,
+                      createdAtMs: existing.createdAtMs || Date.now(),
+                      updatedAtMs: Date.now(),
+                    }
+                  : existing
+              )
+            );
+          }
+        })
+      );
+    }
+  }, [firebaseUser, handleSignInWithGoogle, operationalPlans]);
   
   const handleDeletePlan = useCallback(async (planId: string) => {
     const targetPlan = savedPlans.find(plan => plan.id === planId);
     if (targetPlan?.isLocked) {
       return;
     }
-    if (firebaseUser || auth.currentUser) {
+    const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
+    const activeUser = firebaseUser || auth.currentUser;
+
+    if (activeUser && !planId.startsWith('local_')) {
       await deleteProtectionPlan(planId);
+      const firestoreLinkedOps = linkedOperational.filter((op) => !op.id.startsWith('local_op_'));
+      if (firestoreLinkedOps.length > 0 && activeUser.emailVerified) {
+        firestoreLinkedOps.forEach((op) => cleanedOrphanOpIdsRef.current.add(op.id));
+        await Promise.allSettled(firestoreLinkedOps.map((op) => deleteOperationalPlan(op.id)));
+      }
+      setOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
     } else {
       setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
+      setOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
     }
-  }, [firebaseUser, savedPlans]);
+  }, [firebaseUser, savedPlans, operationalPlans]);
 
   const handleTogglePlanLock = useCallback(async (planId: string, isLocked: boolean) => {
     if ((firebaseUser || auth.currentUser) && !planId.startsWith('local_')) {
@@ -650,6 +834,11 @@ const App: React.FC = () => {
   const totalCatalogProductsCount = useMemo(
     () => getUnifiedCatalogProducts(customProducts).length,
     [customProducts]
+  );
+
+  const stockPositionsCount = useMemo(
+    () => productStock.filter((s) => s.quantity > 0).length,
+    [productStock]
   );
 
   const handleSaveCompatibilityRule = useCallback(
@@ -1076,6 +1265,69 @@ const App: React.FC = () => {
     [firebaseUser]
   );
 
+  const handleCreateProcurementRequest = useCallback(
+    async (input: CreateProcurementRequestInput): Promise<ProcurementRequest> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return createProcurementRequest(activeUser.uid, input);
+      }
+
+      const localEntry: ProcurementRequest = {
+        ...JSON.parse(JSON.stringify(input)),
+        id: `local_pr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        status: 'pending',
+        createdAtMs: Date.now(),
+        updatedAtMs: Date.now(),
+      };
+      setProcurementRequests((prev) => [localEntry, ...prev]);
+      return localEntry;
+    },
+    [firebaseUser]
+  );
+
+  const handleUpdateProcurementRequestStatus = useCallback(
+    async (
+      requestId: string,
+      status: ProcurementRequestStatus,
+      stockRestockedAtMs?: number
+    ): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !requestId.startsWith('local_')) {
+        await updateProcurementRequestStatus(requestId, status, stockRestockedAtMs);
+        return;
+      }
+
+      setProcurementRequests((prev) =>
+        prev.map((req) =>
+          req.id === requestId
+            ? {
+                ...req,
+                status,
+                stockRestockedAtMs:
+                  status === 'received' && typeof stockRestockedAtMs === 'number'
+                    ? stockRestockedAtMs
+                    : req.stockRestockedAtMs,
+                updatedAtMs: Date.now(),
+              }
+            : req
+        )
+      );
+    },
+    [firebaseUser]
+  );
+
+  const handleDeleteProcurementRequest = useCallback(
+    async (requestId: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !requestId.startsWith('local_')) {
+        await deleteProcurementRequest(requestId);
+      } else {
+        setProcurementRequests((prev) => prev.filter((r) => r.id !== requestId));
+      }
+    },
+    [firebaseUser]
+  );
+
   const handleOpenBaseLevelFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
       setRequestedBuilderSection(null);
@@ -1206,12 +1458,19 @@ const App: React.FC = () => {
                   onRequestedSectionHandled={handleRequestedSectionHandled}
                   requestedPlanningLevel={requestedPlanningLevel}
                   onRequestedPlanningLevelHandled={handleRequestedPlanningLevelHandled}
-                  operationalPlans={operationalPlans}
+                  onActiveSectionChange={setBuilderActiveSection}
+                  operationalPlans={activeOperationalPlans}
                   isOperationalLoading={isOperationalLoading}
                   operationalError={operationalError}
                   onCreateOperationalPlan={handleCreateOperationalPlan}
                   onUpdateOperationalPlan={handleUpdateOperationalPlan}
                   onDeleteOperationalPlan={handleDeleteOperationalPlan}
+                  procurementRequests={procurementRequests}
+                  isProcurementLoading={isProcurementLoading}
+                  procurementError={procurementError}
+                  onCreateProcurementRequest={handleCreateProcurementRequest}
+                  onUpdateProcurementRequestStatus={handleUpdateProcurementRequestStatus}
+                  onDeleteProcurementRequest={handleDeleteProcurementRequest}
                   unsavedGuardRef={unsavedGuardRef}
                 />;
       case 'landing':
@@ -1228,7 +1487,7 @@ const App: React.FC = () => {
             onOpenPriceDb={handleOpenPriceDbFromSidebar}
             onOpenProductDb={handleOpenProductDbFromSidebar}
             savedPlansCount={savedPlans.length}
-            operationalPlansCount={operationalPlans.length}
+            operationalPlansCount={activeOperationalPlans.length}
             templatesCount={savedTemplates.length}
             compatibilityRulesCount={effectiveCompatibilityRulesCount}
             pricedProductsCount={productPrices.length}
@@ -1348,20 +1607,44 @@ const App: React.FC = () => {
     );
   }
 
+  const activeSection: AppSection =
+    currentPage === 'landing' ? 'landing' : builderActiveSection;
+
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
       <Header 
+        activeSection={activeSection}
+        savedPlansCount={savedPlans.length}
+        stockPositionsCount={stockPositionsCount}
+        compatibilityRulesCount={effectiveCompatibilityRulesCount}
+        pricedProductsCount={productPrices.length}
+        totalCatalogProductsCount={totalCatalogProductsCount}
         onHomeClick={() => handleNavigation('landing')}
+        onOpenBuilder={() => handleNavigation('builder')}
+        onOpenSchedules={handleOpenOperationalLevelFromSidebar}
+        onOpenAnalytics={handleOpenSystemsAnalytics}
+        onOpenTemplates={handleOpenTemplatesFromSidebar}
+        onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+        onOpenStockDb={handleOpenStockDbFromSidebar}
+        onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
+        onOpenPriceDb={handleOpenPriceDbFromSidebar}
+        onOpenProductDb={handleOpenProductDbFromSidebar}
         onMenuClick={() => setIsSidebarOpen(true)} 
       />
       <Sidebar 
         isOpen={isSidebarOpen}
+        activeSection={activeSection}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
         onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
         onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
         savedPlansCount={savedPlans.length}
-        operationalPlansCount={operationalPlans.length}
+        operationalPlansCount={activeOperationalPlans.length}
+        templatesCount={savedTemplates.length}
+        stockPositionsCount={stockPositionsCount}
+        compatibilityRulesCount={effectiveCompatibilityRulesCount}
+        pricedProductsCount={productPrices.length}
+        totalCatalogProductsCount={totalCatalogProductsCount}
         onOpenBaseLevel={handleOpenBaseLevelFromSidebar}
         onOpenOperationalLevel={handleOpenOperationalLevelFromSidebar}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
@@ -1393,6 +1676,7 @@ const App: React.FC = () => {
         onClose={() => setIsConsolidatedModalOpen(false)}
         savedPlans={savedPlans}
         productPrices={productPrices}
+        productStock={productStock}
         onDeletePlan={handleDeletePlan}
         onTogglePlanLock={handleTogglePlanLock}
         onLoadPlan={handleLoadPlan}

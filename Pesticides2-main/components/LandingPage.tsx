@@ -206,9 +206,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                 </svg>
               </div>
-              <span className="text-xs font-medium text-emerald-100 whitespace-nowrap shrink-0">
-                {t('planningLevelBase')}
-              </span>
             </div>
             <div className="mt-4">
               <div className="flex items-center justify-between gap-2">
@@ -238,7 +235,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                 </svg>
               </div>
               <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap shrink-0">
-                {t('planningLevelOperational')} · {operationalPlansCount}
+                {t('savedSystemsCountLabel')}: {operationalPlansCount}
               </span>
             </div>
             <div className="mt-4">
@@ -398,7 +395,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <div
                 role="menu"
                 aria-label={t('databasesMenuTitle')}
-                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 space-y-1"
+                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 space-y-1 max-h-[70vh] overflow-y-auto"
               >
                 {databaseItems.map((db) => (
                   <button

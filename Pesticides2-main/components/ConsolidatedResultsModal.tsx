@@ -1,7 +1,7 @@
 
-import React, { useState, useEffect, useRef } from 'react';
-import { SavedPlan, Product, CropType, ProductPriceEntry } from '../types';
-import { calculateAmountForArea, getNumericAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { SavedPlan, CropType, ProductPriceEntry, ProductStockEntry, PriceCurrency } from '../types';
+import { calculateAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
 import { getProductResistanceSummary } from '../services/resistanceService';
@@ -11,6 +11,10 @@ import {
   getSeedlingOffsetDays,
 } from '../services/weeklyScheduleService';
 import { calculatePlanCostReport, formatMoney } from '../services/priceCalculationService';
+import {
+  buildConsolidatedProcurementSummary,
+  exportConsolidatedReportToPdf,
+} from '../services/consolidatedReportPdfService';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 import CollapsibleInfo from './CollapsibleInfo';
 
@@ -43,6 +47,7 @@ interface ConsolidatedResultsModalProps {
   onClose: () => void;
   savedPlans: SavedPlan[];
   productPrices?: ProductPriceEntry[];
+  productStock?: ProductStockEntry[];
   onDeletePlan: (planId: string) => Promise<void> | void;
   onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
   onLoadPlan: (plan: SavedPlan) => void;
@@ -189,20 +194,45 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
   )
 }
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isOpen, onClose, savedPlans, productPrices = [], onDeletePlan, onTogglePlanLock, onLoadPlan, onImportProfile, onOpenAnalytics }) => {
+const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
+  isOpen,
+  onClose,
+  savedPlans,
+  productPrices = [],
+  productStock = [],
+  onDeletePlan,
+  onTogglePlanLock,
+  onLoadPlan,
+  onImportProfile,
+  onOpenAnalytics,
+}) => {
   const { t, language } = useTranslation();
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<'systems' | 'report'>('systems');
   const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
   const [isDeletingPlan, setIsDeletingPlan] = useState(false);
   const [togglingLockPlanId, setTogglingLockPlanId] = useState<string | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
-        setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
-        setPlanPendingDelete(null);
+      setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
+      setPlanPendingDelete(null);
+      setModalError(null);
     }
   }, [isOpen, savedPlans]);
+
+  const selectedPlans = useMemo(
+    () => savedPlans.filter(p => selectedPlanIds.has(p.id)),
+    [savedPlans, selectedPlanIds]
+  );
+
+  const procurementSummary = useMemo(
+    () => buildConsolidatedProcurementSummary(selectedPlans, productStock, productPrices),
+    [selectedPlans, productStock, productPrices]
+  );
 
   if (!isOpen) return null;
 
@@ -274,315 +304,45 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       try {
         const importedData = JSON.parse(event.target?.result as string);
         if (Array.isArray(importedData)) {
+            setModalError(null);
             onImportProfile(importedData);
         } else if (importedData && importedData.plan) {
+            setModalError(null);
             onImportProfile([importedData]);
         } else {
-            alert(t('importError'));
+            setModalError(t('importError'));
         }
       } catch (err) {
-        alert(t('importError'));
+        setModalError(t('importError'));
       }
     };
     reader.readAsText(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleDownload = () => {
-    const plansToDownload = savedPlans.filter(p => selectedPlanIds.has(p.id));
-    if (plansToDownload.length === 0) return;
-
-    // СТАНДАРТНІ ШРИФТИ ДЛЯ ВСІХ ТАБЛИЦЬ
-    const fontStyle = "font-family: Arial, Helvetica, sans-serif;";
-    const baseTableFont = "font-size: 13px;";
-    const smallTableFont = "font-size: 11px;";
-    const tableStyle = `border-collapse: collapse; width: 100%; border: 1.5px solid #334155; ${baseTableFont}`;
-    const cellStyle = "border: 1px solid #94a3b8; padding: 8px; vertical-align: top;";
-    const headerCellStyle = "border: 1.5px solid #334155; padding: 8px; background-color: #f1f5f9; font-weight: bold; text-align: left;";
-
-    let tablesHtml = `
-      <div style="margin-bottom: 30px; border-bottom: 3px solid #15803d; padding-bottom: 20px; ${fontStyle}">
-        <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border: none;">
-          <tr>
-            <td style="border: none; width: 60%;">
-              <h1 style="margin: 0; color: #15803d; font-size: 28px; letter-spacing: -0.5px;">HarvestConsulting</h1>
-              <p style="margin: 6px 0 0 0; font-size: 16px; font-weight: bold; color: #1e293b;">Лашин Олександр Володимирович</p>
-              <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748b;">Незалежне агрономічне консультування • м. Нова Каховка</p>
-            </td>
-            <td align="right" style="border: none; width: 40%; vertical-align: top; color: #475569; font-size: 13px;">
-              <p style="margin: 0;"><b>Email:</b> <a href="mailto:lashyn.aleksandr@gmail.com" style="color: #15803d; text-decoration: none;">lashyn.aleksandr@gmail.com</a></p>
-              <p style="margin: 6px 0 0 0;"><b>Дата створення:</b> ${new Date().toLocaleDateString('uk-UA')}</p>
-              <p style="margin: 2px 0 0 0;"><b>Документ:</b> Зведений звіт по ЗЗР</p>
-            </td>
-          </tr>
-        </table>
-      </div>
-
-      <h1 style="color: #1e3a8a; font-size: 24px; text-align: center; margin: 30px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; ${fontStyle}">${t('xlsSummaryTitle')}</h1>
-    `;
-
-    // 1. ПЕРЕЛІК КУЛЬТУР ТА ПЛОЩ
-    tablesHtml += `
-      <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">1. Об'єкти та площі</h2>
-      <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
-        <thead>
-          <tr bgcolor="#f1f5f9">
-            <th style="${headerCellStyle}">${t('cropSelectorTitle')}</th>
-            <th style="${headerCellStyle}">${t('hybridNameLabel')}</th>
-            <th style="${headerCellStyle}">${t('fieldNameLabel')}</th>
-            <th style="${headerCellStyle}">${t('areaLabel')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${plansToDownload.map((plan, idx) => `
-            <tr ${idx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
-              <td style="${cellStyle}"><b>${t(plan.cropType)}</b></td>
-              <td style="${cellStyle}">${plan.hybridName || '-'}</td>
-              <td style="${cellStyle}">${plan.fieldName || '-'}</td>
-              <td style="${cellStyle}">${plan.area} ${plan.areaUnit}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    // РОЗРАХУНОК ДЛЯ ПІДСУМКІВ
-    const productTotals = new Map<string, { product: Product; total: number; unit: string; manufacturer: string }>();
-    const applicationsWithDates: any[] = [];
-
-    plansToDownload.forEach(plan => {
-      plan.plan.forEach((treatment, treatmentIndex) => {
-        if (!treatment) return;
-        
-        if (plan.sowingDate) {
-            const date = getCumulativeTreatmentDate(plan.sowingDate, plan.plan, treatmentIndex, plan.cropType);
-            if (date) {
-              treatment.products.forEach(p => {
-                 const numeric = getNumericAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType);
-                 if (numeric) applicationsWithDates.push({ product: p, date, numeric });
-              });
-            }
-        }
-
-        treatment.products.forEach(p => {
-          const rate = plan.plotType === 'home' ? p.rateHome : p.rateField;
-          const numeric = getNumericAmountForArea(rate || '', plan.area, plan.plotType);
-          if (numeric) {
-            let val = numeric.value;
-            let unit = numeric.unit;
-            if (unit === 'kg') { val *= 1000; unit = 'g'; }
-            if (unit === 'l') { val *= 1000; unit = 'ml'; }
-            const key = p.productName;
-            if (productTotals.has(key)) productTotals.get(key)!.total += val;
-            else productTotals.set(key, { product: p, total: val, unit, manufacturer: getManufacturer(p.productName) });
-          }
-        });
+  const handleDownloadPdf = async () => {
+    if (selectedPlans.length === 0 || isExportingPdf) return;
+    setModalError(null);
+    setIsExportingPdf(true);
+    try {
+      await exportConsolidatedReportToPdf({
+        plans: selectedPlans,
+        summary: procurementSummary,
+        language,
+        filename: `agro_report_${new Date().toISOString().slice(0, 10)}.pdf`,
+        t,
       });
-    });
-
-    // ГРУПУВАННЯ ПО ФІРМАХ ВИРОБНИКАХ
-    const totalsByManufacturer = new Map<string, Array<{ name: string; data: any }>>();
-    productTotals.forEach((data, name) => {
-        if (!totalsByManufacturer.has(data.manufacturer)) {
-            totalsByManufacturer.set(data.manufacturer, []);
-        }
-        totalsByManufacturer.get(data.manufacturer)!.push({ name, data });
-    });
-
-    // 2. ЗАГАЛЬНА ПОТРЕБА
-    tablesHtml += `
-      <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">2. Загальна потреба в препаратах</h2>
-      <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
-        <thead>
-          <tr bgcolor="#dcfce7">
-            <th style="${headerCellStyle} color: #14532d;">${t('products')}</th>
-            <th style="${headerCellStyle} color: #14532d; text-align: right;">${t('total')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${Array.from(totalsByManufacturer.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([manufacturer, items]) => `
-            <tr bgcolor="#f1f5f9">
-                <td colspan="2" style="${cellStyle} font-weight: bold; background-color: #f1f5f9; color: #1e3a8a;">
-                    ${manufacturer}
-                </td>
-            </tr>
-            ${items.sort((a,b) => a.name.localeCompare(b.name)).map((item, idx) => `
-                <tr>
-                  <td style="${cellStyle}">
-                    <div style="font-weight: bold;">${item.name}</div>
-                    <div style="color: #64748b; ${smallTableFont} margin-top: 2px;">Діюча речовина: ${item.data.product.activeIngredient}</div>
-                  </td>
-                  <td style="${cellStyle} color: #15803d; font-weight: bold; text-align: right; font-size: 14px;">
-                    ${formatAmount(item.data.total, item.data.unit, language)}
-                  </td>
-                </tr>
-            `).join('')}
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    // 3. ПОМІСЯЧНИЙ ГРАФІК (Тільки якщо є дати)
-    if (applicationsWithDates.length > 0) {
-        const monthSet = new Set<string>();
-        const monthlyMap = new Map<string, Map<string, number>>();
-        const productUnits = new Map<string, string>();
-
-        applicationsWithDates.forEach(app => {
-            const mKey = `${app.date.getFullYear()}-${(app.date.getMonth() + 1).toString().padStart(2, '0')}`;
-            monthSet.add(mKey);
-            const pName = app.product.productName;
-            let val = app.numeric.value;
-            let unit = app.numeric.unit;
-            if (unit === 'kg') { val *= 1000; unit = 'g'; }
-            if (unit === 'l') { val *= 1000; unit = 'ml'; }
-            productUnits.set(pName, unit);
-            if (!monthlyMap.has(pName)) monthlyMap.set(pName, new Map());
-            const pMap = monthlyMap.get(pName)!;
-            pMap.set(mKey, (pMap.get(mKey) || 0) + val);
-        });
-
-        const sortedMonths = Array.from(monthSet).sort();
-        tablesHtml += `
-          <h2 style="color: #15803d; font-size: 18px; margin-bottom: 15px; ${fontStyle}">3. Графік закупівлі за місяцями</h2>
-          <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle} margin-bottom: 30px;">
-            <thead>
-              <tr bgcolor="#fef9c3">
-                <th style="${headerCellStyle}">${t('products')}</th>
-                ${sortedMonths.map(m => {
-                  const [y, mm] = m.split('-');
-                  const monthName = new Date(parseInt(y), parseInt(mm)-1).toLocaleString('uk-UA', { month: 'long' });
-                  return `<th style="${headerCellStyle} text-align: center;">${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</th>`;
-                }).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${Array.from(monthlyMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([pName, mData], idx) => `
-                <tr ${idx % 2 === 1 ? 'bgcolor="#fffbeb"' : ''}>
-                  <td style="${cellStyle}"><b>${pName}</b></td>
-                  ${sortedMonths.map(m => {
-                    const val = mData.get(m) || 0;
-                    return `<td align="right" style="${cellStyle} ${val > 0 ? 'font-weight: bold; color: #b45309;' : 'color: #cbd5e1;'}">
-                      ${val > 0 ? formatAmount(val, productUnits.get(pName)!, language) : '-'}
-                    </td>`;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        `;
+    } catch (err) {
+      console.error('Consolidated PDF export failed:', err);
+      setModalError(t('pdfExportError'));
+    } finally {
+      setIsExportingPdf(false);
     }
-
-    // 4. ДЕТАЛЬНІ ПЛАНИ
-    tablesHtml += `<h2 style="color: #1e3a8a; font-size: 18px; margin: 40px 0 15px 0; border-top: 1.5px solid #cbd5e1; padding-top: 15px; ${fontStyle}">4. Детальні технологічні карти</h2>`;
-    
-    plansToDownload.forEach((plan, pIdx) => {
-      const showDates = !!plan.sowingDate && language === 'uk';
-      tablesHtml += `
-        <div style="margin-bottom: 40px; page-break-before: always; ${fontStyle}">
-          <table border="1" cellpadding="0" cellspacing="0" style="${tableStyle} ${fontStyle}">
-            <thead>
-              <tr bgcolor="#eff6ff">
-                <th colspan="${showDates ? 5 : 4}" style="${headerCellStyle} font-size: 15px; color: #1e3a8a; text-align: center; border-bottom: 2px solid #1e3a8a;">
-                  ${t(plan.cropType)} ${plan.hybridName ? `(${plan.hybridName})` : ''} ${plan.fieldName ? ` - ${plan.fieldName}` : ''} (${plan.area} ${plan.areaUnit})
-                </th>
-              </tr>
-              <tr bgcolor="#f8fafc">
-                <th width="40" style="${headerCellStyle} text-align: center;">№</th>
-                ${showDates ? `<th width="100" style="${headerCellStyle} text-align: center;">${t('applicationDate')}</th>` : ''}
-                <th style="${headerCellStyle}">${t('products')}</th>
-                <th width="120" style="${headerCellStyle} text-align: center;">${t('rate')}</th>
-                <th width="130" style="${headerCellStyle} text-align: center;">${t('amountPerArea')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${plan.plan.map((tr, trIdx) => {
-                let trDateStr = '';
-                if (showDates) {
-                    const d = getCumulativeTreatmentDate(plan.sowingDate!, plan.plan, trIdx, plan.cropType);
-                    trDateStr = d ? d.toLocaleDateString('uk-UA') : '';
-                }
-
-                let label = tr.treatmentNumber.toString();
-                if (tr.treatmentNumber === -1) {
-                    if (plan.cropType === CropType.Beet || plan.cropType === CropType.Carrot || plan.cropType === CropType.Corn) label = t('stageSoilApplication');
-                    else if (plan.cropType === CropType.Potato) label = t('stageTuberTreatment');
-                    else label = `${t('stageSeedling')} (${t('seedlingDaysBeforePlanting', { days: getSeedlingOffsetDays(tr, plan.cropType) })})`;
-                } else if (tr.treatmentNumber === 0) {
-                    label = t('stageFertigation');
-                } else if (tr.treatmentNumber === -2) {
-                    label = t('stageSoilHerbicide');
-                } else if (tr.treatmentNumber === -3) {
-                    label = t('stagePostEmergenceHerbicide');
-                } else if (tr.treatmentNumber === -4) {
-                    label = t('stageSoilInsecticide');
-                }
-
-                return tr.products.map((p, productIndex) => {
-                  const res = getProductResistanceSummary(p);
-                  return `
-                  <tr ${trIdx % 2 === 1 ? 'bgcolor="#f8fafc"' : ''}>
-                    ${productIndex === 0 ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle} font-weight: bold; background-color: #f1f5f9;">${label}</td>` : ''}
-                    ${productIndex === 0 && showDates ? `<td rowspan="${tr.products.length}" align="center" style="${cellStyle}">${trDateStr}</td>` : ''}
-                    <td style="${cellStyle}">
-                      <div style="font-weight: bold;">${p.productName}${res.displayBadge ? ` <span style="font-size: 10px; color: ${res.system === 'FRAC' ? '#4338ca' : '#be123c'};">[${res.displayBadge}]</span>` : ''}</div>
-                      <div style="color: #64748b; ${smallTableFont}">(${p.activeIngredient})</div>
-                      <div style="color: #1e3a8a; font-size: 10px; margin-top: 2px;">${getManufacturer(p.productName)}</div>
-                    </td>
-                    <td align="center" style="${cellStyle}">${localizeRate(plan.plotType === 'home' ? p.rateHome : p.rateField, language)}</td>
-                    <td align="right" style="${cellStyle} font-weight: bold; color: #15803d;">${calculateAmountForArea(plan.plotType === 'home' ? p.rateHome || '' : p.rateField || '', plan.area, plan.plotType, language)}</td>
-                  </tr>
-                `;
-                }).join('');
-              }).join('')}
-            </tbody>
-          </table>
-          <p style="${smallTableFont} color: #94a3b8; margin-top: 8px; font-style: italic;">* Технологічна карта сформована автоматично. Перед застосуванням обов'язково перевірте актуальність регламентів на етикетці препарату.</p>
-        </div>
-      `;
-    });
-
-    const finalHtml = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-      <head>
-        <meta charset="UTF-8">
-        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Звіт агронома</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-        <title>Звіт агронома - HarvestConsulting</title>
-        <style>
-          @media print { 
-            .no-print { display: none !important; }
-            body { margin: 0; padding: 0; }
-            .container { width: 100%; max-width: none; margin: 0; }
-          }
-          body { margin: 25px; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #334155; line-height: 1.4; }
-          .container { max-width: 1050px; margin: 0 auto; }
-          table { font-family: Arial, Helvetica, sans-serif; border-collapse: collapse; width: 100%; }
-          th, td { border: 1px solid #94a3b8; }
-          a { color: #15803d; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          ${tablesHtml}
-          
-          <div style="margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 15px; text-align: center; color: #94a3b8; font-size: 11px; ${fontStyle}">
-            <p>© ${new Date().getFullYear()} HarvestConsulting. Всі права захищено. Сформовано через Систему захисту овочевих культур.</p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    const blob = new Blob(['\ufeff', finalHtml], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `agro_report_${new Date().toISOString().slice(0,10)}.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
+
+  const activeEstimateCurrencies = (['UAH', 'USD', 'EUR'] as PriceCurrency[]).filter(
+    (c) => procurementSummary.estimatedTotalsByCurrency[c] > 0.0001
+  );
 
   return (
     <div
@@ -592,7 +352,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
       aria-modal="true"
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-4xl p-6 relative animate-fade-in-down flex flex-col"
+        className="bg-white rounded-lg shadow-xl w-full max-w-5xl p-6 relative animate-fade-in-down flex flex-col"
         onClick={(e) => e.stopPropagation()}
         style={{ maxHeight: '90vh' }}
       >
@@ -605,191 +365,446 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({ isO
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
-            <div>
-                <h2 className="text-2xl font-bold text-blue-800">{t('savedSystemsBlockTitle')}</h2>
-                <CollapsibleInfo variant="inline" className="mt-1" contentClassName="text-xs text-gray-500">
-                  <p>Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
-                </CollapsibleInfo>
-            </div>
-            <div className="flex gap-2">
-                 <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    onChange={handleFileChange} 
-                    accept=".json" 
-                    className="hidden" 
-                />
-                <button
-                    onClick={handleImportClick}
-                    className="flex items-center gap-2 px-4 py-2 bg-white text-indigo-600 font-semibold rounded-lg hover:bg-indigo-50 transition-all border border-indigo-200 text-sm shadow-sm"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                    </svg>
-                    {t('importFromFile')}
-                </button>
-                <button
-                    onClick={handleExportProfile}
-                    disabled={savedPlans.length === 0}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-all text-sm shadow-sm disabled:bg-gray-400"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    {t('exportToFile')}
-                </button>
-            </div>
+
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 border-b pb-4 pr-8">
+          <div>
+            <h2 className="text-2xl font-bold text-blue-800">{t('savedSystemsBlockTitle')}</h2>
+            <CollapsibleInfo variant="inline" className="mt-1" contentClassName="text-xs text-gray-500">
+              <p>Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
+            </CollapsibleInfo>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept=".json"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={handleImportClick}
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] bg-white text-indigo-600 font-semibold rounded-lg hover:bg-indigo-50 transition-all border border-indigo-200 text-sm shadow-sm whitespace-nowrap shrink-0"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>{t('importFromFile')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportProfile}
+              disabled={savedPlans.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-all text-sm shadow-sm disabled:bg-gray-400 whitespace-nowrap shrink-0"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>{t('exportToFile')}</span>
+            </button>
+          </div>
         </div>
-        
+
+        {/* Tab Switcher */}
+        <div className="flex flex-wrap items-center gap-2 mb-4 border-b border-gray-200 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('systems')}
+            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+              activeTab === 'systems'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            <span>{t('consolidatedTabSystems')}</span>
+            <span className="opacity-80">({savedPlans.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('report')}
+            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+              activeTab === 'report'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            <span>{t('consolidatedTabPurchaseReport')}</span>
+            <span className="opacity-80">({procurementSummary.itemsToPurchase.length})</span>
+          </button>
+        </div>
+
+        {modalError && (
+          <div className="mb-3 flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+            <span>{modalError}</span>
+            <button
+              type="button"
+              onClick={() => setModalError(null)}
+              className="text-xs font-semibold text-red-700 hover:text-red-900 whitespace-nowrap shrink-0"
+            >
+              {t('close')}
+            </button>
+          </div>
+        )}
+
         <div className="flex-grow overflow-y-auto pr-2 space-y-3">
-            {savedPlans.length > 0 ? (
-                <>
-                    <div className="flex items-center justify-between p-3 bg-gray-100 rounded-md sticky top-0 z-10 border border-gray-200 shadow-sm">
-                        <div className="flex items-center">
-                            <input
-                                type="checkbox"
-                                id="select-all-plans"
-                                checked={selectedPlanIds.size === savedPlans.length && savedPlans.length > 0}
-                                onChange={handleToggleSelectAll}
-                                className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            <label htmlFor="select-all-plans" className="ml-2 font-semibold text-gray-700 cursor-pointer">
-                                {t('selectAll')}
-                            </label>
-                        </div>
-                        <span className="text-sm font-medium text-gray-600">
-                            Обрано: {selectedPlanIds.size}
-                        </span>
-                    </div>
-                    <CollapsibleInfo
-                        variant="subtle"
-                        tone="emerald"
-                        title={
-                          <span className="inline-flex items-center gap-1.5">
-                            <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                            <span>{t('planProtectedBadge')}</span>
-                          </span>
-                        }
-                    >
-                        <p>{t('planProtectionHint')}</p>
-                    </CollapsibleInfo>
-                    {savedPlans.map(planData => {
-                        const isLocked = Boolean(planData.isLocked);
-                        const isTogglingLock = togglingLockPlanId === planData.id;
-                        return (
-                        <div key={planData.id} className="flex items-start gap-2 pt-2 animate-fade-in-up">
-                             <input
-                                type="checkbox"
-                                checked={selectedPlanIds.has(planData.id)}
-                                onChange={() => handleToggleSelection(planData.id)}
-                                className="h-5 w-5 mt-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
-                                aria-label={`${t('select')} ${t(planData.cropType)}`}
-                            />
-                            <div className="flex-grow">
-                                <SinglePlanView planData={planData} productPrices={productPrices} />
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-1 shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => onLoadPlan(planData)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
-                                    aria-label={t('openInBuilder')}
-                                    title={t('openInBuilder')}
-                                >
-                                    <ExternalLinkIcon className="h-4 w-4" />
-                                    <span>{t('openInBuilder')}</span>
-                                </button>
-                                {onTogglePlanLock && (
-                                  <button
-                                      type="button"
-                                      onClick={() => void handleToggleLock(planData)}
-                                      disabled={isTogglingLock}
-                                      className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 has-tooltip ${
-                                        isLocked
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                                          : 'bg-white text-gray-500 border-gray-200 hover:text-gray-700 hover:bg-gray-50'
-                                      } disabled:opacity-50`}
-                                      aria-label={isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
-                                  >
-                                      {isLocked ? (
-                                        <LockClosedIcon className="h-4 w-4 text-emerald-600" />
-                                      ) : (
-                                        <LockOpenIcon className="h-4 w-4" />
-                                      )}
-                                      <span className="hidden sm:inline">
-                                        {isLocked ? t('planProtectedBadge') : t('planProtectBtn')}
-                                      </span>
-                                      <span role="tooltip" className="tooltip font-normal">
-                                        {isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
-                                      </span>
-                                  </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={() => handleRequestDelete(planData)}
-                                    disabled={isLocked}
-                                    className={`p-2 rounded-lg has-tooltip transition-all ${
-                                      isLocked
-                                        ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
-                                        : 'text-gray-400 hover:text-red-600 hover:bg-red-50'
-                                    }`}
-                                    aria-label={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
-                                >
-                                    <TrashIcon className="h-4 w-4" />
-                                    <span role="tooltip" className="tooltip font-normal">
-                                      {isLocked ? t('tooltipDeleteLockedPlan') : t('tooltipDelete')}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
-                        );
-                    })}
-                </>
-            ) : (
-                <div className="flex flex-col items-center justify-center py-16 opacity-60">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                    </svg>
-                    <p className="text-center text-gray-500">{t('noSavedCalculations')}</p>
+          {activeTab === 'systems' ? (
+            savedPlans.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between p-3 bg-gray-100 rounded-md sticky top-0 z-10 border border-gray-200 shadow-sm">
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="select-all-plans"
+                      checked={selectedPlanIds.size === savedPlans.length && savedPlans.length > 0}
+                      onChange={handleToggleSelectAll}
+                      className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <label htmlFor="select-all-plans" className="ml-2 font-semibold text-gray-700 cursor-pointer">
+                      {t('selectAll')}
+                    </label>
+                  </div>
+                  <span className="text-sm font-medium text-gray-600 tabular-nums">
+                    {t('consolidatedSelectedCount')}: {selectedPlanIds.size}
+                  </span>
                 </div>
-            )}
+                <CollapsibleInfo
+                  variant="subtle"
+                  tone="emerald"
+                  title={
+                    <span className="inline-flex items-center gap-1.5">
+                      <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>{t('planProtectedBadge')}</span>
+                    </span>
+                  }
+                >
+                  <p>{t('planProtectionHint')}</p>
+                </CollapsibleInfo>
+                {savedPlans.map(planData => {
+                  const isLocked = Boolean(planData.isLocked);
+                  const isTogglingLock = togglingLockPlanId === planData.id;
+                  return (
+                    <div key={planData.id} className="flex items-start gap-2 pt-2 animate-fade-in-up">
+                      <input
+                        type="checkbox"
+                        checked={selectedPlanIds.has(planData.id)}
+                        onChange={() => handleToggleSelection(planData.id)}
+                        className="h-5 w-5 mt-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
+                        aria-label={`${t('select')} ${t(planData.cropType)}`}
+                      />
+                      <div className="flex-grow">
+                        <SinglePlanView planData={planData} productPrices={productPrices} />
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onLoadPlan(planData)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
+                          aria-label={t('openInBuilder')}
+                          title={t('openInBuilder')}
+                        >
+                          <ExternalLinkIcon className="h-4 w-4" />
+                          <span>{t('openInBuilder')}</span>
+                        </button>
+                        {onTogglePlanLock && (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleLock(planData)}
+                            disabled={isTogglingLock}
+                            className={`inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 has-tooltip ${
+                              isLocked
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                : 'bg-white text-gray-500 border-gray-200 hover:text-gray-700 hover:bg-gray-50'
+                            } disabled:opacity-50`}
+                            aria-label={isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
+                          >
+                            {isLocked ? (
+                              <LockClosedIcon className="h-4 w-4 text-emerald-600" />
+                            ) : (
+                              <LockOpenIcon className="h-4 w-4" />
+                            )}
+                            <span className="hidden sm:inline">
+                              {isLocked ? t('planProtectedBadge') : t('planProtectBtn')}
+                            </span>
+                            <span role="tooltip" className="tooltip font-normal">
+                              {isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRequestDelete(planData)}
+                          disabled={isLocked}
+                          className={`p-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg has-tooltip transition-all ${
+                            isLocked
+                              ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
+                              : 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                          }`}
+                          aria-label={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                          <span role="tooltip" className="tooltip font-normal">
+                            {isLocked ? t('tooltipDeleteLockedPlan') : t('tooltipDelete')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-16 opacity-60">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                </svg>
+                <p className="text-center text-gray-500">{t('noSavedCalculations')}</p>
+              </div>
+            )
+          ) : selectedPlans.length === 0 ? (
+            <div className="py-12 px-4 text-center bg-gray-50 rounded-lg border border-gray-200">
+              <p className="text-sm text-gray-600 mb-3">{t('consolidatedSelectPlanHint')}</p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('systems')}
+                className="inline-flex items-center px-4 py-2 min-h-[40px] bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap"
+              >
+                {t('consolidatedTabSystems')}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Summary Header Metadata */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 tabular-nums">
+                <div>
+                  <span className="font-semibold text-slate-900">{t('xlsSummaryTitle')}</span>
+                  <span className="text-slate-500">
+                    {' · '}
+                    {t('consolidatedSelectedCount')}: {selectedPlans.length}
+                    {' · '}
+                    {t('consolidatedColToBuy')}: {procurementSummary.itemsToPurchase.length}
+                    {' · '}
+                    {t('stockCoveredLabel')}: {procurementSummary.coveredByStockItems.length}
+                  </span>
+                </div>
+                {activeEstimateCurrencies.length > 0 && (
+                  <div className="font-semibold text-emerald-700">
+                    {t('opProcurementEstimatedTotal')}: ~{' '}
+                    {activeEstimateCurrencies
+                      .map((c) => formatMoney(procurementSummary.estimatedTotalsByCurrency[c], c, language))
+                      .join(' + ')}
+                  </div>
+                )}
+              </div>
+
+              {/* Products Requiring Purchase */}
+              <div>
+                <h3 className="text-base font-bold text-slate-800 mb-2">
+                  {t('consolidatedToPurchaseTitle')}
+                </h3>
+                {procurementSummary.itemsToPurchase.length === 0 ? (
+                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <p className="font-semibold text-sm">{t('consolidatedAllCoveredTitle')}</p>
+                    <p className="text-xs text-emerald-700 mt-1">{t('consolidatedAllCoveredDesc')}</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                    <table className="min-w-full text-sm">
+                      <thead className="bg-emerald-50 text-emerald-900 border-b border-emerald-100">
+                        <tr>
+                          <th className="px-3 py-2.5 text-left font-semibold">{t('products')}</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{t('consolidatedColGrossNeed')}</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{t('consolidatedColInStock')}</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{t('consolidatedColToBuy')}</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{t('consolidatedColPacksCost')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 bg-white">
+                        {procurementSummary.itemsToPurchase.map((item) => {
+                          const isUk = language === 'uk';
+                          const displayName = isUk
+                            ? item.productName
+                            : item.activeIngredientEN || item.productName;
+                          const aiText = isUk
+                            ? item.activeIngredient
+                            : item.activeIngredientEN || item.activeIngredient;
+                          const res = getProductResistanceSummary(item.product);
+
+                          return (
+                            <tr key={item.key} className="hover:bg-slate-50/70">
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-semibold text-gray-900">{displayName}</span>
+                                  {res.displayBadge && res.system && (
+                                    <ResistanceClassBadge
+                                      system={res.system}
+                                      codes={res.codes}
+                                      label={res.displayBadge}
+                                    />
+                                  )}
+                                </div>
+                                <div className="text-xs text-gray-500">
+                                  {aiText} · {item.manufacturer}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right whitespace-nowrap text-gray-700 tabular-nums">
+                                {formatAmount(item.grossBase, item.baseUnit, language)}
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right whitespace-nowrap tabular-nums">
+                                {item.stockUnitMismatch && item.stockEntry ? (
+                                  <span className="text-xs text-amber-700">
+                                    {item.stockEntry.quantity} {item.stockEntry.unit} · {t('stockUnitMismatchShort')}
+                                  </span>
+                                ) : item.usableStockBase > 0.0001 ? (
+                                  <span className="text-blue-700 font-medium">
+                                    {formatAmount(item.usableStockBase, item.baseUnit, language)}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-400 text-xs">{t('stockNoneInWarehouse')}</span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right whitespace-nowrap font-bold text-emerald-700 tabular-nums">
+                                {formatAmount(item.toPurchaseBase, item.baseUnit, language)}
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right whitespace-nowrap text-xs text-gray-600 tabular-nums">
+                                {item.estimatedPacksCeil !== null && item.priceEntry ? (
+                                  <div>
+                                    <div className="font-medium text-gray-800">
+                                      {item.estimatedPacksCeil} {t('analyticsUnitsShort')} × {item.priceEntry.packAmount} {item.priceEntry.packUnit}
+                                    </div>
+                                    {item.estimatedCost !== null && item.currency && (
+                                      <div className="text-emerald-700">
+                                        ~ {formatMoney(item.estimatedCost, item.currency, language)}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-gray-400">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Fully covered from stock */}
+              {procurementSummary.coveredByStockItems.length > 0 && (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
+                  <div className="font-semibold text-slate-800 mb-1">
+                    {t('consolidatedCoveredSectionLabel')} ({procurementSummary.coveredByStockItems.length}):
+                  </div>
+                  <div className="leading-relaxed tabular-nums">
+                    {procurementSummary.coveredByStockItems
+                      .map(
+                        (c) =>
+                          `${c.productName} (${formatAmount(c.grossBase, c.baseUnit, language)})`
+                      )
+                      .join(' · ')}
+                  </div>
+                </div>
+              )}
+
+              {/* Monthly Purchase Schedule */}
+              {procurementSummary.monthlySchedule.months.length > 0 &&
+                procurementSummary.monthlySchedule.rows.length > 0 && (
+                  <div>
+                    <h3 className="text-base font-bold text-slate-800 mb-2">
+                      {t('consolidatedMonthlySection')}
+                    </h3>
+                    <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                      <table className="min-w-full text-sm">
+                        <thead className="bg-amber-50 text-amber-900 border-b border-amber-100">
+                          <tr>
+                            <th className="px-3 py-2 text-left font-semibold">{t('products')}</th>
+                            {procurementSummary.monthlySchedule.months.map((m) => {
+                              const [y, mm] = m.split('-');
+                              const monthName = new Date(
+                                parseInt(y, 10),
+                                parseInt(mm, 10) - 1
+                              ).toLocaleString(language === 'uk' ? 'uk-UA' : 'en-US', {
+                                month: 'short',
+                                year: '2-digit',
+                              });
+                              return (
+                                <th key={m} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                                  {monthName.charAt(0).toUpperCase() + monthName.slice(1)}
+                                </th>
+                              );
+                            })}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                          {procurementSummary.monthlySchedule.rows.map((row) => (
+                            <tr key={row.key}>
+                              <td className="px-3 py-2 font-medium text-gray-900 whitespace-nowrap">
+                                {row.productName}
+                              </td>
+                              {procurementSummary.monthlySchedule.months.map((m) => {
+                                const val = row.byMonthToBuy[m] || 0;
+                                return (
+                                  <td
+                                    key={m}
+                                    className={`px-3 py-2 text-right whitespace-nowrap tabular-nums ${
+                                      val > 0.0001
+                                        ? 'font-semibold text-amber-800'
+                                        : 'text-gray-300'
+                                    }`}
+                                  >
+                                    {val > 0.0001
+                                      ? formatAmount(val, row.baseUnit, language)
+                                      : '—'}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+            </div>
+          )}
         </div>
 
         <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row justify-between items-center gap-3">
-            <button 
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 py-2.5 min-h-[40px] bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors whitespace-nowrap shrink-0"
+          >
+            {t('close')}
+          </button>
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+            {onOpenAnalytics && savedPlans.length > 0 && (
+              <button
                 type="button"
-                onClick={onClose}
-                className="w-full sm:w-auto px-5 py-2.5 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors"
+                onClick={() => {
+                  onClose();
+                  onOpenAnalytics();
+                }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[40px] bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap shrink-0"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span>{t('analyticsOpenBtn')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleDownloadPdf()}
+              disabled={selectedPlanIds.size === 0 || isExportingPdf}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[40px] bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg whitespace-nowrap shrink-0"
             >
-                {t('close')}
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>{isExportingPdf ? t('exportingPdfBtn') : t('downloadReportPdfBtn')}</span>
             </button>
-            <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
-                {onOpenAnalytics && savedPlans.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenAnalytics();
-                    }}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    <span>{t('analyticsOpenBtn')}</span>
-                  </button>
-                )}
-                <button 
-                    type="button"
-                    onClick={handleDownload}
-                    disabled={selectedPlanIds.size === 0}
-                    className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg whitespace-nowrap"
-                >
-                    СКАЧАТИ ЗВІТ (HTML/EXCEL)
-                </button>
-            </div>
+          </div>
         </div>
       </div>
       <ConfirmDeletePlanModal

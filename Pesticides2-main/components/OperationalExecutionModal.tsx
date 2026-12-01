@@ -31,6 +31,7 @@ interface OperationalExecutionModalProps {
   compatibilityDb: TankMixCompatibilityDatabase;
   onClose: () => void;
   onSave: (updatedPlan: OperationalPlan) => Promise<void> | void;
+  onResetExecution?: () => Promise<void> | void;
 }
 
 function unifiedToProduct(u: UnifiedCatalogProduct): Product {
@@ -118,6 +119,7 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
   compatibilityDb,
   onClose,
   onSave,
+  onResetExecution,
 }) => {
   const { t, language } = useTranslation();
 
@@ -310,6 +312,9 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
   if (!isOpen || !operationalPlan || treatmentIndex === null) return null;
 
   const plotType: PlotType = operationalPlan.plotType;
+  const currentTreatmentStatus = operationalPlan.plan[treatmentIndex]?.status;
+  const isCurrentlyExecuted =
+    currentTreatmentStatus === 'executed' || currentTreatmentStatus === 'executed_modified';
 
   const handleRateChange = (idx: number, nextRate: string) => {
     setActualProducts((prev) =>
@@ -385,6 +390,20 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
         ...operationalPlan,
         plan: nextTreatments,
       });
+      onClose();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : t('opSaveError'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancelExecutedStatus = async () => {
+    if (!onResetExecution) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onResetExecution();
       onClose();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : t('opSaveError'));
@@ -796,24 +815,38 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm font-semibold"
-            >
-              {t('cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={
-                isSaving ||
-                Boolean(previewChecks && previewChecks.errorCount > 0 && !acknowledgeRuleViolation)
-              }
-              className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-bold shadow-sm"
-            >
-              {isSaving ? t('saving') : t('opConfirmExecutionBtn')}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-gray-200">
+            <div>
+              {isCurrentlyExecuted && onResetExecution && (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => void handleCancelExecutedStatus()}
+                  className="px-3.5 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-800 text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  {t('opResetExecutionBtn')}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm font-semibold"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  isSaving ||
+                  Boolean(previewChecks && previewChecks.errorCount > 0 && !acknowledgeRuleViolation)
+                }
+                className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-bold shadow-sm"
+              >
+                {isSaving ? t('saving') : t('opConfirmExecutionBtn')}
+              </button>
+            </div>
           </div>
         </form>
       </div>

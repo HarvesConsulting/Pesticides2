@@ -72,7 +72,9 @@ export function isTreatmentModifiedFromBase(
   sowingDate?: string,
   cropType?: CropType
 ): boolean {
-  if (treatment.isAddedOperationally || treatment.isCancelled) return true;
+  if (treatment.isAddedOperationally || treatment.isCancelled || treatment.isInterimTreatment) {
+    return true;
+  }
   if (
     typeof treatment.baseTreatmentIndex !== 'number' ||
     treatment.baseTreatmentIndex < 0 ||
@@ -171,6 +173,260 @@ export function buildOperationalPlanFromBase(
   };
 }
 
+function stableCanonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableCanonicalJson(item)).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries
+      .map(([k, v]) => `${JSON.stringify(k)}:${stableCanonicalJson(v)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function normalizeComparableBaseFields(planLike: {
+  cropType: CropType;
+  plotType: PlotType;
+  fieldName?: string;
+  hybridName?: string;
+  sowingDate?: string;
+  area: number;
+  areaUnit: 'соток' | 'га';
+  period?: number;
+  isPreCare?: boolean;
+  isAdamaOnly?: boolean;
+}) {
+  const cropType = String(planLike.cropType || '').trim().slice(0, 80);
+  const plotType: PlotType = planLike.plotType === 'home' ? 'home' : 'field';
+  const fieldName = ((planLike.fieldName || '').trim() || cropType).slice(0, 120);
+  const hybridName = (planLike.hybridName || '').trim().slice(0, 120);
+  const rawDate = (planLike.sowingDate || '').trim();
+  const sowingDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const area = Number(planLike.area) || 0;
+  const areaUnit: 'соток' | 'га' = planLike.areaUnit === 'соток' ? 'соток' : 'га';
+  const period =
+    typeof planLike.period === 'number' && Number.isFinite(planLike.period)
+      ? Math.min(365, Math.max(21, Math.round(planLike.period)))
+      : null;
+
+  return {
+    cropType,
+    plotType,
+    fieldName,
+    hybridName,
+    sowingDate,
+    area,
+    areaUnit,
+    period,
+    isPreCare: Boolean(planLike.isPreCare),
+    isAdamaOnly: Boolean(planLike.isAdamaOnly),
+  };
+}
+
+export function getBasePlanSyncSignature(basePlan: SavedPlan): string {
+  const meta = normalizeComparableBaseFields(basePlan);
+  const sanitizedTreatments = sanitizeBaseTreatmentList(basePlan.plan || []);
+  return `${stableCanonicalJson(meta)}::${stableCanonicalJson(sanitizedTreatments)}`;
+}
+
+export function isOperationalBaseOutOfSync(
+  opPlan: OperationalPlan,
+  basePlan: SavedPlan
+): boolean {
+  const baseMeta = normalizeComparableBaseFields(basePlan);
+  const opMeta = normalizeComparableBaseFields(opPlan);
+
+  // If base doesn't specify a valid sowingDate, don't compare sowingDate against fallback
+  if (!baseMeta.sowingDate) {
+    opMeta.sowingDate = '';
+  }
+
+  if (stableCanonicalJson(baseMeta) !== stableCanonicalJson(opMeta)) {
+    return true;
+  }
+
+  const baseTreatmentsSig = stableCanonicalJson(sanitizeBaseTreatmentList(basePlan.plan || []));
+  const opSnapshotSig = stableCanonicalJson(sanitizeBaseTreatmentList(opPlan.basePlanSnapshot || []));
+  return baseTreatmentsSig !== opSnapshotSig;
+}
+
+export function syncOperationalPlanWithBase(
+  existingOp: OperationalPlan,
+  updatedBase: SavedPlan
+): Omit<OperationalPlan, 'id'> {
+  const nextBaseSnapshot = sanitizeBaseTreatmentList(updatedBase.plan || []);
+  const nextCropType = updatedBase.cropType;
+  const nextPlotType: PlotType = updatedBase.plotType === 'home' ? 'home' : 'field';
+  const nextFieldName = ((updatedBase.fieldName || '').trim() || nextCropType).slice(0, 120);
+  const rawSowingDate = (updatedBase.sowingDate || '').trim();
+  const nextSowingDate = /^\d{4}-\d{2}-\d{2}$/.test(rawSowingDate)
+    ? rawSowingDate
+    : existingOp.sowingDate || getTodayDateISO();
+  const nextHybridName = (updatedBase.hybridName || '').trim().slice(0, 120) || undefined;
+  const nextArea = Number(updatedBase.area) || existingOp.area;
+  const nextAreaUnit: 'соток' | 'га' = updatedBase.areaUnit === 'соток' ? 'соток' : 'га';
+  const nextPeriod =
+    typeof updatedBase.period === 'number' && Number.isFinite(updatedBase.period)
+      ? Math.min(365, Math.max(21, Math.round(updatedBase.period)))
+      : undefined;
+
+  const prevDefaultFieldName = (existingOp.fieldName || '').trim();
+  const currentOpName = (existingOp.operationalName || '').trim();
+  const shouldUpdateOpName =
+    !currentOpName ||
+    currentOpName === prevDefaultFieldName ||
+    currentOpName === existingOp.cropType;
+  const nextOperationalName = shouldUpdateOpName
+    ? nextFieldName.slice(0, 140)
+    : currentOpName.slice(0, 140);
+
+  const existingTreatments = existingOp.plan || [];
+  const usedExistingIndices = new Set<number>();
+
+  // Pass 1: match by exact baseTreatmentIndex + baseTreatmentNumber
+  const matchedByBaseIdx = new Map<number, number>();
+  nextBaseSnapshot.forEach((baseTr, baseIdx) => {
+    const foundIdx = existingTreatments.findIndex(
+      (opTr, opIdx) =>
+        !usedExistingIndices.has(opIdx) &&
+        !opTr.isAddedOperationally &&
+        opTr.baseTreatmentIndex === baseIdx &&
+        (opTr.baseTreatmentNumber ?? opTr.treatmentNumber) === baseTr.treatmentNumber
+    );
+    if (foundIdx >= 0) {
+      usedExistingIndices.add(foundIdx);
+      matchedByBaseIdx.set(baseIdx, foundIdx);
+    }
+  });
+
+  // Pass 2: match remaining base treatments by baseTreatmentNumber / treatmentNumber in order
+  nextBaseSnapshot.forEach((baseTr, baseIdx) => {
+    if (matchedByBaseIdx.has(baseIdx)) return;
+    const foundIdx = existingTreatments.findIndex(
+      (opTr, opIdx) =>
+        !usedExistingIndices.has(opIdx) &&
+        !opTr.isAddedOperationally &&
+        (opTr.baseTreatmentNumber ?? opTr.treatmentNumber) === baseTr.treatmentNumber
+    );
+    if (foundIdx >= 0) {
+      usedExistingIndices.add(foundIdx);
+      matchedByBaseIdx.set(baseIdx, foundIdx);
+    }
+  });
+
+  const usedOpIds = new Set<string>();
+  const makeUniqueOpId = (preferred: string | undefined, baseIdx: number, trNum: number): string => {
+    const baseCandidate =
+      preferred && preferred.trim() ? preferred.trim().slice(0, 80) : `op_tr_${baseIdx}_${trNum}`;
+    if (!usedOpIds.has(baseCandidate)) {
+      usedOpIds.add(baseCandidate);
+      return baseCandidate;
+    }
+    let counter = 2;
+    while (usedOpIds.has(`${baseCandidate}_${counter}`)) {
+      counter += 1;
+    }
+    const unique = `${baseCandidate}_${counter}`.slice(0, 80);
+    usedOpIds.add(unique);
+    return unique;
+  };
+
+  const syncedBaseTreatments: OperationalTreatment[] = nextBaseSnapshot.map((baseTr, baseIdx) => {
+    const matchedOpIdx = matchedByBaseIdx.get(baseIdx);
+    if (matchedOpIdx === undefined) {
+      return {
+        ...JSON.parse(JSON.stringify(baseTr)),
+        operationalId: makeUniqueOpId(undefined, baseIdx, baseTr.treatmentNumber),
+        baseTreatmentIndex: baseIdx,
+        baseTreatmentNumber: baseTr.treatmentNumber,
+        status: 'planned' as OperationalTreatmentStatus,
+      };
+    }
+
+    const existingTr = JSON.parse(JSON.stringify(existingTreatments[matchedOpIdx])) as OperationalTreatment;
+    const opId = makeUniqueOpId(existingTr.operationalId, baseIdx, baseTr.treatmentNumber);
+
+    // Keep factual executed treatments intact, updating only base index mapping
+    if (existingTr.status === 'executed' || existingTr.status === 'executed_modified') {
+      return {
+        ...existingTr,
+        operationalId: opId,
+        baseTreatmentIndex: baseIdx,
+        baseTreatmentNumber: baseTr.treatmentNumber,
+      };
+    }
+
+    // Keep operational overrides on planned_modified treatments and re-verify against new base snapshot
+    if (existingTr.status === 'planned_modified') {
+      const updatedOpTr: OperationalTreatment = {
+        ...existingTr,
+        operationalId: opId,
+        treatmentNumber: baseTr.treatmentNumber,
+        baseTreatmentIndex: baseIdx,
+        baseTreatmentNumber: baseTr.treatmentNumber,
+      };
+      const stillModified = isTreatmentModifiedFromBase(
+        updatedOpTr,
+        nextBaseSnapshot,
+        nextPlotType,
+        nextSowingDate,
+        nextCropType
+      );
+      updatedOpTr.status = stillModified ? 'planned_modified' : 'planned';
+      return updatedOpTr;
+    }
+
+    // Unmodified planned treatment -> synchronize directly with updated base treatment
+    return {
+      ...JSON.parse(JSON.stringify(baseTr)),
+      operationalId: opId,
+      baseTreatmentIndex: baseIdx,
+      baseTreatmentNumber: baseTr.treatmentNumber,
+      status: 'planned' as OperationalTreatmentStatus,
+    };
+  });
+
+  // Preserve operationally-added treatments and already-executed treatments even if removed from base
+  const preservedExtras: OperationalTreatment[] = [];
+  existingTreatments.forEach((opTr, opIdx) => {
+    if (usedExistingIndices.has(opIdx)) return;
+    const isExecuted = opTr.status === 'executed' || opTr.status === 'executed_modified';
+    if (!opTr.isAddedOperationally && !isExecuted) {
+      // Unexecuted base-derived treatment deleted from base -> remove from operational schedule
+      return;
+    }
+    const clone = JSON.parse(JSON.stringify(opTr)) as OperationalTreatment;
+    clone.operationalId = makeUniqueOpId(clone.operationalId, opIdx, clone.treatmentNumber);
+    delete clone.baseTreatmentIndex;
+    delete clone.baseTreatmentNumber;
+    if (!isExecuted) {
+      clone.status = 'planned_modified';
+    }
+    preservedExtras.push(clone);
+  });
+
+  return {
+    basePlanId: updatedBase.id,
+    basePlanSnapshot: nextBaseSnapshot,
+    operationalName: nextOperationalName,
+    cropType: nextCropType,
+    plotType: nextPlotType,
+    area: nextArea,
+    areaUnit: nextAreaUnit,
+    sowingDate: nextSowingDate,
+    fieldName: nextFieldName,
+    hybridName: nextHybridName,
+    period: nextPeriod,
+    isPreCare: Boolean(updatedBase.isPreCare),
+    isAdamaOnly: Boolean(updatedBase.isAdamaOnly),
+    plan: [...syncedBaseTreatments, ...preservedExtras],
+  };
+}
+
 function sanitizeBaseTreatmentList(list: Plan[]): Plan[] {
   return (list || []).slice(0, 60).map((t) =>
     stripUndefinedDeep({
@@ -236,6 +492,50 @@ function sanitizeOperationalTreatmentList(list: OperationalTreatment[]): Operati
     }
     if (t.isCancelled) {
       clean.isCancelled = true;
+    }
+    if (t.isInterimTreatment) {
+      clean.isInterimTreatment = true;
+    }
+    if (typeof t.interimFieldName === 'string' && t.interimFieldName.trim()) {
+      clean.interimFieldName = t.interimFieldName.trim().slice(0, 120);
+    }
+    if (typeof t.interimCropType === 'string' && t.interimCropType.trim()) {
+      clean.interimCropType = t.interimCropType.trim().slice(0, 80) as CropType;
+    }
+    if (typeof t.interimArea === 'number' && Number.isFinite(t.interimArea) && t.interimArea > 0) {
+      clean.interimArea = Math.min(1000000, Math.round(t.interimArea * 1000) / 1000);
+    }
+    if (t.interimAreaUnit === 'соток' || t.interimAreaUnit === 'га') {
+      clean.interimAreaUnit = t.interimAreaUnit;
+    }
+    if (t.interimPlotType === 'home' || t.interimPlotType === 'field') {
+      clean.interimPlotType = t.interimPlotType;
+    }
+    if (typeof t.procurementRequestId === 'string' && t.procurementRequestId.trim()) {
+      clean.procurementRequestId = t.procurementRequestId.trim().slice(0, 128);
+    }
+    if (Array.isArray(t.stockDeductions) && t.stockDeductions.length > 0) {
+      const allowedUnits = new Set(['л', 'кг', 'г', 'мл']);
+      const validDeductions = t.stockDeductions
+        .filter(
+          (d) =>
+            d &&
+            typeof d.productName === 'string' &&
+            d.productName.trim().length > 0 &&
+            typeof d.quantity === 'number' &&
+            Number.isFinite(d.quantity) &&
+            d.quantity > 0 &&
+            allowedUnits.has(d.unit)
+        )
+        .slice(0, 20)
+        .map((d) => ({
+          productName: d.productName.trim().slice(0, 160),
+          quantity: Math.round(d.quantity * 1000) / 1000,
+          unit: d.unit,
+        }));
+      if (validDeductions.length > 0) {
+        clean.stockDeductions = validDeductions;
+      }
     }
     return stripUndefinedDeep(clean);
   });

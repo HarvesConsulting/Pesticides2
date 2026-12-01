@@ -436,6 +436,12 @@ export type OperationalTreatmentStatus =
   | 'executed'
   | 'executed_modified';
 
+export interface InterimStockDeduction {
+  productName: string;
+  quantity: number;
+  unit: PricePackUnit;
+}
+
 export interface OperationalTreatment extends Plan {
   operationalId?: string;
   baseTreatmentIndex?: number;
@@ -450,6 +456,14 @@ export interface OperationalTreatment extends Plan {
   executedAtMs?: number;
   isAddedOperationally?: boolean;
   isCancelled?: boolean;
+  isInterimTreatment?: boolean;
+  interimFieldName?: string;
+  interimCropType?: CropType;
+  interimArea?: number;
+  interimAreaUnit?: 'соток' | 'га';
+  interimPlotType?: PlotType;
+  procurementRequestId?: string;
+  stockDeductions?: InterimStockDeduction[];
 }
 
 export interface OperationalPlan {
@@ -471,4 +485,58 @@ export interface OperationalPlan {
   createdAtMs?: number;
   updatedAtMs?: number;
 }
+
+export type ProcurementRequestStatus = 'pending' | 'ordered' | 'received' | 'cancelled';
+
+export interface ProcurementRequestItem {
+  productName: string;
+  productType: CustomProductType;
+  activeIngredient: string;
+  manufacturer?: string;
+  rate: string;
+  requiredAmount: number;
+  requiredUnit: PricePackUnit;
+  takenFromStockAmount: number;
+  takenFromStockUnit?: PricePackUnit;
+  toPurchaseAmount: number;
+  toPurchaseUnit: PricePackUnit;
+  estimatedPacksExact?: number;
+  estimatedPacksCeil?: number;
+  packAmount?: number;
+  packUnit?: PricePackUnit;
+  estimatedCost?: number;
+  currency?: PriceCurrency;
+}
+
+export interface ProcurementRequest {
+  id: string;
+  fieldName: string;
+  cropType: CropType;
+  plotType: PlotType;
+  area: number;
+  areaUnit: 'соток' | 'га';
+  scheduledDate: string;
+  operationalPlanId?: string;
+  treatmentOperationalId?: string;
+  status: ProcurementRequestStatus;
+  note?: string;
+  items: ProcurementRequestItem[];
+  totalEstimatedCost?: number;
+  primaryCurrency?: PriceCurrency;
+  stockRestockedAtMs?: number;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export type AppSection =
+  | 'landing'
+  | 'builder'
+  | 'operational'
+  | 'weeklySchedules'
+  | 'systemsAnalytics'
+  | 'templates'
+  | 'stockDb'
+  | 'compatibilityDb'
+  | 'priceDb'
+  | 'productDb';
 

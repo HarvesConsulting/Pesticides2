@@ -622,15 +622,20 @@ export function analyzeOperationalSystemRules(
       }
 
       // Crop catalog registration advisory
-      if (cropRegisteredNames && !cropRegisteredNames.has(nameKey)) {
+      const effectiveTrCrop = (tr.isInterimTreatment && tr.interimCropType) || operationalPlan.cropType;
+      const trCropRegisteredNames =
+        effectiveTrCrop === operationalPlan.cropType
+          ? cropRegisteredNames
+          : buildCropProductNameSet(effectiveTrCrop, effectiveCropData);
+      if (trCropRegisteredNames && !trCropRegisteredNames.has(nameKey)) {
         pushIssue({
           category: 'stage',
           severity: 'warning',
           treatmentIndex: origIdx,
           ruleKey: 'not_registered_for_crop',
           productName: p.productName,
-          messageUK: `Препарат «${p.productName}» відсутній у базовому каталозі культури «${operationalPlan.cropType}» — перевірте реєстрацію.`,
-          messageEN: `"${p.productName}" is not listed in the base catalog for ${operationalPlan.cropType} — verify registration.`,
+          messageUK: `Препарат «${p.productName}» відсутній у базовому каталозі культури «${effectiveTrCrop}» — перевірте реєстрацію.`,
+          messageEN: `"${p.productName}" is not listed in the base catalog for ${effectiveTrCrop} — verify registration.`,
         });
       }
     });
@@ -872,6 +877,7 @@ export function evaluateOperationalCandidate(params: {
   currentMix: Product[];
   compatibilityDb?: TankMixCompatibilityDatabase;
   effectiveCropData?: Record<CropType, CropData>;
+  cropTypeOverride?: CropType;
 }): CandidateEvaluationResult {
   const {
     candidate,
@@ -883,10 +889,12 @@ export function evaluateOperationalCandidate(params: {
     currentMix,
     compatibilityDb,
     effectiveCropData,
+    cropTypeOverride,
   } = params;
 
+  const activeCropType = cropTypeOverride || operationalPlan.cropType;
   const knownPreCareSet = buildKnownPreCareSet(effectiveCropData);
-  const cropRegisteredNames = buildCropProductNameSet(operationalPlan.cropType, effectiveCropData);
+  const cropRegisteredNames = buildCropProductNameSet(activeCropType, effectiveCropData);
   const nameKey = candidate.productName.trim().toLowerCase();
 
   const isRegisteredForCrop =
@@ -1146,8 +1154,8 @@ export function evaluateOperationalCandidate(params: {
 
   if (!isRegisteredForCrop) {
     warnings.push({
-      messageUK: `Відсутній у довіднику культури ${operationalPlan.cropType}.`,
-      messageEN: `Not in ${operationalPlan.cropType} base catalog.`,
+      messageUK: `Відсутній у довіднику культури ${activeCropType}.`,
+      messageEN: `Not in ${activeCropType} base catalog.`,
     });
   }
 

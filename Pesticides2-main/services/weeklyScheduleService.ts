@@ -495,22 +495,45 @@ export function buildOperationalWeeklySchedules(
       }
 
       const bucket = weekMap.get(weekKey)!;
+      const eventFieldName =
+        treatment.isInterimTreatment && treatment.interimFieldName?.trim()
+          ? treatment.interimFieldName.trim()
+          : fieldLabel;
+      const eventCropType =
+        treatment.isInterimTreatment && treatment.interimCropType
+          ? treatment.interimCropType
+          : opPlan.cropType;
+      const eventPlotType: PlotType =
+        treatment.isInterimTreatment && treatment.interimPlotType
+          ? treatment.interimPlotType
+          : opPlan.plotType;
+      const eventArea =
+        treatment.isInterimTreatment &&
+        typeof treatment.interimArea === 'number' &&
+        treatment.interimArea > 0
+          ? treatment.interimArea
+          : opPlan.area;
+      const eventAreaUnit: 'соток' | 'га' =
+        treatment.isInterimTreatment && treatment.interimAreaUnit
+          ? treatment.interimAreaUnit
+          : opPlan.areaUnit;
+
       const effectiveArea =
         treatment.status === 'executed_modified' &&
         typeof treatment.actualArea === 'number' &&
         treatment.actualArea > 0
           ? treatment.actualArea
-          : opPlan.area;
+          : eventArea;
 
       const mapProducts = (list: Product[], calcArea: number): WeeklySprayProductItem[] =>
         list.map((product) => {
-          const rate = (opPlan.plotType === 'home' ? product.rateHome : product.rateField) || '';
-          const amount = getNumericAmountForArea(rate, calcArea, opPlan.plotType);
+          const rate = (eventPlotType === 'home' ? product.rateHome : product.rateField) || '';
+          const amount = getNumericAmountForArea(rate, calcArea, eventPlotType);
           const manufacturer = getManufacturer(product.productName);
           return { product, rate, amount, manufacturer };
         });
 
-      const plannedItems = mapProducts(products, opPlan.area);
+      const plannedItems = mapProducts(products, eventArea);
       const actualItems =
         treatment.status === 'executed_modified' && actualProducts.length > 0
           ? mapProducts(actualProducts, effectiveArea)
@@ -579,13 +602,13 @@ export function buildOperationalWeeklySchedules(
         operationalPlanId: opPlan.id,
         operationalPlan: opPlan,
         basePlan,
-        fieldName: fieldLabel,
-        cropType: opPlan.cropType,
+        fieldName: eventFieldName,
+        cropType: eventCropType,
         hybridName: opPlan.hybridName,
-        plotType: opPlan.plotType,
-        area: opPlan.area,
+        plotType: eventPlotType,
+        area: eventArea,
         effectiveArea,
-        areaUnit: opPlan.areaUnit,
+        areaUnit: eventAreaUnit,
         treatmentIndex,
         treatmentNumber: treatment.treatmentNumber,
         treatment,
@@ -602,13 +625,14 @@ export function buildOperationalWeeklySchedules(
         systemRuleIssues: verification.systemRuleIssuesByTreatment[treatmentIndex] || [],
       });
 
-      if (!bucket.fieldsMap.has(opPlan.id)) {
-        bucket.fieldsMap.set(opPlan.id, {
+      const fieldSummaryKey = `${opPlan.id}::${eventFieldName}::${eventCropType}::${eventArea}::${eventAreaUnit}`;
+      if (!bucket.fieldsMap.has(fieldSummaryKey)) {
+        bucket.fieldsMap.set(fieldSummaryKey, {
           operationalPlanId: opPlan.id,
-          fieldName: fieldLabel,
-          cropType: opPlan.cropType,
-          area: opPlan.area,
-          areaUnit: opPlan.areaUnit,
+          fieldName: eventFieldName,
+          cropType: eventCropType,
+          area: eventArea,
+          areaUnit: eventAreaUnit,
         });
       }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   CropData,
@@ -6,6 +6,10 @@ import {
   OperationalPlan,
   OperationalTreatment,
   OperationalTreatmentStatus,
+  ProcurementRequest,
+  ProcurementRequestStatus,
+  ProductPriceEntry,
+  ProductStockEntry,
   SavedPlan,
   TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
@@ -22,12 +26,17 @@ import {
   buildOperationalPlanFromBase,
   isTreatmentModifiedFromBase,
 } from '../services/operationalPlanDbService';
+import { exportOperationalWeeksToPdf } from '../services/weeklySchedulePdfService';
 import { formatAmount, localizeRate } from '../services/calculationService';
 import { getProductResistanceSummary } from '../services/resistanceService';
+import { computeWarehouseRestockInputs } from '../services/interimProcurementService';
+import { CreateProcurementRequestInput } from '../services/procurementDbService';
+import { SaveProductStockInput } from '../services/stockDbService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import CollapsibleInfo from './CollapsibleInfo';
 import OperationalTreatmentEditorModal from './OperationalTreatmentEditorModal';
 import OperationalExecutionModal from './OperationalExecutionModal';
+import InterimTreatmentModal from './InterimTreatmentModal';
 
 interface OperationalLevelViewProps {
   savedPlans: SavedPlan[];
@@ -38,6 +47,11 @@ interface OperationalLevelViewProps {
   compatibilityDb: TankMixCompatibilityDatabase;
   effectiveCropData: Record<CropType, CropData>;
   unifiedCatalogProducts: UnifiedCatalogProduct[];
+  productStock: ProductStockEntry[];
+  productPrices: ProductPriceEntry[];
+  procurementRequests: ProcurementRequest[];
+  isProcurementLoading: boolean;
+  procurementError: string | null;
   onSignInGoogle: () => Promise<User | null>;
   onCreateOperationalPlan: (planData: Omit<OperationalPlan, 'id'>) => Promise<OperationalPlan>;
   onUpdateOperationalPlan: (
@@ -45,11 +59,22 @@ interface OperationalLevelViewProps {
     planData: Omit<OperationalPlan, 'id'>
   ) => Promise<void>;
   onDeleteOperationalPlan: (operationalPlanId: string) => Promise<void>;
+  onSaveBasePlan?: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
+  onSaveProductStock: (input: SaveProductStockInput, existingId?: string) => Promise<void>;
+  onCreateProcurementRequest: (
+    input: CreateProcurementRequestInput
+  ) => Promise<ProcurementRequest>;
+  onUpdateProcurementRequestStatus: (
+    requestId: string,
+    status: ProcurementRequestStatus,
+    stockRestockedAtMs?: number
+  ) => Promise<void>;
+  onDeleteProcurementRequest: (requestId: string) => Promise<void>;
   onOpenBasePlan: (basePlan: SavedPlan) => void;
   onSwitchToBaseLevel: () => void;
 }
 
-type OperationalSubTab = 'schedules' | 'systems';
+type OperationalSubTab = 'schedules' | 'systems' | 'procurement';
 
 const STATUS_STYLE: Record<
   OperationalTreatmentStatus,
@@ -82,10 +107,20 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   compatibilityDb,
   effectiveCropData,
   unifiedCatalogProducts,
+  productStock,
+  productPrices,
+  procurementRequests,
+  isProcurementLoading,
+  procurementError,
   onSignInGoogle,
   onCreateOperationalPlan,
   onUpdateOperationalPlan,
   onDeleteOperationalPlan,
+  onSaveBasePlan,
+  onSaveProductStock,
+  onCreateProcurementRequest,
+  onUpdateProcurementRequestStatus,
+  onDeleteProcurementRequest,
   onOpenBasePlan,
   onSwitchToBaseLevel,
 }) => {
@@ -97,21 +132,30 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<
     OperationalTreatmentStatus | 'ALL'
   >('ALL');
+  const [procurementStatusFilter, setProcurementStatusFilter] = useState<
+    ProcurementRequestStatus | 'ALL'
+  >('ALL');
+  const [selectedWeekFilter, setSelectedWeekFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
+  const [exportingPdfKey, setExportingPdfKey] = useState<string | null>(null);
   const [expandedSystemIds, setExpandedSystemIds] = useState<Record<string, boolean>>({});
   const [isCreatingAll, setIsCreatingAll] = useState<boolean>(false);
   const [creatingBaseId, setCreatingBaseId] = useState<string | null>(null);
   const [selectedBaseToCreate, setSelectedBaseToCreate] = useState<string>('');
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [procurementBusyId, setProcurementBusyId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
   // Confirm inline states (avoid window.confirm)
   const [confirmDeleteOpId, setConfirmDeleteOpId] = useState<string | null>(null);
   const [confirmResetOpId, setConfirmResetOpId] = useState<string | null>(null);
+  const [confirmDeleteProcurementId, setConfirmDeleteProcurementId] = useState<string | null>(null);
 
   // Modals
+  const [isInterimModalOpen, setIsInterimModalOpen] = useState<boolean>(false);
+
   const [editorContext, setEditorContext] = useState<{
     mode: 'edit' | 'add';
     operationalPlan: OperationalPlan;
@@ -189,7 +233,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     [filteredOperationalPlans, savedPlans, compatibilityDb, effectiveCropData]
   );
 
-  const visibleWeeks = useMemo((): OperationalWeekScheduleBucket[] => {
+  const weeksAfterStatus = useMemo((): OperationalWeekScheduleBucket[] => {
     if (selectedStatusFilter === 'ALL') return scheduleBundle.weeks;
     return scheduleBundle.weeks
       .map((week) => ({
@@ -198,6 +242,46 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       }))
       .filter((week) => week.events.length > 0);
   }, [scheduleBundle.weeks, selectedStatusFilter]);
+
+  useEffect(() => {
+    if (
+      selectedWeekFilter !== 'ALL' &&
+      !weeksAfterStatus.some((week) => week.weekKey === selectedWeekFilter)
+    ) {
+      setSelectedWeekFilter('ALL');
+    }
+  }, [weeksAfterStatus, selectedWeekFilter]);
+
+  const visibleWeeks = useMemo((): OperationalWeekScheduleBucket[] => {
+    if (selectedWeekFilter === 'ALL') return weeksAfterStatus;
+    return weeksAfterStatus.filter((week) => week.weekKey === selectedWeekFilter);
+  }, [weeksAfterStatus, selectedWeekFilter]);
+
+  const activeProcurementCount = useMemo(
+    () =>
+      procurementRequests.filter((r) => r.status === 'pending' || r.status === 'ordered').length,
+    [procurementRequests]
+  );
+
+  const filteredProcurementRequests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return procurementRequests.filter((req) => {
+      if (procurementStatusFilter !== 'ALL' && req.status !== procurementStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const metaMatches =
+        (req.fieldName || '').toLowerCase().includes(q) ||
+        t(req.cropType).toLowerCase().includes(q) ||
+        (req.note || '').toLowerCase().includes(q);
+      if (metaMatches) return true;
+      return (req.items || []).some(
+        (item) =>
+          item.productName.toLowerCase().includes(q) ||
+          (item.activeIngredient || '').toLowerCase().includes(q)
+      );
+    });
+  }, [procurementRequests, procurementStatusFilter, searchQuery, t]);
 
   const formatShortDate = (date: Date): string =>
     date.toLocaleDateString(locale, {
@@ -255,6 +339,78 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         return t('opStatusExecuted');
       case 'executed_modified':
         return t('opStatusExecutedModified');
+    }
+  };
+
+  const handleExportWeeksToPdf = async (
+    weeksToExport: OperationalWeekScheduleBucket[],
+    triggerKey: string
+  ) => {
+    if (weeksToExport.length === 0 || exportingPdfKey !== null) return;
+    setExportingPdfKey(triggerKey);
+    setLocalError(null);
+    try {
+      const filterParts: string[] = [];
+      if (selectedFieldFilter !== 'ALL') filterParts.push(selectedFieldFilter);
+      if (selectedCropFilter !== 'ALL') filterParts.push(t(selectedCropFilter as CropType));
+      if (selectedStatusFilter !== 'ALL') filterParts.push(getStatusLabel(selectedStatusFilter));
+      if (weeksToExport.length === 1) {
+        const w = weeksToExport[0];
+        filterParts.push(
+          `${t('weekLabel')} ${w.weekNumber} (${formatShortDate(w.weekStart)} – ${formatShortDate(
+            w.weekEnd
+          )})`
+        );
+      }
+
+      const filename =
+        weeksToExport.length === 1
+          ? `operational-week-${weeksToExport[0].weekNumber}-${weeksToExport[0].weekKey}.pdf`
+          : 'operational-weekly-schedules.pdf';
+
+      await exportOperationalWeeksToPdf(weeksToExport, {
+        language,
+        title: t('pdfOpScheduleTitle'),
+        filterSummary: filterParts.length > 0 ? filterParts.join(' • ') : undefined,
+        filename,
+        labels: {
+          generatedAt: t('pdfGeneratedAtLabel'),
+          filterLabel: t('pdfFilterSummaryLabel'),
+          weekHeader: (num, range) => t('pdfWeekHeaderLabel', { num, range }),
+          fieldsList: t('pdfFieldsListLabel'),
+          fieldsBadge: (count) => t('weeklyFieldsBadge', { count }),
+          spraysBadge: (count) => t('weeklySpraysBadge', { count }),
+          productTotalsTitle: t('weeklyProductTotalsTitle'),
+          colProduct: t('pdfColProduct'),
+          colActiveIngredient: t('pdfColActiveIngredient'),
+          colManufacturer: t('pdfColManufacturer'),
+          colTotalNeed: t('pdfColTotalNeed'),
+          colDate: t('pdfColDate'),
+          colFieldCrop: t('pdfColFieldCrop'),
+          colStage: t('pdfColStage'),
+          colStatus: t('pdfColStatus'),
+          colProductsRates: t('pdfColProductsRates'),
+          colNotesFact: t('pdfColNotesFact'),
+          colRate: t('pdfColRate'),
+          colAmount: t('pdfColAmount'),
+          manualReference: t('manualReference'),
+          cancelledBadge: t('opCancelledBadge'),
+          baseDateRef: (date) => t('opBaseDateRef', { date }),
+          actualDateLabel: t('opActualDateLabel'),
+          actualAreaLabel: t('opActualAreaLabel'),
+          actualProductsTitle: t('opActualProductsTitle'),
+          modNoteLabel: t('opModificationNoteLabel'),
+          execNoteLabel: t('opExecutionNoteLabel'),
+          pageFooter: (page, total) => t('pdfPageFooter', { page, total }),
+        },
+        getCropLabel: (crop) => t(crop),
+        getStageLabel,
+        getStatusLabel,
+      });
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : t('pdfExportError'));
+    } finally {
+      setExportingPdfKey(null);
     }
   };
 
@@ -321,15 +477,18 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     }
   };
 
-  const handleResetExecutionStatus = async (ev: OperationalWeeklySprayEvent) => {
-    const key = `${ev.operationalPlanId}_${ev.treatmentIndex}`;
+  const handleResetExecutionStatus = async (
+    opPlan: OperationalPlan,
+    treatmentIndex: number
+  ) => {
+    const key = `${opPlan.id}_${treatmentIndex}`;
     setActionBusyId(key);
     setLocalError(null);
     try {
       const nextTreatments: OperationalTreatment[] = JSON.parse(
-        JSON.stringify(ev.operationalPlan.plan || [])
+        JSON.stringify(opPlan.plan || [])
       );
-      const tr = nextTreatments[ev.treatmentIndex];
+      const tr = nextTreatments[treatmentIndex];
       if (!tr) return;
 
       delete tr.actualDate;
@@ -340,15 +499,15 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
       const isMod = isTreatmentModifiedFromBase(
         tr,
-        ev.operationalPlan.basePlanSnapshot || [],
-        ev.operationalPlan.plotType,
-        ev.operationalPlan.sowingDate,
-        ev.operationalPlan.cropType
+        opPlan.basePlanSnapshot || [],
+        opPlan.plotType,
+        opPlan.sowingDate,
+        opPlan.cropType
       );
       tr.status = isMod ? 'planned_modified' : 'planned';
 
       await handleSaveOperationalPlanChange({
-        ...ev.operationalPlan,
+        ...opPlan,
         plan: nextTreatments,
       });
     } catch (err) {
@@ -468,6 +627,92 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     });
   };
 
+  const getProcurementStatusMeta = (
+    status: ProcurementRequestStatus
+  ): { label: string; badgeClass: string } => {
+    switch (status) {
+      case 'pending':
+        return {
+          label: t('opProcurementStatusPending'),
+          badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+        };
+      case 'ordered':
+        return {
+          label: t('opProcurementStatusOrdered'),
+          badgeClass: 'bg-blue-100 text-blue-900 border-blue-300',
+        };
+      case 'received':
+        return {
+          label: t('opProcurementStatusReceived'),
+          badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+        };
+      case 'cancelled':
+        return {
+          label: t('opProcurementStatusCancelled'),
+          badgeClass: 'bg-gray-100 text-gray-700 border-gray-300',
+        };
+    }
+  };
+
+  const handleMarkProcurementOrdered = async (req: ProcurementRequest) => {
+    setProcurementBusyId(req.id);
+    setLocalError(null);
+    try {
+      await onUpdateProcurementRequestStatus(req.id, 'ordered');
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : t('opSaveError'));
+    } finally {
+      setProcurementBusyId(null);
+    }
+  };
+
+  const handleReceiveProcurement = async (req: ProcurementRequest, restockWarehouse: boolean) => {
+    setProcurementBusyId(req.id);
+    setLocalError(null);
+    try {
+      if (restockWarehouse) {
+        const restockUpdates = computeWarehouseRestockInputs(req, productStock);
+        for (const upd of restockUpdates) {
+          await onSaveProductStock(upd.input, upd.existingId);
+        }
+      }
+      await onUpdateProcurementRequestStatus(
+        req.id,
+        'received',
+        restockWarehouse ? Date.now() : undefined
+      );
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : t('opSaveError'));
+    } finally {
+      setProcurementBusyId(null);
+    }
+  };
+
+  const handleCancelProcurement = async (req: ProcurementRequest) => {
+    setProcurementBusyId(req.id);
+    setLocalError(null);
+    try {
+      await onUpdateProcurementRequestStatus(req.id, 'cancelled');
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : t('opSaveError'));
+    } finally {
+      setProcurementBusyId(null);
+    }
+  };
+
+  const handleDeleteProcurement = async (requestId: string) => {
+    setProcurementBusyId(requestId);
+    setLocalError(null);
+    try {
+      await onDeleteProcurementRequest(requestId);
+      setConfirmDeleteProcurementId(null);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : t('opSaveError'));
+    } finally {
+      setProcurementBusyId(null);
+    }
+  };
+
   return (
     <div className="animate-fade-in space-y-6">
       {/* Operational Level Header & KPI Summary */}
@@ -505,8 +750,8 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!firebaseUser && (
+          {!firebaseUser && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
@@ -515,24 +760,17 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
               >
                 {isSigningIn ? t('signingIn') : t('connectGoogleDb')}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onSwitchToBaseLevel}
-              className="px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs sm:text-sm font-semibold"
-            >
-              {t('opGoToBaseLevelBtn')}
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Sub-tab navigation */}
         <div className="mt-5 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl bg-gray-100 p-1 border border-gray-200">
+          <div className="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 border border-gray-200 gap-1">
             <button
               type="button"
               onClick={() => setActiveSubTab('schedules')}
-              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-bold transition-colors tabular-nums ${
                 activeSubTab === 'schedules'
                   ? 'bg-white text-teal-700 shadow-sm'
                   : 'text-gray-600 hover:text-gray-900'
@@ -543,7 +781,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubTab('systems')}
-              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-bold transition-colors tabular-nums ${
                 activeSubTab === 'systems'
                   ? 'bg-white text-teal-700 shadow-sm'
                   : 'text-gray-600 hover:text-gray-900'
@@ -551,32 +789,61 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             >
               {t('opSubTabSystems')} ({operationalPlans.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('procurement')}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-bold transition-colors tabular-nums inline-flex items-center gap-1.5 ${
+                activeSubTab === 'procurement'
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <span>{t('opSubTabProcurement')}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-xs font-bold ${
+                  activeProcurementCount > 0
+                    ? 'bg-indigo-100 text-indigo-800'
+                    : 'bg-gray-200 text-gray-700'
+                }`}
+              >
+                {procurementRequests.length}
+              </span>
+            </button>
           </div>
 
-          {operationalPlans.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {operationalPlans.length > 1 && (
-                <select
-                  value={addTargetPlanId || operationalPlans[0]?.id || ''}
-                  onChange={(e) => setAddTargetPlanId(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-xs font-medium bg-white"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsInterimModalOpen(true)}
+              className="min-h-[40px] px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap transition-colors"
+            >
+              + {t('opAddInterimBtn')}
+            </button>
+            {operationalPlans.length > 0 && (
+              <>
+                {operationalPlans.length > 1 && (
+                  <select
+                    value={addTargetPlanId || operationalPlans[0]?.id || ''}
+                    onChange={(e) => setAddTargetPlanId(e.target.value)}
+                    className="min-h-[40px] px-3 py-2 border border-gray-300 rounded-lg text-xs font-medium bg-white"
+                  >
+                    {operationalPlans.map((op) => (
+                      <option key={op.id} value={op.id}>
+                        {op.fieldName || t(op.cropType)} ({t(op.cropType)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openAddTreatmentForPlan()}
+                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap transition-colors"
                 >
-                  {operationalPlans.map((op) => (
-                    <option key={op.id} value={op.id}>
-                      {op.fieldName || t(op.cropType)} ({t(op.cropType)})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button
-                type="button"
-                onClick={() => openAddTreatmentForPlan()}
-                className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm"
-              >
-                + {t('opAddTreatmentBtn')}
-              </button>
-            </div>
-          )}
+                  + {t('opAddTreatmentBtn')}
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* KPI strip */}
@@ -619,9 +886,9 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
           </div>
         )}
 
-        {(operationalError || localError) && (
+        {(operationalError || procurementError || localError) && (
           <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-            {localError || operationalError}
+            {localError || operationalError || procurementError}
           </div>
         )}
       </div>
@@ -709,49 +976,93 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       )}
 
       {/* Filters bar */}
-      {operationalPlans.length > 0 && (
+      {(operationalPlans.length > 0 ||
+        (activeSubTab === 'procurement' && procurementRequests.length > 0)) && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-grow">
-            <select
-              value={selectedFieldFilter}
-              onChange={(e) => setSelectedFieldFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              <option value="ALL">{t('allFieldsFilter')}</option>
-              {uniqueFields.map((field) => (
-                <option key={field} value={field}>
-                  {field}
-                </option>
-              ))}
-            </select>
+            {activeSubTab !== 'procurement' ? (
+              <>
+                <select
+                  value={selectedFieldFilter}
+                  onChange={(e) => setSelectedFieldFilter(e.target.value)}
+                  className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="ALL">{t('allFieldsFilter')}</option>
+                  {uniqueFields.map((field) => (
+                    <option key={field} value={field}>
+                      {field}
+                    </option>
+                  ))}
+                </select>
 
-            <select
-              value={selectedCropFilter}
-              onChange={(e) => setSelectedCropFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              <option value="ALL">{t('allCropsFilter')}</option>
-              {uniqueCrops.map((crop) => (
-                <option key={crop} value={crop}>
-                  {t(crop)}
-                </option>
-              ))}
-            </select>
+                <select
+                  value={selectedCropFilter}
+                  onChange={(e) => setSelectedCropFilter(e.target.value)}
+                  className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="ALL">{t('allCropsFilter')}</option>
+                  {uniqueCrops.map((crop) => (
+                    <option key={crop} value={crop}>
+                      {t(crop)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <select
+                value={procurementStatusFilter}
+                onChange={(e) =>
+                  setProcurementStatusFilter(e.target.value as ProcurementRequestStatus | 'ALL')
+                }
+                className="px-3 py-2 min-h-[40px] border border-indigo-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="ALL">{t('opProcurementAllStatuses')}</option>
+                <option value="pending">{t('opProcurementStatusPending')}</option>
+                <option value="ordered">{t('opProcurementStatusOrdered')}</option>
+                <option value="received">{t('opProcurementStatusReceived')}</option>
+                <option value="cancelled">{t('opProcurementStatusCancelled')}</option>
+              </select>
+            )}
 
             {activeSubTab === 'schedules' && (
-              <select
-                value={selectedStatusFilter}
-                onChange={(e) =>
-                  setSelectedStatusFilter(e.target.value as OperationalTreatmentStatus | 'ALL')
-                }
-                className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-              >
-                <option value="ALL">{t('opAllStatusesFilter')}</option>
-                <option value="planned">{t('opStatusPlanned')}</option>
-                <option value="planned_modified">{t('opStatusPlannedModified')}</option>
-                <option value="executed">{t('opStatusExecuted')}</option>
-                <option value="executed_modified">{t('opStatusExecutedModified')}</option>
-              </select>
+              <>
+                <select
+                  value={selectedStatusFilter}
+                  onChange={(e) =>
+                    setSelectedStatusFilter(e.target.value as OperationalTreatmentStatus | 'ALL')
+                  }
+                  className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="ALL">{t('opAllStatusesFilter')}</option>
+                  <option value="planned">{t('opStatusPlanned')}</option>
+                  <option value="planned_modified">{t('opStatusPlannedModified')}</option>
+                  <option value="executed">{t('opStatusExecuted')}</option>
+                  <option value="executed_modified">{t('opStatusExecutedModified')}</option>
+                </select>
+
+                {weeksAfterStatus.length > 0 && (
+                  <select
+                    value={selectedWeekFilter}
+                    onChange={(e) => {
+                      const nextWeek = e.target.value;
+                      setSelectedWeekFilter(nextWeek);
+                      if (nextWeek !== 'ALL') {
+                        setCollapsedWeeks((prev) => ({ ...prev, [nextWeek]: false }));
+                      }
+                    }}
+                    aria-label={t('weekLabel')}
+                    className="px-3 py-2 min-h-[40px] border border-teal-300 rounded-lg text-sm font-medium bg-teal-50/40 text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="ALL">{t('allWeeksFilter')}</option>
+                    {weeksAfterStatus.map((week) => (
+                      <option key={week.weekKey} value={week.weekKey}>
+                        {t('weekLabel')} {week.weekNumber} ({formatShortDate(week.weekStart)} –{' '}
+                        {formatShortDate(week.weekEnd)}) • {week.events.length}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </>
             )}
 
             <input
@@ -759,16 +1070,44 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchByNameOrAI')}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 flex-grow min-w-[200px]"
+              className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 flex-grow min-w-[200px]"
             />
           </div>
 
           {activeSubTab === 'schedules' && visibleWeeks.length > 0 && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleExportWeeksToPdf(visibleWeeks, 'FILTERED')}
+                disabled={exportingPdfKey !== null}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white shadow-sm whitespace-nowrap shrink-0 transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                  />
+                </svg>
+                <span>
+                  {exportingPdfKey === 'FILTERED'
+                    ? t('exportingPdfBtn')
+                    : selectedWeekFilter !== 'ALL'
+                      ? t('saveWeekPdfBtn')
+                      : t('saveFilteredWeeksPdfBtn')}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setCollapsedWeeks({})}
-                className="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700"
+                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0"
               >
                 {t('expandAllWeeks')}
               </button>
@@ -781,7 +1120,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                   });
                   setCollapsedWeeks(next);
                 }}
-                className="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700"
+                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0"
               >
                 {t('collapseAllWeeks')}
               </button>
@@ -791,24 +1130,256 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       )}
 
       {/* Main content */}
-      {isOperationalLoading ? (
+      {isOperationalLoading || (activeSubTab === 'procurement' && isProcurementLoading) ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600 mx-auto mb-3"></div>
           <p className="text-gray-600 text-sm font-medium">{t('loadingWeeklySchedules')}</p>
         </div>
+      ) : activeSubTab === 'procurement' ? (
+        filteredProcurementRequests.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4">
+            <h3 className="text-lg font-bold text-gray-900">{t('opProcurementEmptyTitle')}</h3>
+            <p className="text-sm text-gray-500 max-w-xl mx-auto">
+              {t('opProcurementEmptyDesc')}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsInterimModalOpen(true)}
+              className="min-h-[40px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm"
+            >
+              + {t('opAddInterimBtn')}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredProcurementRequests.map((req) => {
+              const statusMeta = getProcurementStatusMeta(req.status);
+              const isBusy = procurementBusyId === req.id;
+              const isTerminal = req.status === 'received' || req.status === 'cancelled';
+
+              return (
+                <div
+                  key={req.id}
+                  className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
+                >
+                  <div className="p-5 bg-slate-50 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-md border text-xs font-bold ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                        <h3 className="text-base font-bold text-gray-900">
+                          {req.fieldName} • {t(req.cropType)}
+                        </h3>
+                        <span className="text-xs font-semibold text-gray-600 tabular-nums">
+                          ({req.area} {req.areaUnit})
+                        </span>
+                        {req.stockRestockedAtMs && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                            {t('opProcurementStockUpdatedBadge')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-600 flex flex-wrap items-center gap-3 tabular-nums">
+                        <span>
+                          <span className="font-semibold">{t('opProcurementPlannedSprayLabel')}:</span>{' '}
+                          {formatISOShort(req.scheduledDate)}
+                        </span>
+                        {req.createdAtMs > 0 && (
+                          <span>
+                            <span className="font-semibold">{t('opProcurementCreatedAtLabel')}:</span>{' '}
+                            {formatShortDate(new Date(req.createdAtMs))}
+                          </span>
+                        )}
+                        {typeof req.totalEstimatedCost === 'number' &&
+                          req.totalEstimatedCost > 0 &&
+                          req.primaryCurrency && (
+                            <span className="font-bold text-indigo-800">
+                              {t('opProcurementEstimatedTotal')}: {req.totalEstimatedCost}{' '}
+                              {req.primaryCurrency}
+                            </span>
+                          )}
+                      </div>
+                      {req.note && (
+                        <div className="text-xs text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-2.5 py-1 inline-block">
+                          {req.note}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {req.status === 'pending' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleMarkProcurementOrdered(req)}
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold"
+                        >
+                          {t('opProcurementMarkOrderedBtn')}
+                        </button>
+                      )}
+                      {!isTerminal && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleReceiveProcurement(req, true)}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold"
+                          >
+                            {t('opProcurementReceiveRestockBtn')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleReceiveProcurement(req, false)}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-800 text-xs font-semibold"
+                          >
+                            {t('opProcurementReceiveOnlyBtn')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleCancelProcurement(req)}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-50 text-gray-700 text-xs font-semibold"
+                          >
+                            {t('opProcurementCancelBtn')}
+                          </button>
+                        </>
+                      )}
+
+                      {confirmDeleteProcurementId === req.id ? (
+                        <div className="inline-flex items-center gap-1.5 bg-red-50 border border-red-300 rounded-lg px-2.5 py-1">
+                          <span className="text-xs text-red-900 font-semibold">
+                            {t('opProcurementDeleteConfirm')}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDeleteProcurement(req.id)}
+                            className="px-2 py-1 rounded bg-red-600 text-white text-xs font-bold"
+                          >
+                            {t('delete')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteProcurementId(null)}
+                            className="px-2 py-1 rounded bg-white border border-gray-300 text-xs"
+                          >
+                            {t('cancel')}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteProcurementId(req.id)}
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold"
+                        >
+                          {t('delete')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-5 overflow-x-auto">
+                    <table className="min-w-full text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
+                          <th className="py-2 pr-3 font-semibold">{t('analyticsColProduct')}</th>
+                          <th className="py-2 px-3 font-semibold">{t('rate')}</th>
+                          <th className="py-2 px-3 font-semibold text-right">
+                            {t('opInterimColRequired')}
+                          </th>
+                          <th className="py-2 px-3 font-semibold text-right">
+                            {t('opInterimColTakeFromStock')}
+                          </th>
+                          <th className="py-2 pl-3 font-semibold text-right">
+                            {t('opInterimColToPurchase')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 tabular-nums">
+                        {req.items.map((item, idx) => (
+                          <tr key={`${req.id}-it-${idx}`}>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-semibold text-gray-900">{item.productName}</div>
+                              <div className="text-xs text-gray-500">
+                                {item.activeIngredient}
+                                {item.manufacturer ? ` • ${item.manufacturer}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-gray-600 text-xs">
+                              {localizeRate(item.rate, language) || t('manualReference')}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-gray-800 whitespace-nowrap">
+                              {item.requiredAmount} {item.requiredUnit}
+                            </td>
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                              {item.takenFromStockAmount > 0 ? (
+                                <span className="font-semibold text-emerald-700">
+                                  {item.takenFromStockAmount}{' '}
+                                  {item.takenFromStockUnit || item.requiredUnit}
+                                </span>
+                              ) : (
+                                <span className="text-gray-400">0</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                              {item.toPurchaseAmount > 0 ? (
+                                <div>
+                                  <div className="font-bold text-indigo-700">
+                                    {item.toPurchaseAmount} {item.toPurchaseUnit}
+                                  </div>
+                                  {item.estimatedPacksCeil && item.packAmount && (
+                                    <div className="text-[11px] text-gray-500">
+                                      ~{item.estimatedPacksCeil} {t('analyticsUnitsShort')} (
+                                      {item.packAmount} {item.packUnit})
+                                      {item.estimatedCost
+                                        ? ` · ${item.estimatedCost} ${item.currency}`
+                                        : ''}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                  {t('stockCoveredLabel')}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : operationalPlans.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4">
           <h3 className="text-lg font-bold text-gray-900">{t('opEmptyTitle')}</h3>
           <p className="text-sm text-gray-500 max-w-xl mx-auto">{t('opEmptyDesc')}</p>
-          {savedPlans.length === 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={onSwitchToBaseLevel}
-              className="px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm shadow-sm"
+              onClick={() => setIsInterimModalOpen(true)}
+              className="min-h-[40px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm"
             >
-              {t('opGoToBaseLevelBtn')}
+              + {t('opAddInterimBtn')}
             </button>
-          )}
+            {savedPlans.length === 0 && (
+              <button
+                type="button"
+                onClick={onSwitchToBaseLevel}
+                className="min-h-[40px] px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm shadow-sm"
+              >
+                {t('landingBtnBuildSystem')}
+              </button>
+            )}
+          </div>
         </div>
       ) : activeSubTab === 'schedules' ? (
         visibleWeeks.length === 0 ? (
@@ -824,53 +1395,115 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                   key={week.weekKey}
                   className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
                 >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCollapsedWeeks((prev) => ({ ...prev, [week.weekKey]: !prev[week.weekKey] }))
-                    }
-                    className="w-full px-5 py-4 bg-gradient-to-r from-teal-50 via-emerald-50/40 to-white border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-teal-50/70 transition-colors"
-                    aria-expanded={!isCollapsed}
-                  >
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="px-3 py-1 rounded-lg bg-teal-600 text-white font-bold text-sm shadow-sm tabular-nums">
-                        {t('weekLabel')} {week.weekNumber}
-                      </span>
-                      <div>
-                        <div className="font-bold text-gray-900 text-base tabular-nums">
-                          {formatShortDate(week.weekStart)} – {formatShortDate(week.weekEnd)}
-                        </div>
-                        <div className="text-xs text-gray-500 font-medium">
-                          {formatMonthLabel(week.weekStart)}
+                  <div className="w-full px-5 py-4 bg-gradient-to-r from-teal-50 via-emerald-50/40 to-white border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedWeeks((prev) => ({
+                          ...prev,
+                          [week.weekKey]: !prev[week.weekKey],
+                        }))
+                      }
+                      className="flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left rounded-lg hover:bg-teal-100/35 p-1 -m-1 transition-colors"
+                      aria-expanded={!isCollapsed}
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="px-3 py-1 rounded-lg bg-teal-600 text-white font-bold text-sm shadow-sm tabular-nums">
+                          {t('weekLabel')} {week.weekNumber}
+                        </span>
+                        <div>
+                          <div className="font-bold text-gray-900 text-base tabular-nums">
+                            {formatShortDate(week.weekStart)} – {formatShortDate(week.weekEnd)}
+                          </div>
+                          <div className="text-xs text-gray-500 font-medium">
+                            {formatMonthLabel(week.weekStart)}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                      <span className="px-2.5 py-1 rounded-md bg-white border border-gray-200 text-xs font-semibold text-gray-700">
-                        {t('weeklyFieldsBadge', { count: week.fieldsSummary.length })}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-md bg-teal-100/80 border border-teal-200 text-xs font-bold text-teal-900">
-                        {t('weeklySpraysBadge', { count: week.events.length })}
-                      </span>
-                      {week.statusCounts.executed + week.statusCounts.executed_modified > 0 && (
-                        <span className="px-2.5 py-1 rounded-md bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800">
-                          {t('opExecutedShortBadge', {
-                            done:
-                              week.statusCounts.executed + week.statusCounts.executed_modified,
-                            total: week.events.length,
-                          })}
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                        <span className="px-2.5 py-1 rounded-md bg-white border border-gray-200 text-xs font-semibold text-gray-700">
+                          {t('weeklyFieldsBadge', { count: week.fieldsSummary.length })}
                         </span>
-                      )}
-                      {week.statusCounts.planned_modified > 0 && (
-                        <span className="px-2.5 py-1 rounded-md bg-blue-100 border border-blue-200 text-xs font-bold text-blue-800">
-                          {t('opPlannedModifiedShortBadge', {
-                            count: week.statusCounts.planned_modified,
-                          })}
+                        <span className="px-2.5 py-1 rounded-md bg-teal-100/80 border border-teal-200 text-xs font-bold text-teal-900">
+                          {t('weeklySpraysBadge', { count: week.events.length })}
                         </span>
-                      )}
+                        {week.statusCounts.executed + week.statusCounts.executed_modified > 0 && (
+                          <span className="px-2.5 py-1 rounded-md bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800">
+                            {t('opExecutedShortBadge', {
+                              done:
+                                week.statusCounts.executed + week.statusCounts.executed_modified,
+                              total: week.events.length,
+                            })}
+                          </span>
+                        )}
+                        {week.statusCounts.planned_modified > 0 && (
+                          <span className="px-2.5 py-1 rounded-md bg-blue-100 border border-blue-200 text-xs font-bold text-blue-800">
+                            {t('opPlannedModifiedShortBadge', {
+                              count: week.statusCounts.planned_modified,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleExportWeeksToPdf([week], week.weekKey)}
+                        disabled={exportingPdfKey !== null}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-teal-300 bg-white hover:bg-teal-50 disabled:opacity-50 text-teal-800 text-xs font-bold shadow-sm whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="w-4 h-4 shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                          />
+                        </svg>
+                        <span>
+                          {exportingPdfKey === week.weekKey
+                            ? t('exportingPdfBtn')
+                            : t('saveWeekPdfBtn')}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedWeeks((prev) => ({
+                            ...prev,
+                            [week.weekKey]: !prev[week.weekKey],
+                          }))
+                        }
+                        aria-label={isCollapsed ? t('expandAllWeeks') : t('collapseAllWeeks')}
+                        className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-500 shrink-0 transition-colors"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className={`h-5 w-5 transition-transform ${
+                            isCollapsed ? '' : 'rotate-180'
+                          }`}
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                      </button>
                     </div>
-                  </button>
+                  </div>
 
                   {!isCollapsed && (
                     <div className="p-5 space-y-5">
@@ -980,9 +1613,14 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                       {t('opCancelledBadge')}
                                     </span>
                                   )}
-                                  {ev.treatment.isAddedOperationally && (
+                                  {ev.treatment.isAddedOperationally && !ev.treatment.isInterimTreatment && (
                                     <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-bold">
                                       {t('opAddedInOperationalBadge')}
+                                    </span>
+                                  )}
+                                  {ev.treatment.isInterimTreatment && (
+                                    <span className="px-2 py-0.5 rounded bg-indigo-100 border border-indigo-200 text-indigo-900 text-[11px] font-bold">
+                                      {t('opInterimBadge')}
                                     </span>
                                   )}
                                   <span className="font-bold text-gray-900 text-sm">
@@ -1057,8 +1695,13 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                       <button
                                         type="button"
                                         disabled={isBusy}
-                                        onClick={() => void handleResetExecutionStatus(ev)}
-                                        className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-gray-600 text-xs font-semibold"
+                                        onClick={() =>
+                                          void handleResetExecutionStatus(
+                                            ev.operationalPlan,
+                                            ev.treatmentIndex
+                                          )
+                                        }
+                                        className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-800 text-xs font-semibold transition-colors"
                                       >
                                         {t('opResetExecutionBtn')}
                                       </button>
@@ -1144,11 +1787,38 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                 </div>
                               )}
 
-                              {/* Modification / Execution note */}
+                              {/* Modification / Execution / Interim stock & procurement note */}
                               {ev.treatment.modificationNote && (
                                 <div className="mt-2.5 text-xs text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5">
                                   <span className="font-bold">{t('opModificationNoteLabel')}:</span>{' '}
                                   {ev.treatment.modificationNote}
+                                </div>
+                              )}
+
+                              {((ev.treatment.stockDeductions && ev.treatment.stockDeductions.length > 0) ||
+                                ev.treatment.procurementRequestId) && (
+                                <div className="mt-2.5 text-xs rounded-lg border px-3 py-2 bg-indigo-50/70 border-indigo-200 text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+                                  {ev.treatment.stockDeductions &&
+                                  ev.treatment.stockDeductions.length > 0 ? (
+                                    <span className="tabular-nums">
+                                      {t('opInterimStockDeductedNote', {
+                                        items: ev.treatment.stockDeductions
+                                          .map((d) => `${d.productName} (${d.quantity} ${d.unit})`)
+                                          .join(', '),
+                                      })}
+                                    </span>
+                                  ) : (
+                                    <span className="font-semibold">{t('opInterimBadge')}</span>
+                                  )}
+                                  {ev.treatment.procurementRequestId && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveSubTab('procurement')}
+                                      className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0"
+                                    >
+                                      {t('opInterimOpenRequestBtn')}
+                                    </button>
+                                  )}
                                 </div>
                               )}
 
@@ -1456,8 +2126,21 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                             >
                               <td className="py-3 pr-3 align-top whitespace-nowrap tabular-nums">
                                 <div className="font-bold text-gray-900">
-                                  {getStageLabel(opPlan.cropType, tr.treatmentNumber)}
+                                  {getStageLabel(
+                                    tr.interimCropType || opPlan.cropType,
+                                    tr.treatmentNumber
+                                  )}
                                 </div>
+                                {tr.isInterimTreatment && (
+                                  <div className="mt-0.5 text-[11px] font-semibold text-indigo-800">
+                                    {t('opInterimBadge')}
+                                    {tr.interimFieldName ? `: ${tr.interimFieldName}` : ''}
+                                    {tr.interimCropType ? ` • ${t(tr.interimCropType)}` : ''}
+                                    {typeof tr.interimArea === 'number' && tr.interimArea > 0
+                                      ? ` (${tr.interimArea} ${tr.interimAreaUnit || opPlan.areaUnit})`
+                                      : ''}
+                                  </div>
+                                )}
                                 <div className="text-xs text-gray-700 mt-0.5">
                                   {formatISOShort(dateISO || undefined)}
                                 </div>
@@ -1598,34 +2281,46 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                 )}
                               </td>
 
-                              <td className="py-3 pl-3 align-top text-right whitespace-nowrap space-x-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setEditorContext({
-                                      mode: 'edit',
-                                      operationalPlan: opPlan,
-                                      treatmentIndex: trIdx,
-                                      initialDateISO: dateISO || opPlan.sowingDate || '',
-                                    })
-                                  }
-                                  className="px-2.5 py-1 rounded border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold"
-                                >
-                                  {t('edit')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExecutionContext({
-                                      operationalPlan: opPlan,
-                                      treatmentIndex: trIdx,
-                                      scheduledDateISO: dateISO || opPlan.sowingDate || '',
-                                    })
-                                  }
-                                  className="px-2.5 py-1 rounded border border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold"
-                                >
-                                  {t('opFactBtn')}
-                                </button>
+                              <td className="py-3 pl-3 align-top text-right whitespace-nowrap">
+                                <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditorContext({
+                                        mode: 'edit',
+                                        operationalPlan: opPlan,
+                                        treatmentIndex: trIdx,
+                                        initialDateISO: dateISO || opPlan.sowingDate || '',
+                                      })
+                                    }
+                                    className="px-2.5 py-1 rounded border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold"
+                                  >
+                                    {t('edit')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExecutionContext({
+                                        operationalPlan: opPlan,
+                                        treatmentIndex: trIdx,
+                                        scheduledDateISO: dateISO || opPlan.sowingDate || '',
+                                      })
+                                    }
+                                    className="px-2.5 py-1 rounded border border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold"
+                                  >
+                                    {t('opFactBtn')}
+                                  </button>
+                                  {(tr.status === 'executed' || tr.status === 'executed_modified') && (
+                                    <button
+                                      type="button"
+                                      disabled={actionBusyId === `${opPlan.id}_${trIdx}`}
+                                      onClick={() => void handleResetExecutionStatus(opPlan, trIdx)}
+                                      className="px-2.5 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-800 text-xs font-semibold"
+                                    >
+                                      {t('opResetExecutionBtn')}
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1664,6 +2359,33 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         compatibilityDb={compatibilityDb}
         onClose={() => setExecutionContext(null)}
         onSave={handleSaveOperationalPlanChange}
+        onResetExecution={
+          executionContext && executionContext.treatmentIndex !== null
+            ? () =>
+                handleResetExecutionStatus(
+                  executionContext.operationalPlan,
+                  executionContext.treatmentIndex
+                )
+            : undefined
+        }
+      />
+
+      <InterimTreatmentModal
+        isOpen={isInterimModalOpen}
+        operationalPlans={operationalPlans}
+        savedPlans={savedPlans}
+        productStock={productStock}
+        productPrices={productPrices}
+        effectiveCropData={effectiveCropData}
+        unifiedCatalogProducts={unifiedCatalogProducts}
+        compatibilityDb={compatibilityDb}
+        onClose={() => setIsInterimModalOpen(false)}
+        onCreateOperationalPlan={onCreateOperationalPlan}
+        onUpdateOperationalPlan={onUpdateOperationalPlan}
+        onSaveBasePlan={onSaveBasePlan}
+        onSaveProductStock={onSaveProductStock}
+        onCreateProcurementRequest={onCreateProcurementRequest}
+        onSwitchToProcurementTab={() => setActiveSubTab('procurement')}
       />
     </div>
   );
