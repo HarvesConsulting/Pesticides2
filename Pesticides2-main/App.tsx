@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
-import CollectiveAgronomistPage, { UnsavedChangesGuard } from './components/CollectiveAgronomistPage';
+import CollectiveAgronomistPage, { BuilderNavControls, UnsavedChangesGuard } from './components/CollectiveAgronomistPage';
 import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
@@ -167,11 +167,17 @@ const App: React.FC = () => {
   >(null);
   const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
   const [builderActiveSection, setBuilderActiveSection] = useState<AppSection>('builder');
+  const [navHistoryState, setNavHistoryState] = useState<{ canGoBack: boolean; canGoForward: boolean }>({
+    canGoBack: false,
+    canGoForward: false,
+  });
+  const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
   const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
   const syncedBaseOpSignaturesRef = useRef<Set<string>>(new Set());
   const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
+  const builderNavControlsRef = useRef<BuilderNavControls | null>(null);
 
   const runWithUnsavedGuard = useCallback((action: () => void) => {
     if (unsavedGuardRef.current?.isDirty()) {
@@ -635,7 +641,11 @@ const App: React.FC = () => {
   const handleNavigation = useCallback(
     (page: Page) => {
       if (page === 'builder') {
-        if (currentPage === 'builder' && builderActiveSection === 'builder') return;
+        setLandingForwardSection(null);
+        if (currentPage === 'builder' && builderActiveSection === 'builder') {
+          builderNavControlsRef.current?.newCalculation();
+          return;
+        }
         runWithUnsavedGuard(() => {
           setRequestedPlanningLevel('base');
           setRequestedBuilderSection('builder');
@@ -645,11 +655,39 @@ const App: React.FC = () => {
       }
       if (page === currentPage) return;
       runWithUnsavedGuard(() => {
+        setLandingForwardSection(null);
         setCurrentPage(page);
       });
     },
     [currentPage, builderActiveSection, runWithUnsavedGuard]
   );
+
+  const handleHeaderBack = useCallback(() => {
+    if (currentPage === 'builder') {
+      builderNavControlsRef.current?.back();
+    }
+  }, [currentPage]);
+
+  const handleHeaderForward = useCallback(() => {
+    if (currentPage === 'builder') {
+      builderNavControlsRef.current?.forward();
+      return;
+    }
+    if (!landingForwardSection) return;
+    const target = landingForwardSection;
+    setLandingForwardSection(null);
+    if (target === 'operational') {
+      setRequestedBuilderSection(null);
+      setRequestedPlanningLevel('operational');
+    } else if (target === 'builder') {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('builder');
+    } else if (target !== 'landing') {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection(target);
+    }
+    setCurrentPage('builder');
+  }, [currentPage, landingForwardSection]);
   
   const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
     let activeUser = firebaseUser || auth.currentUser;
@@ -1330,6 +1368,7 @@ const App: React.FC = () => {
 
   const handleOpenBaseLevelFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedBuilderSection(null);
       setRequestedPlanningLevel('base');
       setCurrentPage('builder');
@@ -1338,6 +1377,7 @@ const App: React.FC = () => {
 
   const handleOpenOperationalLevelFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedBuilderSection(null);
       setRequestedPlanningLevel('operational');
       setCurrentPage('builder');
@@ -1346,6 +1386,7 @@ const App: React.FC = () => {
 
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('compatibilityDb');
       setCurrentPage('builder');
@@ -1354,6 +1395,7 @@ const App: React.FC = () => {
 
   const handleOpenPriceDbFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('priceDb');
       setCurrentPage('builder');
@@ -1362,6 +1404,7 @@ const App: React.FC = () => {
 
   const handleOpenStockDbFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('stockDb');
       setCurrentPage('builder');
@@ -1370,6 +1413,7 @@ const App: React.FC = () => {
 
   const handleOpenProductDbFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('productDb');
       setCurrentPage('builder');
@@ -1378,6 +1422,7 @@ const App: React.FC = () => {
 
   const handleOpenTemplatesFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('templates');
       setCurrentPage('builder');
@@ -1386,6 +1431,7 @@ const App: React.FC = () => {
 
   const handleOpenSystemsAnalytics = useCallback(() => {
     runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('systemsAnalytics');
       setCurrentPage('builder');
@@ -1404,7 +1450,10 @@ const App: React.FC = () => {
     switch (currentPage) {
       case 'builder':
         return <CollectiveAgronomistPage 
-                  onBackToLanding={() => setCurrentPage('landing')} 
+                  onBackToLanding={() => {
+                    setLandingForwardSection(builderActiveSection);
+                    setCurrentPage('landing');
+                  }} 
                   onSavePlan={handleSavePlan}
                   onUpdatePlan={handleUpdateSavedPlan}
                   savedPlans={savedPlans}
@@ -1459,6 +1508,8 @@ const App: React.FC = () => {
                   requestedPlanningLevel={requestedPlanningLevel}
                   onRequestedPlanningLevelHandled={handleRequestedPlanningLevelHandled}
                   onActiveSectionChange={setBuilderActiveSection}
+                  onNavHistoryChange={setNavHistoryState}
+                  navControlsRef={builderNavControlsRef}
                   operationalPlans={activeOperationalPlans}
                   isOperationalLoading={isOperationalLoading}
                   operationalError={operationalError}
@@ -1614,11 +1665,19 @@ const App: React.FC = () => {
     <div className="flex flex-col min-h-screen bg-gray-50">
       <Header 
         activeSection={activeSection}
+        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : false}
+        canGoForward={
+          currentPage === 'builder'
+            ? navHistoryState.canGoForward
+            : landingForwardSection !== null
+        }
         savedPlansCount={savedPlans.length}
         stockPositionsCount={stockPositionsCount}
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        onBackClick={handleHeaderBack}
+        onForwardClick={handleHeaderForward}
         onHomeClick={() => handleNavigation('landing')}
         onOpenBuilder={() => handleNavigation('builder')}
         onOpenSchedules={handleOpenOperationalLevelFromSidebar}

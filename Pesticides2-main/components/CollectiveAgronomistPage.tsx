@@ -59,6 +59,12 @@ export interface UnsavedChangesGuard {
   requestLeave: (onProceed: () => void) => void;
 }
 
+export interface BuilderNavControls {
+  back: () => void;
+  forward: () => void;
+  newCalculation: () => void;
+}
+
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
   onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
@@ -115,6 +121,8 @@ interface CollectiveAgronomistPageProps {
   requestedPlanningLevel?: PlanningLevel | null;
   onRequestedPlanningLevelHandled?: () => void;
   onActiveSectionChange?: (section: AppSection) => void;
+  onNavHistoryChange?: (state: { canGoBack: boolean; canGoForward: boolean }) => void;
+  navControlsRef?: React.MutableRefObject<BuilderNavControls | null>;
   operationalPlans: OperationalPlan[];
   isOperationalLoading: boolean;
   operationalError: string | null;
@@ -195,6 +203,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   requestedPlanningLevel,
   onRequestedPlanningLevelHandled,
   onActiveSectionChange,
+  onNavHistoryChange,
+  navControlsRef,
   operationalPlans,
   isOperationalLoading,
   operationalError,
@@ -1607,41 +1617,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     });
   };
 
-  const handleSwitchDatabaseTab = (
-    dbStep: 'stockDb' | 'compatibilityDb' | 'priceDb' | 'productDb'
-  ) => {
-    if (planningLevel === 'base' && step === dbStep) return;
-    runWithUnsavedGuard(() => {
-      const snap = captureCurrentStepSnapshot();
-      setForwardStack((prev) => [...prev.slice(-19), snap]);
-      setPlanningLevel('base');
-      if (dbStep === 'priceDb') {
-        setPriceDbHighlightProducts([]);
-      }
-      if (dbStep === 'stockDb') {
-        setStockDbHighlightProducts([]);
-      }
-      setStep(dbStep);
-    });
-  };
-
-  const handleJumpToWizardStep = (targetStep: 'plot' | 'crop' | 'problem' | 'results') => {
-    if (planningLevel === 'base' && step === targetStep) return;
-    runWithUnsavedGuard(() => {
-      if (generationTimerRef.current !== null) {
-        window.clearTimeout(generationTimerRef.current);
-        generationTimerRef.current = null;
-      }
-      setIsLoading(false);
-      setError(null);
-      const snap = captureCurrentStepSnapshot();
-      setForwardStack((prev) => [...prev.slice(-19), snap]);
-      setEnteredViaDirectSection(false);
-      setPlanningLevel('base');
-      setStep(targetStep);
-    });
-  };
-
   const executeBack = () => {
     if (generationTimerRef.current !== null) {
       window.clearTimeout(generationTimerRef.current);
@@ -1858,6 +1833,38 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleNewCalculation = () => {
     runWithUnsavedGuard(executeNewCalculation);
   };
+
+  useEffect(() => {
+    onNavHistoryChange?.({
+      canGoBack: true,
+      canGoForward,
+    });
+  }, [canGoForward, onNavHistoryChange]);
+
+  const navActionsRef = useRef({
+    back: handleBack,
+    forward: handleForward,
+    newCalculation: handleNewCalculation,
+  });
+  navActionsRef.current = {
+    back: handleBack,
+    forward: handleForward,
+    newCalculation: handleNewCalculation,
+  };
+
+  useEffect(() => {
+    if (!navControlsRef) return;
+    navControlsRef.current = {
+      back: () => navActionsRef.current.back(),
+      forward: () => navActionsRef.current.forward(),
+      newCalculation: () => navActionsRef.current.newCalculation(),
+    };
+    return () => {
+      if (navControlsRef) {
+        navControlsRef.current = null;
+      }
+    };
+  }, [navControlsRef]);
 
   const handleImportPlanFromFile = (file: File) => {
     setError(null);
@@ -2193,249 +2200,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   };
 
-  const isDatabaseStep =
-    planningLevel === 'base' &&
-    (step === 'stockDb' ||
-      step === 'compatibilityDb' ||
-      step === 'priceDb' ||
-      step === 'productDb');
-
-  const isWizardStep =
-    planningLevel === 'base' &&
-    (step === 'plot' || step === 'crop' || step === 'problem' || step === 'results');
-
-  const wizardBreadcrumbSteps: Array<{
-    id: 'plot' | 'crop' | 'problem' | 'results';
-    label: string;
-    enabled: boolean;
-  }> = [
-    { id: 'plot', label: t('navStepPlot'), enabled: true },
-    { id: 'crop', label: t('navStepCrop'), enabled: selectedPlotType !== null },
-    {
-      id: 'problem',
-      label: t('navStepProblem'),
-      enabled: selectedPlotType !== null && selectedCrop !== null,
-    },
-    { id: 'results', label: t('navStepPlan'), enabled: integratedPlan !== null },
-  ];
-
-  const databaseTabs: Array<{
-    id: 'stockDb' | 'compatibilityDb' | 'priceDb' | 'productDb';
-    label: string;
-    count: number;
-  }> = [
-    {
-      id: 'stockDb',
-      label: t('menuStockDb'),
-      count: productStock.filter((s) => s.quantity > 0).length,
-    },
-    {
-      id: 'compatibilityDb',
-      label: t('menuCompatibilityDb'),
-      count: getEffectiveCompatibilityRules(compatibilityDb).length,
-    },
-    {
-      id: 'priceDb',
-      label: t('menuPriceDb'),
-      count: productPrices.length,
-    },
-    {
-      id: 'productDb',
-      label: t('menuProductDb'),
-      count: totalCatalogProductsCount,
-    },
-  ];
-
-  const currentSectionBreadcrumbLabel = (() => {
-    if (planningLevel === 'operational') return t('navSchedules');
-    switch (step) {
-      case 'weeklySchedules':
-        return t('weeklySchedulesTitle');
-      case 'systemsAnalytics':
-        return t('navAnalytics');
-      case 'templates':
-        return t('landingBtnTemplates');
-      case 'stockDb':
-        return t('menuStockDb');
-      case 'compatibilityDb':
-        return t('menuCompatibilityDb');
-      case 'priceDb':
-        return t('menuPriceDb');
-      case 'productDb':
-        return t('menuProductDb');
-      default:
-        return '';
-    }
-  })();
-
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      <div className="pb-4 mb-5 border-b border-slate-200 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden shrink-0">
-              <button
-                type="button"
-                onClick={handleBack}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
-                aria-label={t('back')}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                <span>{t('back')}</span>
-              </button>
-              <div className="w-px h-5 bg-slate-200" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={handleForward}
-                disabled={!canGoForward}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
-                aria-label={t('forward')}
-                title={t('forward')}
-              >
-                <span>{t('forward')}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                </svg>
-              </button>
-            </div>
-
-            <nav
-              aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 min-w-0"
-            >
-              <button
-                type="button"
-                onClick={() => runWithUnsavedGuard(onBackToLanding)}
-                className="inline-flex items-center min-h-[36px] px-1.5 rounded-md font-medium text-slate-600 hover:text-emerald-700 hover:bg-slate-100 transition-colors whitespace-nowrap"
-              >
-                {t('menuHome')}
-              </button>
-
-              {isWizardStep ? (
-                <>
-                  <span className="text-slate-300" aria-hidden="true">/</span>
-                  <ol className="flex flex-wrap items-center gap-1">
-                    {wizardBreadcrumbSteps.map((wizStep, idx) => {
-                      const isCurrent = step === wizStep.id;
-                      return (
-                        <li key={wizStep.id} className="inline-flex items-center gap-1">
-                          {idx > 0 && (
-                            <span className="text-slate-300 px-0.5" aria-hidden="true">›</span>
-                          )}
-                          {isCurrent ? (
-                            <span
-                              aria-current="step"
-                              className="inline-flex items-center min-h-[36px] px-2 rounded-md bg-emerald-50 text-emerald-700 font-semibold whitespace-nowrap"
-                            >
-                              {wizStep.label}
-                            </span>
-                          ) : wizStep.enabled ? (
-                            <button
-                              type="button"
-                              onClick={() => handleJumpToWizardStep(wizStep.id)}
-                              className="inline-flex items-center min-h-[36px] px-2 rounded-md text-slate-700 hover:text-emerald-700 hover:bg-slate-100 font-medium transition-colors whitespace-nowrap"
-                            >
-                              {wizStep.label}
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center min-h-[36px] px-2 text-slate-400 whitespace-nowrap">
-                              {wizStep.label}
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </>
-              ) : (
-                <>
-                  {isDatabaseStep && (
-                    <>
-                      <span className="text-slate-300" aria-hidden="true">/</span>
-                      <span className="text-slate-500 font-medium whitespace-nowrap">
-                        {t('databasesMenuTitle')}
-                      </span>
-                    </>
-                  )}
-                  <span className="text-slate-300" aria-hidden="true">/</span>
-                  <span className="font-semibold text-slate-900 whitespace-nowrap">
-                    {currentSectionBreadcrumbLabel}
-                  </span>
-                </>
-              )}
-            </nav>
-
-            {planningLevel === 'base' && step !== 'plot' && (
-              <button
-                type="button"
-                onClick={handleNewCalculation}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg text-white bg-emerald-600 hover:bg-emerald-700 font-semibold transition-colors shadow-sm text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
-                aria-label={t('newCalculation')}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>{t('newCalculation')}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onShowConsolidated}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm transition-colors shadow-sm whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-              </svg>
-              <span>{t('savedSystemsBlockTitle')}</span>
-              <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="text-blue-700 font-bold">{savedPlans.length}</span>
-            </button>
-          </div>
-        </div>
-
-        {isDatabaseStep && (
-          <div
-            role="tablist"
-            aria-label={t('databasesMenuTitle')}
-            className="flex items-center gap-1.5 overflow-x-auto pt-1"
-          >
-            {databaseTabs.map((tab) => {
-              const active = step === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSwitchDatabaseTab(tab.id)}
-                  className={`inline-flex items-center gap-2 min-h-[38px] px-3.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums border ${
-                    active
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={active ? 'text-emerald-100' : 'text-slate-300'}
-                    aria-hidden="true"
-                  >
-                    ·
-                  </span>
-                  <span className={active ? 'text-emerald-50 font-bold' : 'text-slate-500 font-bold'}>
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
       {error && step !== 'results' && (
         <div
           role="alert"

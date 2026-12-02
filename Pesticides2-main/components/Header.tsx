@@ -6,11 +6,15 @@ import { useTranslation } from '../contexts/LanguageContext';
 
 interface HeaderProps {
   activeSection: AppSection;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
   savedPlansCount?: number;
   stockPositionsCount?: number;
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  onBackClick?: () => void;
+  onForwardClick?: () => void;
   onHomeClick: () => void;
   onOpenBuilder: () => void;
   onOpenSchedules: () => void;
@@ -28,11 +32,15 @@ const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb'
 
 const Header: React.FC<HeaderProps> = ({
   activeSection,
+  canGoBack = false,
+  canGoForward = false,
   savedPlansCount = 0,
   stockPositionsCount = 0,
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  onBackClick,
+  onForwardClick,
   onHomeClick,
   onOpenBuilder,
   onOpenSchedules,
@@ -73,9 +81,9 @@ const Header: React.FC<HeaderProps> = ({
   const isInSchedules = activeSection === 'operational' || activeSection === 'weeklySchedules';
 
   const navLinkCls = (isActive: boolean) =>
-    `inline-flex items-center min-h-[40px] px-1 text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-t ${
+    `inline-flex items-center h-16 px-0.5 text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
       isActive
-        ? 'border-emerald-600 text-emerald-700 font-semibold'
+        ? 'border-emerald-600 text-slate-900 font-semibold'
         : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
     }`;
 
@@ -103,31 +111,63 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-      <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
-        {/* Zone 1: Brand Wordmark */}
-        <button
-          type="button"
-          onClick={onHomeClick}
-          className="flex items-center gap-2.5 min-h-[40px] text-left group whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
-        >
-          <svg
-            className="w-7 h-7 text-emerald-600 group-hover:scale-105 transition-transform duration-200 shrink-0"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
+      <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 lg:gap-6">
+        {/* Zone 1: History Back/Forward + Brand Badge + Title */}
+        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onBackClick}
+              disabled={!canGoBack}
+              aria-label={t('back')}
+              title={t('back')}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={onForwardClick}
+              disabled={!canGoForward}
+              aria-label={t('forward')}
+              title={t('forward')}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onHomeClick}
+            title={t('headerTitle')}
+            className="flex items-center gap-2.5 min-h-[40px] min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
           >
-            <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
-          </svg>
-          <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors whitespace-nowrap">
-            {t('headerTitle')}
-          </span>
-        </button>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
+              <svg
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
+              </svg>
+            </span>
+            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate max-w-[160px] sm:max-w-[230px] xl:max-w-[260px]">
+              {t('headerTitle')}
+            </span>
+          </button>
+        </div>
 
         {/* Zone 2: Primary Desktop Section Navigation */}
         <nav
           aria-label={t('navGroupMain')}
-          className="hidden xl:flex items-center gap-6"
+          className="hidden lg:flex items-center gap-5 xl:gap-6"
         >
           <button
             type="button"
@@ -228,16 +268,16 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </nav>
 
-        {/* Zone 3: Quick Saved Systems + Language + Full Drawer Menu */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Zone 3: Quick Saved Systems + Language (+ Mobile Drawer Toggle) */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSavedPlans}
-            className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <span>{t('navSaved')}</span>
             <span className="text-slate-300" aria-hidden="true">·</span>
-            <span className="text-blue-700 font-bold">{savedPlansCount}</span>
+            <span className="text-slate-900 font-semibold">{savedPlansCount}</span>
           </button>
 
           <LanguageSwitcher />
@@ -245,7 +285,7 @@ const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onMenuClick}
-            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] p-2 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors"
             aria-label={t('openMenu')}
           >
             <MenuIcon className="h-5 w-5" />
