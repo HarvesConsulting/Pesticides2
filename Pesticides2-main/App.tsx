@@ -9,6 +9,7 @@ import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
+import UserProfileModal from './components/UserProfileModal';
 import {
   AppSection,
   CompatibilityRule,
@@ -24,6 +25,8 @@ import {
   ProtectionTemplate,
   SavedPlan,
   TankMixCompatibilityDatabase,
+  UpdateUserProfileInput,
+  UserProfile,
 } from './types';
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
@@ -106,6 +109,11 @@ import {
   subscribeProcurementRequests,
   updateProcurementRequestStatus,
 } from './services/procurementDbService';
+import {
+  ensureUserProfile,
+  subscribeUserProfile,
+  updateUserProfile,
+} from './services/userProfileDbService';
 
 type Page = 'landing' | 'builder';
 
@@ -115,19 +123,18 @@ interface Message {
 }
 
 const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('is_auth') === 'true';
-  });
-  const [passwordInput, setPasswordInput] = useState('');
-  const [loginError, setLoginError] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+
+  const isAuthenticated = Boolean(firebaseUser && firebaseUser.emailVerified);
 
   const [currentPage, setCurrentPage] = useState<Page>('landing');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -174,7 +181,9 @@ const App: React.FC = () => {
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
+  const ensuredProfileUidRef = useRef<string | null>(null);
   const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
+  const inFlightOpDeletesRef = useRef<Set<string>>(new Set());
   const syncedBaseOpSignaturesRef = useRef<Set<string>>(new Set());
   const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
   const builderNavControlsRef = useRef<BuilderNavControls | null>(null);
@@ -223,13 +232,10 @@ const App: React.FC = () => {
   }, [language, t, isAuthenticated]);
 
   useEffect(() => {
+    localStorage.removeItem('is_auth');
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setIsAuthReady(true);
-      if (user) {
-        setIsAuthenticated(true);
-        localStorage.setItem('is_auth', 'true');
-      }
     });
     return () => unsubscribe();
   }, []);
@@ -237,6 +243,8 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!isAuthReady) return;
     if (!firebaseUser || !firebaseUser.emailVerified) {
+      setUserProfile(null);
+      ensuredProfileUidRef.current = null;
       setSavedPlans([]);
       setSavedTemplates([]);
       setCompatibilityRules([]);
@@ -258,6 +266,7 @@ const App: React.FC = () => {
       setHasLoadedBasePlans(false);
       setHasLoadedOperationalPlans(false);
       cleanedOrphanOpIdsRef.current.clear();
+      inFlightOpDeletesRef.current.clear();
       syncedBaseOpSignaturesRef.current.clear();
       return;
     }
@@ -281,7 +290,31 @@ const App: React.FC = () => {
     setProcurementError(null);
     setHasLoadedOperationalPlans(false);
     cleanedOrphanOpIdsRef.current.clear();
+    inFlightOpDeletesRef.current.clear();
     syncedBaseOpSignaturesRef.current.clear();
+
+    if (ensuredProfileUidRef.current !== firebaseUser.uid) {
+      ensuredProfileUidRef.current = firebaseUser.uid;
+      void ensureUserProfile(firebaseUser)
+        .then((profile) => {
+          setUserProfile((prev) => prev || profile);
+        })
+        .catch((err) => {
+          console.error('Failed to initialize user profile:', err);
+        });
+    }
+
+    const unsubscribeUserProfile = subscribeUserProfile(
+      firebaseUser.uid,
+      (profile) => {
+        if (profile) {
+          setUserProfile(profile);
+        }
+      },
+      (err) => {
+        console.error('User profile subscription error:', err);
+      }
+    );
 
     let rulesReady = false;
     let formulationsReady = false;
@@ -485,6 +518,7 @@ const App: React.FC = () => {
     );
 
     return () => {
+      unsubscribeUserProfile();
       unsubscribePlans();
       unsubscribeTemplates();
       unsubscribeRules();
@@ -529,11 +563,20 @@ const App: React.FC = () => {
     operationalPlans.forEach((op) => {
       const basePlan = savedPlanById.get(op.basePlanId);
       if (!basePlan) {
-        if (!op.id.startsWith('local_op_') && !cleanedOrphanOpIdsRef.current.has(op.id)) {
+        if (
+          !op.id.startsWith('local_op_') &&
+          !cleanedOrphanOpIdsRef.current.has(op.id) &&
+          !inFlightOpDeletesRef.current.has(op.id)
+        ) {
           cleanedOrphanOpIdsRef.current.add(op.id);
-          void deleteOperationalPlan(op.id).catch((err) => {
-            console.error('Failed to clean up orphaned operational plan:', err);
-          });
+          inFlightOpDeletesRef.current.add(op.id);
+          void deleteOperationalPlan(op.id)
+            .catch((err) => {
+              console.error('Failed to clean up orphaned operational plan:', err);
+            })
+            .finally(() => {
+              inFlightOpDeletesRef.current.delete(op.id);
+            });
         }
         return;
       }
@@ -570,8 +613,15 @@ const App: React.FC = () => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
       setFirebaseUser(result.user);
-      setIsAuthenticated(true);
-      localStorage.setItem('is_auth', 'true');
+      if (result.user.emailVerified) {
+        ensuredProfileUidRef.current = result.user.uid;
+        try {
+          const profile = await ensureUserProfile(result.user);
+          setUserProfile(profile);
+        } catch (profileErr) {
+          console.error('Failed to ensure user profile on sign-in:', profileErr);
+        }
+      }
       return result.user;
     } catch (err) {
       const message =
@@ -583,16 +633,16 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwordInput === 'admin') {
-      setIsAuthenticated(true);
-      localStorage.setItem('is_auth', 'true');
-      setLoginError(false);
-    } else {
-      setLoginError(true);
-    }
-  };
+  const handleSaveUserProfile = useCallback(
+    async (input: UpdateUserProfileInput): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (!activeUser || !activeUser.emailVerified) {
+        throw new Error('Для редагування профілю потрібна авторизація.');
+      }
+      await updateUserProfile(activeUser.uid, input);
+    },
+    [firebaseUser]
+  );
 
   const handleLogout = useCallback(() => {
     runWithUnsavedGuard(() => {
@@ -605,6 +655,14 @@ const App: React.FC = () => {
           console.error('Sign out error:', e);
         }
         setFirebaseUser(null);
+        setUserProfile(null);
+        ensuredProfileUidRef.current = null;
+        autoSeededMatrixUsersRef.current.clear();
+        autoSeededAiUsersRef.current.clear();
+        setIsProfileModalOpen(false);
+        setIsConsolidatedModalOpen(false);
+        setLoadPlanRequest(null);
+        setCurrentPage('landing');
         setSavedPlans([]);
         setSavedTemplates([]);
         setCompatibilityRules([]);
@@ -612,11 +670,10 @@ const App: React.FC = () => {
         setProductRotationLimits([]);
         setProductPrices([]);
         setProductStock([]);
+        setCustomProducts([]);
         setOperationalPlans([]);
         setProcurementRequests([]);
-        setIsAuthenticated(false);
         localStorage.removeItem('is_auth');
-        setPasswordInput('');
       })();
     });
   }, [runWithUnsavedGuard]);
@@ -771,11 +828,26 @@ const App: React.FC = () => {
     const activeUser = firebaseUser || auth.currentUser;
 
     if (activeUser && !planId.startsWith('local_')) {
-      await deleteProtectionPlan(planId);
       const firestoreLinkedOps = linkedOperational.filter((op) => !op.id.startsWith('local_op_'));
       if (firestoreLinkedOps.length > 0 && activeUser.emailVerified) {
         firestoreLinkedOps.forEach((op) => cleanedOrphanOpIdsRef.current.add(op.id));
-        await Promise.allSettled(firestoreLinkedOps.map((op) => deleteOperationalPlan(op.id)));
+      }
+      try {
+        await deleteProtectionPlan(planId);
+      } catch (err) {
+        firestoreLinkedOps.forEach((op) => cleanedOrphanOpIdsRef.current.delete(op.id));
+        throw err;
+      }
+      if (firestoreLinkedOps.length > 0 && activeUser.emailVerified) {
+        const opsToDelete = firestoreLinkedOps.filter(
+          (op) => !inFlightOpDeletesRef.current.has(op.id)
+        );
+        opsToDelete.forEach((op) => inFlightOpDeletesRef.current.add(op.id));
+        try {
+          await Promise.allSettled(opsToDelete.map((op) => deleteOperationalPlan(op.id)));
+        } finally {
+          opsToDelete.forEach((op) => inFlightOpDeletesRef.current.delete(op.id));
+        }
       }
       setOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
     } else {
@@ -1295,7 +1367,19 @@ const App: React.FC = () => {
     async (operationalPlanId: string): Promise<void> => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !operationalPlanId.startsWith('local_')) {
-        await deleteOperationalPlan(operationalPlanId);
+        if (inFlightOpDeletesRef.current.has(operationalPlanId)) {
+          return;
+        }
+        inFlightOpDeletesRef.current.add(operationalPlanId);
+        cleanedOrphanOpIdsRef.current.add(operationalPlanId);
+        try {
+          await deleteOperationalPlan(operationalPlanId);
+        } catch (err) {
+          cleanedOrphanOpIdsRef.current.delete(operationalPlanId);
+          throw err;
+        } finally {
+          inFlightOpDeletesRef.current.delete(operationalPlanId);
+        }
       } else {
         setOperationalPlans((prev) => prev.filter((p) => p.id !== operationalPlanId));
       }
@@ -1550,26 +1634,71 @@ const App: React.FC = () => {
     }
   };
 
-  if (!isAuthenticated) {
+  if (!isAuthReady) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-emerald-900 font-sans">
+      <div className="flex items-center justify-center min-h-screen bg-slate-50 font-sans p-4">
+        <div className="flex flex-col items-center gap-3 text-slate-600">
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+            <svg className="w-6 h-6 animate-pulse" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
+            </svg>
+          </div>
+          <span className="text-sm font-medium">{t('authCheckingSession')}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const needsEmailVerification = Boolean(firebaseUser && !firebaseUser.emailVerified);
+
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-emerald-950 font-sans p-4">
         <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-emerald-100">
-          <div className="flex flex-col items-center mb-8">
-            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
-              <svg className="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          <div className="flex flex-col items-center text-center mb-6">
+            <div className="w-14 h-14 bg-emerald-600 text-white rounded-2xl flex items-center justify-center shadow-sm mb-4">
+              <svg className="w-8 h-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-gray-800">Agro-Advisor AI</h1>
-            <p className="text-gray-500 text-sm mt-1">Вхід у систему</p>
+            <h1 className="text-2xl font-bold text-slate-900">Agro-Advisor AI</h1>
+            <p className="text-slate-600 text-sm font-semibold mt-1">
+              {needsEmailVerification ? t('authVerifyTitle') : t('authTitle')}
+            </p>
+            <p className="text-slate-500 text-xs mt-1.5 leading-relaxed">
+              {needsEmailVerification ? t('authVerifyDescription') : t('authSubtitle')}
+            </p>
           </div>
-          
-          <div className="space-y-4 mb-6">
+
+          {!needsEmailVerification && (
+            <ul className="space-y-2.5 mb-6 text-xs text-slate-600 border-y border-slate-100 py-4">
+              <li className="flex items-start gap-2.5">
+                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>{t('authFeatureProfile')}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>{t('authFeatureIsolation')}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>{t('authFeatureSync')}</span>
+              </li>
+            </ul>
+          )}
+
+          <div className="space-y-3">
             <button
               type="button"
               onClick={() => void handleSignInWithGoogle().catch(() => {})}
               disabled={isGoogleSigningIn}
-              className="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-800 font-semibold py-3 px-4 rounded-xl border border-gray-300 shadow-sm transition-all active:scale-95 disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-900 font-semibold py-3 px-4 rounded-xl border border-slate-300 shadow-sm transition-all active:scale-95 disabled:opacity-60"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
@@ -1577,62 +1706,47 @@ const App: React.FC = () => {
                 <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
                 <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
               </svg>
-              <span>{isGoogleSigningIn ? 'Вхід...' : 'Увійти через Google (з БД)'}</span>
+              <span>
+                {isGoogleSigningIn
+                  ? t('authSigningIn')
+                  : needsEmailVerification
+                  ? t('authSwitchAccount')
+                  : t('authSignInGoogle')}
+              </span>
             </button>
-            {googleAuthError && (
-              <p className="text-red-500 text-xs text-center">{googleAuthError}</p>
+
+            {needsEmailVerification && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2.5 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                {t('authSignOut')}
+              </button>
             )}
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-gray-200"></div>
-              <span className="flex-shrink mx-3 text-xs text-gray-400">або за паролем</span>
-              <div className="flex-grow border-t border-gray-200"></div>
-            </div>
+
+            {googleAuthError && (
+              <p className="text-red-600 text-xs text-center pt-1">{googleAuthError}</p>
+            )}
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Пароль</label>
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className={`w-full px-4 py-3 rounded-xl border ${loginError ? 'border-red-500 bg-red-50' : 'border-gray-200'} focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all`}
-                placeholder="Введіть пароль..."
-              />
-              {loginError && (
-                <p className="text-red-500 text-xs mt-2 flex items-center">
-                  <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                  Невірний пароль. Спробуйте ще раз.
-                </p>
-              )}
-            </div>
-            
+          <div className="mt-6 text-center">
             <button
-              type="submit"
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all active:scale-95"
-            >
-              Увійти
-            </button>
-          </form>
-
-          <div className="mt-4 text-center">
-            <button 
+              type="button"
               onClick={() => {
-                window.location.href = "mailto:lashyn.aleksandr@gmail.com?subject=Запит на доступ до Agro-Advisor AI";
+                window.location.href = 'mailto:lashyn.aleksandr@gmail.com?subject=Запит на доступ до Agro-Advisor AI';
               }}
-              className="text-emerald-600 hover:text-emerald-700 text-sm font-medium transition-colors cursor-pointer block w-full py-1"
+              className="text-emerald-700 hover:text-emerald-800 text-xs font-medium transition-colors cursor-pointer"
             >
-              Отримати доступ
+              {t('authAccessHelp')}
             </button>
-            <div className="mt-3 p-2 bg-gray-50 rounded-lg border border-gray-100">
-              <p className="text-[10px] text-gray-400 mb-1">Або скопіюйте пошту:</p>
+            <div className="mt-2.5 p-2 bg-slate-50 rounded-lg border border-slate-100">
               <div className="flex items-center justify-center gap-2">
-                <span className="text-xs text-gray-600 font-mono">lashyn.aleksandr@gmail.com</span>
-                <button 
+                <span className="text-xs text-slate-600 font-mono">lashyn.aleksandr@gmail.com</span>
+                <button
+                  type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText("lashyn.aleksandr@gmail.com");
+                    navigator.clipboard.writeText('lashyn.aleksandr@gmail.com');
                     setEmailCopied(true);
                     setTimeout(() => setEmailCopied(false), 2000);
                   }}
@@ -1647,9 +1761,9 @@ const App: React.FC = () => {
               </div>
             </div>
           </div>
-          
-          <div className="mt-8 pt-6 border-t border-gray-100 text-center">
-            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">
+
+          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+            <p className="text-xs text-slate-400 uppercase tracking-widest font-medium">
               Система захисту овочів © 2026
             </p>
           </div>
@@ -1676,6 +1790,8 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        userProfile={userProfile}
+        firebaseUser={firebaseUser}
         onBackClick={handleHeaderBack}
         onForwardClick={handleHeaderForward}
         onHomeClick={() => handleNavigation('landing')}
@@ -1688,11 +1804,15 @@ const App: React.FC = () => {
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
+        onLogout={handleLogout}
         onMenuClick={() => setIsSidebarOpen(true)} 
       />
       <Sidebar 
         isOpen={isSidebarOpen}
         activeSection={activeSection}
+        userProfile={userProfile}
+        firebaseUser={firebaseUser}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
         onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
@@ -1714,6 +1834,7 @@ const App: React.FC = () => {
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
       />
       <main className="flex-grow">
@@ -1730,6 +1851,20 @@ const App: React.FC = () => {
         onAsk={handleAskAi}
       />
       <SupportModal isOpen={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        firebaseUser={firebaseUser}
+        userProfile={userProfile}
+        onSaveProfile={handleSaveUserProfile}
+        onLogout={handleLogout}
+        stats={{
+          savedPlansCount: savedPlans.length,
+          operationalPlansCount: activeOperationalPlans.length,
+          templatesCount: savedTemplates.length,
+          stockPositionsCount,
+        }}
+      />
       <ConsolidatedResultsModal 
         isOpen={isConsolidatedModalOpen} 
         onClose={() => setIsConsolidatedModalOpen(false)}

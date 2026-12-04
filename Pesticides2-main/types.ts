@@ -540,3 +540,28 @@ export type AppSection =
   | 'priceDb'
   | 'productDb';
 
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  farmName?: string;
+  roleTitle?: string;
+  region?: string;
+  phone?: string;
+  defaultAreaUnit?: 'га' | 'соток';
+  defaultPlotType?: PlotType;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+  lastLoginAtMs?: number;
+}
+
+export interface UpdateUserProfileInput {
+  displayName: string;
+  farmName?: string;
+  roleTitle?: string;
+  region?: string;
+  phone?: string;
+  defaultAreaUnit?: 'га' | 'соток';
+  defaultPlotType?: PlotType;
+}

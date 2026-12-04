@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AppSection } from '../types';
+import { User } from 'firebase/auth';
+import { AppSection, UserProfile } from '../types';
 import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
@@ -16,6 +17,8 @@ import { HeartIcon } from './icons/HeartIcon';
 interface SidebarProps {
   isOpen: boolean;
   activeSection?: AppSection;
+  userProfile?: UserProfile | null;
+  firebaseUser?: User | null;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
   onOpenSavedPlans?: () => void;
@@ -37,6 +40,7 @@ interface SidebarProps {
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
+  onOpenProfile?: () => void;
   onLogout: () => void;
 }
 
@@ -45,6 +49,8 @@ const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb'
 const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   activeSection = 'landing' as AppSection,
+  userProfile = null,
+  firebaseUser = null,
   onClose,
   onNavigate,
   onOpenSavedPlans,
@@ -66,6 +72,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowAbout,
   onShowHelp,
   onShowSupport,
+  onOpenProfile,
   onLogout,
 }) => {
   const { t } = useTranslation();
@@ -520,14 +527,41 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 </button>
               </li>
-              <li className="pt-2">
+              {onOpenProfile && (
+                <li className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenProfile();
+                      onClose();
+                    }}
+                    className={itemCls(false)}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                      <span className="truncate text-left">
+                        {userProfile?.displayName ||
+                          firebaseUser?.displayName ||
+                          firebaseUser?.email ||
+                          t('profileMenuMyProfile')}
+                      </span>
+                    </span>
+                    <span className="text-xs text-slate-400 shrink-0">
+                      {t('profileMenuMyProfile')}
+                    </span>
+                  </button>
+                </li>
+              )}
+              <li className="pt-1">
                 <button
                   type="button"
                   onClick={handleLogout}
                   className="w-full flex items-center px-3 py-2.5 min-h-[42px] rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <LogoutIcon className="w-5 h-5 mr-3 shrink-0" />
-                  <span>Вийти</span>
+                  <span>{t('profileMenuSignOut')}</span>
                 </button>
               </li>
             </ul>

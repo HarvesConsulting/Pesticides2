@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppSection } from '../types';
+import { User } from 'firebase/auth';
+import { AppSection, UserProfile } from '../types';
 import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -13,6 +14,8 @@ interface HeaderProps {
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  userProfile?: UserProfile | null;
+  firebaseUser?: User | null;
   onBackClick?: () => void;
   onForwardClick?: () => void;
   onHomeClick: () => void;
@@ -25,6 +28,8 @@ interface HeaderProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onOpenProfile: () => void;
+  onLogout: () => void;
   onMenuClick: () => void;
 }
 
@@ -39,6 +44,8 @@ const Header: React.FC<HeaderProps> = ({
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  userProfile = null,
+  firebaseUser = null,
   onBackClick,
   onForwardClick,
   onHomeClick,
@@ -51,22 +58,35 @@ const Header: React.FC<HeaderProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onOpenProfile,
+  onLogout,
   onMenuClick,
 }) => {
   const { t } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!isDbDropdownOpen) return;
+    setAvatarFailed(false);
+  }, [userProfile?.photoURL, firebaseUser?.photoURL]);
+
+  useEffect(() => {
+    if (!isDbDropdownOpen && !isProfileMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (dbDropdownRef.current && !dbDropdownRef.current.contains(event.target as Node)) {
         setIsDbDropdownOpen(false);
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setIsProfileMenuOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsDbDropdownOpen(false);
+        setIsProfileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -75,7 +95,24 @@ const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isDbDropdownOpen]);
+  }, [isDbDropdownOpen, isProfileMenuOpen]);
+
+  const profileName =
+    userProfile?.displayName ||
+    firebaseUser?.displayName ||
+    firebaseUser?.email?.split('@')[0] ||
+    'Агроном';
+  const profileEmail = userProfile?.email || firebaseUser?.email || '';
+  const profilePhoto = !avatarFailed
+    ? userProfile?.photoURL || firebaseUser?.photoURL || ''
+    : '';
+  const profileInitials = profileName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || '')
+    .join('')
+    .toUpperCase() || 'A';
 
   const isInDatabase = DATABASE_SECTIONS.includes(activeSection);
   const isInSchedules = activeSection === 'operational' || activeSection === 'weeklySchedules';
@@ -281,6 +318,102 @@ const Header: React.FC<HeaderProps> = ({
           </button>
 
           <LanguageSwitcher />
+
+          {/* User Profile Menu */}
+          <div ref={profileMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+              aria-expanded={isProfileMenuOpen}
+              aria-haspopup="menu"
+              aria-label={t('profileModalTitle')}
+              title={profileEmail ? `${profileName} (${profileEmail})` : profileName}
+              className="inline-flex items-center gap-2 h-9 pl-1.5 pr-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              {profilePhoto ? (
+                <img
+                  src={profilePhoto}
+                  alt={profileName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="w-6 h-6 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                  {profileInitials}
+                </span>
+              )}
+              <span className="hidden sm:inline text-sm font-medium text-slate-800 max-w-[120px] xl:max-w-[160px] truncate">
+                {profileName}
+              </span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                  isProfileMenuOpen ? 'rotate-180 text-emerald-700' : ''
+                }`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {isProfileMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t('profileModalTitle')}
+                className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+              >
+                <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
+                  <div className="text-sm font-semibold text-slate-900 truncate">
+                    {profileName}
+                  </div>
+                  {profileEmail && (
+                    <div className="text-xs text-slate-500 truncate mt-0.5">{profileEmail}</div>
+                  )}
+                  {userProfile?.farmName && (
+                    <div className="text-xs text-emerald-700 font-medium truncate mt-1">
+                      {userProfile.farmName}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsProfileMenuOpen(false);
+                    onOpenProfile();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  <span>{t('profileMenuMyProfile')}</span>
+                </button>
+
+                <div className="my-1 border-t border-slate-100" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsProfileMenuOpen(false);
+                    onLogout();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                  <span>{t('profileMenuSignOut')}</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

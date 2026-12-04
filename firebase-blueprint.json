@@ -787,9 +787,100 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal profile and default agronomic preferences created automatically for each authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full name or display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL.",
+          "maxLength": 500,
+          "pattern": "^https://"
+        },
+        "farmName": {
+          "type": "string",
+          "description": "Optional farm, enterprise, or organization name.",
+          "maxLength": 140
+        },
+        "roleTitle": {
+          "type": "string",
+          "description": "Optional job role or title (e.g. Chief Agronomist).",
+          "maxLength": 100
+        },
+        "region": {
+          "type": "string",
+          "description": "Optional geographic region or oblast.",
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number.",
+          "maxLength": 40
+        },
+        "defaultAreaUnit": {
+          "type": "string",
+          "description": "Preferred default area unit.",
+          "enum": ["га", "соток"]
+        },
+        "defaultPlotType": {
+          "type": "string",
+          "description": "Preferred default plot scale type.",
+          "enum": ["field", "home"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server profile creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last profile update timestamp."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest authorized sign-in."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
     }
   },
   "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Stores isolated private user profiles keyed by Firebase Auth UID."
+    },
     "/protection_plans/{planId}": {
       "schema": {
         "$ref": "#/entities/ProtectionPlan"
