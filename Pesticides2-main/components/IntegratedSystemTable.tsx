@@ -976,7 +976,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                         </button>
                                                       )}
                                                       {!readOnly && (
-                                                        <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+                                                        <div className="flex items-center opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
                                                             <button
                                                                 onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
                                                                 className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"

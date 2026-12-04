@@ -21,7 +21,7 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
       aria-labelledby="about-modal-title"
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-lg p-6 sm:p-8 relative animate-fade-in-down"
+        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-lg p-6 sm:p-8 relative animate-fade-in-down max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button

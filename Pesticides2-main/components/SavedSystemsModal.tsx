@@ -92,9 +92,8 @@ const SavedSystemsModal: React.FC<SavedSystemsModalProps> = ({ isOpen, onClose, 
       aria-labelledby="saved-systems-title"
     >
       <div
-        className="bg-gray-100 rounded-lg shadow-xl w-full max-w-2xl p-6 relative animate-fade-in-down flex flex-col"
+        className="agro-modal-panel bg-gray-100 rounded-lg shadow-xl w-full max-w-2xl p-4 sm:p-6 relative animate-fade-in-down flex flex-col max-h-[92dvh]"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxHeight: '90vh' }}
       >
         <button
           onClick={onClose}

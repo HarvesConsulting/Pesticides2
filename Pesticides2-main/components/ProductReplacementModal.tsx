@@ -330,9 +330,8 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col"
+        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col h-[90dvh] max-h-[750px]"
         onClick={(e) => e.stopPropagation()}
-        style={{ height: '90vh', maxHeight: '750px' }}
       >
         <div className="p-4 border-b">
           <div className="flex flex-wrap items-center justify-between gap-2">

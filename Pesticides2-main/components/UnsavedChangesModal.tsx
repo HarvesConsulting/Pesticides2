@@ -59,7 +59,7 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
       aria-labelledby="unsaved-changes-modal-title"
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-amber-200 w-full max-w-lg p-6 animate-fade-in-down"
+        className="agro-modal-panel bg-white rounded-2xl shadow-2xl border border-amber-200 w-full max-w-lg p-5 sm:p-6 animate-fade-in-down max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3.5">

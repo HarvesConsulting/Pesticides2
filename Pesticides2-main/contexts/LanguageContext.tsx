@@ -1031,6 +1031,11 @@ const translations = {
     firstVisitSignInGoogleBtn: 'Sign in with Google',
     firstVisitContinueLocalBtn: 'Continue locally',
     firstVisitLaterNote: 'You can sign in with Google anytime using the "Sign in" button in the top bar.',
+    landscapeModeEnable: 'Switch to horizontal view',
+    landscapeModeExit: 'Exit horizontal view',
+    landscapeModeShort: 'Landscape',
+    landscapeModeActiveShort: 'Normal',
+    landscapeModeSidebarDesc: 'Horizontal workspace for smartphone',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -2060,6 +2065,11 @@ const translations = {
     firstVisitSignInGoogleBtn: 'Увійти через Google',
     firstVisitContinueLocalBtn: 'Продовжити локально',
     firstVisitLaterNote: 'Увійти через Google можна у будь-який момент через кнопку «Увійти» у верхній шапці.',
+    landscapeModeEnable: 'Горизонтальний перегляд на смартфоні',
+    landscapeModeExit: 'Повернути звичайний перегляд',
+    landscapeModeShort: 'Горизонт.',
+    landscapeModeActiveShort: 'Звичайний',
+    landscapeModeSidebarDesc: 'Горизонтальний режим для смартфона',
   }
 };
 

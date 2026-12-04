@@ -659,7 +659,7 @@ const InterimTreatmentModal: React.FC<InterimTreatmentModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden">
+      <div className="agro-modal-panel bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-indigo-50/60">
           <div>

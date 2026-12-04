@@ -254,6 +254,85 @@ const App: React.FC = () => {
   
   const { language, t } = useTranslation();
 
+  // Smartphone horizontal (landscape) viewing state
+  const [isLandscapeMode, setIsLandscapeMode] = useState(false);
+  const [viewportDims, setViewportDims] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
+    height: typeof window !== 'undefined' ? window.innerHeight : 768,
+  }));
+
+  useEffect(() => {
+    const updateDims = () => {
+      setViewportDims({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    window.addEventListener('resize', updateDims);
+    window.addEventListener('orientationchange', updateDims);
+    return () => {
+      window.removeEventListener('resize', updateDims);
+      window.removeEventListener('orientationchange', updateDims);
+    };
+  }, []);
+
+  const isPortraitViewport = viewportDims.height > viewportDims.width;
+  const isVirtualLandscape = isLandscapeMode && isPortraitViewport && viewportDims.width < 1024;
+
+  useEffect(() => {
+    if (isVirtualLandscape) {
+      document.documentElement.classList.add('overflow-hidden');
+    } else {
+      document.documentElement.classList.remove('overflow-hidden');
+    }
+    return () => {
+      document.documentElement.classList.remove('overflow-hidden');
+    };
+  }, [isVirtualLandscape]);
+
+  const handleToggleLandscapeMode = useCallback(async () => {
+    const next = !isLandscapeMode;
+    setIsLandscapeMode(next);
+
+    try {
+      const orientationApi = screen?.orientation as
+        | (ScreenOrientation & {
+            lock?: (orientation: string) => Promise<void>;
+            unlock?: () => void;
+          })
+        | undefined;
+      if (next) {
+        if (
+          typeof document !== 'undefined' &&
+          !document.fullscreenElement &&
+          typeof document.documentElement.requestFullscreen === 'function'
+        ) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (orientationApi && typeof orientationApi.lock === 'function') {
+          await orientationApi.lock('landscape').catch(() => {});
+        }
+      } else {
+        if (orientationApi && typeof orientationApi.unlock === 'function') {
+          try {
+            orientationApi.unlock();
+          } catch {
+            // ignore
+          }
+        }
+        if (
+          typeof document !== 'undefined' &&
+          document.fullscreenElement &&
+          typeof document.exitFullscreen === 'function'
+        ) {
+          await document.exitFullscreen().catch(() => {});
+        }
+      }
+    } catch {
+      // Fallback to CSS virtual landscape stage automatically when portrait < 1024px
+    }
+  }, [isLandscapeMode]);
+
   // AI Chat State
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   const [conversation, setConversation] = useState<Message[]>([]);
@@ -804,7 +883,7 @@ const App: React.FC = () => {
     const link = document.createElement('a');
     const dateStamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `agro-advisor-profile-${dateStamp}.json`;
+    link.download = `harvest-pesticides-profile-${dateStamp}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -2024,7 +2103,12 @@ const App: React.FC = () => {
     currentPage === 'landing' ? 'landing' : builderActiveSection;
 
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50">
+    <div
+      id="agro-viewport-shell"
+      className={`flex flex-col min-h-screen min-h-dvh bg-gray-50 ${
+        isVirtualLandscape ? 'agro-virtual-landscape' : ''
+      }`}
+    >
       <Header 
         activeSection={activeSection}
         canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : false}
@@ -2057,7 +2141,9 @@ const App: React.FC = () => {
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
-        onMenuClick={() => setIsSidebarOpen(true)} 
+        onMenuClick={() => setIsSidebarOpen(true)}
+        isLandscapeMode={isLandscapeMode}
+        onToggleLandscapeMode={handleToggleLandscapeMode}
       />
       <Sidebar 
         isOpen={isSidebarOpen}
@@ -2089,6 +2175,8 @@ const App: React.FC = () => {
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
+        isLandscapeMode={isLandscapeMode}
+        onToggleLandscapeMode={handleToggleLandscapeMode}
       />
       <main className="flex-grow">
         {renderCurrentPage()}
@@ -2150,6 +2238,7 @@ const App: React.FC = () => {
         onSignInGoogle={handleSignInWithGoogle}
         onDismiss={handleDismissFirstVisitHint}
       />
+      <div id="agro-portal-root" />
     </div>
   );
 };

@@ -61,15 +61,15 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
   };
 
   return (
-    <div className="animate-fade-in">
-        <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('cropSelectorTitle')}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+    <div className="agro-landscape-compact-section animate-fade-in">
+        <h2 className="agro-landscape-compact-title text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('cropSelectorTitle')}</h2>
+        <div className="agro-landscape-grid-4 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4">
         {options.map((option) => (
             <button
             key={option.type}
             onClick={() => onSelectCrop(option.type)}
             disabled={option.disabled}
-            className={`relative p-4 rounded-xl shadow-sm border-2 transition-all duration-200 ease-in-out transform flex flex-col items-center justify-center text-center h-32
+            className={`agro-landscape-compact-card relative p-3 sm:p-4 rounded-xl shadow-sm border-2 transition-all duration-200 ease-in-out transform flex flex-col items-center justify-center text-center h-28 sm:h-32
                 ${selectedCrop === option.type
                 ? 'bg-green-50 border-green-500 scale-105 ring-2 ring-green-200'
                 : 'bg-white border-gray-100 hover:border-green-300 hover:bg-gray-50'
@@ -80,13 +80,13 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
                 }`}
             >
             {option.disabled && <span className="absolute top-2 right-2 text-[10px] bg-gray-400 text-white px-2 py-0.5 rounded-full font-bold">{t('soon')}</span>}
-            <div className="w-12 h-12 mb-3 transition-transform duration-300 group-hover:scale-110">{option.icon}</div>
+            <div className="w-10 h-10 sm:w-12 sm:h-12 mb-2 sm:mb-3 transition-transform duration-300 group-hover:scale-110">{option.icon}</div>
             <span className={`text-sm font-bold leading-tight ${selectedCrop === option.type ? 'text-green-700' : 'text-gray-700'}`}>{option.label}</span>
             </button>
         ))}
         </div>
         
-        <div className="mt-10 flex flex-col sm:flex-row justify-center items-center gap-4">
+        <div className="agro-landscape-row mt-8 sm:mt-10 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4">
             {language === 'uk' && (
                 <button
                     onClick={onShowAllProducts}

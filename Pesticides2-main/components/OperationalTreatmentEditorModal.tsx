@@ -447,7 +447,7 @@ const OperationalTreatmentEditorModal: React.FC<OperationalTreatmentEditorModalP
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="agro-modal-panel bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-slate-50">
           <div>
             <div className="flex flex-wrap items-center gap-2">

@@ -40,15 +40,15 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
     };
 
   return (
-    <div className="flex flex-col items-center justify-center p-4 animate-fade-in">
-        <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('problemSelectorTitle')}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full max-w-5xl">
+    <div className="agro-landscape-compact-section flex flex-col items-center justify-center p-4 animate-fade-in">
+        <h2 className="agro-landscape-compact-title text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('problemSelectorTitle')}</h2>
+        <div className="agro-landscape-grid-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full max-w-5xl">
             {options.map(option => (
                 <button
                     key={option.type}
                     onClick={() => onSelectProblem(option.type)}
                     disabled={option.disabled}
-                    className={`relative p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out transform hover:-translate-y-1 bg-white flex flex-col items-center justify-center text-center group h-32
+                    className={`agro-landscape-compact-card relative p-5 sm:p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out transform hover:-translate-y-1 bg-white flex flex-col items-center justify-center text-center group h-28 sm:h-32
                         ${option.disabled 
                             ? 'opacity-50 cursor-not-allowed bg-gray-50 border-gray-100'
                             : `hover:border-${option.color}-400 border-gray-100 hover:shadow-lg`
@@ -56,13 +56,13 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
                     `}
                 >
                     <div className={`text-${option.color}-600 transition-transform duration-300 group-hover:scale-110`}>{option.icon}</div>
-                    <span className="text-lg font-bold text-gray-800">{option.label}</span>
+                    <span className="text-base sm:text-lg font-bold text-gray-800">{option.label}</span>
                     {option.disabled && <p className="text-xs text-gray-400 mt-1">{t('problemNoData')} "{t(selectedCrop)}"</p>}
                 </button>
             ))}
         </div>
         
-        <div className="mt-8 flex flex-col sm:flex-row gap-4 items-center">
+        <div className="agro-landscape-row mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 items-center justify-center">
             {language === 'uk' && (
                 <button
                     onClick={onShowCropProducts}

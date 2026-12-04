@@ -191,14 +191,14 @@ const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Main Start Workspace */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-20">
+      <div className="agro-safe-x agro-landscape-compact-section max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-20">
         {/* 6 Main Action Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="agro-landscape-grid-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {/* 1. Build Protection System (Primary CTA) */}
           <button
             type="button"
             onClick={onStartBuilder}
-            className="group text-left p-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 shadow-sm transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            className="agro-landscape-compact-card group text-left p-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 shadow-sm transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="p-2.5 rounded-lg bg-emerald-700/80 text-white shrink-0">
@@ -226,7 +226,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={onOpenWeeklySchedules}
-            className="group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            className="agro-landscape-compact-card group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="p-2.5 rounded-lg bg-slate-100 text-teal-700 shrink-0">
@@ -257,7 +257,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={onOpenSavedPlans}
-            className="group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            className="agro-landscape-compact-card group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="p-2.5 rounded-lg bg-slate-100 text-blue-700 shrink-0">
@@ -288,7 +288,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={onOpenSystemsAnalytics}
-            className="group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            className="agro-landscape-compact-card group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="p-2.5 rounded-lg bg-slate-100 text-slate-800 shrink-0">
@@ -319,7 +319,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={onOpenTemplates}
-            className="group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            className="agro-landscape-compact-card group text-left p-6 rounded-xl bg-white hover:border-slate-300 hover:bg-slate-50/60 text-slate-900 border border-slate-200 transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="p-2.5 rounded-lg bg-slate-100 text-violet-700 shrink-0">
@@ -353,7 +353,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               onClick={() => setIsDbMenuOpen((prev) => !prev)}
               aria-expanded={isDbMenuOpen}
               aria-haspopup="menu"
-              className={`w-full h-full text-left p-6 rounded-xl border transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
+              className={`agro-landscape-compact-card w-full h-full text-left p-6 rounded-xl border transition-all duration-150 flex flex-col justify-between min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
                 isDbMenuOpen
                   ? 'bg-slate-50 border-emerald-500 shadow-sm'
                   : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
@@ -395,7 +395,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <div
                 role="menu"
                 aria-label={t('databasesMenuTitle')}
-                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 space-y-1 max-h-[70vh] overflow-y-auto"
+                className="agro-modal-panel absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 space-y-1 max-h-[60dvh] overflow-y-auto"
               >
                 {databaseItems.map((db) => (
                   <button

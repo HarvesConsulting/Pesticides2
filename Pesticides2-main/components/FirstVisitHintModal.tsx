@@ -48,7 +48,7 @@ const FirstVisitHintModal: React.FC<FirstVisitHintModalProps> = ({
       aria-labelledby="first-visit-hint-title"
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+        className="agro-modal-panel w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-y-auto max-h-[92dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between gap-4">

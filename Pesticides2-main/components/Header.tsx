@@ -34,6 +34,8 @@ interface HeaderProps {
   onOpenProfile: () => void;
   onLogout: () => void;
   onMenuClick: () => void;
+  isLandscapeMode?: boolean;
+  onToggleLandscapeMode?: () => void;
 }
 
 const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb', 'productDb'];
@@ -67,6 +69,8 @@ const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   onLogout,
   onMenuClick,
+  isLandscapeMode = false,
+  onToggleLandscapeMode,
 }) => {
   const { t } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
@@ -154,7 +158,7 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-      <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 lg:gap-6">
+      <div className="agro-app-header-bar w-full px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-6">
         {/* Zone 1: History Back/Forward + Brand Badge + Title */}
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           <div className="flex items-center gap-1.5 shrink-0">
@@ -466,6 +470,48 @@ const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
+
+          {onToggleLandscapeMode && (
+            <button
+              type="button"
+              onClick={onToggleLandscapeMode}
+              aria-pressed={isLandscapeMode}
+              aria-label={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
+              title={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
+              className={`lg:hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 sm:px-2.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                isLandscapeMode
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-4 h-4 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                {isLandscapeMode ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm5 14h.01"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2zm14 5h.01"
+                  />
+                )}
+              </svg>
+              <span className="hidden md:inline">
+                {isLandscapeMode ? t('landscapeModeActiveShort') : t('landscapeModeShort')}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

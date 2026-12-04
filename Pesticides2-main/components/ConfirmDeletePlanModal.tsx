@@ -46,7 +46,7 @@ const ConfirmDeletePlanModal: React.FC<ConfirmDeletePlanModalProps> = ({
       aria-labelledby="confirm-delete-plan-title"
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-red-200 w-full max-w-md p-6 animate-fade-in-down"
+        className="agro-modal-panel bg-white rounded-2xl shadow-2xl border border-red-200 w-full max-w-md p-5 sm:p-6 animate-fade-in-down max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3.5">

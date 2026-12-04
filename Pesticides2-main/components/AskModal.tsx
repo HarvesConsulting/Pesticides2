@@ -51,9 +51,8 @@ const AskModal: React.FC<AskModalProps> = ({ isOpen, onClose, conversation, isLo
       aria-labelledby="ask-modal-title"
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-3xl flex flex-col"
+        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-3xl flex flex-col h-[90dvh] max-h-[800px]"
         onClick={(e) => e.stopPropagation()}
-        style={{ height: '90vh', maxHeight: '800px' }}
       >
         <div className="flex justify-between items-center p-4 border-b shrink-0">
           <h2 id="ask-modal-title" className="text-xl font-bold text-green-800 flex items-center">

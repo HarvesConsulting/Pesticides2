@@ -20,7 +20,7 @@ const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) => {
       aria-labelledby="support-modal-title"
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-lg p-6 sm:p-8 relative animate-fade-in-down"
+        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-lg p-6 sm:p-8 relative animate-fade-in-down max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button

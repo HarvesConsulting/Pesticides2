@@ -44,6 +44,8 @@ interface SidebarProps {
   onSignInGoogle?: () => Promise<unknown>;
   onOpenProfile?: () => void;
   onLogout: () => void;
+  isLandscapeMode?: boolean;
+  onToggleLandscapeMode?: () => void;
 }
 
 const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb', 'productDb'];
@@ -78,6 +80,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSignInGoogle,
   onOpenProfile,
   onLogout,
+  isLandscapeMode = false,
+  onToggleLandscapeMode,
 }) => {
   const { t } = useTranslation();
   const isInDatabase = DATABASE_SECTIONS.includes(activeSection);
@@ -531,6 +535,44 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 </button>
               </li>
+              {onToggleLandscapeMode && (
+                <li className="lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleLandscapeMode();
+                      onClose();
+                    }}
+                    aria-pressed={isLandscapeMode}
+                    className={itemCls(isLandscapeMode)}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-5 w-5 mr-3 text-slate-500 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2zm14 5h.01"
+                        />
+                      </svg>
+                      <span className="truncate text-left">{t('landscapeModeSidebarDesc')}</span>
+                    </span>
+                    <span
+                      className={`text-xs font-semibold shrink-0 ${
+                        isLandscapeMode ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {isLandscapeMode ? t('landscapeModeActiveShort') : t('landscapeModeShort')}
+                    </span>
+                  </button>
+                </li>
+              )}
               {onOpenProfile && (
                 <li className="pt-2">
                   <button

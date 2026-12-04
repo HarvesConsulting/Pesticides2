@@ -2,16 +2,16 @@
 <html>
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Agro-Advisor AI — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
-    <meta property="og:title" content="Agro-Advisor AI" />
-    <meta property="og:description" content="Agro-Advisor AI — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Harvest Pesticides — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
+    <meta property="og:title" content="Harvest Pesticides" />
+    <meta property="og:description" content="Harvest Pesticides — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://ais-pre-eae7igdad7qahqr33hdgvs-80476410849.europe-west2.run.app" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Agro-Advisor AI" />
-    <meta name="twitter:description" content="Agro-Advisor AI — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
-    <title>Agro-Advisor AI</title>
+    <meta name="twitter:title" content="Harvest Pesticides" />
+    <meta name="twitter:description" content="Harvest Pesticides — ваш інтелектуальний помічник у захисті рослин. Планування захисту, підбір пестицидів та поради агронома." />
+    <title>Harvest Pesticides</title>
     <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
 <style>
   .marquee {
@@ -93,6 +93,146 @@
   .agro-tooltip-dark p,
   .agro-tooltip-dark span {
     color: #f8fafc !important;
+  }
+
+  .overflow-x-auto,
+  .overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Virtual horizontal (landscape) stage when smartphone is held vertically */
+  .agro-virtual-landscape {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    min-height: 0 !important;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: top left;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    background-color: #f9fafb;
+    z-index: 30;
+  }
+
+  .agro-virtual-landscape .agro-app-header-bar {
+    height: 3rem !important;
+    padding-left: max(0.75rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .agro-virtual-landscape .agro-landscape-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-row {
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-compact-card {
+    min-height: 7.25rem !important;
+    height: auto !important;
+    padding: 0.875rem 1rem !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-compact-section {
+    padding-top: 0.875rem !important;
+    padding-bottom: 1.5rem !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-compact-title {
+    margin-bottom: 1rem !important;
+    font-size: 1.125rem !important;
+  }
+
+  .agro-virtual-landscape .agro-landscape-compact-footer {
+    margin-top: 1rem !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
+  }
+
+  .agro-virtual-landscape .agro-modal-panel {
+    max-height: 92vw !important;
+    max-height: 92dvw !important;
+    overflow-y: auto !important;
+  }
+
+  /* Native physical smartphone landscape adjustments */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .agro-app-header-bar {
+      height: 3rem !important;
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+
+    .agro-app-header-bar nav button {
+      height: 3rem !important;
+    }
+
+    .agro-safe-x {
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .agro-landscape-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .agro-landscape-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .agro-landscape-grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .agro-landscape-grid-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .agro-landscape-compact-card {
+      min-height: 7.25rem !important;
+      height: auto !important;
+      padding: 0.875rem 1rem !important;
+    }
+
+    .agro-landscape-compact-section {
+      padding-top: 0.875rem !important;
+      padding-bottom: 1.5rem !important;
+    }
+
+    .agro-landscape-compact-title {
+      margin-bottom: 1rem !important;
+      font-size: 1.125rem !important;
+    }
+
+    .agro-landscape-compact-footer {
+      margin-top: 1rem !important;
+      padding-top: 0.75rem !important;
+      padding-bottom: 0.75rem !important;
+    }
+
+    .agro-modal-panel {
+      max-height: 92dvh !important;
+      overflow-y: auto !important;
+    }
   }
 </style>
 </head>

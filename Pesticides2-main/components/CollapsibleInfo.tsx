@@ -146,9 +146,28 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
     const triggerEl = triggerRef.current;
     if (!triggerEl) return;
 
-    const rect = triggerEl.getBoundingClientRect();
-    const viewportW = window.innerWidth;
-    const viewportH = window.innerHeight;
+    const rawRect = triggerEl.getBoundingClientRect();
+    const virtualShell = triggerEl.closest('.agro-virtual-landscape') as HTMLElement | null;
+
+    let rectLeft = rawRect.left;
+    let rectRight = rawRect.right;
+    let rectTop = rawRect.top;
+    let rectBottom = rawRect.bottom;
+    let rectWidth = rawRect.width;
+    let viewportW = window.innerWidth;
+    let viewportH = window.innerHeight;
+
+    if (virtualShell) {
+      const screenW = window.innerWidth;
+      rectLeft = rawRect.top;
+      rectRight = rawRect.bottom;
+      rectTop = screenW - rawRect.right;
+      rectBottom = screenW - rawRect.left;
+      rectWidth = rawRect.height;
+      viewportW = virtualShell.clientWidth || window.innerHeight;
+      viewportH = virtualShell.clientHeight || window.innerWidth;
+    }
+
     const margin = 12;
     const gap = 10;
 
@@ -158,23 +177,23 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
     const measuredHeight = popoverRef.current?.offsetHeight;
     const popoverHeight = measuredHeight && measuredHeight > 0 ? measuredHeight : 88;
 
-    const spaceBelow = viewportH - rect.bottom - margin - gap;
-    const spaceAbove = rect.top - margin - gap;
+    const spaceBelow = viewportH - rectBottom - margin - gap;
+    const spaceAbove = rectTop - margin - gap;
     const openAbove = spaceBelow < Math.min(popoverHeight, 180) && spaceAbove > spaceBelow;
 
     const maxHeight = Math.max(110, Math.min(400, openAbove ? spaceAbove : spaceBelow));
     const effectiveHeight = Math.min(popoverHeight, maxHeight);
 
     const top = openAbove
-      ? Math.max(margin, rect.top - gap - effectiveHeight)
-      : Math.min(viewportH - margin - effectiveHeight, rect.bottom + gap);
+      ? Math.max(margin, rectTop - gap - effectiveHeight)
+      : Math.min(viewportH - margin - effectiveHeight, rectBottom + gap);
 
-    const triggerCenterX = rect.left + rect.width / 2;
+    const triggerCenterX = rectLeft + rectWidth / 2;
     let left: number;
     if (align === 'center') {
       left = triggerCenterX - desiredWidth / 2;
-    } else if (rect.left > viewportW * 0.55) {
-      left = rect.right - desiredWidth;
+    } else if (rectLeft > viewportW * 0.55) {
+      left = rectRight - desiredWidth;
     } else {
       left = triggerCenterX - 24;
     }
@@ -270,8 +289,13 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
     );
   };
 
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? document.getElementById('agro-portal-root') || document.body
+      : null;
+
   const tooltipPopover =
-    isOpen && typeof document !== 'undefined'
+    isOpen && portalTarget
       ? createPortal(
           <div
             ref={popoverRef}
@@ -327,7 +351,7 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
               {children}
             </div>
           </div>,
-          document.body
+          portalTarget
         )
       : null;
 
