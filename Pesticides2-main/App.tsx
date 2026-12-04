@@ -10,6 +10,7 @@ import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
 import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import UserProfileModal from './components/UserProfileModal';
+import FirstVisitHintModal from './components/FirstVisitHintModal';
 import {
   AppSection,
   CompatibilityRule,
@@ -141,6 +142,8 @@ interface Message {
   text: string;
 }
 
+const FIRST_VISIT_HINT_DISMISSED_KEY = 'agro_first_visit_hint_dismissed_v1';
+
 const App: React.FC = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
@@ -152,11 +155,28 @@ const App: React.FC = () => {
     getActiveLocalProfileId()
   );
   const [localMigrationRevision, setLocalMigrationRevision] = useState(0);
+  const [isFirstVisitHintDismissed, setIsFirstVisitHintDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(FIRST_VISIT_HINT_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
   const isCloudAuthenticated = Boolean(firebaseUser && firebaseUser.emailVerified);
+  const isFirstVisitHintOpen = isAuthReady && !isCloudAuthenticated && !isFirstVisitHintDismissed;
+
+  const handleDismissFirstVisitHint = useCallback(() => {
+    setIsFirstVisitHintDismissed(true);
+    try {
+      localStorage.setItem(FIRST_VISIT_HINT_DISMISSED_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const [currentPage, setCurrentPage] = useState<Page>('landing');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -2122,6 +2142,13 @@ const App: React.FC = () => {
         onLoadPlan={handleLoadPlan}
         onImportProfile={handleImportMultiplePlans}
         onOpenAnalytics={handleOpenSystemsAnalytics}
+      />
+      <FirstVisitHintModal
+        isOpen={isFirstVisitHintOpen}
+        isGoogleSigningIn={isGoogleSigningIn}
+        googleAuthError={googleAuthError}
+        onSignInGoogle={handleSignInWithGoogle}
+        onDismiss={handleDismissFirstVisitHint}
       />
     </div>
   );

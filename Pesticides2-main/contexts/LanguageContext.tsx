@@ -1022,6 +1022,14 @@ const translations = {
     profileMigrateSuccess: 'Synced {{count}} local records to your Google profile',
     headerSignInGoogleShort: 'Sign in',
     headerSignInGoogleFull: 'Sign in with Google',
+    firstVisitBadge: 'First Visit Tip',
+    firstVisitTitle: 'Sign in with Google to use databases',
+    firstVisitDbNotice: 'If you want to use cloud databases (products, prices, warehouse stock, tank-mix compatibility, templates, and saved protection systems), you need to sign in with your Google profile.',
+    firstVisitBulletCloud: 'Google profile: cloud database storage, automatic saving, and sync across all your devices.',
+    firstVisitBulletLocal: 'Without Google: you can still use the calculator right away — data will be stored locally in this browser.',
+    firstVisitSignInGoogleBtn: 'Sign in with Google',
+    firstVisitContinueLocalBtn: 'Continue locally',
+    firstVisitLaterNote: 'You can sign in with Google anytime using the "Sign in" button in the top bar.',
   },
   uk: {
     headerTitle: 'Система захисту овочевих культур',
@@ -2042,6 +2050,14 @@ const translations = {
     profileMigrateSuccess: 'Перенесено {{count}} записів у ваш хмарний профіль Google',
     headerSignInGoogleShort: 'Увійти',
     headerSignInGoogleFull: 'Увійти через Google',
+    firstVisitBadge: 'Підказка для першого входу',
+    firstVisitTitle: 'Вхід для роботи з базами даних',
+    firstVisitDbNotice: 'Якщо ви хочете користуватися базами даних (препарати, ціни, складські залишки, сумісність, шаблони та збережені системи захисту), потрібно увійти через свій профіль Google.',
+    firstVisitBulletCloud: 'Через профіль Google: повноцінні хмарні бази даних, автозбереження та синхронізація між пристроями.',
+    firstVisitBulletLocal: 'Без профілю Google: можна вільно користуватися розрахунками, а дані зберігатимуться локально у цьому браузері.',
+    firstVisitSignInGoogleBtn: 'Увійти через Google',
+    firstVisitContinueLocalBtn: 'Продовжити локально',
+    firstVisitLaterNote: 'Увійти через Google можна у будь-який момент через кнопку «Увійти» у верхній шапці.',
   }
 };
 
