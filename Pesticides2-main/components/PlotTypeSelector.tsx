@@ -31,31 +31,41 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
     <div className="flex flex-col items-center justify-center py-4 animate-fade-in w-full">
         <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-8 text-center">{t('plotSelectorTitle')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl">
-            <div className="p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem]">
-                <button
-                    type="button"
-                    onClick={() => onSelectPlotType('home')}
-                    className="flex flex-col items-center justify-center text-center w-full focus:outline-none"
-                >
-                    <div className="transition-transform duration-300 group-hover:scale-110"><GardenIcon /></div>
-                    <span className="text-xl font-bold text-gray-800">{t('plotHomeTitle')}</span>
-                </button>
-                <CollapsibleInfo variant="inline" align="center" className="mt-3" contentClassName="text-gray-500 text-sm">
-                    <p>{t('plotHomeDesc')}</p>
-                </CollapsibleInfo>
+            <div
+                onClick={() => onSelectPlotType('home')}
+                className="relative z-10 hover:z-30 focus-within:z-30 p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem] cursor-pointer"
+            >
+                <div className="transition-transform duration-300 group-hover:scale-110"><GardenIcon /></div>
+                <div className="inline-flex items-center justify-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => onSelectPlotType('home')}
+                        className="text-xl font-bold text-gray-800 focus:outline-none"
+                    >
+                        {t('plotHomeTitle')}
+                    </button>
+                    <CollapsibleInfo variant="inline" align="center" contentClassName="text-xs">
+                        <p>{t('plotHomeDesc')}</p>
+                    </CollapsibleInfo>
+                </div>
             </div>
-            <div className="p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-blue-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem]">
-                <button
-                    type="button"
-                    onClick={() => onSelectPlotType('field')}
-                    className="flex flex-col items-center justify-center text-center w-full focus:outline-none"
-                >
-                    <div className="transition-transform duration-300 group-hover:scale-110"><FieldIcon /></div>
-                    <span className="text-xl font-bold text-gray-800">{t('plotFieldTitle')}</span>
-                </button>
-                <CollapsibleInfo variant="inline" align="center" className="mt-3" contentClassName="text-gray-500 text-sm">
-                    <p>{t('plotFieldDesc')}</p>
-                </CollapsibleInfo>
+            <div
+                onClick={() => onSelectPlotType('field')}
+                className="relative z-10 hover:z-30 focus-within:z-30 p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-blue-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem] cursor-pointer"
+            >
+                <div className="transition-transform duration-300 group-hover:scale-110"><FieldIcon /></div>
+                <div className="inline-flex items-center justify-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => onSelectPlotType('field')}
+                        className="text-xl font-bold text-gray-800 focus:outline-none"
+                    >
+                        {t('plotFieldTitle')}
+                    </button>
+                    <CollapsibleInfo variant="inline" align="center" contentClassName="text-xs">
+                        <p>{t('plotFieldDesc')}</p>
+                    </CollapsibleInfo>
+                </div>
             </div>
         </div>
     </div>

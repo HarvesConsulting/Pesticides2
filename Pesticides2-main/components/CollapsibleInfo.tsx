@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from '../contexts/LanguageContext';
 
 export type CollapsibleTone =
@@ -26,46 +27,66 @@ interface CollapsibleInfoProps {
   align?: 'left' | 'center';
 }
 
-const TONE_CLASSES: Record<CollapsibleTone, { box: string; title: string; button: string }> = {
+const TONE_CLASSES: Record<
+  CollapsibleTone,
+  { box: string; title: string; button: string; activeBtn: string; popoverBorder: string }
+> = {
   neutral: {
     box: 'bg-slate-50 border-slate-200 text-slate-700',
     title: 'text-slate-700',
-    button: 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100',
+    button:
+      'bg-white border-slate-300 text-slate-500 hover:text-emerald-700 hover:border-emerald-400',
+    activeBtn: 'bg-emerald-600 border-emerald-600 text-white',
+    popoverBorder: 'border-slate-200',
   },
   amber: {
     box: 'bg-amber-50 border-amber-200 text-amber-900',
     title: 'text-amber-900',
-    button: 'bg-white border-amber-300 text-amber-900 hover:bg-amber-100',
+    button: 'bg-white border-amber-300 text-amber-800 hover:bg-amber-100',
+    activeBtn: 'bg-amber-600 border-amber-600 text-white',
+    popoverBorder: 'border-amber-200',
   },
   emerald: {
     box: 'bg-emerald-50 border-emerald-200 text-emerald-900',
     title: 'text-emerald-900',
-    button: 'bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100',
+    button: 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-100',
+    activeBtn: 'bg-emerald-600 border-emerald-600 text-white',
+    popoverBorder: 'border-emerald-200',
   },
   blue: {
     box: 'bg-blue-50 border-blue-200 text-blue-900',
     title: 'text-blue-900',
-    button: 'bg-white border-blue-300 text-blue-800 hover:bg-blue-100',
+    button: 'bg-white border-blue-300 text-blue-700 hover:bg-blue-100',
+    activeBtn: 'bg-blue-600 border-blue-600 text-white',
+    popoverBorder: 'border-blue-200',
   },
   indigo: {
     box: 'bg-indigo-50/70 border-indigo-200 text-indigo-950',
     title: 'text-indigo-950',
-    button: 'bg-white border-indigo-300 text-indigo-800 hover:bg-indigo-100',
+    button: 'bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-100',
+    activeBtn: 'bg-indigo-600 border-indigo-600 text-white',
+    popoverBorder: 'border-indigo-200',
   },
   teal: {
     box: 'bg-teal-50 border-teal-200 text-teal-900',
     title: 'text-teal-900',
-    button: 'bg-white border-teal-300 text-teal-800 hover:bg-teal-100',
+    button: 'bg-white border-teal-300 text-teal-700 hover:bg-teal-100',
+    activeBtn: 'bg-teal-600 border-teal-600 text-white',
+    popoverBorder: 'border-teal-200',
   },
   violet: {
     box: 'bg-violet-50 border-violet-200 text-violet-900',
     title: 'text-violet-900',
-    button: 'bg-white border-violet-300 text-violet-800 hover:bg-violet-100',
+    button: 'bg-white border-violet-300 text-violet-700 hover:bg-violet-100',
+    activeBtn: 'bg-violet-600 border-violet-600 text-white',
+    popoverBorder: 'border-violet-200',
   },
   red: {
     box: 'bg-red-50 border-red-200 text-red-900',
     title: 'text-red-900',
-    button: 'bg-white border-red-300 text-red-800 hover:bg-red-100',
+    button: 'bg-white border-red-300 text-red-700 hover:bg-red-100',
+    activeBtn: 'bg-red-600 border-red-600 text-white',
+    popoverBorder: 'border-red-200',
   },
 };
 
@@ -73,7 +94,6 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
   title,
   badge,
   children,
-  defaultExpanded = false,
   variant = 'banner',
   tone = 'neutral',
   className = '',
@@ -81,86 +101,263 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
   actionSlot,
   align = 'left',
 }) => {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [isOpen, setIsOpen] = useState(false);
+  const [popoverCoords, setPopoverCoords] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    openAbove: boolean;
+    arrowLeft: number;
+  } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const closeTimeoutRef = useRef<number | null>(null);
+  const tooltipId = useId();
   const { t } = useTranslation();
   const palette = TONE_CLASSES[tone];
 
-  const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    setExpanded((prev) => !prev);
+  const isRichVariant = variant === 'banner' || variant === 'card' || variant === 'subtle';
+
+  const clearCloseTimer = () => {
+    if (closeTimeoutRef.current !== null) {
+      window.clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
   };
+
+  const openTooltip = () => {
+    clearCloseTimer();
+    setIsOpen(true);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimeoutRef.current = window.setTimeout(() => {
+      setIsOpen(false);
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  const updatePosition = useCallback(() => {
+    const triggerEl = triggerRef.current;
+    if (!triggerEl) return;
+
+    const rect = triggerEl.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const margin = 12;
+    const gap = 10;
+
+    const desiredWidth = isRichVariant
+      ? Math.min(448, viewportW - margin * 2)
+      : Math.min(288, viewportW - margin * 2);
+    const measuredHeight = popoverRef.current?.offsetHeight;
+    const popoverHeight = measuredHeight && measuredHeight > 0 ? measuredHeight : 88;
+
+    const spaceBelow = viewportH - rect.bottom - margin - gap;
+    const spaceAbove = rect.top - margin - gap;
+    const openAbove = spaceBelow < Math.min(popoverHeight, 180) && spaceAbove > spaceBelow;
+
+    const maxHeight = Math.max(110, Math.min(400, openAbove ? spaceAbove : spaceBelow));
+    const effectiveHeight = Math.min(popoverHeight, maxHeight);
+
+    const top = openAbove
+      ? Math.max(margin, rect.top - gap - effectiveHeight)
+      : Math.min(viewportH - margin - effectiveHeight, rect.bottom + gap);
+
+    const triggerCenterX = rect.left + rect.width / 2;
+    let left: number;
+    if (align === 'center') {
+      left = triggerCenterX - desiredWidth / 2;
+    } else if (rect.left > viewportW * 0.55) {
+      left = rect.right - desiredWidth;
+    } else {
+      left = triggerCenterX - 24;
+    }
+    left = Math.max(margin, Math.min(viewportW - margin - desiredWidth, left));
+
+    const arrowLeft = Math.max(12, Math.min(desiredWidth - 22, triggerCenterX - left - 5));
+
+    setPopoverCoords({ top, left, width: desiredWidth, maxHeight, openAbove, arrowLeft });
+  }, [align, isRichVariant]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setPopoverCoords(null);
+      return;
+    }
+    updatePosition();
+    const frameId = window.requestAnimationFrame(updatePosition);
+    const settleTimerId = window.setTimeout(updatePosition, 210);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(settleTimerId);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, updatePosition]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        triggerRef.current &&
+        !triggerRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const handleToggleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearCloseTimer();
+    setIsOpen((prev) => !prev);
+  };
+
+  const renderTooltipTrigger = () => {
+    const isDarkVariant = variant === 'dark';
+    return (
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={handleToggleClick}
+        onMouseEnter={openTooltip}
+        onMouseLeave={scheduleClose}
+        onFocus={openTooltip}
+        onBlur={(e) => {
+          const related = e.relatedTarget as Node | null;
+          if (!related || !popoverRef.current?.contains(related)) {
+            scheduleClose();
+          }
+        }}
+        aria-expanded={isOpen}
+        aria-describedby={isOpen ? tooltipId : undefined}
+        aria-label={t('hintLabel')}
+        className={`inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-bold transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+          isDarkVariant
+            ? isOpen
+              ? 'bg-emerald-600 border-emerald-500 text-white'
+              : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
+            : isOpen
+            ? palette.activeBtn
+            : palette.button
+        }`}
+      >
+        ?
+      </button>
+    );
+  };
+
+  const tooltipPopover =
+    isOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={popoverRef}
+            id={tooltipId}
+            role="tooltip"
+            onMouseEnter={openTooltip}
+            onMouseLeave={scheduleClose}
+            onClick={(e) => e.stopPropagation()}
+            style={
+              popoverCoords
+                ? {
+                    position: 'fixed',
+                    top: `${popoverCoords.top}px`,
+                    left: `${popoverCoords.left}px`,
+                    width: `${popoverCoords.width}px`,
+                    zIndex: 9999,
+                  }
+                : {
+                    position: 'fixed',
+                    top: '-9999px',
+                    left: '-9999px',
+                    width: isRichVariant ? '28rem' : '18rem',
+                    zIndex: 9999,
+                  }
+            }
+            className={`rounded-xl shadow-xl text-xs leading-relaxed text-left ${
+              isRichVariant
+                ? `bg-white text-slate-700 border ${palette.popoverBorder} ring-1 ring-slate-900/5`
+                : 'bg-slate-900 text-slate-50 border border-slate-700/80 agro-tooltip-dark'
+            }`}
+          >
+            {popoverCoords && (
+              <span
+                aria-hidden="true"
+                style={{ left: `${popoverCoords.arrowLeft}px` }}
+                className={`absolute w-2.5 h-2.5 rotate-45 pointer-events-none ${
+                  popoverCoords.openAbove
+                    ? '-bottom-[6px] border-r border-b'
+                    : '-top-[6px] border-l border-t'
+                } ${
+                  isRichVariant
+                    ? `bg-white ${palette.popoverBorder}`
+                    : 'bg-slate-900 border-slate-700/80'
+                }`}
+              />
+            )}
+            <div
+              style={popoverCoords ? { maxHeight: `${popoverCoords.maxHeight}px` } : undefined}
+              className={`relative overflow-y-auto ${
+                isRichVariant ? 'p-3.5' : 'px-3 py-2.5'
+              } ${contentClassName}`}
+            >
+              {children}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   if (variant === 'inline') {
     return (
-      <div className={`${align === 'center' ? 'text-center' : 'text-left'} ${className}`}>
+      <div className={`inline-block ${align === 'center' ? 'text-center' : 'text-left'} ${className}`}>
         <div
-          className={`flex flex-wrap items-center gap-2 ${
+          className={`inline-flex flex-wrap items-center gap-1.5 ${
             align === 'center' ? 'justify-center' : 'justify-start'
           }`}
         >
           {title && <span className={`text-xs font-semibold ${palette.title}`}>{title}</span>}
           {badge}
-          <button
-            type="button"
-            onClick={handleToggle}
-            aria-expanded={expanded}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${palette.button}`}
-          >
-            <span>{expanded ? t('collapseAction') : t('expandAction')}</span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                expanded ? 'rotate-180' : ''
-              }`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+          {renderTooltipTrigger()}
           {actionSlot}
         </div>
-        {expanded && (
-          <div className={`mt-2 text-xs leading-relaxed ${contentClassName}`}>{children}</div>
-        )}
+        {tooltipPopover}
       </div>
     );
   }
 
   if (variant === 'dark') {
     return (
-      <div className={className}>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className={`inline-block ${className}`}>
+        <div className="inline-flex flex-wrap items-center gap-2">
           {title && <span className="text-xs font-medium text-slate-300">{title}</span>}
           {badge}
-          <button
-            type="button"
-            onClick={handleToggle}
-            aria-expanded={expanded}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>{expanded ? t('collapseAction') : t('expandAction')}</span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                expanded ? 'rotate-180' : ''
-              }`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+          {renderTooltipTrigger()}
         </div>
-        {expanded && (
-          <div className={`mt-2 text-xs text-slate-300 leading-relaxed ${contentClassName}`}>
-            {children}
-          </div>
-        )}
+        {tooltipPopover}
       </div>
     );
   }
@@ -180,36 +377,13 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
             {title || t('additionalInfoLabel')}
           </span>
           {badge}
+          {renderTooltipTrigger()}
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {actionSlot}
-          <button
-            type="button"
-            onClick={handleToggle}
-            aria-expanded={expanded}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${palette.button}`}
-          >
-            <span>{expanded ? t('collapseAction') : t('expandAction')}</span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                expanded ? 'rotate-180' : ''
-              }`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-        </div>
+        {actionSlot && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">{actionSlot}</div>
+        )}
       </div>
-      {expanded && (
-        <div className={`mt-2.5 pt-2.5 border-t border-black/10 text-xs leading-relaxed ${contentClassName}`}>
-          {children}
-        </div>
-      )}
+      {tooltipPopover}
     </div>
   );
 };
