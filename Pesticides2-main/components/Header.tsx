@@ -16,6 +16,8 @@ interface HeaderProps {
   totalCatalogProductsCount?: number;
   userProfile?: UserProfile | null;
   firebaseUser?: User | null;
+  isCloudAuthenticated?: boolean;
+  isGoogleSigningIn?: boolean;
   onBackClick?: () => void;
   onForwardClick?: () => void;
   onHomeClick: () => void;
@@ -28,6 +30,7 @@ interface HeaderProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onSignInGoogle: () => Promise<User | null>;
   onOpenProfile: () => void;
   onLogout: () => void;
   onMenuClick: () => void;
@@ -46,6 +49,8 @@ const Header: React.FC<HeaderProps> = ({
   totalCatalogProductsCount = 0,
   userProfile = null,
   firebaseUser = null,
+  isCloudAuthenticated = false,
+  isGoogleSigningIn = false,
   onBackClick,
   onForwardClick,
   onHomeClick,
@@ -58,6 +63,7 @@ const Header: React.FC<HeaderProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onSignInGoogle,
   onOpenProfile,
   onLogout,
   onMenuClick,
@@ -319,6 +325,26 @@ const Header: React.FC<HeaderProps> = ({
 
           <LanguageSwitcher />
 
+          {!isCloudAuthenticated && (
+            <button
+              type="button"
+              onClick={() => void onSignInGoogle().catch(() => {})}
+              disabled={isGoogleSigningIn}
+              title={t('headerSignInGoogleFull')}
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
+                <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
+                <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
+              </svg>
+              <span className="hidden md:inline">
+                {isGoogleSigningIn ? t('authSigningIn') : t('headerSignInGoogleShort')}
+              </span>
+            </button>
+          )}
+
           {/* User Profile Menu */}
           <div ref={profileMenuRef} className="relative">
             <button
@@ -339,7 +365,11 @@ const Header: React.FC<HeaderProps> = ({
                   className="w-6 h-6 rounded-full object-cover shrink-0"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                <span
+                  className={`w-6 h-6 rounded-full text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 ${
+                    isCloudAuthenticated ? 'bg-emerald-600' : 'bg-slate-600'
+                  }`}
+                >
                   {profileInitials}
                 </span>
               )}
@@ -370,8 +400,10 @@ const Header: React.FC<HeaderProps> = ({
                   <div className="text-sm font-semibold text-slate-900 truncate">
                     {profileName}
                   </div>
-                  {profileEmail && (
+                  {isCloudAuthenticated && profileEmail ? (
                     <div className="text-xs text-slate-500 truncate mt-0.5">{profileEmail}</div>
+                  ) : (
+                    <div className="text-xs text-slate-500 mt-0.5">{t('profileLocalModeBadge')}</div>
                   )}
                   {userProfile?.farmName && (
                     <div className="text-xs text-emerald-700 font-medium truncate mt-1">
@@ -397,20 +429,40 @@ const Header: React.FC<HeaderProps> = ({
 
                 <div className="my-1 border-t border-slate-100" />
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsProfileMenuOpen(false);
-                    onLogout();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
-                  <span>{t('profileMenuSignOut')}</span>
-                </button>
+                {isCloudAuthenticated ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>{t('profileMenuSignOut')}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      void onSignInGoogle().catch(() => {});
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                      <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
+                      <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
+                      <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
+                    </svg>
+                    <span>{t('headerSignInGoogleFull')}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

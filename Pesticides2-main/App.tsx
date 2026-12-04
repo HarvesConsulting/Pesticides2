@@ -62,15 +62,19 @@ import {
   subscribeProductRotationLimits,
 } from './services/compatibilityDbService';
 import {
+  DEFAULT_MAX_APPLICATIONS_PER_ROTATION,
   getActiveIngredientPairKey,
   getEffectiveCompatibilityRules,
   getFormulationPairKey,
+  MAX_ALLOWED_APPLICATIONS_LIMIT,
 } from './services/compatibilityService';
 import { getUnifiedCatalogProducts } from './services/productCatalogService';
 import {
+  DEFAULT_ACTIVE_INGREDIENT_ENTRIES,
   isBuiltInCompatibilityRuleId,
   ParsedCompatibilityCsvRule,
 } from './data/activeIngredientRules';
+import { DEFAULT_FORMULATION_MATRIX_ENTRIES } from './data/formulationMatrix';
 import {
   deleteProductPrice,
   saveProductPrice,
@@ -114,6 +118,21 @@ import {
   subscribeUserProfile,
   updateUserProfile,
 } from './services/userProfileDbService';
+import {
+  buildLocalProfileExportBundle,
+  clearLocalWorkspaceData,
+  countLocalWorkspaceRecords,
+  createLocalProfile,
+  deleteLocalProfile,
+  getActiveLocalProfileId,
+  getLocalProfiles,
+  loadLocalWorkspaceData,
+  migrateLocalWorkspaceToCloud,
+  parseLocalProfileImportBundle,
+  saveLocalWorkspaceData,
+  setActiveLocalProfileId,
+  updateLocalProfile,
+} from './services/localProfileService';
 
 type Page = 'landing' | 'builder';
 
@@ -123,18 +142,21 @@ interface Message {
 }
 
 const App: React.FC = () => {
-  const [emailCopied, setEmailCopied] = useState(false);
-
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [localProfiles, setLocalProfiles] = useState<UserProfile[]>(() => getLocalProfiles());
+  const [activeLocalProfileId, setActiveLocalProfileIdState] = useState<string>(() =>
+    getActiveLocalProfileId()
+  );
+  const [localMigrationRevision, setLocalMigrationRevision] = useState(0);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
-  const isAuthenticated = Boolean(firebaseUser && firebaseUser.emailVerified);
+  const isCloudAuthenticated = Boolean(firebaseUser && firebaseUser.emailVerified);
 
   const [currentPage, setCurrentPage] = useState<Page>('landing');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -182,11 +204,25 @@ const App: React.FC = () => {
   const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
   const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
   const ensuredProfileUidRef = useRef<string | null>(null);
+  const hydratedLocalProfileIdRef = useRef<string | null>(null);
   const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
   const inFlightOpDeletesRef = useRef<Set<string>>(new Set());
   const syncedBaseOpSignaturesRef = useRef<Set<string>>(new Set());
   const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
   const builderNavControlsRef = useRef<BuilderNavControls | null>(null);
+
+  const activeLocalProfile = useMemo(
+    () => localProfiles.find((p) => p.uid === activeLocalProfileId) || localProfiles[0] || null,
+    [localProfiles, activeLocalProfileId]
+  );
+
+  const activeUserProfile = isCloudAuthenticated ? userProfile : activeLocalProfile;
+
+  const localMigrationCount = useMemo(() => {
+    void localMigrationRevision;
+    void isProfileModalOpen;
+    return countLocalWorkspaceRecords(loadLocalWorkspaceData(activeLocalProfileId));
+  }, [activeLocalProfileId, localMigrationRevision, isProfileModalOpen, isCloudAuthenticated]);
 
   const runWithUnsavedGuard = useCallback((action: () => void) => {
     if (unsavedGuardRef.current?.isDirty()) {
@@ -205,7 +241,6 @@ const App: React.FC = () => {
   const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
     document.documentElement.lang = language;
     
     try {
@@ -229,7 +264,7 @@ const App: React.FC = () => {
       console.error('AI Init Error:', e);
       setAiError(t('aiErrorInit'));
     }
-  }, [language, t, isAuthenticated]);
+  }, [language, t]);
 
   useEffect(() => {
     localStorage.removeItem('is_auth');
@@ -240,36 +275,90 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
+  // Hydrate workspace from active browser-local profile whenever not signed in with Google
+  useEffect(() => {
+    if (isCloudAuthenticated) {
+      hydratedLocalProfileIdRef.current = null;
+      return;
+    }
+    if (hydratedLocalProfileIdRef.current === activeLocalProfileId) {
+      return;
+    }
+    const localData = loadLocalWorkspaceData(activeLocalProfileId);
+    hydratedLocalProfileIdRef.current = activeLocalProfileId;
+    setSavedPlans(localData.savedPlans);
+    setSavedTemplates(localData.savedTemplates);
+    setCompatibilityRules(localData.compatibilityRules);
+    setProductFormulations(localData.productFormulations);
+    setProductRotationLimits(localData.productRotationLimits);
+    setProductPrices(localData.productPrices);
+    setProductStock(localData.productStock);
+    setCustomProducts(localData.customProducts);
+    setOperationalPlans(localData.operationalPlans);
+    setProcurementRequests(localData.procurementRequests);
+    setIsDbLoading(false);
+    setDbError(null);
+    setIsTemplatesLoading(false);
+    setTemplatesError(null);
+    setIsCompatLoading(false);
+    setCompatError(null);
+    setIsPricesLoading(false);
+    setPricesError(null);
+    setIsStockLoading(false);
+    setStockError(null);
+    setIsCustomProductsLoading(false);
+    setCustomProductsError(null);
+    setIsOperationalLoading(false);
+    setOperationalError(null);
+    setIsProcurementLoading(false);
+    setProcurementError(null);
+    setHasLoadedBasePlans(true);
+    setHasLoadedOperationalPlans(true);
+  }, [isCloudAuthenticated, activeLocalProfileId]);
+
+  // Persist workspace mutations to active browser-local profile when offline/guest
+  useEffect(() => {
+    if (isCloudAuthenticated) return;
+    if (hydratedLocalProfileIdRef.current !== activeLocalProfileId) return;
+    saveLocalWorkspaceData(activeLocalProfileId, {
+      savedPlans,
+      savedTemplates,
+      compatibilityRules,
+      productFormulations,
+      productRotationLimits,
+      productPrices,
+      productStock,
+      customProducts,
+      operationalPlans,
+      procurementRequests,
+    });
+  }, [
+    isCloudAuthenticated,
+    activeLocalProfileId,
+    savedPlans,
+    savedTemplates,
+    compatibilityRules,
+    productFormulations,
+    productRotationLimits,
+    productPrices,
+    productStock,
+    customProducts,
+    operationalPlans,
+    procurementRequests,
+  ]);
+
   useEffect(() => {
     if (!isAuthReady) return;
     if (!firebaseUser || !firebaseUser.emailVerified) {
       setUserProfile(null);
       ensuredProfileUidRef.current = null;
-      setSavedPlans([]);
-      setSavedTemplates([]);
-      setCompatibilityRules([]);
-      setProductFormulations([]);
-      setProductRotationLimits([]);
-      setProductPrices([]);
-      setProductStock([]);
-      setCustomProducts([]);
-      setOperationalPlans([]);
-      setProcurementRequests([]);
-      setIsDbLoading(false);
-      setIsTemplatesLoading(false);
-      setIsCompatLoading(false);
-      setIsPricesLoading(false);
-      setIsStockLoading(false);
-      setIsCustomProductsLoading(false);
-      setIsOperationalLoading(false);
-      setIsProcurementLoading(false);
-      setHasLoadedBasePlans(false);
-      setHasLoadedOperationalPlans(false);
       cleanedOrphanOpIdsRef.current.clear();
       inFlightOpDeletesRef.current.clear();
       syncedBaseOpSignaturesRef.current.clear();
       return;
     }
+
+    hydratedLocalProfileIdRef.current = null;
 
     setIsDbLoading(true);
     setDbError(null);
@@ -623,11 +712,26 @@ const App: React.FC = () => {
         }
       }
       return result.user;
-    } catch (err) {
+    } catch (err: unknown) {
+      const authCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (
+        authCode === 'auth/popup-closed-by-user' ||
+        authCode === 'auth/cancelled-popup-request'
+      ) {
+        setGoogleAuthError(null);
+        return null;
+      }
       const message =
-        err instanceof Error ? err.message : 'Не вдалося увійти через Google.';
+        authCode === 'auth/popup-blocked'
+          ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна або продовжуйте роботу у локальному профілі.'
+          : err instanceof Error
+          ? err.message
+          : 'Не вдалося увійти через Google.';
       setGoogleAuthError(message);
-      throw err;
+      return null;
     } finally {
       setIsGoogleSigningIn(false);
     }
@@ -636,13 +740,92 @@ const App: React.FC = () => {
   const handleSaveUserProfile = useCallback(
     async (input: UpdateUserProfileInput): Promise<void> => {
       const activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser || !activeUser.emailVerified) {
-        throw new Error('Для редагування профілю потрібна авторизація.');
+      if (activeUser && activeUser.emailVerified) {
+        await updateUserProfile(activeUser.uid, input);
+        return;
       }
-      await updateUserProfile(activeUser.uid, input);
+      const updated = updateLocalProfile(activeLocalProfileId, input);
+      setLocalProfiles(getLocalProfiles());
+      if (updated.uid !== activeLocalProfileId) {
+        setActiveLocalProfileIdState(updated.uid);
+      }
     },
-    [firebaseUser]
+    [firebaseUser, activeLocalProfileId]
   );
+
+  const handleSelectLocalProfile = useCallback((uid: string) => {
+    setActiveLocalProfileId(uid);
+    hydratedLocalProfileIdRef.current = null;
+    setActiveLocalProfileIdState(uid);
+  }, []);
+
+  const handleCreateLocalProfile = useCallback((displayName: string) => {
+    const created = createLocalProfile({ displayName });
+    setLocalProfiles(getLocalProfiles());
+    hydratedLocalProfileIdRef.current = null;
+    setActiveLocalProfileIdState(created.uid);
+  }, []);
+
+  const handleDeleteLocalProfile = useCallback((uid: string) => {
+    const nextProfile = deleteLocalProfile(uid);
+    setLocalProfiles(getLocalProfiles());
+    hydratedLocalProfileIdRef.current = null;
+    setActiveLocalProfileIdState(nextProfile.uid);
+  }, []);
+
+  const handleExportLocalBackup = useCallback(() => {
+    const profileToExport = activeLocalProfile || getLocalProfiles()[0];
+    const workspace = loadLocalWorkspaceData(activeLocalProfileId);
+    const bundle = buildLocalProfileExportBundle(profileToExport, workspace);
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `agro-advisor-profile-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [activeLocalProfile, activeLocalProfileId]);
+
+  const handleImportLocalBackup = useCallback(async (file: File) => {
+    const rawJson = await file.text();
+    const bundle = parseLocalProfileImportBundle(rawJson);
+    const createdProfile = createLocalProfile({
+      displayName: bundle.profile.displayName,
+      farmName: bundle.profile.farmName,
+      roleTitle: bundle.profile.roleTitle,
+      region: bundle.profile.region,
+      phone: bundle.profile.phone,
+      defaultAreaUnit: bundle.profile.defaultAreaUnit,
+      defaultPlotType: bundle.profile.defaultPlotType,
+    });
+    saveLocalWorkspaceData(createdProfile.uid, bundle.workspace);
+    setLocalProfiles(getLocalProfiles());
+    hydratedLocalProfileIdRef.current = null;
+    setActiveLocalProfileIdState(createdProfile.uid);
+    setLocalMigrationRevision((prev) => prev + 1);
+  }, []);
+
+  const handleMigrateLocalToCloud = useCallback(async (): Promise<number> => {
+    const activeUser = firebaseUser || auth.currentUser;
+    if (!activeUser || !activeUser.emailVerified) {
+      throw new Error('Для перенесення даних у хмару спочатку увійдіть через Google.');
+    }
+    const localData = loadLocalWorkspaceData(activeLocalProfileId);
+    const migrated = await migrateLocalWorkspaceToCloud(
+      activeUser.uid,
+      localData,
+      productPrices,
+      customProducts
+    );
+    clearLocalWorkspaceData(activeLocalProfileId);
+    setLocalMigrationRevision((prev) => prev + 1);
+    return migrated;
+  }, [firebaseUser, activeLocalProfileId, productPrices, customProducts]);
 
   const handleLogout = useCallback(() => {
     runWithUnsavedGuard(() => {
@@ -657,22 +840,13 @@ const App: React.FC = () => {
         setFirebaseUser(null);
         setUserProfile(null);
         ensuredProfileUidRef.current = null;
+        hydratedLocalProfileIdRef.current = null;
         autoSeededMatrixUsersRef.current.clear();
         autoSeededAiUsersRef.current.clear();
         setIsProfileModalOpen(false);
         setIsConsolidatedModalOpen(false);
         setLoadPlanRequest(null);
         setCurrentPage('landing');
-        setSavedPlans([]);
-        setSavedTemplates([]);
-        setCompatibilityRules([]);
-        setProductFormulations([]);
-        setProductRotationLimits([]);
-        setProductPrices([]);
-        setProductStock([]);
-        setCustomProducts([]);
-        setOperationalPlans([]);
-        setProcurementRequests([]);
         localStorage.removeItem('is_auth');
       })();
     });
@@ -747,21 +921,25 @@ const App: React.FC = () => {
   }, [currentPage, landingForwardSection]);
   
   const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
-    let activeUser = firebaseUser || auth.currentUser;
-    if (!activeUser) {
-      activeUser = await handleSignInWithGoogle();
+    const activeUser = firebaseUser || auth.currentUser;
+    if (activeUser && activeUser.emailVerified) {
+      return createProtectionPlan(activeUser.uid, plan);
     }
-    if (!activeUser) {
-      throw new Error('Для збереження системи в базу даних увійдіть через Google.');
-    }
-    return createProtectionPlan(activeUser.uid, plan);
-  }, [firebaseUser, handleSignInWithGoogle]);
+
+    const localPlan: SavedPlan = {
+      ...JSON.parse(JSON.stringify(plan)),
+      id: `local_plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    };
+    setSavedPlans((prev) => [localPlan, ...prev]);
+    return localPlan;
+  }, [firebaseUser]);
 
   const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
     const updatedBasePlan: SavedPlan = { ...plan, id: planId };
     const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
+    const activeUser = firebaseUser || auth.currentUser;
 
-    if (planId.startsWith('local_')) {
+    if (planId.startsWith('local_') || !(activeUser && activeUser.emailVerified)) {
       setSavedPlans(prev =>
         prev.map(existing => (existing.id === planId ? updatedBasePlan : existing))
       );
@@ -782,14 +960,6 @@ const App: React.FC = () => {
       return;
     }
 
-    let activeUser = firebaseUser || auth.currentUser;
-    if (!activeUser) {
-      activeUser = await handleSignInWithGoogle();
-    }
-    if (!activeUser) {
-      throw new Error('Для оновлення системи в базі даних увійдіть через Google.');
-    }
-
     await updateProtectionPlan(activeUser.uid, planId, plan);
 
     if (linkedOperational.length > 0) {
@@ -797,9 +967,9 @@ const App: React.FC = () => {
       await Promise.all(
         linkedOperational.map(async (op) => {
           const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
-          if (!op.id.startsWith('local_op_') && activeUser!.emailVerified) {
+          if (!op.id.startsWith('local_op_') && activeUser.emailVerified) {
             syncedBaseOpSignaturesRef.current.add(`${op.id}::${baseSignature}`);
-            await updateOperationalPlan(activeUser!.uid, op.id, syncedPayload);
+            await updateOperationalPlan(activeUser.uid, op.id, syncedPayload);
           } else {
             setOperationalPlans((prev) =>
               prev.map((existing) =>
@@ -817,7 +987,7 @@ const App: React.FC = () => {
         })
       );
     }
-  }, [firebaseUser, handleSignInWithGoogle, operationalPlans]);
+  }, [firebaseUser, operationalPlans]);
   
   const handleDeletePlan = useCallback(async (planId: string) => {
     const targetPlan = savedPlans.find(plan => plan.id === planId);
@@ -827,9 +997,9 @@ const App: React.FC = () => {
     const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
     const activeUser = firebaseUser || auth.currentUser;
 
-    if (activeUser && !planId.startsWith('local_')) {
+    if (activeUser && activeUser.emailVerified && !planId.startsWith('local_')) {
       const firestoreLinkedOps = linkedOperational.filter((op) => !op.id.startsWith('local_op_'));
-      if (firestoreLinkedOps.length > 0 && activeUser.emailVerified) {
+      if (firestoreLinkedOps.length > 0) {
         firestoreLinkedOps.forEach((op) => cleanedOrphanOpIdsRef.current.add(op.id));
       }
       try {
@@ -838,7 +1008,7 @@ const App: React.FC = () => {
         firestoreLinkedOps.forEach((op) => cleanedOrphanOpIdsRef.current.delete(op.id));
         throw err;
       }
-      if (firestoreLinkedOps.length > 0 && activeUser.emailVerified) {
+      if (firestoreLinkedOps.length > 0) {
         const opsToDelete = firestoreLinkedOps.filter(
           (op) => !inFlightOpDeletesRef.current.has(op.id)
         );
@@ -857,7 +1027,8 @@ const App: React.FC = () => {
   }, [firebaseUser, savedPlans, operationalPlans]);
 
   const handleTogglePlanLock = useCallback(async (planId: string, isLocked: boolean) => {
-    if ((firebaseUser || auth.currentUser) && !planId.startsWith('local_')) {
+    const activeUser = firebaseUser || auth.currentUser;
+    if (activeUser && activeUser.emailVerified && !planId.startsWith('local_')) {
       await updateProtectionPlanLock(planId, isLocked);
     } else {
       setSavedPlans(prev =>
@@ -868,28 +1039,57 @@ const App: React.FC = () => {
 
   const handleSaveTemplate = useCallback(
     async (input: CreateProtectionTemplateInput) => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        await createProtectionTemplate(activeUser.uid, input);
+        return;
       }
-      if (!activeUser) {
-        throw new Error('Для збереження шаблону в базу даних увійдіть через Google.');
-      }
-      await createProtectionTemplate(activeUser.uid, input);
+      const now = Date.now();
+      const localTemplate: ProtectionTemplate = {
+        ...JSON.parse(JSON.stringify(input)),
+        id: `local_tpl_${now}_${Math.random().toString(36).slice(2, 7)}`,
+        createdAtMs: now,
+        updatedAtMs: now,
+      };
+      setSavedTemplates((prev) => [localTemplate, ...prev]);
     },
-    [firebaseUser, handleSignInWithGoogle]
+    [firebaseUser]
   );
 
   const handleUpdateTemplate = useCallback(
     async (templateId: string, templateName: string, description?: string) => {
-      await updateProtectionTemplateMetadata(templateId, templateName, description);
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !templateId.startsWith('local_')) {
+        await updateProtectionTemplateMetadata(templateId, templateName, description);
+        return;
+      }
+      setSavedTemplates((prev) =>
+        prev.map((tpl) =>
+          tpl.id === templateId
+            ? {
+                ...tpl,
+                templateName: templateName.trim().slice(0, 140),
+                description: description?.trim() || undefined,
+                updatedAtMs: Date.now(),
+              }
+            : tpl
+        )
+      );
     },
-    []
+    [firebaseUser]
   );
 
-  const handleDeleteTemplate = useCallback(async (templateId: string) => {
-    await deleteProtectionTemplate(templateId);
-  }, []);
+  const handleDeleteTemplate = useCallback(
+    async (templateId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !templateId.startsWith('local_')) {
+        await deleteProtectionTemplate(templateId);
+        return;
+      }
+      setSavedTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
+    },
+    [firebaseUser]
+  );
 
   const handleLoadPlan = useCallback((plan: SavedPlan) => {
     runWithUnsavedGuard(() => {
@@ -906,26 +1106,23 @@ const App: React.FC = () => {
   }, []);
 
   const handleImportMultiplePlans = useCallback(async (plans: SavedPlan[]) => {
-    let activeUser = firebaseUser || auth.currentUser;
-    if (!activeUser) {
-      activeUser = await handleSignInWithGoogle();
-    }
-    if (activeUser) {
+    const activeUser = firebaseUser || auth.currentUser;
+    if (activeUser && activeUser.emailVerified) {
       await Promise.all(
         plans.map((p) => {
           const { id: _ignored, ...rest } = p;
-          return createProtectionPlan(activeUser!.uid, rest);
+          return createProtectionPlan(activeUser.uid, rest);
         })
       );
     } else {
-      const newPlansWithUniqueIds = plans.map(p => ({
-        ...p,
-        id: (Date.now() + Math.random()).toString()
+      const newPlansWithUniqueIds = plans.map((p, idx) => ({
+        ...JSON.parse(JSON.stringify(p)),
+        id: `local_plan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
       }));
-      setSavedPlans(prev => [...prev, ...newPlansWithUniqueIds]);
+      setSavedPlans(prev => [...newPlansWithUniqueIds, ...prev]);
     }
     setIsConsolidatedModalOpen(true);
-  }, [firebaseUser, handleSignInWithGoogle]);
+  }, [firebaseUser]);
 
   const compatibilityDb = useMemo<TankMixCompatibilityDatabase>(
     () => ({
@@ -953,14 +1150,6 @@ const App: React.FC = () => {
 
   const handleSaveCompatibilityRule = useCallback(
     async (input: SaveCompatibilityRuleInput) => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
-      }
-      if (!activeUser) {
-        throw new Error('Для збереження правил сумісності увійдіть через Google.');
-      }
-
       let targetId = input.id;
       if (targetId && isBuiltInCompatibilityRuleId(targetId)) {
         targetId = undefined;
@@ -988,99 +1177,276 @@ const App: React.FC = () => {
         }
       }
 
-      await saveCompatibilityRule(activeUser.uid, { ...input, id: targetId });
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        await saveCompatibilityRule(activeUser.uid, { ...input, id: targetId });
+        return;
+      }
+
+      const cleanNote = input.note?.trim().slice(0, 400);
+      const localRuleId =
+        targetId || `local_rule_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const nextRule: CompatibilityRule = {
+        id: localRuleId,
+        ruleType: input.ruleType,
+        itemA: input.itemA.trim().slice(0, 160),
+        itemB: input.itemB.trim().slice(0, 160),
+        status: input.status,
+        note: cleanNote || undefined,
+      };
+      setCompatibilityRules((prev) => {
+        const idx = prev.findIndex((r) => r.id === localRuleId);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = nextRule;
+          return copy;
+        }
+        return [nextRule, ...prev];
+      });
     },
-    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+    [firebaseUser, compatibilityRules]
   );
 
   const handleSeedFormulationMatrix = useCallback(
     async (overwriteExisting: boolean = false): Promise<number> => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return seedFormulationMatrixRules(activeUser.uid, compatibilityRules, overwriteExisting);
       }
-      if (!activeUser) {
-        throw new Error('Для запису матриці в базу даних увійдіть через Google.');
+
+      const existingFormulationPairs = new Set(
+        compatibilityRules
+          .filter((r) => r.ruleType === 'formulation')
+          .map((r) => getFormulationPairKey(r.itemA, r.itemB))
+      );
+      let writtenCount = 0;
+      const seededRules: CompatibilityRule[] = [];
+
+      DEFAULT_FORMULATION_MATRIX_ENTRIES.forEach((entry) => {
+        const pairKey = getFormulationPairKey(entry.rule.itemA, entry.rule.itemB);
+        if (!overwriteExisting && existingFormulationPairs.has(pairKey)) {
+          return;
+        }
+        writtenCount += 1;
+        seededRules.push({
+          id: `local_fm_${entry.asciiA}_${entry.asciiB}`,
+          ruleType: 'formulation',
+          itemA: entry.rule.itemA,
+          itemB: entry.rule.itemB,
+          status: entry.rule.status,
+          note: entry.rule.note,
+        });
+      });
+
+      if (seededRules.length > 0) {
+        setCompatibilityRules((prev) => {
+          const replacedPairs = new Set(
+            seededRules.map((r) => getFormulationPairKey(r.itemA, r.itemB))
+          );
+          const kept = prev.filter(
+            (r) =>
+              r.ruleType !== 'formulation' ||
+              !replacedPairs.has(getFormulationPairKey(r.itemA, r.itemB))
+          );
+          return [...kept, ...seededRules];
+        });
       }
-      return seedFormulationMatrixRules(activeUser.uid, compatibilityRules, overwriteExisting);
+      return writtenCount;
     },
-    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+    [firebaseUser, compatibilityRules]
   );
 
   const handleSeedActiveIngredientRules = useCallback(
     async (overwriteExisting: boolean = false): Promise<number> => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return seedActiveIngredientRules(activeUser.uid, compatibilityRules, overwriteExisting);
       }
-      if (!activeUser) {
-        throw new Error('Для запису правил діючих речовин у базу даних увійдіть через Google.');
+
+      const existingAiPairs = new Set(
+        compatibilityRules
+          .filter((r) => r.ruleType === 'active_ingredient')
+          .map((r) => getActiveIngredientPairKey(r.itemA, r.itemB))
+      );
+      let writtenCount = 0;
+      const seededRules: CompatibilityRule[] = [];
+
+      DEFAULT_ACTIVE_INGREDIENT_ENTRIES.forEach((entry) => {
+        const pairKey = getActiveIngredientPairKey(entry.rule.itemA, entry.rule.itemB);
+        if (!overwriteExisting && existingAiPairs.has(pairKey)) {
+          return;
+        }
+        writtenCount += 1;
+        seededRules.push({
+          id: `local_ai_${entry.pairHash}`,
+          ruleType: 'active_ingredient',
+          itemA: entry.rule.itemA,
+          itemB: entry.rule.itemB,
+          status: entry.rule.status,
+          note: entry.rule.note,
+        });
+      });
+
+      if (seededRules.length > 0) {
+        setCompatibilityRules((prev) => {
+          const replacedPairs = new Set(
+            seededRules.map((r) => getActiveIngredientPairKey(r.itemA, r.itemB))
+          );
+          const kept = prev.filter(
+            (r) =>
+              r.ruleType !== 'active_ingredient' ||
+              !replacedPairs.has(getActiveIngredientPairKey(r.itemA, r.itemB))
+          );
+          return [...kept, ...seededRules];
+        });
       }
-      return seedActiveIngredientRules(activeUser.uid, compatibilityRules, overwriteExisting);
+      return writtenCount;
     },
-    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+    [firebaseUser, compatibilityRules]
   );
 
   const handleImportActiveIngredientCsv = useCallback(
     async (parsedRules: ParsedCompatibilityCsvRule[]): Promise<number> => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return importActiveIngredientRulesBatch(activeUser.uid, compatibilityRules, parsedRules);
       }
-      if (!activeUser) {
-        throw new Error('Для імпорту правил у базу даних увійдіть через Google.');
-      }
-      return importActiveIngredientRulesBatch(activeUser.uid, compatibilityRules, parsedRules);
+
+      if (parsedRules.length === 0) return 0;
+      let writtenCount = 0;
+      setCompatibilityRules((prev) => {
+        const byPair = new Map<string, CompatibilityRule>();
+        const others: CompatibilityRule[] = [];
+        prev.forEach((r) => {
+          if (r.ruleType === 'active_ingredient') {
+            byPair.set(getActiveIngredientPairKey(r.itemA, r.itemB), r);
+          } else {
+            others.push(r);
+          }
+        });
+        parsedRules.forEach((row, idx) => {
+          const itemA = row.itemA.trim().slice(0, 160);
+          const itemB = row.itemB.trim().slice(0, 160);
+          if (!itemA || !itemB) return;
+          const pairKey = getActiveIngredientPairKey(itemA, itemB);
+          const existing = byPair.get(pairKey);
+          byPair.set(pairKey, {
+            id: existing?.id || `local_ai_csv_${Date.now()}_${idx}`,
+            ruleType: 'active_ingredient',
+            itemA,
+            itemB,
+            status: row.status,
+            note: row.note?.trim().slice(0, 400) || undefined,
+          });
+          writtenCount += 1;
+        });
+        return [...others, ...Array.from(byPair.values())];
+      });
+      return writtenCount || parsedRules.length;
     },
-    [firebaseUser, handleSignInWithGoogle, compatibilityRules]
+    [firebaseUser, compatibilityRules]
   );
 
-  const handleDeleteCompatibilityRule = useCallback(async (ruleId: string) => {
-    if (isBuiltInCompatibilityRuleId(ruleId)) return;
-    await deleteCompatibilityRule(ruleId);
-  }, []);
+  const handleDeleteCompatibilityRule = useCallback(
+    async (ruleId: string) => {
+      if (isBuiltInCompatibilityRuleId(ruleId)) return;
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !ruleId.startsWith('local_')) {
+        await deleteCompatibilityRule(ruleId);
+        return;
+      }
+      setCompatibilityRules((prev) => prev.filter((r) => r.id !== ruleId));
+    },
+    [firebaseUser]
+  );
 
   const handleSaveProductFormulation = useCallback(
     async (productName: string, formulation: string) => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
-      }
-      if (!activeUser) {
-        throw new Error('Для збереження формуляції увійдіть через Google.');
-      }
       const existing = productFormulations.find(
         (m) => m.productName.trim().toLowerCase() === productName.trim().toLowerCase()
       );
-      await saveProductFormulation(activeUser.uid, productName, formulation, existing?.id);
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        await saveProductFormulation(activeUser.uid, productName, formulation, existing?.id);
+        return;
+      }
+
+      const cleanName = productName.trim().slice(0, 160);
+      const cleanFormulation = formulation.trim().slice(0, 40);
+      if (!cleanName || !cleanFormulation) {
+        throw new Error('Назва препарату та формуляція обов’язкові.');
+      }
+      const nextEntry: ProductFormulationMapping = {
+        id: existing?.id || `local_pf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        productName: cleanName,
+        formulation: cleanFormulation,
+      };
+      setProductFormulations((prev) => {
+        const filtered = prev.filter((m) => m.id !== nextEntry.id);
+        return [...filtered, nextEntry].sort((a, b) =>
+          a.productName.localeCompare(b.productName, 'uk')
+        );
+      });
     },
-    [firebaseUser, handleSignInWithGoogle, productFormulations]
+    [firebaseUser, productFormulations]
   );
 
-  const handleDeleteProductFormulation = useCallback(async (mappingId: string) => {
-    await deleteProductFormulation(mappingId);
-  }, []);
+  const handleDeleteProductFormulation = useCallback(
+    async (mappingId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !mappingId.startsWith('local_')) {
+        await deleteProductFormulation(mappingId);
+        return;
+      }
+      setProductFormulations((prev) => prev.filter((m) => m.id !== mappingId));
+    },
+    [firebaseUser]
+  );
 
   const handleSaveProductRotationLimit = useCallback(
     async (productName: string, maxApplications: number) => {
-      let activeUser = firebaseUser || auth.currentUser;
-      if (!activeUser) {
-        activeUser = await handleSignInWithGoogle();
-      }
-      if (!activeUser) {
-        throw new Error('Для збереження ліміту ротації увійдіть через Google.');
-      }
       const existing = productRotationLimits.find(
         (m) => m.productName.trim().toLowerCase() === productName.trim().toLowerCase()
       );
-      await saveProductRotationLimit(activeUser.uid, productName, maxApplications, existing?.id);
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        await saveProductRotationLimit(activeUser.uid, productName, maxApplications, existing?.id);
+        return;
+      }
+
+      const cleanName = productName.trim().slice(0, 160);
+      if (!cleanName) {
+        throw new Error('Назва препарату обов’язкова.');
+      }
+      const sanitizedMax = Number.isFinite(maxApplications)
+        ? Math.max(1, Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(maxApplications)))
+        : DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+      const nextEntry: ProductRotationLimitMapping = {
+        id: existing?.id || `local_prl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        productName: cleanName,
+        maxApplications: sanitizedMax,
+      };
+      setProductRotationLimits((prev) => {
+        const filtered = prev.filter((m) => m.id !== nextEntry.id);
+        return [...filtered, nextEntry].sort((a, b) =>
+          a.productName.localeCompare(b.productName, 'uk')
+        );
+      });
     },
-    [firebaseUser, handleSignInWithGoogle, productRotationLimits]
+    [firebaseUser, productRotationLimits]
   );
 
-  const handleDeleteProductRotationLimit = useCallback(async (limitId: string) => {
-    await deleteProductRotationLimit(limitId);
-  }, []);
+  const handleDeleteProductRotationLimit = useCallback(
+    async (limitId: string) => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !limitId.startsWith('local_')) {
+        await deleteProductRotationLimit(limitId);
+        return;
+      }
+      setProductRotationLimits((prev) => prev.filter((l) => l.id !== limitId));
+    },
+    [firebaseUser]
+  );
 
   const handleSaveProductPrice = useCallback(
     async (input: SaveProductPriceInput, existingId?: string) => {
@@ -1634,144 +2000,6 @@ const App: React.FC = () => {
     }
   };
 
-  if (!isAuthReady) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50 font-sans p-4">
-        <div className="flex flex-col items-center gap-3 text-slate-600">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-            <svg className="w-6 h-6 animate-pulse" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
-            </svg>
-          </div>
-          <span className="text-sm font-medium">{t('authCheckingSession')}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    const needsEmailVerification = Boolean(firebaseUser && !firebaseUser.emailVerified);
-
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-emerald-950 font-sans p-4">
-        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-emerald-100">
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="w-14 h-14 bg-emerald-600 text-white rounded-2xl flex items-center justify-center shadow-sm mb-4">
-              <svg className="w-8 h-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-slate-900">Agro-Advisor AI</h1>
-            <p className="text-slate-600 text-sm font-semibold mt-1">
-              {needsEmailVerification ? t('authVerifyTitle') : t('authTitle')}
-            </p>
-            <p className="text-slate-500 text-xs mt-1.5 leading-relaxed">
-              {needsEmailVerification ? t('authVerifyDescription') : t('authSubtitle')}
-            </p>
-          </div>
-
-          {!needsEmailVerification && (
-            <ul className="space-y-2.5 mb-6 text-xs text-slate-600 border-y border-slate-100 py-4">
-              <li className="flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>{t('authFeatureProfile')}</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>{t('authFeatureIsolation')}</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>{t('authFeatureSync')}</span>
-              </li>
-            </ul>
-          )}
-
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => void handleSignInWithGoogle().catch(() => {})}
-              disabled={isGoogleSigningIn}
-              className="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-900 font-semibold py-3 px-4 rounded-xl border border-slate-300 shadow-sm transition-all active:scale-95 disabled:opacity-60"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-                <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
-                <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
-                <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
-              </svg>
-              <span>
-                {isGoogleSigningIn
-                  ? t('authSigningIn')
-                  : needsEmailVerification
-                  ? t('authSwitchAccount')
-                  : t('authSignInGoogle')}
-              </span>
-            </button>
-
-            {needsEmailVerification && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full py-2.5 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                {t('authSignOut')}
-              </button>
-            )}
-
-            {googleAuthError && (
-              <p className="text-red-600 text-xs text-center pt-1">{googleAuthError}</p>
-            )}
-          </div>
-
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = 'mailto:lashyn.aleksandr@gmail.com?subject=Запит на доступ до Agro-Advisor AI';
-              }}
-              className="text-emerald-700 hover:text-emerald-800 text-xs font-medium transition-colors cursor-pointer"
-            >
-              {t('authAccessHelp')}
-            </button>
-            <div className="mt-2.5 p-2 bg-slate-50 rounded-lg border border-slate-100">
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-xs text-slate-600 font-mono">lashyn.aleksandr@gmail.com</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText('lashyn.aleksandr@gmail.com');
-                    setEmailCopied(true);
-                    setTimeout(() => setEmailCopied(false), 2000);
-                  }}
-                  className="p-1 hover:bg-emerald-50 rounded transition-colors"
-                  title="Скопіювати"
-                >
-                  <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                  </svg>
-                </button>
-                {emailCopied && <span className="text-[10px] text-emerald-600 font-semibold">Скопійовано</span>}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p className="text-xs text-slate-400 uppercase tracking-widest font-medium">
-              Система захисту овочів © 2026
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const activeSection: AppSection =
     currentPage === 'landing' ? 'landing' : builderActiveSection;
 
@@ -1790,8 +2018,10 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
-        userProfile={userProfile}
+        userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
+        isCloudAuthenticated={isCloudAuthenticated}
+        isGoogleSigningIn={isGoogleSigningIn}
         onBackClick={handleHeaderBack}
         onForwardClick={handleHeaderForward}
         onHomeClick={() => handleNavigation('landing')}
@@ -1804,6 +2034,7 @@ const App: React.FC = () => {
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
         onMenuClick={() => setIsSidebarOpen(true)} 
@@ -1811,8 +2042,9 @@ const App: React.FC = () => {
       <Sidebar 
         isOpen={isSidebarOpen}
         activeSection={activeSection}
-        userProfile={userProfile}
+        userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
+        isCloudAuthenticated={isCloudAuthenticated}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
         onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
@@ -1834,6 +2066,7 @@ const App: React.FC = () => {
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
+        onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
       />
@@ -1855,9 +2088,22 @@ const App: React.FC = () => {
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         firebaseUser={firebaseUser}
-        userProfile={userProfile}
+        userProfile={activeUserProfile}
+        isCloudAuthenticated={isCloudAuthenticated}
+        isGoogleSigningIn={isGoogleSigningIn}
+        googleAuthError={googleAuthError}
+        onSignInGoogle={handleSignInWithGoogle}
         onSaveProfile={handleSaveUserProfile}
         onLogout={handleLogout}
+        localProfiles={localProfiles}
+        activeLocalProfileId={activeLocalProfileId}
+        onSelectLocalProfile={handleSelectLocalProfile}
+        onCreateLocalProfile={handleCreateLocalProfile}
+        onDeleteLocalProfile={handleDeleteLocalProfile}
+        onExportLocalBackup={handleExportLocalBackup}
+        onImportLocalBackup={handleImportLocalBackup}
+        localMigrationCount={localMigrationCount}
+        onMigrateLocalToCloud={handleMigrateLocalToCloud}
         stats={{
           savedPlansCount: savedPlans.length,
           operationalPlansCount: activeOperationalPlans.length,
