@@ -170,6 +170,9 @@ export interface TankMixCompatibilityDatabase {
 
 export interface ProtectionTemplate {
   id: string;
+  ownerId?: string;
+  authorName?: string;
+  isLocal?: boolean;
   templateName: string;
   description?: string;
   cropType: CropType;
@@ -534,11 +537,13 @@ export type AppSection =
   | 'operational'
   | 'weeklySchedules'
   | 'systemsAnalytics'
+  | 'savedSystems'
   | 'templates'
   | 'stockDb'
   | 'compatibilityDb'
   | 'priceDb'
-  | 'productDb';
+  | 'productDb'
+  | 'stateRegistryDb';
 
 export interface UserProfile {
   uid: string;

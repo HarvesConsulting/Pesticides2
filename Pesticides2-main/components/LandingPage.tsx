@@ -20,6 +20,7 @@ interface LandingPageProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onOpenStateRegistryDb: () => void;
   savedPlansCount?: number;
   operationalPlansCount?: number;
   templatesCount?: number;
@@ -28,6 +29,7 @@ interface LandingPageProps {
   stockPositionsCount?: number;
   totalCatalogProductsCount?: number;
   customProductsCount?: number;
+  stateRegistryCount?: number;
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({
@@ -40,6 +42,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onOpenStateRegistryDb,
   savedPlansCount = 0,
   operationalPlansCount = 0,
   templatesCount = 0,
@@ -48,6 +51,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   stockPositionsCount = 0,
   totalCatalogProductsCount = 0,
   customProductsCount = 0,
+  stateRegistryCount = 13360,
 }) => {
   const { t, language } = useTranslation();
   const [isTickerPaused, setIsTickerPaused] = useState(false);
@@ -134,6 +138,12 @@ const LandingPage: React.FC<LandingPageProps> = ({
       meta: t('productDbCountBadge', { total: totalCatalogProductsCount, custom: customProductsCount }),
       onClick: onOpenProductDb,
     },
+    {
+      id: 'stateRegistry',
+      title: t('stateRegistryDbBlockTitle'),
+      meta: t('stateRegistryDbCountBadge', { count: stateRegistryCount }),
+      onClick: onOpenStateRegistryDb,
+    },
   ];
 
   const renderTickerSet = (keyPrefix: string) =>
@@ -170,7 +180,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
             {t('landingTopProductsLabel')}
           </div>
 
-          <div className="marquee-container flex-1 overflow-hidden py-1.5">
+          <div className="marquee-container flex-1 min-w-0 overflow-hidden py-1.5">
             <div className={`marquee-track items-center ${isTickerPaused ? 'is-paused' : ''}`}>
               <div className="flex items-center">{renderTickerSet('a')}</div>
               <div className="flex items-center" aria-hidden="true">{renderTickerSet('b')}</div>
@@ -364,7 +374,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                   <MenuIcon className="w-5 h-5" />
                 </div>
                 <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap shrink-0">
-                  4 {t('databasesMenuTitle').toLowerCase()}
+                  {databaseItems.length} {t('databasesMenuTitle').toLowerCase()}
                 </span>
               </div>
               <div className="mt-4 w-full">

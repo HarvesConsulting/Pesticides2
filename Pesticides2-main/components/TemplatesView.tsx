@@ -18,6 +18,7 @@ import { getSeedlingOffsetDays, isSeedlingTreatmentStage } from '../services/wee
 interface TemplatesViewProps {
   templates: ProtectionTemplate[];
   firebaseUser: User | null;
+  currentUserId?: string | null;
   isLoading: boolean;
   dbError: string | null;
   initialCropFilter?: CropType | 'ALL';
@@ -36,6 +37,7 @@ interface TemplatesViewProps {
 const TemplatesView: React.FC<TemplatesViewProps> = ({
   templates,
   firebaseUser,
+  currentUserId = null,
   isLoading,
   dbError,
   initialCropFilter = 'ALL',
@@ -48,9 +50,11 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
 }) => {
   const { t, language } = useTranslation();
   const locale = language === 'uk' ? 'uk-UA' : 'en-US';
+  const effectiveUserId = currentUserId || firebaseUser?.uid || null;
 
   const [cropFilter, setCropFilter] = useState<string>(initialCropFilter);
   const [plotTypeFilter, setPlotTypeFilter] = useState<'ALL' | PlotType>('ALL');
+  const [scopeFilter, setScopeFilter] = useState<'ALL' | 'MINE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -67,6 +71,16 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
       setCropFilter(initialCropFilter);
     }
   }, [initialCropFilter]);
+
+  const isOwnTemplate = (tpl: ProtectionTemplate): boolean => {
+    if (tpl.isLocal || tpl.id.startsWith('local_')) return true;
+    return Boolean(effectiveUserId && tpl.ownerId && tpl.ownerId === effectiveUserId);
+  };
+
+  const myTemplatesCount = useMemo(
+    () => templates.filter((tpl) => isOwnTemplate(tpl)).length,
+    [templates, effectiveUserId]
+  );
 
   const uniqueCrops = useMemo(() => {
     const set = new Set<CropType>();
@@ -87,6 +101,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
   const filteredTemplates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return templates.filter((tpl) => {
+      if (scopeFilter === 'MINE' && !isOwnTemplate(tpl)) return false;
       if (cropFilter !== 'ALL' && tpl.cropType !== cropFilter) return false;
       if (plotTypeFilter !== 'ALL' && tpl.plotType !== plotTypeFilter) return false;
       if (!q) return true;
@@ -94,6 +109,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
       if (
         tpl.templateName.toLowerCase().includes(q) ||
         (tpl.description || '').toLowerCase().includes(q) ||
+        (tpl.authorName || '').toLowerCase().includes(q) ||
         t(tpl.cropType).toLowerCase().includes(q)
       ) {
         return true;
@@ -108,7 +124,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
         )
       );
     });
-  }, [templates, cropFilter, plotTypeFilter, searchQuery, t]);
+  }, [templates, scopeFilter, cropFilter, plotTypeFilter, searchQuery, t, effectiveUserId]);
 
   const getStageLabel = (cropType: CropType, treatmentNumber: number): string => {
     if (treatmentNumber === -1) {
@@ -308,7 +324,34 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
 
       {/* Filters Bar */}
       {templates.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap">
+          {(myTemplatesCount > 0 || effectiveUserId) && (
+            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setScopeFilter('ALL')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  scopeFilter === 'ALL'
+                    ? 'bg-white text-violet-800 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {t('templatesAllSharedFilter')} ({templates.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setScopeFilter('MINE')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  scopeFilter === 'MINE'
+                    ? 'bg-white text-violet-800 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {t('templatesMineFilter')} ({myTemplatesCount})
+              </button>
+            </div>
+          )}
+
           <select
             value={cropFilter}
             onChange={(e) => setCropFilter(e.target.value)}
@@ -339,7 +382,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchByNameOrAI')}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500 flex-grow"
+            className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500 flex-grow min-w-[180px]"
           />
 
           {cropFilter !== 'ALL' && (
@@ -460,6 +503,19 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                             <h3 className="text-lg font-bold text-gray-900">
                               {tpl.templateName}
                             </h3>
+                            {tpl.isLocal || tpl.id.startsWith('local_') ? (
+                              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">
+                                {t('templateLocalBadge')}
+                              </span>
+                            ) : isOwnTemplate(tpl) ? (
+                              <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-xs font-semibold">
+                                {t('templateMineBadge')}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-semibold">
+                                {t('templateSharedBadge')}
+                              </span>
+                            )}
                             <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold">
                               {t(tpl.cropType)}
                             </span>
@@ -481,6 +537,11 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                             <p className="text-sm text-gray-600 mb-2">{tpl.description}</p>
                           )}
                           <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 font-medium">
+                            {tpl.authorName && (
+                              <span className="text-gray-600">
+                                {t('templateAuthorLabel')}: {tpl.authorName}
+                              </span>
+                            )}
                             {tpl.period && (
                               <span>
                                 {tpl.period} {language === 'uk' ? 'дн.' : 'd'}
@@ -510,21 +571,25 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                         >
                           {isExpanded ? t('templatePreviewHide') : t('templatePreviewShow')}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => startEditing(tpl)}
-                          className="px-3 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold transition-colors"
-                        >
-                          {t('templateEditBtn')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(tpl.id)}
-                          disabled={deletingId === tpl.id}
-                          className="px-3 py-2 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold transition-colors disabled:opacity-50"
-                        >
-                          {t('templateDeleteBtn')}
-                        </button>
+                        {isOwnTemplate(tpl) && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditing(tpl)}
+                              className="px-3 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold transition-colors"
+                            >
+                              {t('templateEditBtn')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(tpl.id)}
+                              disabled={deletingId === tpl.id}
+                              className="px-3 py-2 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold transition-colors disabled:opacity-50"
+                            >
+                              {t('templateDeleteBtn')}
+                            </button>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

@@ -30,6 +30,8 @@ import PriceDatabaseView from './PriceDatabaseView';
 import StockDatabaseView from './StockDatabaseView';
 import ProductDatabaseView from './ProductDatabaseView';
 import SystemsAnalyticsView from './SystemsAnalyticsView';
+import SavedSystemsPage from './SavedSystemsPage';
+import StateRegistryDatabaseView from './StateRegistryDatabaseView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { SaveProductPriceInput } from '../services/priceDbService';
 import { SaveProductStockInput } from '../services/stockDbService';
@@ -40,7 +42,7 @@ import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -116,7 +118,7 @@ interface CollectiveAgronomistPageProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null;
+  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
   onRequestedSectionHandled?: () => void;
   requestedPlanningLevel?: PlanningLevel | null;
   onRequestedPlanningLevelHandled?: () => void;
@@ -371,6 +373,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [priceDbReturnStep, setPriceDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
   const [stockDbHighlightProducts, setStockDbHighlightProducts] = useState<string[]>([]);
   const [stockDbReturnStep, setStockDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
+  const [savedSystemsReturnStep, setSavedSystemsReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const [savedBaselineSnapshot, setSavedBaselineSnapshot] = useState<string>('');
   interface StepForwardSnapshot {
@@ -397,6 +400,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     priceDbReturnStep: 'plot' | 'results' | 'systemsAnalytics';
     stockDbHighlightProducts: string[];
     stockDbReturnStep: 'plot' | 'results' | 'systemsAnalytics';
+    savedSystemsReturnStep: 'plot' | 'results' | 'systemsAnalytics';
     templateCropFilter: CropType | 'ALL';
   }
   const [forwardStack, setForwardStack] = useState<StepForwardSnapshot[]>([]);
@@ -698,6 +702,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       if (requestedSection === 'stockDb') {
         setStockDbHighlightProducts([]);
         setStockDbReturnStep('plot');
+      }
+      if (requestedSection === 'savedSystems') {
+        setSavedSystemsReturnStep('plot');
       }
       setEnteredViaDirectSection(true);
       setPlanningLevel('base');
@@ -1575,6 +1582,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setStep('stockDb');
   };
 
+  const handleOpenSavedSystemsView = (
+    returnTo: 'plot' | 'results' | 'systemsAnalytics' = 'plot'
+  ) => {
+    setSavedSystemsReturnStep(returnTo);
+    setForwardStack([]);
+    setStep('savedSystems');
+  };
+
   const cloneHistoryTrack = (track: PlanHistoryTrack): PlanHistoryTrack => ({
     current: track.current ? clonePlanSnapshot(track.current) : null,
     past: track.past.map((p) => clonePlanSnapshot(p)),
@@ -1605,6 +1620,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     priceDbReturnStep,
     stockDbHighlightProducts: [...stockDbHighlightProducts],
     stockDbReturnStep,
+    savedSystemsReturnStep,
     templateCropFilter,
   });
 
@@ -1663,10 +1679,22 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setStep('plot');
         }
         break;
+      case 'savedSystems':
+        if (savedSystemsReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (savedSystemsReturnStep === 'systemsAnalytics') {
+          setStep('systemsAnalytics');
+        } else if (enteredViaDirectSection) {
+          onBackToLanding();
+        } else {
+          setStep('plot');
+        }
+        break;
       case 'weeklySchedules':
       case 'compatibilityDb':
       case 'templates':
       case 'productDb':
+      case 'stateRegistryDb':
       case 'systemsAnalytics':
         if (enteredViaDirectSection) {
           onBackToLanding();
@@ -1747,13 +1775,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         target.step === 'compatibilityDb' ||
         target.step === 'templates' ||
         target.step === 'productDb' ||
-        target.step === 'systemsAnalytics';
+        target.step === 'stateRegistryDb' ||
+        target.step === 'systemsAnalytics' ||
+        target.step === 'savedSystems';
 
       if (isSectionStep) {
         setPriceDbHighlightProducts(target.priceDbHighlightProducts);
         setPriceDbReturnStep(target.priceDbReturnStep);
         setStockDbHighlightProducts(target.stockDbHighlightProducts);
         setStockDbReturnStep(target.stockDbReturnStep);
+        setSavedSystemsReturnStep(target.savedSystemsReturnStep);
         setTemplateCropFilter(target.templateCropFilter);
         setStep(target.step);
         return;
@@ -1946,7 +1977,27 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onOpenStockDb={(highlightProducts) =>
               handleOpenStockDbView(highlightProducts || [], 'systemsAnalytics')
             }
-            onOpenSavedPlans={onShowConsolidated}
+            onOpenSavedPlans={() => handleOpenSavedSystemsView('systemsAnalytics')}
+            onCreateNewPlan={() => {
+              setEnteredViaDirectSection(false);
+              setStep('plot');
+            }}
+          />
+        );
+      case 'savedSystems':
+        return (
+          <SavedSystemsPage
+            savedPlans={savedPlans}
+            productPrices={productPrices}
+            productStock={productStock}
+            onDeletePlan={onDeletePlan}
+            onTogglePlanLock={onTogglePlanLock}
+            onLoadPlan={onLoadPlan}
+            onImportProfile={onImportMultiplePlans}
+            onOpenAnalytics={() => {
+              setForwardStack([]);
+              setStep('systemsAnalytics');
+            }}
             onCreateNewPlan={() => {
               setEnteredViaDirectSection(false);
               setStep('plot');
@@ -1996,6 +2047,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           <TemplatesView
             templates={savedTemplates}
             firebaseUser={firebaseUser}
+            currentUserId={firebaseUser?.uid || null}
             isLoading={isTemplatesLoading}
             dbError={templatesError}
             initialCropFilter={templateCropFilter}
@@ -2068,6 +2120,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onSaveCustomProduct={onSaveCustomProduct}
             onSaveCustomProductsBatch={onSaveCustomProductsBatch}
             onDeleteCustomProduct={onDeleteCustomProduct}
+          />
+        );
+      case 'stateRegistryDb':
+        return (
+          <StateRegistryDatabaseView
+            customProducts={customProducts}
+            onSaveCustomProduct={onSaveCustomProduct}
           />
         );
       case 'crop':

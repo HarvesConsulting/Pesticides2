@@ -2,18 +2,20 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
-  where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { CropType, Plan, PlotType, ProtectionTemplate } from '../types';
 
 const COLLECTION_NAME = 'protection_templates';
+const SHARED_TEMPLATES_LIMIT = 200;
 
 function stripUndefinedDeep<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -51,12 +53,21 @@ function getTimestampMillis(ts: unknown): number {
 export interface CreateProtectionTemplateInput {
   templateName: string;
   description?: string;
+  authorName?: string;
   cropType: CropType;
   plotType: PlotType;
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   plan: Plan[];
+}
+
+function sanitizeAuthorName(raw?: string): string | undefined {
+  const clean = String(raw || '').trim().slice(0, 120);
+  if (!clean || clean.includes('@')) {
+    return undefined;
+  }
+  return clean;
 }
 
 function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInput) {
@@ -102,6 +113,11 @@ function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInp
     payload.description = trimmedDesc;
   }
 
+  const cleanAuthorName = sanitizeAuthorName(input.authorName);
+  if (cleanAuthorName) {
+    payload.authorName = cleanAuthorName;
+  }
+
   if (typeof input.period === 'number' && Number.isFinite(input.period)) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
@@ -110,19 +126,29 @@ function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInp
 }
 
 export function subscribeProtectionTemplates(
-  uid: string,
   onData: (templates: ProtectionTemplate[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const templatesQuery = query(collection(db, COLLECTION_NAME), where('ownerId', '==', uid));
+  const templatesQuery = query(
+    collection(db, COLLECTION_NAME),
+    orderBy('updatedAt', 'desc'),
+    limit(SHARED_TEMPLATES_LIMIT)
+  );
 
   return onSnapshot(
     templatesQuery,
     (snapshot) => {
       const items: ProtectionTemplate[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data();
+        const ownerId =
+          typeof data.ownerId === 'string' && data.ownerId.trim() ? data.ownerId.trim() : undefined;
+        const authorName = sanitizeAuthorName(
+          typeof data.authorName === 'string' ? data.authorName : undefined
+        );
         return {
           id: docSnap.id,
+          ownerId,
+          authorName,
           templateName: String(data.templateName || ''),
           description:
             typeof data.description === 'string' && data.description.trim()
@@ -171,6 +197,8 @@ export async function createProtectionTemplate(
 
     return {
       id: templateId,
+      ownerId: uid,
+      authorName: sanitized.authorName as string | undefined,
       templateName: sanitized.templateName as string,
       description: sanitized.description as string | undefined,
       cropType: sanitized.cropType as CropType,

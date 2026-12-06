@@ -14,6 +14,7 @@ interface HeaderProps {
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  stateRegistryCount?: number;
   userProfile?: UserProfile | null;
   firebaseUser?: User | null;
   isCloudAuthenticated?: boolean;
@@ -30,6 +31,7 @@ interface HeaderProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onOpenStateRegistryDb: () => void;
   onSignInGoogle: () => Promise<User | null>;
   onOpenProfile: () => void;
   onLogout: () => void;
@@ -38,7 +40,13 @@ interface HeaderProps {
   onToggleLandscapeMode?: () => void;
 }
 
-const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb', 'productDb'];
+const DATABASE_SECTIONS: AppSection[] = [
+  'stockDb',
+  'compatibilityDb',
+  'priceDb',
+  'productDb',
+  'stateRegistryDb',
+];
 
 const Header: React.FC<HeaderProps> = ({
   activeSection,
@@ -49,6 +57,7 @@ const Header: React.FC<HeaderProps> = ({
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  stateRegistryCount = 13360,
   userProfile = null,
   firebaseUser = null,
   isCloudAuthenticated = false,
@@ -65,6 +74,7 @@ const Header: React.FC<HeaderProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onOpenStateRegistryDb,
   onSignInGoogle,
   onOpenProfile,
   onLogout,
@@ -154,23 +164,29 @@ const Header: React.FC<HeaderProps> = ({
       count: totalCatalogProductsCount,
       onClick: onOpenProductDb,
     },
+    {
+      id: 'stateRegistryDb',
+      label: t('menuStateRegistryDb'),
+      count: stateRegistryCount,
+      onClick: onOpenStateRegistryDb,
+    },
   ];
 
   return (
-    <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-      <div className="agro-app-header-bar w-full px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-6">
+    <header className="w-full bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
+      <div className="agro-app-header-bar w-full px-2.5 sm:px-4 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-4">
         {/* Zone 1: History Back/Forward + Brand Badge + Title */}
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 lg:flex-initial min-w-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={onBackClick}
               disabled={!canGoBack}
               aria-label={t('back')}
               title={t('back')}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
               </svg>
             </button>
@@ -180,9 +196,11 @@ const Header: React.FC<HeaderProps> = ({
               disabled={!canGoForward}
               aria-label={t('forward')}
               title={t('forward')}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className={`${
+                canGoForward ? 'inline-flex' : 'hidden sm:inline-flex'
+              } items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600`}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
             </button>
@@ -192,11 +210,11 @@ const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onHomeClick}
             title={t('headerTitle')}
-            className="flex items-center gap-2.5 min-h-[40px] min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
+            className="flex items-center gap-2 min-h-[36px] min-w-0 flex-1 lg:flex-initial text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
           >
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
+            <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
               <svg
-                className="w-5 h-5"
+                className="w-4 h-4 sm:w-5 sm:h-5"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 xmlns="http://www.w3.org/2000/svg"
@@ -205,7 +223,7 @@ const Header: React.FC<HeaderProps> = ({
                 <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
               </svg>
             </span>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate max-w-[160px] sm:max-w-[230px] xl:max-w-[260px]">
+            <span className="text-xs sm:text-sm xl:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate min-w-0 lg:max-w-[190px] xl:max-w-[250px]">
               {t('headerTitle')}
             </span>
           </button>
@@ -214,7 +232,7 @@ const Header: React.FC<HeaderProps> = ({
         {/* Zone 2: Primary Desktop Section Navigation */}
         <nav
           aria-label={t('navGroupMain')}
-          className="hidden lg:flex items-center gap-5 xl:gap-6"
+          className="hidden lg:flex items-center gap-3.5 xl:gap-5 min-w-0 shrink"
         >
           <button
             type="button"
@@ -316,15 +334,25 @@ const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Zone 3: Quick Saved Systems + Language (+ Mobile Drawer Toggle) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSavedPlans}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            title={`${t('navSaved')} · ${savedPlansCount}`}
+            aria-label={`${t('navSaved')} (${savedPlansCount})`}
+            aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+              activeSection === 'savedSystems'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
+                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
+            }`}
           >
-            <span>{t('navSaved')}</span>
-            <span className="text-slate-300" aria-hidden="true">·</span>
-            <span className="text-slate-900 font-semibold">{savedPlansCount}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 sm:hidden shrink-0 ${activeSection === 'savedSystems' ? 'text-emerald-700' : 'text-slate-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <span className="hidden sm:inline">{t('navSaved')}</span>
+            <span className={`hidden sm:inline ${activeSection === 'savedSystems' ? 'text-emerald-300' : 'text-slate-300'}`} aria-hidden="true">·</span>
+            <span className={`font-semibold ${activeSection === 'savedSystems' ? 'text-emerald-900' : 'text-slate-900'}`}>{savedPlansCount}</span>
           </button>
 
           <LanguageSwitcher />
@@ -335,7 +363,8 @@ const Header: React.FC<HeaderProps> = ({
               onClick={() => void onSignInGoogle().catch(() => {})}
               disabled={isGoogleSigningIn}
               title={t('headerSignInGoogleFull')}
-              className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              aria-label={t('headerSignInGoogleFull')}
+              className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 xl:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
@@ -343,7 +372,7 @@ const Header: React.FC<HeaderProps> = ({
                 <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
                 <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
               </svg>
-              <span className="hidden md:inline">
+              <span className="hidden md:inline lg:hidden xl:inline">
                 {isGoogleSigningIn ? t('authSigningIn') : t('headerSignInGoogleShort')}
               </span>
             </button>
@@ -358,7 +387,7 @@ const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               aria-label={t('profileModalTitle')}
               title={profileEmail ? `${profileName} (${profileEmail})` : profileName}
-              className="inline-flex items-center gap-2 h-9 pl-1.5 pr-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-1 sm:pl-1.5 sm:pr-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               {profilePhoto ? (
                 <img
@@ -377,12 +406,12 @@ const Header: React.FC<HeaderProps> = ({
                   {profileInitials}
                 </span>
               )}
-              <span className="hidden sm:inline text-sm font-medium text-slate-800 max-w-[120px] xl:max-w-[160px] truncate">
+              <span className="hidden md:inline lg:hidden xl:inline text-sm font-medium text-slate-800 max-w-[96px] xl:max-w-[140px] truncate">
                 {profileName}
               </span>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                className={`hidden sm:block w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
                   isProfileMenuOpen ? 'rotate-180 text-emerald-700' : ''
                 }`}
                 fill="none"
@@ -478,7 +507,7 @@ const Header: React.FC<HeaderProps> = ({
               aria-pressed={isLandscapeMode}
               aria-label={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
               title={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
-              className={`lg:hidden inline-flex items-center justify-center gap-1.5 h-9 px-2 sm:px-2.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+              className={`lg:hidden inline-flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                 isLandscapeMode
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
@@ -507,16 +536,13 @@ const Header: React.FC<HeaderProps> = ({
                   />
                 )}
               </svg>
-              <span className="hidden md:inline">
-                {isLandscapeMode ? t('landscapeModeActiveShort') : t('landscapeModeShort')}
-              </span>
             </button>
           )}
 
           <button
             type="button"
             onClick={onMenuClick}
-            className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors shrink-0"
             aria-label={t('openMenu')}
           >
             <MenuIcon className="h-5 w-5" />

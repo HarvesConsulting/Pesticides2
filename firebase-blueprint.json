@@ -197,14 +197,19 @@
     },
     "ProtectionTemplate": {
       "title": "ProtectionTemplate",
-      "description": "Reusable integrated vegetable crop protection system template saved by an agronomist without field-specific area or sowing date requirements.",
+      "description": "Shared reusable integrated vegetable crop protection system template readable by all users and managed by its verified creator.",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
-          "description": "Firebase Auth UID of the agronomist who owns this template.",
+          "description": "Firebase Auth UID of the agronomist who created this shared template.",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Optional public display name of the agronomist who published this template (no PII such as email or phone).",
+          "maxLength": 120
         },
         "templateName": {
           "type": "string",
@@ -909,7 +914,7 @@
       "schema": {
         "$ref": "#/entities/ProtectionTemplate"
       },
-      "description": "Stores reusable integrated crop protection templates per authenticated agronomist for quick application to new fields."
+      "description": "Shared library of reusable integrated crop protection templates accessible for reading by all users, with create/update/delete restricted to each template's verified creator."
     },
     "/product_prices/{priceId}": {
       "schema": {

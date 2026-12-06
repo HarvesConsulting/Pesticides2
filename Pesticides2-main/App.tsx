@@ -8,7 +8,6 @@ import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
-import ConsolidatedResultsModal from './components/ConsolidatedResultsModal';
 import UserProfileModal from './components/UserProfileModal';
 import FirstVisitHintModal from './components/FirstVisitHintModal';
 import {
@@ -134,6 +133,7 @@ import {
   setActiveLocalProfileId,
   updateLocalProfile,
 } from './services/localProfileService';
+import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 
 type Page = 'landing' | 'builder';
 
@@ -183,9 +183,9 @@ const App: React.FC = () => {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
-  const [isConsolidatedModalOpen, setIsConsolidatedModalOpen] = useState(false);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
-  const [savedTemplates, setSavedTemplates] = useState<ProtectionTemplate[]>([]);
+  const [sharedCloudTemplates, setSharedCloudTemplates] = useState<ProtectionTemplate[]>([]);
+  const [localTemplates, setLocalTemplates] = useState<ProtectionTemplate[]>([]);
   const [isTemplatesLoading, setIsTemplatesLoading] = useState(false);
   const [templatesError, setTemplatesError] = useState<string | null>(null);
   const [loadPlanRequest, setLoadPlanRequest] = useState<SavedPlan | null>(null);
@@ -212,7 +212,7 @@ const App: React.FC = () => {
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'systemsAnalytics' | null
+    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null
   >(null);
   const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
   const [builderActiveSection, setBuilderActiveSection] = useState<AppSection>('builder');
@@ -237,6 +237,21 @@ const App: React.FC = () => {
   );
 
   const activeUserProfile = isCloudAuthenticated ? userProfile : activeLocalProfile;
+
+  const savedTemplates = useMemo(() => {
+    const map = new Map<string, ProtectionTemplate>();
+    if (!isCloudAuthenticated) {
+      localTemplates.forEach((tpl) => {
+        if (tpl?.id) map.set(tpl.id, tpl);
+      });
+    }
+    sharedCloudTemplates.forEach((tpl) => {
+      if (tpl?.id) map.set(tpl.id, tpl);
+    });
+    return Array.from(map.values()).sort(
+      (a, b) => (b.updatedAtMs || b.createdAtMs || 0) - (a.updatedAtMs || a.createdAtMs || 0)
+    );
+  }, [isCloudAuthenticated, localTemplates, sharedCloudTemplates]);
 
   const localMigrationCount = useMemo(() => {
     void localMigrationRevision;
@@ -386,7 +401,12 @@ const App: React.FC = () => {
     const localData = loadLocalWorkspaceData(activeLocalProfileId);
     hydratedLocalProfileIdRef.current = activeLocalProfileId;
     setSavedPlans(localData.savedPlans);
-    setSavedTemplates(localData.savedTemplates);
+    setLocalTemplates(
+      localData.savedTemplates.map((tpl) => ({
+        ...tpl,
+        isLocal: true,
+      }))
+    );
     setCompatibilityRules(localData.compatibilityRules);
     setProductFormulations(localData.productFormulations);
     setProductRotationLimits(localData.productRotationLimits);
@@ -397,8 +417,6 @@ const App: React.FC = () => {
     setProcurementRequests(localData.procurementRequests);
     setIsDbLoading(false);
     setDbError(null);
-    setIsTemplatesLoading(false);
-    setTemplatesError(null);
     setIsCompatLoading(false);
     setCompatError(null);
     setIsPricesLoading(false);
@@ -421,7 +439,7 @@ const App: React.FC = () => {
     if (hydratedLocalProfileIdRef.current !== activeLocalProfileId) return;
     saveLocalWorkspaceData(activeLocalProfileId, {
       savedPlans,
-      savedTemplates,
+      savedTemplates: localTemplates,
       compatibilityRules,
       productFormulations,
       productRotationLimits,
@@ -435,7 +453,7 @@ const App: React.FC = () => {
     isCloudAuthenticated,
     activeLocalProfileId,
     savedPlans,
-    savedTemplates,
+    localTemplates,
     compatibilityRules,
     productFormulations,
     productRotationLimits,
@@ -445,6 +463,31 @@ const App: React.FC = () => {
     operationalPlans,
     procurementRequests,
   ]);
+
+  // Shared templates are readable by all users (both signed-in and guest)
+  useEffect(() => {
+    if (!isAuthReady) return;
+    setIsTemplatesLoading(true);
+    setTemplatesError(null);
+    const unsubscribeSharedTemplates = subscribeProtectionTemplates(
+      (templates) => {
+        setSharedCloudTemplates(templates);
+        setIsTemplatesLoading(false);
+        setTemplatesError(null);
+      },
+      (err) => {
+        setIsTemplatesLoading(false);
+        setTemplatesError(
+          err instanceof Error
+            ? err.message
+            : 'Помилка завантаження спільних шаблонів із бази даних.'
+        );
+      }
+    );
+    return () => {
+      unsubscribeSharedTemplates();
+    };
+  }, [isAuthReady]);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -462,8 +505,6 @@ const App: React.FC = () => {
     setIsDbLoading(true);
     setDbError(null);
     setHasLoadedBasePlans(false);
-    setIsTemplatesLoading(true);
-    setTemplatesError(null);
     setIsCompatLoading(true);
     setCompatError(null);
     setIsPricesLoading(true);
@@ -602,23 +643,6 @@ const App: React.FC = () => {
       }
     );
 
-    const unsubscribeTemplates = subscribeProtectionTemplates(
-      firebaseUser.uid,
-      (templates) => {
-        setSavedTemplates(templates);
-        setIsTemplatesLoading(false);
-        setTemplatesError(null);
-      },
-      (err) => {
-        setIsTemplatesLoading(false);
-        setTemplatesError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження шаблонів із бази даних.'
-        );
-      }
-    );
-
     const unsubscribePrices = subscribeProductPrices(
       firebaseUser.uid,
       (prices) => {
@@ -708,7 +732,6 @@ const App: React.FC = () => {
     return () => {
       unsubscribeUserProfile();
       unsubscribePlans();
-      unsubscribeTemplates();
       unsubscribeRules();
       unsubscribeFormulations();
       unsubscribeRotationLimits();
@@ -915,16 +938,24 @@ const App: React.FC = () => {
       throw new Error('Для перенесення даних у хмару спочатку увійдіть через Google.');
     }
     const localData = loadLocalWorkspaceData(activeLocalProfileId);
+    const rawAuthorName =
+      userProfile?.displayName || activeUser.displayName || undefined;
+    const safeAuthorName =
+      rawAuthorName && !rawAuthorName.includes('@')
+        ? rawAuthorName.trim().slice(0, 120)
+        : undefined;
     const migrated = await migrateLocalWorkspaceToCloud(
       activeUser.uid,
       localData,
       productPrices,
-      customProducts
+      customProducts,
+      safeAuthorName
     );
     clearLocalWorkspaceData(activeLocalProfileId);
+    setLocalTemplates([]);
     setLocalMigrationRevision((prev) => prev + 1);
     return migrated;
-  }, [firebaseUser, activeLocalProfileId, productPrices, customProducts]);
+  }, [firebaseUser, activeLocalProfileId, productPrices, customProducts, userProfile]);
 
   const handleLogout = useCallback(() => {
     runWithUnsavedGuard(() => {
@@ -943,7 +974,6 @@ const App: React.FC = () => {
         autoSeededMatrixUsersRef.current.clear();
         autoSeededAiUsersRef.current.clear();
         setIsProfileModalOpen(false);
-        setIsConsolidatedModalOpen(false);
         setLoadPlanRequest(null);
         setCurrentPage('landing');
         localStorage.removeItem('is_auth');
@@ -1140,19 +1170,29 @@ const App: React.FC = () => {
     async (input: CreateProtectionTemplateInput) => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        await createProtectionTemplate(activeUser.uid, input);
+        const rawAuthorName =
+          activeUserProfile?.displayName || activeUser.displayName || undefined;
+        const safeAuthorName =
+          rawAuthorName && !rawAuthorName.includes('@')
+            ? rawAuthorName.trim().slice(0, 120)
+            : undefined;
+        await createProtectionTemplate(activeUser.uid, {
+          ...input,
+          ...(safeAuthorName ? { authorName: safeAuthorName } : {}),
+        });
         return;
       }
       const now = Date.now();
       const localTemplate: ProtectionTemplate = {
         ...JSON.parse(JSON.stringify(input)),
         id: `local_tpl_${now}_${Math.random().toString(36).slice(2, 7)}`,
+        isLocal: true,
         createdAtMs: now,
         updatedAtMs: now,
       };
-      setSavedTemplates((prev) => [localTemplate, ...prev]);
+      setLocalTemplates((prev) => [localTemplate, ...prev]);
     },
-    [firebaseUser]
+    [firebaseUser, activeUserProfile]
   );
 
   const handleUpdateTemplate = useCallback(
@@ -1162,12 +1202,12 @@ const App: React.FC = () => {
         await updateProtectionTemplateMetadata(templateId, templateName, description);
         return;
       }
-      setSavedTemplates((prev) =>
+      setLocalTemplates((prev) =>
         prev.map((tpl) =>
           tpl.id === templateId
             ? {
                 ...tpl,
-                templateName: templateName.trim().slice(0, 140),
+                templateName: templateName.trim().slice(0, 120),
                 description: description?.trim() || undefined,
                 updatedAtMs: Date.now(),
               }
@@ -1185,7 +1225,7 @@ const App: React.FC = () => {
         await deleteProtectionTemplate(templateId);
         return;
       }
-      setSavedTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
+      setLocalTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
     },
     [firebaseUser]
   );
@@ -1196,7 +1236,6 @@ const App: React.FC = () => {
       setRequestedPlanningLevel('base');
       setLoadPlanRequest({ ...plan }); // New reference to trigger useEffect
       setCurrentPage('builder');
-      setIsConsolidatedModalOpen(false);
     });
   }, [runWithUnsavedGuard]);
 
@@ -1220,7 +1259,10 @@ const App: React.FC = () => {
       }));
       setSavedPlans(prev => [...newPlansWithUniqueIds, ...prev]);
     }
-    setIsConsolidatedModalOpen(true);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('savedSystems');
+    setCurrentPage('builder');
   }, [firebaseUser]);
 
   const compatibilityDb = useMemo<TankMixCompatibilityDatabase>(
@@ -1969,6 +2011,15 @@ const App: React.FC = () => {
     });
   }, [runWithUnsavedGuard]);
 
+  const handleOpenStateRegistryDbFromSidebar = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('stateRegistryDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
+
   const handleOpenTemplatesFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
       setLandingForwardSection(null);
@@ -1983,6 +2034,15 @@ const App: React.FC = () => {
       setLandingForwardSection(null);
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('systemsAnalytics');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
+
+  const handleOpenSavedPlans = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('savedSystems');
       setCurrentPage('builder');
     });
   }, [runWithUnsavedGuard]);
@@ -2013,7 +2073,7 @@ const App: React.FC = () => {
                   onUpdateTemplate={handleUpdateTemplate}
                   onDeleteTemplate={handleDeleteTemplate}
                   onImportMultiplePlans={handleImportMultiplePlans}
-                  onShowConsolidated={() => setIsConsolidatedModalOpen(true)}
+                  onShowConsolidated={handleOpenSavedPlans}
                   loadPlanRequest={loadPlanRequest}
                   onLoadPlanHandled={onLoadPlanHandled}
                   onLoadPlan={handleLoadPlan}
@@ -2078,7 +2138,7 @@ const App: React.FC = () => {
         return (
           <LandingPage
             onStartBuilder={handleOpenBaseLevelFromSidebar}
-            onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+            onOpenSavedPlans={handleOpenSavedPlans}
             onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
             onOpenTemplates={handleOpenTemplatesFromSidebar}
             onOpenWeeklySchedules={handleOpenOperationalLevelFromSidebar}
@@ -2086,6 +2146,7 @@ const App: React.FC = () => {
             onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
             onOpenPriceDb={handleOpenPriceDbFromSidebar}
             onOpenProductDb={handleOpenProductDbFromSidebar}
+            onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
             savedPlansCount={savedPlans.length}
             operationalPlansCount={activeOperationalPlans.length}
             templatesCount={savedTemplates.length}
@@ -2094,6 +2155,7 @@ const App: React.FC = () => {
             stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
             totalCatalogProductsCount={totalCatalogProductsCount}
             customProductsCount={customProducts.length}
+            stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
           />
         );
     }
@@ -2122,6 +2184,7 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
         userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
         isCloudAuthenticated={isCloudAuthenticated}
@@ -2133,11 +2196,12 @@ const App: React.FC = () => {
         onOpenSchedules={handleOpenOperationalLevelFromSidebar}
         onOpenAnalytics={handleOpenSystemsAnalytics}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
-        onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+        onOpenSavedPlans={handleOpenSavedPlans}
         onOpenStockDb={handleOpenStockDbFromSidebar}
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
@@ -2153,7 +2217,7 @@ const App: React.FC = () => {
         isCloudAuthenticated={isCloudAuthenticated}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
-        onOpenSavedPlans={() => setIsConsolidatedModalOpen(true)}
+        onOpenSavedPlans={handleOpenSavedPlans}
         onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
         savedPlansCount={savedPlans.length}
         operationalPlansCount={activeOperationalPlans.length}
@@ -2162,6 +2226,7 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
         onOpenBaseLevel={handleOpenBaseLevelFromSidebar}
         onOpenOperationalLevel={handleOpenOperationalLevelFromSidebar}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
@@ -2169,6 +2234,7 @@ const App: React.FC = () => {
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenStockDb={handleOpenStockDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
@@ -2218,18 +2284,6 @@ const App: React.FC = () => {
           templatesCount: savedTemplates.length,
           stockPositionsCount,
         }}
-      />
-      <ConsolidatedResultsModal 
-        isOpen={isConsolidatedModalOpen} 
-        onClose={() => setIsConsolidatedModalOpen(false)}
-        savedPlans={savedPlans}
-        productPrices={productPrices}
-        productStock={productStock}
-        onDeletePlan={handleDeletePlan}
-        onTogglePlanLock={handleTogglePlanLock}
-        onLoadPlan={handleLoadPlan}
-        onImportProfile={handleImportMultiplePlans}
-        onOpenAnalytics={handleOpenSystemsAnalytics}
       />
       <FirstVisitHintModal
         isOpen={isFirstVisitHintOpen}

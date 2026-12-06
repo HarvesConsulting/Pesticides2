@@ -374,11 +374,14 @@ export async function migrateLocalWorkspaceToCloud(
   cloudUid: string,
   localData: LocalWorkspaceData,
   existingCloudPrices: ProductPriceEntry[],
-  existingCloudCustomProducts: CustomProductEntry[]
+  existingCloudCustomProducts: CustomProductEntry[],
+  authorName?: string
 ): Promise<number> {
   let migratedCount = 0;
   const planIdMap = new Map<string, string>();
   const opPlanIdMap = new Map<string, string>();
+  const safeAuthorName =
+    authorName && !authorName.includes('@') ? authorName.trim().slice(0, 120) : undefined;
 
   for (const plan of localData.savedPlans) {
     const { id: oldId, ...rest } = plan;
@@ -388,9 +391,13 @@ export async function migrateLocalWorkspaceToCloud(
   }
 
   for (const tpl of localData.savedTemplates) {
+    if (tpl.id && !tpl.id.startsWith('local_')) {
+      continue;
+    }
     await createProtectionTemplate(cloudUid, {
       templateName: tpl.templateName,
       description: tpl.description,
+      authorName: tpl.authorName || safeAuthorName,
       cropType: tpl.cropType,
       plotType: tpl.plotType,
       period: tpl.period,

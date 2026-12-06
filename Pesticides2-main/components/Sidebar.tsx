@@ -31,6 +31,7 @@ interface SidebarProps {
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  stateRegistryCount?: number;
   onOpenBaseLevel?: () => void;
   onOpenOperationalLevel?: () => void;
   onOpenTemplates?: () => void;
@@ -38,6 +39,7 @@ interface SidebarProps {
   onOpenPriceDb?: () => void;
   onOpenStockDb?: () => void;
   onOpenProductDb?: () => void;
+  onOpenStateRegistryDb?: () => void;
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
@@ -48,7 +50,13 @@ interface SidebarProps {
   onToggleLandscapeMode?: () => void;
 }
 
-const DATABASE_SECTIONS: AppSection[] = ['stockDb', 'compatibilityDb', 'priceDb', 'productDb'];
+const DATABASE_SECTIONS: AppSection[] = [
+  'stockDb',
+  'compatibilityDb',
+  'priceDb',
+  'productDb',
+  'stateRegistryDb',
+];
 
 const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
@@ -67,6 +75,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  stateRegistryCount = 13360,
   onOpenBaseLevel,
   onOpenOperationalLevel,
   onOpenTemplates,
@@ -74,6 +83,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenPriceDb,
   onOpenStockDb,
   onOpenProductDb,
+  onOpenStateRegistryDb,
   onShowAbout,
   onShowHelp,
   onShowSupport,
@@ -167,6 +177,15 @@ const Sidebar: React.FC<SidebarProps> = ({
   const handleOpenProductDb = () => {
     if (onOpenProductDb) {
       onOpenProductDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenStateRegistryDb = () => {
+    if (onOpenStateRegistryDb) {
+      onOpenStateRegistryDb();
     } else {
       onNavigate('builder');
     }
@@ -325,7 +344,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenSavedPlans}
-                  className={itemCls(false)}
+                  className={itemCls(activeSection === 'savedSystems')}
                 >
                   <span className="flex items-center min-w-0">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -385,7 +404,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <span className="truncate text-left">{t('databasesMenuTitle')}</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs font-semibold text-slate-500 tabular-nums">4</span>
+                    <span className="text-xs font-semibold text-slate-500 tabular-nums">5</span>
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className={`h-4 w-4 text-slate-400 transition-transform duration-150 ${
@@ -447,6 +466,18 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate text-left">{t('menuProductDb')}</span>
                         <span className="text-xs text-slate-400 tabular-nums shrink-0">
                           {totalCatalogProductsCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenStateRegistryDb}
+                        className={subItemCls(activeSection === 'stateRegistryDb')}
+                      >
+                        <span className="truncate text-left">{t('menuStateRegistryDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {stateRegistryCount}
                         </span>
                       </button>
                     </li>

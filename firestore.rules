@@ -108,11 +108,12 @@ service cloud.firestore {
           'ownerId', 'templateName', 'cropType', 'plotType', 'plan', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'templateName', 'description', 'cropType', 'plotType',
+          'ownerId', 'authorName', 'templateName', 'description', 'cropType', 'plotType',
           'period', 'isPreCare', 'isAdamaOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120))
         && data.templateName is string && data.templateName.size() >= 1 && data.templateName.size() <= 120
         && (!('description' in data) || (data.description is string && data.description.size() <= 400))
         && data.cropType is string && data.cropType.size() >= 1 && data.cropType.size() <= 80
@@ -411,8 +412,8 @@ service cloud.firestore {
     }
 
     match /protection_templates/{templateId} {
-      allow get: if isValidId(templateId) && isOwner(existing().ownerId);
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow get: if isValidId(templateId) && existing().templateName is string;
+      allow list: if request.query.limit != null && request.query.limit <= 200;
 
       allow create: if isValidId(templateId)
         && isSignedIn()
@@ -427,7 +428,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'templateName', 'description', 'cropType', 'plotType',
+          'templateName', 'description', 'authorName', 'cropType', 'plotType',
           'period', 'isPreCare', 'isAdamaOnly', 'plan', 'updatedAt'
         ]);
 

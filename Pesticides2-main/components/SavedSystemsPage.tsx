@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { SavedPlan, CropType, ProductPriceEntry, ProductStockEntry, PriceCurrency } from '../types';
 import { calculateAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
@@ -19,32 +18,30 @@ import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 import CollapsibleInfo from './CollapsibleInfo';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-    </svg>
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+  </svg>
 );
 
 const LockClosedIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-    </svg>
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+  </svg>
 );
 
 const LockOpenIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
-    </svg>
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+  </svg>
 );
 
 const ExternalLinkIcon: React.FC<{ className?: string }> = ({ className }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-    </svg>
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+  </svg>
 );
 
-interface ConsolidatedResultsModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+export interface SavedSystemsPageProps {
   savedPlans: SavedPlan[];
   productPrices?: ProductPriceEntry[];
   productStock?: ProductStockEntry[];
@@ -53,9 +50,13 @@ interface ConsolidatedResultsModalProps {
   onLoadPlan: (plan: SavedPlan) => void;
   onImportProfile: (plans: SavedPlan[]) => void;
   onOpenAnalytics?: () => void;
+  onCreateNewPlan?: () => void;
 }
 
-const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPriceEntry[] }> = ({ planData, productPrices = [] }) => {
+const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPriceEntry[] }> = ({
+  planData,
+  productPrices = [],
+}) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { t, language } = useTranslation();
   const showDateColumn = !!planData.sowingDate && language === 'uk';
@@ -68,34 +69,46 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
   };
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
-      <button 
-        className="w-full flex justify-between items-center p-3 bg-gray-50 hover:bg-gray-100 transition-colors"
+    <div className="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+      <button
+        type="button"
+        className="w-full flex justify-between items-center gap-3 p-3 sm:p-3.5 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
       >
-        <div className="flex flex-col items-start">
-            <span className="font-bold text-gray-800 text-left text-lg">
-              {t(planData.cropType)} {planData.hybridName ? `(${planData.hybridName})` : ''}
-            </span>
-            <span className="text-xs text-gray-500 font-medium">
-                {planData.fieldName ? `${planData.fieldName} • ` : ''}{planData.area} {planData.areaUnit}
-                {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies
-                  ? ` • ≈ ${formatMoney(costReport.totalCost, costReport.primaryCurrency, language)}`
-                  : ''}
-            </span>
+        <div className="flex flex-col items-start min-w-0">
+          <span className="font-bold text-gray-900 text-base sm:text-lg leading-snug break-words">
+            {t(planData.cropType)} {planData.hybridName ? `(${planData.hybridName})` : ''}
+          </span>
+          <span className="text-xs text-gray-500 font-medium mt-0.5 tabular-nums">
+            {planData.fieldName ? `${planData.fieldName} • ` : ''}
+            {planData.area} {planData.areaUnit}
+            {costReport.uniquePricedProducts > 0 && !costReport.mixedCurrencies
+              ? ` • ≈ ${formatMoney(costReport.totalCost, costReport.primaryCurrency, language)}`
+              : ''}
+          </span>
         </div>
-        <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${
+            isExpanded ? 'rotate-180' : ''
+          }`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
       {isExpanded && (
-        <div className="p-3 text-sm animate-fade-in-down overflow-x-auto bg-white border-t">
+        <div className="p-3 text-sm animate-fade-in-down overflow-x-auto bg-white border-t border-gray-100">
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">№</th>
-                {showDateColumn && <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('applicationDate')}</th>}
+                {showDateColumn && (
+                  <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('applicationDate')}</th>
+                )}
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('products')}</th>
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('rate')}</th>
                 <th className="px-2 py-2 text-left font-semibold text-gray-600">{t('amountPerArea')}</th>
@@ -103,45 +116,51 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
             </thead>
             <tbody className="divide-y divide-gray-100">
               {planData.plan.map((treatment, treatmentIndex) => {
-                 if (!treatment) return null;
-                 const products = treatment.products || [];
-                 const treatmentDateStr = showDateColumn ? calculateCumulativeDate(planData.sowingDate!, treatmentIndex) : '';
-                 
-                 let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
-                 if (treatment.treatmentNumber === -1) {
-                     if (planData.cropType === CropType.Beet || planData.cropType === CropType.Carrot || planData.cropType === CropType.Corn) {
-                         treatmentLabel = <span className="font-bold text-orange-700">{t('stageSoilApplication')}</span>;
-                     } else if (planData.cropType === CropType.Potato) {
-                         treatmentLabel = <span className="font-bold text-indigo-700">{t('stageTuberTreatment')}</span>;
-                     } else {
-                         const seedlingOffset = getSeedlingOffsetDays(treatment, planData.cropType);
-                         treatmentLabel = (
-                           <span className="inline-flex flex-col">
-                             <span className="font-bold text-green-700">{t('stageSeedling')}</span>
-                             <span className="text-[11px] font-medium text-emerald-700 tabular-nums">
-                               {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
-                             </span>
-                           </span>
-                         );
-                     }
-                 } else if (treatment.treatmentNumber === 0) {
-                     treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
-                 } else if (treatment.treatmentNumber === -2) {
-                     treatmentLabel = <span className="font-bold text-amber-600">{t('stageSoilHerbicide')}</span>;
-                 } else if (treatment.treatmentNumber === -3) {
-                     treatmentLabel = <span className="font-bold text-amber-800">{t('stagePostEmergenceHerbicide')}</span>;
-                 } else if (treatment.treatmentNumber === -4) {
-                     treatmentLabel = <span className="font-bold text-rose-700">{t('stageSoilInsecticide')}</span>;
-                 }
+                if (!treatment) return null;
+                const products = treatment.products || [];
+                const treatmentDateStr = showDateColumn
+                  ? calculateCumulativeDate(planData.sowingDate!, treatmentIndex)
+                  : '';
+
+                let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
+                if (treatment.treatmentNumber === -1) {
+                  if (
+                    planData.cropType === CropType.Beet ||
+                    planData.cropType === CropType.Carrot ||
+                    planData.cropType === CropType.Corn
+                  ) {
+                    treatmentLabel = <span className="font-bold text-orange-700">{t('stageSoilApplication')}</span>;
+                  } else if (planData.cropType === CropType.Potato) {
+                    treatmentLabel = <span className="font-bold text-indigo-700">{t('stageTuberTreatment')}</span>;
+                  } else {
+                    const seedlingOffset = getSeedlingOffsetDays(treatment, planData.cropType);
+                    treatmentLabel = (
+                      <span className="inline-flex flex-col">
+                        <span className="font-bold text-green-700">{t('stageSeedling')}</span>
+                        <span className="text-[11px] font-medium text-emerald-700 tabular-nums">
+                          {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
+                        </span>
+                      </span>
+                    );
+                  }
+                } else if (treatment.treatmentNumber === 0) {
+                  treatmentLabel = <span className="font-bold text-blue-700">{t('stageFertigation')}</span>;
+                } else if (treatment.treatmentNumber === -2) {
+                  treatmentLabel = <span className="font-bold text-amber-600">{t('stageSoilHerbicide')}</span>;
+                } else if (treatment.treatmentNumber === -3) {
+                  treatmentLabel = <span className="font-bold text-amber-800">{t('stagePostEmergenceHerbicide')}</span>;
+                } else if (treatment.treatmentNumber === -4) {
+                  treatmentLabel = <span className="font-bold text-rose-700">{t('stageSoilInsecticide')}</span>;
+                }
 
                 if (products.length === 0) {
-                   return (
-                     <tr key={treatmentIndex}>
-                        <td className="px-2 py-2 align-top font-semibold text-gray-800">{treatmentLabel}</td>
-                        {showDateColumn && <td className="px-2 py-2 align-top">-</td>}
-                        <td colSpan={3} className="px-2 py-2 align-top text-gray-400 italic">-</td>
-                     </tr>
-                   );
+                  return (
+                    <tr key={treatmentIndex}>
+                      <td className="px-2 py-2 align-top font-semibold text-gray-800">{treatmentLabel}</td>
+                      {showDateColumn && <td className="px-2 py-2 align-top">-</td>}
+                      <td colSpan={3} className="px-2 py-2 align-top text-gray-400 italic">-</td>
+                    </tr>
+                  );
                 }
 
                 return products.map((p, productIndex) => {
@@ -149,7 +168,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
                   const localizedRate = localizeRate(rate, language);
                   const amount = calculateAmountForArea(rate || '', planData.area, planData.plotType, language);
                   const isUkrainian = language === 'uk';
-                  const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                  const displayName = isUkrainian ? p.productName : p.activeIngredientEN || p.activeIngredient;
                   const secondaryName = isUkrainian ? `(${p.activeIngredient})` : '';
                   const manufacturer = getManufacturer(p.productName);
                   const res = getProductResistanceSummary(p);
@@ -161,7 +180,7 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
                           {treatmentLabel}
                         </td>
                       )}
-                       {productIndex === 0 && showDateColumn && (
+                      {productIndex === 0 && showDateColumn && (
                         <td rowSpan={products.length || 1} className="px-2 py-2 align-top whitespace-nowrap">
                           {treatmentDateStr}
                         </td>
@@ -180,23 +199,23 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
                         <div className="text-gray-500 text-xs">{secondaryName}</div>
                         <div className="text-[10px] text-blue-600 font-medium mt-0.5">{manufacturer}</div>
                       </td>
-                      <td className="px-2 py-2 align-top whitespace-nowrap text-gray-600">{localizedRate || t('manualReference')}</td>
+                      <td className="px-2 py-2 align-top whitespace-nowrap text-gray-600">
+                        {localizedRate || t('manualReference')}
+                      </td>
                       <td className="px-2 py-2 align-top whitespace-nowrap font-bold text-green-700">{amount}</td>
                     </tr>
                   );
-                })
+                });
               })}
             </tbody>
           </table>
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
-  isOpen,
-  onClose,
+const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
   savedPlans,
   productPrices = [],
   productStock = [],
@@ -205,27 +224,37 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
   onLoadPlan,
   onImportProfile,
   onOpenAnalytics,
+  onCreateNewPlan,
 }) => {
   const { t, language } = useTranslation();
-  const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+  const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(
+    () => new Set(savedPlans.map((p) => p.id))
+  );
+  const knownPlanIdsRef = useRef<Set<string>>(new Set(savedPlans.map((p) => p.id)));
   const [activeTab, setActiveTab] = useState<'systems' | 'report'>('systems');
   const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
   const [isDeletingPlan, setIsDeletingPlan] = useState(false);
   const [togglingLockPlanId, setTogglingLockPlanId] = useState<string | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
-      setPlanPendingDelete(null);
-      setModalError(null);
-    }
-  }, [isOpen, savedPlans]);
+    const currentIds = new Set(savedPlans.map((p) => p.id));
+    setSelectedPlanIds((prev) => {
+      const next = new Set<string>();
+      savedPlans.forEach((p) => {
+        if (prev.has(p.id) || !knownPlanIdsRef.current.has(p.id)) {
+          next.add(p.id);
+        }
+      });
+      return next;
+    });
+    knownPlanIdsRef.current = currentIds;
+  }, [savedPlans]);
 
   const selectedPlans = useMemo(
-    () => savedPlans.filter(p => selectedPlanIds.has(p.id)),
+    () => savedPlans.filter((p) => selectedPlanIds.has(p.id)),
     [savedPlans, selectedPlanIds]
   );
 
@@ -233,8 +262,6 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
     () => buildConsolidatedProcurementSummary(selectedPlans, productStock, productPrices),
     [selectedPlans, productStock, productPrices]
   );
-
-  if (!isOpen) return null;
 
   const handleRequestDelete = (planData: SavedPlan) => {
     if (planData.isLocked) return;
@@ -263,31 +290,31 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
   };
 
   const handleToggleSelection = (planId: string) => {
-    setSelectedPlanIds(prev => {
-        const newSet = new Set(prev);
-        if (newSet.has(planId)) {
-            newSet.delete(planId);
-        } else {
-            newSet.add(planId);
-        }
-        return newSet;
+    setSelectedPlanIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(planId)) {
+        newSet.delete(planId);
+      } else {
+        newSet.add(planId);
+      }
+      return newSet;
     });
   };
 
   const handleToggleSelectAll = () => {
     if (selectedPlanIds.size === savedPlans.length) {
-        setSelectedPlanIds(new Set());
+      setSelectedPlanIds(new Set());
     } else {
-        setSelectedPlanIds(new Set(savedPlans.map(p => p.id)));
+      setSelectedPlanIds(new Set(savedPlans.map((p) => p.id)));
     }
   };
 
   const handleExportProfile = () => {
     if (savedPlans.length === 0) return;
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(savedPlans, null, 2));
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(savedPlans, null, 2));
     const downloadAnchorNode = document.createElement('a');
-    downloadAnchorNode.setAttribute("href", dataStr);
-    downloadAnchorNode.setAttribute("download", `pesticide_profile_${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchorNode.setAttribute('href', dataStr);
+    downloadAnchorNode.setAttribute('download', `pesticide_profile_${new Date().toISOString().split('T')[0]}.json`);
     document.body.appendChild(downloadAnchorNode);
     downloadAnchorNode.click();
     downloadAnchorNode.remove();
@@ -304,16 +331,16 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
       try {
         const importedData = JSON.parse(event.target?.result as string);
         if (Array.isArray(importedData)) {
-            setModalError(null);
-            onImportProfile(importedData);
+          setPageError(null);
+          onImportProfile(importedData);
         } else if (importedData && importedData.plan) {
-            setModalError(null);
-            onImportProfile([importedData]);
+          setPageError(null);
+          onImportProfile([importedData]);
         } else {
-            setModalError(t('importError'));
+          setPageError(t('importError'));
         }
-      } catch (err) {
-        setModalError(t('importError'));
+      } catch {
+        setPageError(t('importError'));
       }
     };
     reader.readAsText(file);
@@ -322,7 +349,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
 
   const handleDownloadPdf = async () => {
     if (selectedPlans.length === 0 || isExportingPdf) return;
-    setModalError(null);
+    setPageError(null);
     setIsExportingPdf(true);
     try {
       await exportConsolidatedReportToPdf({
@@ -334,7 +361,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
       });
     } catch (err) {
       console.error('Consolidated PDF export failed:', err);
-      setModalError(t('pdfExportError'));
+      setPageError(t('pdfExportError'));
     } finally {
       setIsExportingPdf(false);
     }
@@ -345,34 +372,42 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
   );
 
   return (
-    <div
-      className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4 animate-fade-in"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-5xl p-4 sm:p-6 relative animate-fade-in-down flex flex-col max-h-[92dvh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition-colors"
-          aria-label={t('close')}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 border-b pb-4 pr-8">
-          <div>
-            <h2 className="text-2xl font-bold text-blue-800">{t('savedSystemsBlockTitle')}</h2>
-            <CollapsibleInfo variant="inline" className="mt-1" contentClassName="text-xs text-gray-500">
-              <p>Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.</p>
-            </CollapsibleInfo>
+    <div className="max-w-7xl mx-auto space-y-5 animate-fade-in agro-safe-x">
+      {/* Page Header Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-blue-100 text-blue-700 shrink-0 mt-0.5">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-6 h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                {t('savedSystemsBlockTitle')}
+              </h1>
+              <CollapsibleInfo variant="inline" className="mt-1" contentClassName="text-xs text-gray-500">
+                <p>
+                  {language === 'uk'
+                    ? 'Відкривайте збережені системи у конструкторі або обирайте для спільного звіту.'
+                    : 'Open saved protection systems in the builder or select them for a consolidated report.'}
+                </p>
+              </CollapsibleInfo>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <input
               type="file"
               ref={fileInputRef}
@@ -403,41 +438,72 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
             </button>
           </div>
         </div>
+      </div>
 
+      {/* Main Content Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-4">
         {/* Tab Switcher */}
-        <div className="flex flex-wrap items-center gap-2 mb-4 border-b border-gray-200 pb-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('systems')}
-            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-              activeTab === 'systems'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            <span>{t('consolidatedTabSystems')}</span>
-            <span className="opacity-80">({savedPlans.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('report')}
-            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-              activeTab === 'report'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            <span>{t('consolidatedTabPurchaseReport')}</span>
-            <span className="opacity-80">({procurementSummary.itemsToPurchase.length})</span>
-          </button>
-        </div>
-
-        {modalError && (
-          <div className="mb-3 flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
-            <span>{modalError}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setModalError(null)}
+              onClick={() => setActiveTab('systems')}
+              className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                activeTab === 'systems'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <span>{t('consolidatedTabSystems')}</span>
+              <span className="opacity-80">({savedPlans.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('report')}
+              className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                activeTab === 'report'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <span>{t('consolidatedTabPurchaseReport')}</span>
+              <span className="opacity-80">({procurementSummary.itemsToPurchase.length})</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenAnalytics && savedPlans.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenAnalytics}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap shrink-0"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span>{t('analyticsOpenBtn')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleDownloadPdf()}
+              disabled={selectedPlanIds.size === 0 || isExportingPdf}
+              className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 min-h-[40px] bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-sm whitespace-nowrap shrink-0"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>{isExportingPdf ? t('exportingPdfBtn') : t('downloadReportPdfBtn')}</span>
+            </button>
+          </div>
+        </div>
+
+        {pageError && (
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+            <span>{pageError}</span>
+            <button
+              type="button"
+              onClick={() => setPageError(null)}
               className="text-xs font-semibold text-red-700 hover:text-red-900 whitespace-nowrap shrink-0"
             >
               {t('close')}
@@ -445,11 +511,11 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
           </div>
         )}
 
-        <div className="flex-grow overflow-y-auto pr-2 space-y-3">
+        <div className="space-y-3">
           {activeTab === 'systems' ? (
             savedPlans.length > 0 ? (
               <>
-                <div className="flex items-center justify-between p-3 bg-gray-100 rounded-md sticky top-0 z-10 border border-gray-200 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
                   <div className="flex items-center">
                     <input
                       type="checkbox"
@@ -466,6 +532,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
                     {t('consolidatedSelectedCount')}: {selectedPlanIds.size}
                   </span>
                 </div>
+
                 <CollapsibleInfo
                   variant="subtle"
                   tone="emerald"
@@ -478,88 +545,106 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
                 >
                   <p>{t('planProtectionHint')}</p>
                 </CollapsibleInfo>
-                {savedPlans.map(planData => {
-                  const isLocked = Boolean(planData.isLocked);
-                  const isTogglingLock = togglingLockPlanId === planData.id;
-                  return (
-                    <div key={planData.id} className="flex items-start gap-2 pt-2 animate-fade-in-up">
-                      <input
-                        type="checkbox"
-                        checked={selectedPlanIds.has(planData.id)}
-                        onChange={() => handleToggleSelection(planData.id)}
-                        className="h-5 w-5 mt-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
-                        aria-label={`${t('select')} ${t(planData.cropType)}`}
-                      />
-                      <div className="flex-grow">
-                        <SinglePlanView planData={planData} productPrices={productPrices} />
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onLoadPlan(planData)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
-                          aria-label={t('openInBuilder')}
-                          title={t('openInBuilder')}
-                        >
-                          <ExternalLinkIcon className="h-4 w-4" />
-                          <span>{t('openInBuilder')}</span>
-                        </button>
-                        {onTogglePlanLock && (
+
+                <div className="space-y-3">
+                  {savedPlans.map((planData) => {
+                    const isLocked = Boolean(planData.isLocked);
+                    const isTogglingLock = togglingLockPlanId === planData.id;
+                    return (
+                      <div
+                        key={planData.id}
+                        className="flex flex-col md:flex-row md:items-start gap-2.5 pt-1 animate-fade-in-up"
+                      >
+                        <div className="flex items-start gap-2.5 flex-grow min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={selectedPlanIds.has(planData.id)}
+                            onChange={() => handleToggleSelection(planData.id)}
+                            className="h-5 w-5 mt-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 shrink-0"
+                            aria-label={`${t('select')} ${t(planData.cropType)}`}
+                          />
+                          <div className="flex-grow min-w-0">
+                            <SinglePlanView planData={planData} productPrices={productPrices} />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-1.5 pl-7 md:pl-0 md:mt-1.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => void handleToggleLock(planData)}
-                            disabled={isTogglingLock}
-                            className={`inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 has-tooltip ${
-                              isLocked
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                                : 'bg-white text-gray-500 border-gray-200 hover:text-gray-700 hover:bg-gray-50'
-                            } disabled:opacity-50`}
-                            aria-label={isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
+                            onClick={() => onLoadPlan(planData)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all whitespace-nowrap shrink-0"
+                            aria-label={t('openInBuilder')}
+                            title={t('openInBuilder')}
                           >
-                            {isLocked ? (
-                              <LockClosedIcon className="h-4 w-4 text-emerald-600" />
-                            ) : (
-                              <LockOpenIcon className="h-4 w-4" />
-                            )}
-                            <span className="hidden sm:inline">
-                              {isLocked ? t('planProtectedBadge') : t('planProtectBtn')}
-                            </span>
+                            <ExternalLinkIcon className="h-4 w-4 shrink-0" />
+                            <span>{t('openInBuilder')}</span>
+                          </button>
+                          {onTogglePlanLock && (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleLock(planData)}
+                              disabled={isTogglingLock}
+                              className={`inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 has-tooltip ${
+                                isLocked
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                  : 'bg-white text-gray-500 border-gray-200 hover:text-gray-700 hover:bg-gray-50'
+                              } disabled:opacity-50`}
+                              aria-label={isLocked ? t('planUnlockBtn') : t('planProtectBtn')}
+                            >
+                              {isLocked ? (
+                                <LockClosedIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+                              ) : (
+                                <LockOpenIcon className="h-4 w-4 shrink-0" />
+                              )}
+                              <span className="hidden sm:inline">
+                                {isLocked ? t('planProtectedBadge') : t('planProtectBtn')}
+                              </span>
+                              <span role="tooltip" className="tooltip font-normal">
+                                {isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRequestDelete(planData)}
+                            disabled={isLocked}
+                            className={`p-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg has-tooltip transition-all ${
+                              isLocked
+                                ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
+                                : 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                            }`}
+                            aria-label={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
+                          >
+                            <TrashIcon className="h-4 w-4" />
                             <span role="tooltip" className="tooltip font-normal">
-                              {isLocked ? t('tooltipUnprotectPlan') : t('tooltipProtectPlan')}
+                              {isLocked ? t('tooltipDeleteLockedPlan') : t('tooltipDelete')}
                             </span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleRequestDelete(planData)}
-                          disabled={isLocked}
-                          className={`p-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg has-tooltip transition-all ${
-                            isLocked
-                              ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
-                              : 'text-gray-400 hover:text-red-600 hover:bg-red-50'
-                          }`}
-                          aria-label={isLocked ? t('tooltipDeleteLockedPlan') : t('delete')}
-                        >
-                          <TrashIcon className="h-4 w-4" />
-                          <span role="tooltip" className="tooltip font-normal">
-                            {isLocked ? t('tooltipDeleteLockedPlan') : t('tooltipDelete')}
-                          </span>
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center py-16 opacity-60">
+              <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.25} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                 </svg>
-                <p className="text-center text-gray-500">{t('noSavedCalculations')}</p>
+                <p className="text-gray-600 mb-4">{t('noSavedCalculations')}</p>
+                {onCreateNewPlan && (
+                  <button
+                    type="button"
+                    onClick={onCreateNewPlan}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <span>{t('landingBtnBuildSystem')}</span>
+                  </button>
+                )}
               </div>
             )
           ) : selectedPlans.length === 0 ? (
-            <div className="py-12 px-4 text-center bg-gray-50 rounded-lg border border-gray-200">
+            <div className="py-12 px-4 text-center bg-gray-50 rounded-xl border border-gray-200">
               <p className="text-sm text-gray-600 mb-3">{t('consolidatedSelectPlanHint')}</p>
               <button
                 type="button"
@@ -572,7 +657,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
           ) : (
             <div className="space-y-4">
               {/* Summary Header Metadata */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 tabular-nums">
                 <div>
                   <span className="font-semibold text-slate-900">{t('xlsSummaryTitle')}</span>
                   <span className="text-slate-500">
@@ -600,12 +685,12 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
                   {t('consolidatedToPurchaseTitle')}
                 </h3>
                 {procurementSummary.itemsToPurchase.length === 0 ? (
-                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
                     <p className="font-semibold text-sm">{t('consolidatedAllCoveredTitle')}</p>
                     <p className="text-xs text-emerald-700 mt-1">{t('consolidatedAllCoveredDesc')}</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                  <div className="overflow-x-auto border border-gray-200 rounded-xl">
                     <table className="min-w-full text-sm">
                       <thead className="bg-emerald-50 text-emerald-900 border-b border-emerald-100">
                         <tr>
@@ -690,16 +775,13 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
 
               {/* Fully covered from stock */}
               {procurementSummary.coveredByStockItems.length > 0 && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
                   <div className="font-semibold text-slate-800 mb-1">
                     {t('consolidatedCoveredSectionLabel')} ({procurementSummary.coveredByStockItems.length}):
                   </div>
                   <div className="leading-relaxed tabular-nums">
                     {procurementSummary.coveredByStockItems
-                      .map(
-                        (c) =>
-                          `${c.productName} (${formatAmount(c.grossBase, c.baseUnit, language)})`
-                      )
+                      .map((c) => `${c.productName} (${formatAmount(c.grossBase, c.baseUnit, language)})`)
                       .join(' · ')}
                   </div>
                 </div>
@@ -712,7 +794,7 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
                     <h3 className="text-base font-bold text-slate-800 mb-2">
                       {t('consolidatedMonthlySection')}
                     </h3>
-                    <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                    <div className="overflow-x-auto border border-gray-200 rounded-xl">
                       <table className="min-w-full text-sm">
                         <thead className="bg-amber-50 text-amber-900 border-b border-amber-100">
                           <tr>
@@ -767,45 +849,8 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
             </div>
           )}
         </div>
-
-        <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row justify-between items-center gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2.5 min-h-[40px] bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-colors whitespace-nowrap shrink-0"
-          >
-            {t('close')}
-          </button>
-          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
-            {onOpenAnalytics && savedPlans.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAnalytics();
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[40px] bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap shrink-0"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                <span>{t('analyticsOpenBtn')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleDownloadPdf()}
-              disabled={selectedPlanIds.size === 0 || isExportingPdf}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[40px] bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all disabled:bg-gray-300 disabled:shadow-none shadow-md hover:shadow-lg whitespace-nowrap shrink-0"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>{isExportingPdf ? t('exportingPdfBtn') : t('downloadReportPdfBtn')}</span>
-            </button>
-          </div>
-        </div>
       </div>
+
       <ConfirmDeletePlanModal
         plan={planPendingDelete}
         isDeleting={isDeletingPlan}
@@ -816,4 +861,4 @@ const ConsolidatedResultsModal: React.FC<ConsolidatedResultsModalProps> = ({
   );
 };
 
-export default ConsolidatedResultsModal;
+export default SavedSystemsPage;
