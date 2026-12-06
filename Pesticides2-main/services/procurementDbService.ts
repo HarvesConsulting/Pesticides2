@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -185,7 +186,11 @@ export function subscribeProcurementRequests(
   onData: (requests: ProcurementRequest[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const reqQuery = query(collection(db, COLLECTION_NAME), where('ownerId', '==', uid));
+  const reqQuery = query(
+    collection(db, COLLECTION_NAME),
+    where('ownerId', '==', uid),
+    limit(200)
+  );
 
   return onSnapshot(
     reqQuery,

@@ -3,8 +3,12 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  DocumentData,
+  getDocs,
+  limit,
   onSnapshot,
   query,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -62,6 +66,42 @@ export function sanitizeProductStockInput(input: SaveProductStockInput) {
   };
 }
 
+const PRODUCT_STOCK_LIMIT = 500;
+
+function mapStockSnapshot(snapshot: QuerySnapshot<DocumentData>): ProductStockEntry[] {
+  const entries: ProductStockEntry[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const rawUnit = String(data.unit || 'л') as PricePackUnit;
+
+    return {
+      id: docSnap.id,
+      productName: String(data.productName || ''),
+      quantity: Math.max(0, Number(data.quantity) || 0),
+      unit: ALLOWED_PACK_UNITS.has(rawUnit) ? rawUnit : 'л',
+      batchNote:
+        typeof data.batchNote === 'string' && data.batchNote ? data.batchNote : undefined,
+      updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
+    };
+  });
+
+  entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+  return entries;
+}
+
+export async function fetchProductStock(uid: string): Promise<ProductStockEntry[]> {
+  const stockQuery = query(
+    collection(db, PRODUCT_STOCK_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(PRODUCT_STOCK_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(stockQuery);
+    return mapStockSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, PRODUCT_STOCK_COLLECTION);
+  }
+}
+
 export function subscribeProductStock(
   uid: string,
   onData: (entries: ProductStockEntry[]) => void,
@@ -69,29 +109,14 @@ export function subscribeProductStock(
 ): () => void {
   const stockQuery = query(
     collection(db, PRODUCT_STOCK_COLLECTION),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    limit(PRODUCT_STOCK_LIMIT)
   );
 
   return onSnapshot(
     stockQuery,
     (snapshot) => {
-      const entries: ProductStockEntry[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const rawUnit = String(data.unit || 'л') as PricePackUnit;
-
-        return {
-          id: docSnap.id,
-          productName: String(data.productName || ''),
-          quantity: Math.max(0, Number(data.quantity) || 0),
-          unit: ALLOWED_PACK_UNITS.has(rawUnit) ? rawUnit : 'л',
-          batchNote:
-            typeof data.batchNote === 'string' && data.batchNote ? data.batchNote : undefined,
-          updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
-        };
-      });
-
-      entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
-      onData(entries);
+      onData(mapStockSnapshot(snapshot));
     },
     (error) => {
       try {

@@ -3,8 +3,12 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  DocumentData,
+  getDocs,
+  limit,
   onSnapshot,
   query,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -103,6 +107,48 @@ function sanitizeInput(input: SaveProductPriceInput) {
   };
 }
 
+const PRODUCT_PRICES_LIMIT = 500;
+
+function mapPricesSnapshot(snapshot: QuerySnapshot<DocumentData>): ProductPriceEntry[] {
+  const entries: ProductPriceEntry[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const rawCurrency = String(data.currency || 'UAH') as PriceCurrency;
+    const rawUnit = String(data.packUnit || 'л') as PricePackUnit;
+
+    return {
+      id: docSnap.id,
+      productName: String(data.productName || ''),
+      price: Number(data.price) || 0,
+      currency: ALLOWED_CURRENCIES.has(rawCurrency) ? rawCurrency : 'UAH',
+      packAmount: Number(data.packAmount) || 1,
+      packUnit: ALLOWED_PACK_UNITS.has(rawUnit) ? rawUnit : 'л',
+      sourceType: data.sourceType === 'parsed' ? 'parsed' : 'manual',
+      sourceName: typeof data.sourceName === 'string' && data.sourceName ? data.sourceName : undefined,
+      sourceUrl: typeof data.sourceUrl === 'string' && data.sourceUrl ? data.sourceUrl : undefined,
+      matchedTitle:
+        typeof data.matchedTitle === 'string' && data.matchedTitle ? data.matchedTitle : undefined,
+      updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
+    };
+  });
+
+  entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+  return entries;
+}
+
+export async function fetchProductPrices(uid: string): Promise<ProductPriceEntry[]> {
+  const pricesQuery = query(
+    collection(db, PRODUCT_PRICES_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(PRODUCT_PRICES_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(pricesQuery);
+    return mapPricesSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, PRODUCT_PRICES_COLLECTION);
+  }
+}
+
 export function subscribeProductPrices(
   uid: string,
   onData: (prices: ProductPriceEntry[]) => void,
@@ -110,35 +156,14 @@ export function subscribeProductPrices(
 ): () => void {
   const pricesQuery = query(
     collection(db, PRODUCT_PRICES_COLLECTION),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    limit(PRODUCT_PRICES_LIMIT)
   );
 
   return onSnapshot(
     pricesQuery,
     (snapshot) => {
-      const entries: ProductPriceEntry[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const rawCurrency = String(data.currency || 'UAH') as PriceCurrency;
-        const rawUnit = String(data.packUnit || 'л') as PricePackUnit;
-
-        return {
-          id: docSnap.id,
-          productName: String(data.productName || ''),
-          price: Number(data.price) || 0,
-          currency: ALLOWED_CURRENCIES.has(rawCurrency) ? rawCurrency : 'UAH',
-          packAmount: Number(data.packAmount) || 1,
-          packUnit: ALLOWED_PACK_UNITS.has(rawUnit) ? rawUnit : 'л',
-          sourceType: data.sourceType === 'parsed' ? 'parsed' : 'manual',
-          sourceName: typeof data.sourceName === 'string' && data.sourceName ? data.sourceName : undefined,
-          sourceUrl: typeof data.sourceUrl === 'string' && data.sourceUrl ? data.sourceUrl : undefined,
-          matchedTitle:
-            typeof data.matchedTitle === 'string' && data.matchedTitle ? data.matchedTitle : undefined,
-          updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
-        };
-      });
-
-      entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
-      onData(entries);
+      onData(mapPricesSnapshot(snapshot));
     },
     (error) => {
       try {

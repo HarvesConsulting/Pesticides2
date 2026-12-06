@@ -3,8 +3,12 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  DocumentData,
+  getDocs,
+  limit,
   onSnapshot,
   query,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -258,72 +262,98 @@ function buildUpdatePayload(clean: ReturnType<typeof sanitizeCustomProductInput>
   };
 }
 
+const CUSTOM_PRODUCTS_LIMIT = 500;
+
+function mapCustomProductsSnapshot(
+  snapshot: QuerySnapshot<DocumentData>
+): CustomProductEntry[] {
+  const entries: CustomProductEntry[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const rawType = String(data.productType || 'fungicide') as CustomProductType;
+    const crops = Array.isArray(data.crops)
+      ? data.crops.filter((c): c is CropType => typeof c === 'string' && ALLOWED_CROP_VALUES.has(c))
+      : [];
+
+    return {
+      id: docSnap.id,
+      productName: String(data.productName || ''),
+      productType: ALLOWED_TYPES.has(rawType) ? rawType : 'fungicide',
+      manufacturer: typeof data.manufacturer === 'string' && data.manufacturer ? data.manufacturer : undefined,
+      formulation: typeof data.formulation === 'string' && data.formulation ? data.formulation : undefined,
+      activeIngredient: String(data.activeIngredient || ''),
+      activeIngredientEN:
+        typeof data.activeIngredientEN === 'string' && data.activeIngredientEN
+          ? data.activeIngredientEN
+          : undefined,
+      resistanceCode:
+        typeof data.resistanceCode === 'string' && data.resistanceCode ? data.resistanceCode : undefined,
+      category:
+        data.category === 1 || data.category === 2 || data.category === 3 ? data.category : undefined,
+      applicationType:
+        data.applicationType === 'soil' || data.applicationType === 'foliar'
+          ? data.applicationType
+          : undefined,
+      systemicType:
+        typeof data.systemicType === 'string' && ALLOWED_SYSTEMIC.has(data.systemicType as SystemicType)
+          ? (data.systemicType as SystemicType)
+          : undefined,
+      preCare: typeof data.preCare === 'boolean' ? data.preCare : undefined,
+      rateHome: typeof data.rateHome === 'string' && data.rateHome ? data.rateHome : undefined,
+      rateField: typeof data.rateField === 'string' && data.rateField ? data.rateField : undefined,
+      controls:
+        data.controls && typeof data.controls === 'object'
+          ? (data.controls as ProductControlsMap)
+          : undefined,
+      applicationTime:
+        data.applicationTime === 'до' ||
+        data.applicationTime === 'після' ||
+        data.applicationTime === 'до/після'
+          ? data.applicationTime
+          : undefined,
+      description: typeof data.description === 'string' && data.description ? data.description : undefined,
+      applicationInfo:
+        typeof data.applicationInfo === 'string' && data.applicationInfo ? data.applicationInfo : undefined,
+      crops,
+      sourceType: data.sourceType === 'parsed' ? 'parsed' : 'manual',
+      sourceName: typeof data.sourceName === 'string' && data.sourceName ? data.sourceName : undefined,
+      sourceUrl: typeof data.sourceUrl === 'string' && data.sourceUrl ? data.sourceUrl : undefined,
+      updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
+    };
+  });
+
+  entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+  return entries;
+}
+
+export async function fetchCustomProducts(uid: string): Promise<CustomProductEntry[]> {
+  const q = query(
+    collection(db, CUSTOM_PRODUCTS_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(CUSTOM_PRODUCTS_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(q);
+    return mapCustomProductsSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, CUSTOM_PRODUCTS_COLLECTION);
+  }
+}
+
 export function subscribeCustomProducts(
   uid: string,
   onData: (products: CustomProductEntry[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const q = query(collection(db, CUSTOM_PRODUCTS_COLLECTION), where('ownerId', '==', uid));
+  const q = query(
+    collection(db, CUSTOM_PRODUCTS_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(CUSTOM_PRODUCTS_LIMIT)
+  );
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const entries: CustomProductEntry[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const rawType = String(data.productType || 'fungicide') as CustomProductType;
-        const crops = Array.isArray(data.crops)
-          ? data.crops.filter((c): c is CropType => typeof c === 'string' && ALLOWED_CROP_VALUES.has(c))
-          : [];
-
-        return {
-          id: docSnap.id,
-          productName: String(data.productName || ''),
-          productType: ALLOWED_TYPES.has(rawType) ? rawType : 'fungicide',
-          manufacturer: typeof data.manufacturer === 'string' && data.manufacturer ? data.manufacturer : undefined,
-          formulation: typeof data.formulation === 'string' && data.formulation ? data.formulation : undefined,
-          activeIngredient: String(data.activeIngredient || ''),
-          activeIngredientEN:
-            typeof data.activeIngredientEN === 'string' && data.activeIngredientEN
-              ? data.activeIngredientEN
-              : undefined,
-          resistanceCode:
-            typeof data.resistanceCode === 'string' && data.resistanceCode ? data.resistanceCode : undefined,
-          category:
-            data.category === 1 || data.category === 2 || data.category === 3 ? data.category : undefined,
-          applicationType:
-            data.applicationType === 'soil' || data.applicationType === 'foliar'
-              ? data.applicationType
-              : undefined,
-          systemicType:
-            typeof data.systemicType === 'string' && ALLOWED_SYSTEMIC.has(data.systemicType as SystemicType)
-              ? (data.systemicType as SystemicType)
-              : undefined,
-          preCare: typeof data.preCare === 'boolean' ? data.preCare : undefined,
-          rateHome: typeof data.rateHome === 'string' && data.rateHome ? data.rateHome : undefined,
-          rateField: typeof data.rateField === 'string' && data.rateField ? data.rateField : undefined,
-          controls:
-            data.controls && typeof data.controls === 'object'
-              ? (data.controls as ProductControlsMap)
-              : undefined,
-          applicationTime:
-            data.applicationTime === 'до' ||
-            data.applicationTime === 'після' ||
-            data.applicationTime === 'до/після'
-              ? data.applicationTime
-              : undefined,
-          description: typeof data.description === 'string' && data.description ? data.description : undefined,
-          applicationInfo:
-            typeof data.applicationInfo === 'string' && data.applicationInfo ? data.applicationInfo : undefined,
-          crops,
-          sourceType: data.sourceType === 'parsed' ? 'parsed' : 'manual',
-          sourceName: typeof data.sourceName === 'string' && data.sourceName ? data.sourceName : undefined,
-          sourceUrl: typeof data.sourceUrl === 'string' && data.sourceUrl ? data.sourceUrl : undefined,
-          updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
-        };
-      });
-
-      entries.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
-      onData(entries);
+      onData(mapCustomProductsSnapshot(snapshot));
     },
     (error) => {
       try {

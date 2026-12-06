@@ -31,7 +31,13 @@ import {
 import { useTranslation } from './contexts/LanguageContext';
 import { GoogleGenAI, Chat } from '@google/genai';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import {
+  auth,
+  FIRESTORE_DATABASE_CONSOLE_URL,
+  formatFirestoreUiError,
+  googleProvider,
+  isFirestoreQuotaError,
+} from './firebase';
 import {
   createProtectionPlan,
   deleteProtectionPlan,
@@ -43,13 +49,16 @@ import {
   createProtectionTemplate,
   CreateProtectionTemplateInput,
   deleteProtectionTemplate,
-  subscribeProtectionTemplates,
+  fetchProtectionTemplates,
   updateProtectionTemplateMetadata,
 } from './services/templateDbService';
 import {
   deleteCompatibilityRule,
   deleteProductFormulation,
   deleteProductRotationLimit,
+  fetchCompatibilityRules,
+  fetchProductFormulations,
+  fetchProductRotationLimits,
   importActiveIngredientRulesBatch,
   saveCompatibilityRule,
   SaveCompatibilityRuleInput,
@@ -57,9 +66,6 @@ import {
   saveProductRotationLimit,
   seedActiveIngredientRules,
   seedFormulationMatrixRules,
-  subscribeCompatibilityRules,
-  subscribeProductFormulations,
-  subscribeProductRotationLimits,
 } from './services/compatibilityDbService';
 import {
   DEFAULT_MAX_APPLICATIONS_PER_ROTATION,
@@ -77,25 +83,25 @@ import {
 import { DEFAULT_FORMULATION_MATRIX_ENTRIES } from './data/formulationMatrix';
 import {
   deleteProductPrice,
+  fetchProductPrices,
   saveProductPrice,
   saveProductPricesBatch,
   SaveProductPriceInput,
-  subscribeProductPrices,
 } from './services/priceDbService';
 import {
   deleteProductStock,
+  fetchProductStock,
   sanitizeProductStockInput,
   saveProductStock,
   SaveProductStockInput,
-  subscribeProductStock,
 } from './services/stockDbService';
 import {
   deleteCustomProduct,
+  fetchCustomProducts,
   sanitizeCustomProductInput,
   saveCustomProduct,
   saveCustomProductsBatch,
   SaveCustomProductInput,
-  subscribeCustomProducts,
 } from './services/productDbService';
 import {
   createOperationalPlan,
@@ -115,7 +121,6 @@ import {
 } from './services/procurementDbService';
 import {
   ensureUserProfile,
-  subscribeUserProfile,
   updateUserProfile,
 } from './services/userProfileDbService';
 import {
@@ -166,8 +171,11 @@ const App: React.FC = () => {
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
-  const isCloudAuthenticated = Boolean(firebaseUser && firebaseUser.emailVerified);
+  const cloudUserUid = firebaseUser && firebaseUser.emailVerified ? firebaseUser.uid : null;
+  const isCloudAuthenticated = Boolean(cloudUserUid);
   const isFirstVisitHintOpen = isAuthReady && !isCloudAuthenticated && !isFirstVisitHintDismissed;
+  const [firestoreQuotaExceeded, setFirestoreQuotaExceeded] = useState(false);
+  const [isQuotaBannerDismissed, setIsQuotaBannerDismissed] = useState(false);
 
   const handleDismissFirstVisitHint = useCallback(() => {
     setIsFirstVisitHintDismissed(true);
@@ -221,8 +229,9 @@ const App: React.FC = () => {
     canGoForward: false,
   });
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
-  const autoSeededMatrixUsersRef = useRef<Set<string>>(new Set());
-  const autoSeededAiUsersRef = useRef<Set<string>>(new Set());
+  const [cloudDataRefreshTick, setCloudDataRefreshTick] = useState(0);
+  const hasFetchedTemplatesRef = useRef(false);
+  const loadedBuilderDbUidRef = useRef<string | null>(null);
   const ensuredProfileUidRef = useRef<string | null>(null);
   const hydratedLocalProfileIdRef = useRef<string | null>(null);
   const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
@@ -464,39 +473,63 @@ const App: React.FC = () => {
     procurementRequests,
   ]);
 
-  // Shared templates are readable by all users (both signed-in and guest)
+  const handleCloudReadError = useCallback(
+    (
+      err: unknown,
+      setter: React.Dispatch<React.SetStateAction<string | null>>,
+      fallbackMessage: string
+    ) => {
+      if (isFirestoreQuotaError(err)) {
+        setFirestoreQuotaExceeded(true);
+      }
+      setter(formatFirestoreUiError(err, fallbackMessage));
+    },
+    []
+  );
+
+  // Fetch shared templates once when entering builder (avoids eager 100-doc reads on landing page)
   useEffect(() => {
-    if (!isAuthReady) return;
+    if (!isAuthReady || currentPage !== 'builder' || hasFetchedTemplatesRef.current || firestoreQuotaExceeded) {
+      return;
+    }
+    hasFetchedTemplatesRef.current = true;
+    let cancelled = false;
     setIsTemplatesLoading(true);
     setTemplatesError(null);
-    const unsubscribeSharedTemplates = subscribeProtectionTemplates(
-      (templates) => {
+    void fetchProtectionTemplates()
+      .then((templates) => {
+        if (cancelled) return;
         setSharedCloudTemplates(templates);
         setIsTemplatesLoading(false);
         setTemplatesError(null);
-      },
-      (err) => {
+      })
+      .catch((err) => {
+        if (cancelled) return;
         setIsTemplatesLoading(false);
-        setTemplatesError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження спільних шаблонів із бази даних.'
+        handleCloudReadError(
+          err,
+          setTemplatesError,
+          'Помилка завантаження спільних шаблонів із бази даних.'
         );
-      }
-    );
+      });
     return () => {
-      unsubscribeSharedTemplates();
+      cancelled = true;
     };
-  }, [isAuthReady]);
+  }, [isAuthReady, currentPage, firestoreQuotaExceeded, cloudDataRefreshTick, handleCloudReadError]);
 
+  // Core active cloud subscriptions (only when authenticated with verified email, keyed by primitive UID)
   useEffect(() => {
     if (!isAuthReady) return;
-    if (!firebaseUser || !firebaseUser.emailVerified) {
+    if (!cloudUserUid) {
       setUserProfile(null);
       ensuredProfileUidRef.current = null;
+      loadedBuilderDbUidRef.current = null;
       cleanedOrphanOpIdsRef.current.clear();
       inFlightOpDeletesRef.current.clear();
       syncedBaseOpSignaturesRef.current.clear();
+      return;
+    }
+    if (firestoreQuotaExceeded) {
       return;
     }
 
@@ -505,14 +538,6 @@ const App: React.FC = () => {
     setIsDbLoading(true);
     setDbError(null);
     setHasLoadedBasePlans(false);
-    setIsCompatLoading(true);
-    setCompatError(null);
-    setIsPricesLoading(true);
-    setPricesError(null);
-    setIsStockLoading(true);
-    setStockError(null);
-    setIsCustomProductsLoading(true);
-    setCustomProductsError(null);
     setIsOperationalLoading(true);
     setOperationalError(null);
     setIsProcurementLoading(true);
@@ -522,40 +547,24 @@ const App: React.FC = () => {
     inFlightOpDeletesRef.current.clear();
     syncedBaseOpSignaturesRef.current.clear();
 
-    if (ensuredProfileUidRef.current !== firebaseUser.uid) {
-      ensuredProfileUidRef.current = firebaseUser.uid;
-      void ensureUserProfile(firebaseUser)
+    const currentUser = auth.currentUser;
+    if (currentUser && currentUser.uid === cloudUserUid && ensuredProfileUidRef.current !== cloudUserUid) {
+      ensuredProfileUidRef.current = cloudUserUid;
+      void ensureUserProfile(currentUser)
         .then((profile) => {
           setUserProfile((prev) => prev || profile);
         })
         .catch((err) => {
-          console.error('Failed to initialize user profile:', err);
+          if (isFirestoreQuotaError(err)) {
+            setFirestoreQuotaExceeded(true);
+          } else {
+            console.error('Failed to initialize user profile:', err);
+          }
         });
     }
 
-    const unsubscribeUserProfile = subscribeUserProfile(
-      firebaseUser.uid,
-      (profile) => {
-        if (profile) {
-          setUserProfile(profile);
-        }
-      },
-      (err) => {
-        console.error('User profile subscription error:', err);
-      }
-    );
-
-    let rulesReady = false;
-    let formulationsReady = false;
-    let rotationLimitsReady = false;
-    const markCompatLoaded = () => {
-      if (rulesReady && formulationsReady && rotationLimitsReady) {
-        setIsCompatLoading(false);
-      }
-    };
-
     const unsubscribePlans = subscribeProtectionPlans(
-      firebaseUser.uid,
+      cloudUserUid,
       (plans) => {
         setSavedPlans(plans);
         setIsDbLoading(false);
@@ -564,138 +573,16 @@ const App: React.FC = () => {
       },
       (err) => {
         setIsDbLoading(false);
-        setDbError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження систем захисту з бази даних.'
-        );
-      }
-    );
-
-    const unsubscribeRules = subscribeCompatibilityRules(
-      firebaseUser.uid,
-      (rules) => {
-        setCompatibilityRules(rules);
-        rulesReady = true;
-        markCompatLoaded();
-        setCompatError(null);
-
-        const hasFormulationRules = rules.some((r) => r.ruleType === 'formulation');
-        if (!hasFormulationRules && !autoSeededMatrixUsersRef.current.has(firebaseUser.uid)) {
-          autoSeededMatrixUsersRef.current.add(firebaseUser.uid);
-          void seedFormulationMatrixRules(firebaseUser.uid, rules, false).catch((err) => {
-            console.error('Auto-seed formulation matrix error:', err);
-          });
-        }
-
-        const hasAiRules = rules.some((r) => r.ruleType === 'active_ingredient');
-        if (!hasAiRules && !autoSeededAiUsersRef.current.has(firebaseUser.uid)) {
-          autoSeededAiUsersRef.current.add(firebaseUser.uid);
-          void seedActiveIngredientRules(firebaseUser.uid, rules, false).catch((err) => {
-            console.error('Auto-seed active ingredient rules error:', err);
-          });
-        }
-      },
-      (err) => {
-        rulesReady = true;
-        markCompatLoaded();
-        setCompatError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження правил сумісності з бази даних.'
-        );
-      }
-    );
-
-    const unsubscribeFormulations = subscribeProductFormulations(
-      firebaseUser.uid,
-      (mappings) => {
-        setProductFormulations(mappings);
-        formulationsReady = true;
-        markCompatLoaded();
-      },
-      (err) => {
-        formulationsReady = true;
-        markCompatLoaded();
-        setCompatError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження формуляцій препаратів з бази даних.'
-        );
-      }
-    );
-
-    const unsubscribeRotationLimits = subscribeProductRotationLimits(
-      firebaseUser.uid,
-      (limits) => {
-        setProductRotationLimits(limits);
-        rotationLimitsReady = true;
-        markCompatLoaded();
-      },
-      (err) => {
-        rotationLimitsReady = true;
-        markCompatLoaded();
-        setCompatError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження лімітів ротації препаратів з бази даних.'
-        );
-      }
-    );
-
-    const unsubscribePrices = subscribeProductPrices(
-      firebaseUser.uid,
-      (prices) => {
-        setProductPrices(prices);
-        setIsPricesLoading(false);
-        setPricesError(null);
-      },
-      (err) => {
-        setIsPricesLoading(false);
-        setPricesError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження бази цін із бази даних.'
-        );
-      }
-    );
-
-    const unsubscribeStock = subscribeProductStock(
-      firebaseUser.uid,
-      (entries) => {
-        setProductStock(entries);
-        setIsStockLoading(false);
-        setStockError(null);
-      },
-      (err) => {
-        setIsStockLoading(false);
-        setStockError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження бази залишків із бази даних.'
-        );
-      }
-    );
-
-    const unsubscribeCustomProducts = subscribeCustomProducts(
-      firebaseUser.uid,
-      (entries) => {
-        setCustomProducts(entries);
-        setIsCustomProductsLoading(false);
-        setCustomProductsError(null);
-      },
-      (err) => {
-        setIsCustomProductsLoading(false);
-        setCustomProductsError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження бази препаратів із бази даних.'
+        handleCloudReadError(
+          err,
+          setDbError,
+          'Помилка завантаження систем захисту з бази даних.'
         );
       }
     );
 
     const unsubscribeOperationalPlans = subscribeOperationalPlans(
-      firebaseUser.uid,
+      cloudUserUid,
       (plans) => {
         setOperationalPlans(plans);
         setIsOperationalLoading(false);
@@ -704,16 +591,16 @@ const App: React.FC = () => {
       },
       (err) => {
         setIsOperationalLoading(false);
-        setOperationalError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження оперативних систем захисту з бази даних.'
+        handleCloudReadError(
+          err,
+          setOperationalError,
+          'Помилка завантаження оперативних систем захисту з бази даних.'
         );
       }
     );
 
     const unsubscribeProcurementRequests = subscribeProcurementRequests(
-      firebaseUser.uid,
+      cloudUserUid,
       (reqs) => {
         setProcurementRequests(reqs);
         setIsProcurementLoading(false);
@@ -721,27 +608,136 @@ const App: React.FC = () => {
       },
       (err) => {
         setIsProcurementLoading(false);
-        setProcurementError(
-          err instanceof Error
-            ? err.message
-            : 'Помилка завантаження заявок на закупку із бази даних.'
+        handleCloudReadError(
+          err,
+          setProcurementError,
+          'Помилка завантаження заявок на закупку із бази даних.'
         );
       }
     );
 
     return () => {
-      unsubscribeUserProfile();
       unsubscribePlans();
-      unsubscribeRules();
-      unsubscribeFormulations();
-      unsubscribeRotationLimits();
-      unsubscribePrices();
-      unsubscribeStock();
-      unsubscribeCustomProducts();
       unsubscribeOperationalPlans();
       unsubscribeProcurementRequests();
     };
-  }, [isAuthReady, firebaseUser]);
+  }, [isAuthReady, cloudUserUid, firestoreQuotaExceeded, handleCloudReadError]);
+
+  // Lazy one-time bounded getDocs load for reference databases when entering Builder
+  useEffect(() => {
+    if (
+      !isAuthReady ||
+      !cloudUserUid ||
+      currentPage !== 'builder' ||
+      firestoreQuotaExceeded ||
+      loadedBuilderDbUidRef.current === cloudUserUid
+    ) {
+      return;
+    }
+
+    loadedBuilderDbUidRef.current = cloudUserUid;
+    let cancelled = false;
+
+    setIsCompatLoading(true);
+    setCompatError(null);
+    setIsPricesLoading(true);
+    setPricesError(null);
+    setIsStockLoading(true);
+    setStockError(null);
+    setIsCustomProductsLoading(true);
+    setCustomProductsError(null);
+
+    void Promise.allSettled([
+      fetchCompatibilityRules(cloudUserUid),
+      fetchProductFormulations(cloudUserUid),
+      fetchProductRotationLimits(cloudUserUid),
+      fetchProductPrices(cloudUserUid),
+      fetchProductStock(cloudUserUid),
+      fetchCustomProducts(cloudUserUid),
+    ]).then((results) => {
+      if (cancelled) return;
+
+      const [rulesRes, formulationsRes, limitsRes, pricesRes, stockRes, customRes] = results;
+
+      if (rulesRes.status === 'fulfilled') {
+        setCompatibilityRules(rulesRes.value);
+      } else {
+        handleCloudReadError(
+          rulesRes.reason,
+          setCompatError,
+          'Помилка завантаження правил сумісності з бази даних.'
+        );
+      }
+
+      if (formulationsRes.status === 'fulfilled') {
+        setProductFormulations(formulationsRes.value);
+      } else {
+        handleCloudReadError(
+          formulationsRes.reason,
+          setCompatError,
+          'Помилка завантаження формуляцій препаратів з бази даних.'
+        );
+      }
+
+      if (limitsRes.status === 'fulfilled') {
+        setProductRotationLimits(limitsRes.value);
+      } else {
+        handleCloudReadError(
+          limitsRes.reason,
+          setCompatError,
+          'Помилка завантаження лімітів ротації препаратів з бази даних.'
+        );
+      }
+      setIsCompatLoading(false);
+
+      if (pricesRes.status === 'fulfilled') {
+        setProductPrices(pricesRes.value);
+        setPricesError(null);
+      } else {
+        handleCloudReadError(
+          pricesRes.reason,
+          setPricesError,
+          'Помилка завантаження бази цін із бази даних.'
+        );
+      }
+      setIsPricesLoading(false);
+
+      if (stockRes.status === 'fulfilled') {
+        setProductStock(stockRes.value);
+        setStockError(null);
+      } else {
+        handleCloudReadError(
+          stockRes.reason,
+          setStockError,
+          'Помилка завантаження бази залишків із бази даних.'
+        );
+      }
+      setIsStockLoading(false);
+
+      if (customRes.status === 'fulfilled') {
+        setCustomProducts(customRes.value);
+        setCustomProductsError(null);
+      } else {
+        handleCloudReadError(
+          customRes.reason,
+          setCustomProductsError,
+          'Помилка завантаження бази препаратів із бази даних.'
+        );
+      }
+      setIsCustomProductsLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isAuthReady,
+    cloudUserUid,
+    currentPage,
+    firestoreQuotaExceeded,
+    cloudDataRefreshTick,
+    handleCloudReadError,
+  ]);
 
   const savedPlanById = useMemo(() => {
     const map = new Map<string, SavedPlan>();
@@ -759,8 +755,8 @@ const App: React.FC = () => {
   // Reconcile orphaned or out-of-sync Firestore operational plans once both snapshots have loaded
   useEffect(() => {
     if (
-      !firebaseUser ||
-      !firebaseUser.emailVerified ||
+      !cloudUserUid ||
+      firestoreQuotaExceeded ||
       !hasLoadedBasePlans ||
       !hasLoadedOperationalPlans ||
       isDbLoading ||
@@ -783,7 +779,11 @@ const App: React.FC = () => {
           inFlightOpDeletesRef.current.add(op.id);
           void deleteOperationalPlan(op.id)
             .catch((err) => {
-              console.error('Failed to clean up orphaned operational plan:', err);
+              if (isFirestoreQuotaError(err)) {
+                setFirestoreQuotaExceeded(true);
+              } else {
+                console.error('Failed to clean up orphaned operational plan:', err);
+              }
             })
             .finally(() => {
               inFlightOpDeletesRef.current.delete(op.id);
@@ -800,14 +800,19 @@ const App: React.FC = () => {
         syncedBaseOpSignaturesRef.current.add(syncKey);
         const syncedPayload = syncOperationalPlanWithBase(op, basePlan);
         if (!op.id.startsWith('local_op_')) {
-          void updateOperationalPlan(firebaseUser.uid, op.id, syncedPayload).catch((err) => {
-            console.error('Failed to sync operational plan with updated base plan:', err);
+          void updateOperationalPlan(cloudUserUid, op.id, syncedPayload).catch((err) => {
+            if (isFirestoreQuotaError(err)) {
+              setFirestoreQuotaExceeded(true);
+            } else {
+              console.error('Failed to sync operational plan with updated base plan:', err);
+            }
           });
         }
       }
     });
   }, [
-    firebaseUser,
+    cloudUserUid,
+    firestoreQuotaExceeded,
     hasLoadedBasePlans,
     hasLoadedOperationalPlans,
     isDbLoading,
@@ -830,7 +835,11 @@ const App: React.FC = () => {
           const profile = await ensureUserProfile(result.user);
           setUserProfile(profile);
         } catch (profileErr) {
-          console.error('Failed to ensure user profile on sign-in:', profileErr);
+          if (isFirestoreQuotaError(profileErr)) {
+            setFirestoreQuotaExceeded(true);
+          } else {
+            console.error('Failed to ensure user profile on sign-in:', profileErr);
+          }
         }
       }
       return result.user;
@@ -864,6 +873,21 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
         await updateUserProfile(activeUser.uid, input);
+        setUserProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                displayName: input.displayName.trim().slice(0, 120),
+                farmName: input.farmName?.trim().slice(0, 140) || undefined,
+                roleTitle: input.roleTitle?.trim().slice(0, 100) || undefined,
+                region: input.region?.trim().slice(0, 100) || undefined,
+                phone: input.phone?.trim().slice(0, 40) || undefined,
+                defaultAreaUnit: input.defaultAreaUnit,
+                defaultPlotType: input.defaultPlotType,
+                updatedAtMs: Date.now(),
+              }
+            : prev
+        );
         return;
       }
       const updated = updateLocalProfile(activeLocalProfileId, input);
@@ -954,6 +978,9 @@ const App: React.FC = () => {
     clearLocalWorkspaceData(activeLocalProfileId);
     setLocalTemplates([]);
     setLocalMigrationRevision((prev) => prev + 1);
+    loadedBuilderDbUidRef.current = null;
+    hasFetchedTemplatesRef.current = false;
+    setCloudDataRefreshTick((prev) => prev + 1);
     return migrated;
   }, [firebaseUser, activeLocalProfileId, productPrices, customProducts, userProfile]);
 
@@ -970,9 +997,8 @@ const App: React.FC = () => {
         setFirebaseUser(null);
         setUserProfile(null);
         ensuredProfileUidRef.current = null;
+        loadedBuilderDbUidRef.current = null;
         hydratedLocalProfileIdRef.current = null;
-        autoSeededMatrixUsersRef.current.clear();
-        autoSeededAiUsersRef.current.clear();
         setIsProfileModalOpen(false);
         setLoadPlanRequest(null);
         setCurrentPage('landing');
@@ -1176,10 +1202,11 @@ const App: React.FC = () => {
           rawAuthorName && !rawAuthorName.includes('@')
             ? rawAuthorName.trim().slice(0, 120)
             : undefined;
-        await createProtectionTemplate(activeUser.uid, {
+        const created = await createProtectionTemplate(activeUser.uid, {
           ...input,
           ...(safeAuthorName ? { authorName: safeAuthorName } : {}),
         });
+        setSharedCloudTemplates((prev) => [created, ...prev]);
         return;
       }
       const now = Date.now();
@@ -1200,6 +1227,18 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !templateId.startsWith('local_')) {
         await updateProtectionTemplateMetadata(templateId, templateName, description);
+        setSharedCloudTemplates((prev) =>
+          prev.map((tpl) =>
+            tpl.id === templateId
+              ? {
+                  ...tpl,
+                  templateName: templateName.trim().slice(0, 120),
+                  description: description?.trim() || undefined,
+                  updatedAtMs: Date.now(),
+                }
+              : tpl
+          )
+        );
         return;
       }
       setLocalTemplates((prev) =>
@@ -1223,6 +1262,7 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !templateId.startsWith('local_')) {
         await deleteProtectionTemplate(templateId);
+        setSharedCloudTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
         return;
       }
       setLocalTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
@@ -1320,7 +1360,16 @@ const App: React.FC = () => {
 
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        await saveCompatibilityRule(activeUser.uid, { ...input, id: targetId });
+        const saved = await saveCompatibilityRule(activeUser.uid, { ...input, id: targetId });
+        setCompatibilityRules((prev) => {
+          const idx = prev.findIndex((r) => r.id === saved.id);
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = saved;
+            return copy;
+          }
+          return [saved, ...prev];
+        });
         return;
       }
 
@@ -1352,7 +1401,17 @@ const App: React.FC = () => {
     async (overwriteExisting: boolean = false): Promise<number> => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return seedFormulationMatrixRules(activeUser.uid, compatibilityRules, overwriteExisting);
+        const count = await seedFormulationMatrixRules(
+          activeUser.uid,
+          compatibilityRules,
+          overwriteExisting
+        );
+        if (count > 0) {
+          void fetchCompatibilityRules(activeUser.uid)
+            .then(setCompatibilityRules)
+            .catch(() => {});
+        }
+        return count;
       }
 
       const existingFormulationPairs = new Set(
@@ -1401,7 +1460,17 @@ const App: React.FC = () => {
     async (overwriteExisting: boolean = false): Promise<number> => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return seedActiveIngredientRules(activeUser.uid, compatibilityRules, overwriteExisting);
+        const count = await seedActiveIngredientRules(
+          activeUser.uid,
+          compatibilityRules,
+          overwriteExisting
+        );
+        if (count > 0) {
+          void fetchCompatibilityRules(activeUser.uid)
+            .then(setCompatibilityRules)
+            .catch(() => {});
+        }
+        return count;
       }
 
       const existingAiPairs = new Set(
@@ -1450,7 +1519,17 @@ const App: React.FC = () => {
     async (parsedRules: ParsedCompatibilityCsvRule[]): Promise<number> => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return importActiveIngredientRulesBatch(activeUser.uid, compatibilityRules, parsedRules);
+        const count = await importActiveIngredientRulesBatch(
+          activeUser.uid,
+          compatibilityRules,
+          parsedRules
+        );
+        if (count > 0) {
+          void fetchCompatibilityRules(activeUser.uid)
+            .then(setCompatibilityRules)
+            .catch(() => {});
+        }
+        return count;
       }
 
       if (parsedRules.length === 0) return 0;
@@ -1494,7 +1573,6 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !ruleId.startsWith('local_')) {
         await deleteCompatibilityRule(ruleId);
-        return;
       }
       setCompatibilityRules((prev) => prev.filter((r) => r.id !== ruleId));
     },
@@ -1508,7 +1586,18 @@ const App: React.FC = () => {
       );
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        await saveProductFormulation(activeUser.uid, productName, formulation, existing?.id);
+        const saved = await saveProductFormulation(
+          activeUser.uid,
+          productName,
+          formulation,
+          existing?.id
+        );
+        setProductFormulations((prev) => {
+          const filtered = prev.filter((m) => m.id !== saved.id);
+          return [...filtered, saved].sort((a, b) =>
+            a.productName.localeCompare(b.productName, 'uk')
+          );
+        });
         return;
       }
 
@@ -1537,7 +1626,6 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !mappingId.startsWith('local_')) {
         await deleteProductFormulation(mappingId);
-        return;
       }
       setProductFormulations((prev) => prev.filter((m) => m.id !== mappingId));
     },
@@ -1551,7 +1639,18 @@ const App: React.FC = () => {
       );
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        await saveProductRotationLimit(activeUser.uid, productName, maxApplications, existing?.id);
+        const saved = await saveProductRotationLimit(
+          activeUser.uid,
+          productName,
+          maxApplications,
+          existing?.id
+        );
+        setProductRotationLimits((prev) => {
+          const filtered = prev.filter((m) => m.id !== saved.id);
+          return [...filtered, saved].sort((a, b) =>
+            a.productName.localeCompare(b.productName, 'uk')
+          );
+        });
         return;
       }
 
@@ -1582,7 +1681,6 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !limitId.startsWith('local_')) {
         await deleteProductRotationLimit(limitId);
-        return;
       }
       setProductRotationLimits((prev) => prev.filter((l) => l.id !== limitId));
     },
@@ -1598,7 +1696,13 @@ const App: React.FC = () => {
           productPrices.find(
             (p) => p.productName.trim().toLowerCase() === input.productName.trim().toLowerCase()
           )?.id;
-        await saveProductPrice(activeUser.uid, input, match);
+        const saved = await saveProductPrice(activeUser.uid, input, match);
+        setProductPrices((prev) => {
+          const filtered = prev.filter((p) => p.id !== saved.id);
+          return [...filtered, saved].sort((a, b) =>
+            a.productName.localeCompare(b.productName, 'uk')
+          );
+        });
         return;
       }
 
@@ -1637,7 +1741,13 @@ const App: React.FC = () => {
       if (items.length === 0) return 0;
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return saveProductPricesBatch(activeUser.uid, items, productPrices);
+        const count = await saveProductPricesBatch(activeUser.uid, items, productPrices);
+        if (count > 0) {
+          void fetchProductPrices(activeUser.uid)
+            .then(setProductPrices)
+            .catch(() => {});
+        }
+        return count;
       }
 
       setProductPrices((prev) => {
@@ -1673,9 +1783,8 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !priceId.startsWith('local_')) {
         await deleteProductPrice(priceId);
-      } else {
-        setProductPrices((prev) => prev.filter((p) => p.id !== priceId));
       }
+      setProductPrices((prev) => prev.filter((p) => p.id !== priceId));
     },
     [firebaseUser]
   );
@@ -1690,7 +1799,13 @@ const App: React.FC = () => {
           productStock.find(
             (s) => s.productName.trim().toLowerCase() === clean.productName.trim().toLowerCase()
           )?.id;
-        await saveProductStock(activeUser.uid, input, match);
+        const saved = await saveProductStock(activeUser.uid, input, match);
+        setProductStock((prev) => {
+          const filtered = prev.filter((s) => s.id !== saved.id);
+          return [...filtered, saved].sort((a, b) =>
+            a.productName.localeCompare(b.productName, 'uk')
+          );
+        });
         return;
       }
 
@@ -1726,9 +1841,8 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !stockId.startsWith('local_')) {
         await deleteProductStock(stockId);
-      } else {
-        setProductStock((prev) => prev.filter((s) => s.id !== stockId));
       }
+      setProductStock((prev) => prev.filter((s) => s.id !== stockId));
     },
     [firebaseUser]
   );
@@ -1746,7 +1860,13 @@ const App: React.FC = () => {
               p.productName.trim().toLowerCase() === clean.productName.trim().toLowerCase() &&
               p.productType === clean.productType
           )?.id;
-        await saveCustomProduct(activeUser.uid, input, match);
+        const saved = await saveCustomProduct(activeUser.uid, input, match);
+        setCustomProducts((prev) => {
+          const filtered = prev.filter((p) => p.id !== saved.id);
+          return [...filtered, saved].sort((a, b) =>
+            a.productName.localeCompare(b.productName, 'uk')
+          );
+        });
         return;
       }
 
@@ -1783,7 +1903,13 @@ const App: React.FC = () => {
       if (items.length === 0) return 0;
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return saveCustomProductsBatch(activeUser.uid, items, customProducts);
+        const count = await saveCustomProductsBatch(activeUser.uid, items, customProducts);
+        if (count > 0) {
+          void fetchCustomProducts(activeUser.uid)
+            .then(setCustomProducts)
+            .catch(() => {});
+        }
+        return count;
       }
 
       let savedCount = 0;
@@ -1820,9 +1946,8 @@ const App: React.FC = () => {
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !productId.startsWith('local_')) {
         await deleteCustomProduct(productId);
-      } else {
-        setCustomProducts((prev) => prev.filter((p) => p.id !== productId));
       }
+      setCustomProducts((prev) => prev.filter((p) => p.id !== productId));
     },
     [firebaseUser]
   );
@@ -2245,6 +2370,35 @@ const App: React.FC = () => {
         onToggleLandscapeMode={handleToggleLandscapeMode}
       />
       <main className="flex-grow">
+        {firestoreQuotaExceeded && !isQuotaBannerDismissed && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 text-sm text-amber-950">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="font-semibold">
+                  Вичерпано денний ліміт безкоштовного читання хмарної бази даних Firestore.
+                </p>
+                <p className="text-xs text-amber-900">
+                  Добова квота автоматично оновлюється опівночі за тихоокеанським часом (PT). Ви можете перейти на платний тариф Blaze або продовжити роботу в локальному профілі браузера.{' '}
+                  <a
+                    href={FIRESTORE_DATABASE_CONSOLE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline hover:text-amber-700"
+                  >
+                    Відкрити налаштування Firestore у Firebase Console →
+                  </a>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuotaBannerDismissed(true)}
+                className="self-start sm:self-center shrink-0 px-3 py-1 rounded-md border border-amber-300 bg-white text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors"
+              >
+                Закрити
+              </button>
+            </div>
+          </div>
+        )}
         {renderCurrentPage()}
       </main>
       <Footer />

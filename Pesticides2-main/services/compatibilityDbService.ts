@@ -2,8 +2,12 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
+  getDocs,
+  limit,
   onSnapshot,
   query,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -55,38 +59,62 @@ function getTimestampMillis(ts: unknown): number {
   return 0;
 }
 
+const COMPATIBILITY_QUERY_LIMIT = 500;
+
+function mapCompatibilityRulesSnapshot(snapshot: QuerySnapshot<DocumentData>): CompatibilityRule[] {
+  const items = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const rule: CompatibilityRule = {
+      id: docSnap.id,
+      ruleType:
+        data.ruleType === 'formulation' ? 'formulation' : 'active_ingredient',
+      itemA: String(data.itemA || ''),
+      itemB: String(data.itemB || ''),
+      status:
+        data.status === 'incompatible' || data.status === 'conditional'
+          ? data.status
+          : 'compatible',
+      note: typeof data.note === 'string' && data.note.trim() ? data.note : undefined,
+    };
+    return {
+      rule,
+      createdAtMs: getTimestampMillis(data.createdAt),
+    };
+  });
+
+  items.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  return items.map((x) => x.rule);
+}
+
+export async function fetchCompatibilityRules(uid: string): Promise<CompatibilityRule[]> {
+  const rulesQuery = query(
+    collection(db, RULES_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(rulesQuery);
+    return mapCompatibilityRulesSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, RULES_COLLECTION);
+  }
+}
+
 export function subscribeCompatibilityRules(
   uid: string,
   onData: (rules: CompatibilityRule[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const rulesQuery = query(collection(db, RULES_COLLECTION), where('ownerId', '==', uid));
+  const rulesQuery = query(
+    collection(db, RULES_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
+  );
 
   return onSnapshot(
     rulesQuery,
     (snapshot) => {
-      const items = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const rule: CompatibilityRule = {
-          id: docSnap.id,
-          ruleType:
-            data.ruleType === 'formulation' ? 'formulation' : 'active_ingredient',
-          itemA: String(data.itemA || ''),
-          itemB: String(data.itemB || ''),
-          status:
-            data.status === 'incompatible' || data.status === 'conditional'
-              ? data.status
-              : 'compatible',
-          note: typeof data.note === 'string' && data.note.trim() ? data.note : undefined,
-        };
-        return {
-          rule,
-          createdAtMs: getTimestampMillis(data.createdAt),
-        };
-      });
-
-      items.sort((a, b) => b.createdAtMs - a.createdAtMs);
-      onData(items.map((x) => x.rule));
+      onData(mapCompatibilityRulesSnapshot(snapshot));
     },
     (error) => {
       try {
@@ -465,6 +493,37 @@ export async function deleteCompatibilityRule(ruleId: string): Promise<void> {
   }
 }
 
+function mapFormulationsSnapshot(
+  snapshot: QuerySnapshot<DocumentData>
+): ProductFormulationMapping[] {
+  const mappings: ProductFormulationMapping[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    return {
+      id: docSnap.id,
+      productName: String(data.productName || ''),
+      formulation: String(data.formulation || ''),
+    };
+  });
+  mappings.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+  return mappings;
+}
+
+export async function fetchProductFormulations(
+  uid: string
+): Promise<ProductFormulationMapping[]> {
+  const formulationsQuery = query(
+    collection(db, FORMULATIONS_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(formulationsQuery);
+    return mapFormulationsSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, FORMULATIONS_COLLECTION);
+  }
+}
+
 export function subscribeProductFormulations(
   uid: string,
   onData: (mappings: ProductFormulationMapping[]) => void,
@@ -472,22 +531,14 @@ export function subscribeProductFormulations(
 ): () => void {
   const formulationsQuery = query(
     collection(db, FORMULATIONS_COLLECTION),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
   );
 
   return onSnapshot(
     formulationsQuery,
     (snapshot) => {
-      const mappings: ProductFormulationMapping[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        return {
-          id: docSnap.id,
-          productName: String(data.productName || ''),
-          formulation: String(data.formulation || ''),
-        };
-      });
-      mappings.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
-      onData(mappings);
+      onData(mapFormulationsSnapshot(snapshot));
     },
     (error) => {
       try {
@@ -560,6 +611,41 @@ export async function deleteProductFormulation(mappingId: string): Promise<void>
   }
 }
 
+function mapRotationLimitsSnapshot(
+  snapshot: QuerySnapshot<DocumentData>
+): ProductRotationLimitMapping[] {
+  const limits: ProductRotationLimitMapping[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const rawMax = Number(data.maxApplications);
+    const sanitizedMax = Number.isFinite(rawMax) && rawMax >= 1
+      ? Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(rawMax))
+      : DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
+    return {
+      id: docSnap.id,
+      productName: String(data.productName || ''),
+      maxApplications: sanitizedMax,
+    };
+  });
+  limits.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+  return limits;
+}
+
+export async function fetchProductRotationLimits(
+  uid: string
+): Promise<ProductRotationLimitMapping[]> {
+  const limitsQuery = query(
+    collection(db, ROTATION_LIMITS_COLLECTION),
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(limitsQuery);
+    return mapRotationLimitsSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, ROTATION_LIMITS_COLLECTION);
+  }
+}
+
 export function subscribeProductRotationLimits(
   uid: string,
   onData: (limits: ProductRotationLimitMapping[]) => void,
@@ -567,26 +653,14 @@ export function subscribeProductRotationLimits(
 ): () => void {
   const limitsQuery = query(
     collection(db, ROTATION_LIMITS_COLLECTION),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    limit(COMPATIBILITY_QUERY_LIMIT)
   );
 
   return onSnapshot(
     limitsQuery,
     (snapshot) => {
-      const limits: ProductRotationLimitMapping[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const rawMax = Number(data.maxApplications);
-        const sanitizedMax = Number.isFinite(rawMax) && rawMax >= 1
-          ? Math.min(MAX_ALLOWED_APPLICATIONS_LIMIT, Math.round(rawMax))
-          : DEFAULT_MAX_APPLICATIONS_PER_ROTATION;
-        return {
-          id: docSnap.id,
-          productName: String(data.productName || ''),
-          maxApplications: sanitizedMax,
-        };
-      });
-      limits.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
-      onData(limits);
+      onData(mapRotationLimitsSnapshot(snapshot));
     },
     (error) => {
       try {

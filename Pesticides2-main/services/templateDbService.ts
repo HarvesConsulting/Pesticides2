@@ -2,10 +2,13 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -15,7 +18,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { CropType, Plan, PlotType, ProtectionTemplate } from '../types';
 
 const COLLECTION_NAME = 'protection_templates';
-const SHARED_TEMPLATES_LIMIT = 200;
+const SHARED_TEMPLATES_LIMIT = 100;
 
 function stripUndefinedDeep<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -125,6 +128,54 @@ function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInp
   return payload;
 }
 
+function mapProtectionTemplatesSnapshot(
+  snapshot: QuerySnapshot<DocumentData>
+): ProtectionTemplate[] {
+  const items: ProtectionTemplate[] = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const ownerId =
+      typeof data.ownerId === 'string' && data.ownerId.trim() ? data.ownerId.trim() : undefined;
+    const authorName = sanitizeAuthorName(
+      typeof data.authorName === 'string' ? data.authorName : undefined
+    );
+    return {
+      id: docSnap.id,
+      ownerId,
+      authorName,
+      templateName: String(data.templateName || ''),
+      description:
+        typeof data.description === 'string' && data.description.trim()
+          ? data.description
+          : undefined,
+      cropType: data.cropType as CropType,
+      plotType: data.plotType === 'home' ? 'home' : 'field',
+      period: typeof data.period === 'number' ? data.period : undefined,
+      isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
+      isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
+      plan: Array.isArray(data.plan) ? (data.plan as Plan[]) : [],
+      createdAtMs: getTimestampMillis(data.createdAt),
+      updatedAtMs: getTimestampMillis(data.updatedAt),
+    };
+  });
+
+  items.sort((a, b) => (b.updatedAtMs || b.createdAtMs || 0) - (a.updatedAtMs || a.createdAtMs || 0));
+  return items;
+}
+
+export async function fetchProtectionTemplates(): Promise<ProtectionTemplate[]> {
+  const templatesQuery = query(
+    collection(db, COLLECTION_NAME),
+    orderBy('updatedAt', 'desc'),
+    limit(SHARED_TEMPLATES_LIMIT)
+  );
+  try {
+    const snapshot = await getDocs(templatesQuery);
+    return mapProtectionTemplatesSnapshot(snapshot);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, COLLECTION_NAME);
+  }
+}
+
 export function subscribeProtectionTemplates(
   onData: (templates: ProtectionTemplate[]) => void,
   onError?: (error: unknown) => void
@@ -138,35 +189,7 @@ export function subscribeProtectionTemplates(
   return onSnapshot(
     templatesQuery,
     (snapshot) => {
-      const items: ProtectionTemplate[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        const ownerId =
-          typeof data.ownerId === 'string' && data.ownerId.trim() ? data.ownerId.trim() : undefined;
-        const authorName = sanitizeAuthorName(
-          typeof data.authorName === 'string' ? data.authorName : undefined
-        );
-        return {
-          id: docSnap.id,
-          ownerId,
-          authorName,
-          templateName: String(data.templateName || ''),
-          description:
-            typeof data.description === 'string' && data.description.trim()
-              ? data.description
-              : undefined,
-          cropType: data.cropType as CropType,
-          plotType: data.plotType === 'home' ? 'home' : 'field',
-          period: typeof data.period === 'number' ? data.period : undefined,
-          isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
-          isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
-          plan: Array.isArray(data.plan) ? (data.plan as Plan[]) : [],
-          createdAtMs: getTimestampMillis(data.createdAt),
-          updatedAtMs: getTimestampMillis(data.updatedAt),
-        };
-      });
-
-      items.sort((a, b) => (b.updatedAtMs || b.createdAtMs || 0) - (a.updatedAtMs || a.createdAtMs || 0));
-      onData(items);
+      onData(mapProtectionTemplatesSnapshot(snapshot));
     },
     (error) => {
       try {

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -630,7 +631,11 @@ export function subscribeOperationalPlans(
   onData: (plans: OperationalPlan[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const plansQuery = query(collection(db, COLLECTION_NAME), where('ownerId', '==', uid));
+  const plansQuery = query(
+    collection(db, COLLECTION_NAME),
+    where('ownerId', '==', uid),
+    limit(200)
+  );
 
   return onSnapshot(
     plansQuery,
