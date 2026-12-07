@@ -905,33 +905,35 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg shadow-sm border border-gray-200">
-          <table className="min-w-full bg-white text-sm">
-              <thead className="bg-gray-100 border-b border-gray-200">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+          <table className="min-w-full bg-white text-sm border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">№</th>
+                      <th className="px-3 py-2.5 text-center font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-24 sm:w-28 align-top border-r border-slate-200/70">
+                        №
+                      </th>
                       {showDateColumn && (
-                        <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs min-w-[180px] align-top">
+                        <th className="px-3 py-2.5 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-36 align-top border-r border-slate-200/70">
                           <div>{t('applicationDate')}</div>
                           <div className="mt-1.5">{renderIntervalHeaderControls()}</div>
                           {growingPeriod && foliarTreatments.length > 0 && (
-                            <div className="mt-1 text-[10px] font-medium text-gray-500 normal-case">
+                            <div className="mt-1 text-[10px] font-medium text-slate-400 normal-case tabular-nums">
                               {foliarTreatments.length} обр. / {growingPeriod} дн.
                             </div>
                           )}
                         </th>
                       )}
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs align-top">
+                      <th className="px-4 py-2.5 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] min-w-[340px] lg:min-w-[390px] align-top">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span>{t('products')}</span>
                           {!readOnly && !showDateColumn && onUpdateAllTreatmentIntervals && foliarTreatments.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[11px] font-semibold text-gray-500 normal-case">
+                              <span className="text-[11px] font-semibold text-slate-500 normal-case">
                                 {language === 'uk' ? 'Інтервал:' : 'Interval:'}
                               </span>
                               {renderIntervalHeaderControls()}
                               {growingPeriod && (
-                                <span className="text-[10px] font-medium text-gray-500 normal-case">
+                                <span className="text-[10px] font-medium text-slate-400 normal-case tabular-nums">
                                   ({foliarTreatments.length} {language === 'uk' ? `обр. / ${growingPeriod} дн.` : `sprays / ${growingPeriod} d`})
                                 </span>
                               )}
@@ -939,729 +941,816 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                           )}
                         </div>
                       </th>
-                      {area && <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-32 align-top">{t('amountPerArea')}</th>}
-                      <th className="px-4 py-3 text-right font-semibold text-gray-700 uppercase tracking-wider text-xs w-44 align-top">
+                      {area && (
+                        <th className="px-3 py-2.5 text-right font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-24 whitespace-nowrap align-top border-l border-slate-200/70">
+                          {t('amountPerArea')}
+                        </th>
+                      )}
+                      <th className="px-3 py-2.5 text-right font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-36 whitespace-nowrap align-top border-l border-slate-200/70">
                         {t('freeStockColHeader')}
                       </th>
-                      <th className="px-4 py-3 text-right font-semibold text-gray-700 uppercase tracking-wider text-xs w-36 align-top">
+                      <th className="px-3 py-2.5 text-right font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-32 whitespace-nowrap align-top border-l border-slate-200/70">
                         {t('systemCostColHeader')}
                       </th>
-                      <th className="px-4 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider text-xs w-72 align-top">{t('harmfulObjects')}</th>
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-56 xl:w-64 align-top border-l border-slate-200/70">
+                        {t('harmfulObjects')}
+                      </th>
                   </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                  {plan.map((treatment, treatmentIndex) => {
-                      if (!treatment) return null;
-                      const uncoveredTargets = treatment.uncoveredTargets || [];
-                      const products = treatment.products || [];
-                      const coveredTargets = Object.keys(targetNameMap).filter(t => !uncoveredTargets.includes(t));
-                      const treatmentDateStr = showDateColumn ? calculateCumulativeDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
-                      
-                      const isSeedlingRow = isSeedlingTreatmentStage(cropType, treatment.treatmentNumber);
-                      const seedlingOffset = isSeedlingRow ? getSeedlingOffsetDays(treatment, cropType) : 0;
+              {plan.map((treatment, treatmentIndex) => {
+                  if (!treatment) return null;
+                  const uncoveredTargets = treatment.uncoveredTargets || [];
+                  const products = treatment.products || [];
+                  const coveredTargets = Object.keys(targetNameMap).filter(t => !uncoveredTargets.includes(t));
+                  const treatmentDateStr = showDateColumn ? calculateCumulativeDate(sowingDate || new Date().toISOString(), treatmentIndex) : '';
 
-                      let treatmentLabel: React.ReactNode = treatment.treatmentNumber;
-                      if (treatment.treatmentNumber === -1) {
-                          if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
-                              treatmentLabel = <span className="text-xs font-bold text-orange-700 uppercase">{t('stageSoilApplication')}</span>;
-                          } else if (cropType === CropType.Potato) {
-                              treatmentLabel = <span className="text-xs font-bold text-indigo-700 uppercase">{t('stageTuberTreatment')}</span>;
-                          } else {
-                              treatmentLabel = <span className="text-xs font-bold text-green-700 uppercase">{t('stageSeedling')}</span>;
-                          }
-                      } else if (treatment.treatmentNumber === 0) {
-                          treatmentLabel = <span className="text-xs font-bold text-blue-700 uppercase">{t('stageFertigation')}</span>;
-                      } else if (treatment.treatmentNumber === -2) {
-                          treatmentLabel = <span className="text-xs font-bold text-amber-600 uppercase">{t('stageSoilHerbicide')}</span>;
-                      } else if (treatment.treatmentNumber === -3) {
-                          treatmentLabel = <span className="text-xs font-bold text-amber-800 uppercase">{t('stagePostEmergenceHerbicide')}</span>;
-                      } else if (treatment.treatmentNumber === -4) {
-                          treatmentLabel = <span className="text-xs font-bold text-rose-700 uppercase">{t('stageSoilInsecticide')}</span>;
+                  const isSeedlingRow = isSeedlingTreatmentStage(cropType, treatment.treatmentNumber);
+                  const seedlingOffset = isSeedlingRow ? getSeedlingOffsetDays(treatment, cropType) : 0;
+
+                  let treatmentLabel: React.ReactNode = (
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-800 font-bold text-xs tabular-nums border border-slate-200/80">
+                      {treatment.treatmentNumber}
+                    </span>
+                  );
+                  if (treatment.treatmentNumber === -1) {
+                      if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
+                          treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageSoilApplication')}</span>;
+                      } else if (cropType === CropType.Potato) {
+                          treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageTuberTreatment')}</span>;
+                      } else {
+                          treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageSeedling')}</span>;
                       }
+                  } else if (treatment.treatmentNumber === 0) {
+                      treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageFertigation')}</span>;
+                  } else if (treatment.treatmentNumber === -2) {
+                      treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageSoilHerbicide')}</span>;
+                  } else if (treatment.treatmentNumber === -3) {
+                      treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300/80 text-[10px] font-bold uppercase tracking-wide">{t('stagePostEmergenceHerbicide')}</span>;
+                  } else if (treatment.treatmentNumber === -4) {
+                      treatmentLabel = <span className="inline-block px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/80 text-[10px] font-bold uppercase tracking-wide">{t('stageSoilInsecticide')}</span>;
+                  }
 
-                      return (
-                          <tr key={treatmentIndex} className="hover:bg-gray-50 transition-colors">
-                              <td className="px-4 py-4 align-top font-bold text-gray-800 relative group/treatment">
-                                <div className="flex flex-col items-center gap-1.5 text-center">
-                                    <span>{treatmentLabel}</span>
-                                    {isSeedlingRow && !showDateColumn && (
-                                      <span className="text-[11px] font-medium text-emerald-700 normal-case tabular-nums">
-                                        {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
+                  const trCost = costReport.treatmentCosts[treatmentIndex];
+                  const trItems = trCost?.items || [];
+                  const hasCostSubtotal = Boolean(trCost && trCost.pricedCount > 0 && !costReport.mixedCurrencies);
+                  const canAddProduct = !readOnly && products.length < 4;
+                  const hasFooterRow = products.length > 0 && (canAddProduct || hasCostSubtotal);
+                  const totalRows = products.length === 0 ? 1 : products.length + (hasFooterRow ? 1 : 0);
+
+                  const stageCell = (
+                    <td rowSpan={totalRows} className="px-3 py-3.5 align-top font-bold text-slate-800 border-r border-slate-100 bg-white">
+                      <div className="flex flex-col items-center gap-1.5 text-center">
+                        <span>{treatmentLabel}</span>
+                        {isSeedlingRow && !showDateColumn && (
+                          <span className="text-[11px] font-medium text-emerald-700 normal-case tabular-nums">
+                            {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
+                          </span>
+                        )}
+                        {!readOnly && (
+                          <button
+                            onClick={() => onDeleteTreatment(treatmentIndex)}
+                            className="mt-0.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded p-1 transition-colors"
+                            title={t('deleteTreatment')}
+                          >
+                            <TrashIcon className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  );
+
+                  const dateCell = showDateColumn ? (
+                    <td rowSpan={totalRows} className="px-3 py-3.5 align-top text-slate-800 font-medium whitespace-nowrap border-r border-slate-100 bg-white">
+                      <div className="flex flex-col">
+                        <span className="text-[13px] font-bold text-slate-900 tabular-nums">{treatmentDateStr}</span>
+                        {treatmentIndex >= 0 && (treatment.treatmentNumber > -1 || isSeedlingRow) && (
+                          <div className="mt-1.5">
+                            {readOnly ? (
+                              <span className="text-[11px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block tabular-nums">
+                                {isSeedlingRow
+                                  ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
+                                  : `+${treatment.interval || 0} дн.`}
+                              </span>
+                            ) : editingIntervalIdx === treatmentIndex ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  value={intervalValue}
+                                  onChange={(e) => setIntervalValue(e.target.value)}
+                                  onBlur={() => saveInterval(treatmentIndex)}
+                                  onKeyDown={(e) => handleIntervalKeyDown(e, treatmentIndex)}
+                                  className="w-14 border border-sky-300 rounded px-1.5 py-0.5 text-xs focus:ring-1 focus:ring-sky-500 outline-none tabular-nums"
+                                  autoFocus
+                                />
+                                <span className="text-[10px] text-slate-400">дн.</span>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => startEditingInterval(treatmentIndex, isSeedlingRow ? seedlingOffset : (treatment.interval || 0))}
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded transition-colors inline-flex items-center gap-1 tabular-nums ${
+                                  isSeedlingRow
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70'
+                                    : 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200/70'
+                                }`}
+                                title={isSeedlingRow ? (language === 'uk' ? 'Змінити строк до висадки (дн.)' : 'Edit days before planting') : 'Змінити інтервал'}
+                              >
+                                {isSeedlingRow
+                                  ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
+                                  : `+${treatment.interval || 0} дн.`}
+                                <PencilIcon className="w-2.5 h-2.5 opacity-70" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  ) : null;
+
+                  const targetsCell = (
+                    <td rowSpan={totalRows} className="px-3.5 py-3.5 align-top border-l border-slate-100 bg-white">
+                      {coveredTargets.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {coveredTargets.map(target => (
+                            <span
+                              key={target}
+                              className="px-1.5 py-0.5 bg-emerald-50/90 text-emerald-800 text-[11px] font-medium rounded border border-emerald-200/70 leading-tight"
+                            >
+                              {targetNameMap[target]}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {uncoveredTargets.length > 0 && (
+                        <div className={coveredTargets.length > 0 ? 'mt-2 pt-1.5 border-t border-slate-100' : ''}>
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-600/80 mb-1">
+                            {language === 'uk' ? 'Не перекрито' : 'Uncovered'}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {uncoveredTargets.map(target => (
+                              <span
+                                key={target}
+                                className="px-1.5 py-0.5 bg-rose-50/80 text-rose-700 text-[11px] font-medium rounded border border-rose-200/80 leading-tight"
+                                title={language === 'uk' ? 'Не знайдено ефективного препарату' : 'No effective product covered'}
+                              >
+                                {targetNameMap[target] || target}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {resistanceReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {resistanceReport.issuesByTreatment[treatmentIndex].map((issue, iIdx) => (
+                            <div
+                              key={iIdx}
+                              className={`text-[11px] px-2 py-1 rounded border font-medium leading-snug ${
+                                issue.severity === 'error'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {language === 'uk' ? issue.messageUK : issue.messageEN}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {compatibilityReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {compatibilityReport.issuesByTreatment[treatmentIndex].map((issue, cIdx) => (
+                            <div
+                              key={`${issue.ruleId}-${cIdx}`}
+                              className={`text-[11px] px-2 py-1 rounded border font-medium leading-snug ${
+                                issue.status === 'incompatible'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              <span className="font-bold">
+                                {issue.status === 'incompatible'
+                                  ? t('compatMixIncompatibleBadge')
+                                  : t('compatMixConditionalBadge')}
+                                :
+                              </span>{' '}
+                              {issue.productAName} + {issue.productBName} ({issue.matchedA} + {issue.matchedB})
+                              {issue.note ? ` — ${issue.note}` : ''}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  );
+
+                  return (
+                    <tbody
+                      key={treatmentIndex}
+                      className={`bg-white ${treatmentIndex > 0 ? 'border-t-2 border-slate-200' : ''}`}
+                    >
+                      {products.length === 0 ? (
+                        <tr className={treatmentIndex > 0 ? 'border-t-2 border-slate-200' : ''}>
+                          {stageCell}
+                          {dateCell}
+                          <td colSpan={area ? 4 : 3} className="px-4 py-4 align-middle text-slate-400 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>{language === 'uk' ? 'Немає препаратів у цій обробці' : 'No products in this treatment'}</span>
+                              {!readOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReplacementModal(treatmentIndex, null)}
+                                  className="px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-white hover:bg-emerald-50 rounded-md border border-dashed border-emerald-300 hover:border-emerald-500 transition-colors"
+                                >
+                                  {t('addPreparation')}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          {targetsCell}
+                        </tr>
+                      ) : (
+                        <>
+                          {products.map((p, productIndex) => {
+                            const isUkrainian = language === 'uk';
+                            const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
+                            const subHeading = isUkrainian ? p.activeIngredient : '';
+                            const rate = plotType === 'home' ? p.rateHome : p.rateField;
+                            const localizedRate = localizeRate(rate, language);
+                            const manufacturer = getManufacturer(p.productName);
+                            const resistance = getProductResistanceSummary(p);
+                            const formulation = getProductFormulation(p.productName, compatibilityDb, p.formulation);
+                            const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
+
+                            const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
+                            const rotationCount =
+                              rotationReport.countsByProduct[
+                                p.productName.trim().toLowerCase()
+                              ] || 0;
+                            const rotationMax = getProductMaxApplications(
+                              p.productName,
+                              compatibilityDb
+                            );
+                            const isRotationExceeded = rotationCount > rotationMax;
+                            const registryCheck: ProductRegistryCheckResult | undefined =
+                              registryReport?.resultsByProductKey[
+                                p.productName.trim().toLowerCase()
+                              ];
+
+                            let registryBadgeNode: React.ReactNode = null;
+                            if (registryCheck && cropType) {
+                              const cropLabel = t(cropType);
+                              const reg = registryCheck.matchedEntry?.regNumber || '—';
+                              const exp = registryCheck.matchedEntry?.expirationDateDisplay || '—';
+
+                              let badgeLabel = '';
+                              let badgeCls = '';
+                              let badgeTooltip = '';
+
+                              if (registryCheck.status === 'registered_active') {
+                                badgeLabel = t('stateRegistryStatusActiveBadge');
+                                badgeCls = 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+                                badgeTooltip = t('stateRegistryLineActive', {
+                                  name: registryCheck.matchedEntry?.tradeName || p.productName,
+                                  crop: cropLabel,
+                                  reg,
+                                  exp,
+                                });
+                              } else if (registryCheck.status === 'other_crops') {
+                                badgeLabel = t('stateRegistryStatusOtherCropsBadge', { crop: cropLabel });
+                                badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+                                badgeTooltip =
+                                  registryCheck.otherCropsList.length > 0
+                                    ? t('stateRegistryLineOtherCrops', {
+                                        name: p.productName,
+                                        crop: cropLabel,
+                                        crops: registryCheck.otherCropsList.map((c) => t(c)).join(', '),
+                                        reg,
+                                        exp,
+                                      })
+                                    : t('stateRegistryLineOtherCropsNoVeg', {
+                                        name: p.productName,
+                                        crop: cropLabel,
+                                        reg,
+                                        exp,
+                                      });
+                              } else if (registryCheck.status === 'registered_expired') {
+                                badgeLabel = t('stateRegistryStatusExpiredBadge');
+                                badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+                                badgeTooltip = t('stateRegistryLineExpired', {
+                                  name: p.productName,
+                                  crop: cropLabel,
+                                  exp,
+                                  reg,
+                                });
+                              } else if (registryCheck.status === 'registered_cancelled') {
+                                badgeLabel = t('stateRegistryStatusCancelledBadge');
+                                badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
+                                badgeTooltip = t('stateRegistryLineCancelled', {
+                                  name: p.productName,
+                                  crop: cropLabel,
+                                  reg,
+                                });
+                              } else {
+                                badgeLabel = t('stateRegistryStatusNotFoundBadge');
+                                badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
+                                badgeTooltip = t('stateRegistryLineNotFound', {
+                                  name: p.productName,
+                                });
+                              }
+
+                              registryBadgeNode = onOpenStateRegistryDb ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenStateRegistryDb(
+                                      registryCheck.searchQuerySuggestion || p.productName,
+                                      registryCheck.status === 'registered_active' ? cropType : 'ALL'
+                                    )
+                                  }
+                                  className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border transition-colors ${badgeCls}`}
+                                  title={badgeTooltip}
+                                >
+                                  {badgeLabel}
+                                </button>
+                              ) : (
+                                <span
+                                  className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${badgeCls}`}
+                                  title={badgeTooltip}
+                                >
+                                  {badgeLabel}
+                                </span>
+                              );
+                            }
+
+                            const calculatedAmount = area
+                              ? calculateAmountForArea(rate || '', area, plotType, language)
+                              : '';
+
+                            const stockKey = normalizeProductNameKey(p.productName);
+                            const stockRec = freeStockMap?.get(stockKey);
+                            const appNeed = planStockConsumption.appNeedByCell.get(`${treatmentIndex}-${productIndex}`);
+                            const planTotal = planStockConsumption.totalByKey.get(stockKey);
+
+                            let stockCellNode: React.ReactNode;
+                            let stockTooltip: string | undefined;
+
+                            if (
+                              !stockRec ||
+                              (stockRec.warehouseMassG <= 0.0001 && stockRec.warehouseVolumeMl <= 0.0001)
+                            ) {
+                              stockCellNode = (
+                                <div className="flex flex-col items-end">
+                                  <span className="font-semibold text-slate-400">0</span>
+                                  {onOpenStockDb ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenStockDb([p.productName])}
+                                      className="text-[11px] font-medium text-slate-500 hover:text-teal-700 underline whitespace-normal text-right leading-tight"
+                                    >
+                                      {t('stockNoneInWarehouse')}
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400 whitespace-normal text-right leading-tight">
+                                      {t('stockNoneInWarehouse')}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            } else {
+                              const warehouseLabel = formatAggregatedProductQuantity(
+                                stockRec.warehouseMassG,
+                                stockRec.warehouseVolumeMl,
+                                language
+                              );
+                              const allocatedLabel = formatAggregatedProductQuantity(
+                                stockRec.allocatedMassG,
+                                stockRec.allocatedVolumeMl,
+                                language
+                              );
+                              const hasCellDimensionMismatch = Boolean(
+                                appNeed &&
+                                  ((appNeed.dimension === 'mass' &&
+                                    stockRec.warehouseVolumeMl > 0.0001 &&
+                                    stockRec.warehouseMassG <= 0.0001) ||
+                                    (appNeed.dimension === 'volume' &&
+                                      stockRec.warehouseMassG > 0.0001 &&
+                                      stockRec.warehouseVolumeMl <= 0.0001))
+                              );
+
+                              if (stockRec.unitMismatch || hasCellDimensionMismatch) {
+                                stockTooltip = warehouseLabel;
+                                stockCellNode = (
+                                  <div className="flex flex-col items-end">
+                                    <span className="font-bold text-amber-700">{warehouseLabel}</span>
+                                    {onOpenStockDb ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenStockDb([p.productName])}
+                                        className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
+                                      >
+                                        {t('stockUnitMismatchShort')}
+                                      </button>
+                                    ) : (
+                                      <span className="text-[11px] text-amber-700">
+                                        {t('stockUnitMismatchShort')}
                                       </span>
                                     )}
-                                    {!readOnly && (
-                                      <button
-                                          onClick={() => onDeleteTreatment(treatmentIndex)}
-                                          className="text-gray-400 hover:text-red-500 transition-colors p-1"
-                                          title={t('deleteTreatment')}
-                                      >
-                                          <TrashIcon className="w-4 h-4" />
-                                      </button>
-                                    )}
-                                </div>
-                              </td>
-                              {showDateColumn && (
-                                <td className="px-4 py-4 align-top text-gray-800 font-medium whitespace-nowrap">
-                                    <div className="flex flex-col">
-                                        <span className="text-sm font-bold tabular-nums">{treatmentDateStr}</span>
-                                        {treatmentIndex >= 0 && (treatment.treatmentNumber > -1 || isSeedlingRow) && (
-                                            <div className="mt-1">
-                                                {readOnly ? (
-                                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded inline-block tabular-nums">
-                                                        {isSeedlingRow
-                                                          ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
-                                                          : `+${treatment.interval || 0} дн.`}
-                                                    </span>
-                                                ) : editingIntervalIdx === treatmentIndex ? (
-                                                    <div className="flex items-center gap-1">
-                                                        <input 
-                                                            type="number"
-                                                            value={intervalValue}
-                                                            onChange={(e) => setIntervalValue(e.target.value)}
-                                                            onBlur={() => saveInterval(treatmentIndex)}
-                                                            onKeyDown={(e) => handleIntervalKeyDown(e, treatmentIndex)}
-                                                            className="w-14 border border-blue-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-blue-500 outline-none tabular-nums"
-                                                            autoFocus
-                                                        />
-                                                        <span className="text-[10px] text-gray-400">дн.</span>
-                                                    </div>
-                                                ) : (
-                                                    <button 
-                                                        onClick={() => startEditingInterval(treatmentIndex, isSeedlingRow ? seedlingOffset : (treatment.interval || 0))}
-                                                        className={`text-[10px] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1 tabular-nums ${
-                                                          isSeedlingRow
-                                                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                                            : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-                                                        }`}
-                                                        title={isSeedlingRow ? (language === 'uk' ? 'Змінити строк до висадки (дн.)' : 'Edit days before planting') : 'Змінити інтервал'}
-                                                    >
-                                                        {isSeedlingRow
-                                                          ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
-                                                          : `+${treatment.interval || 0} дн.`}
-                                                        <PencilIcon className="w-2.5 h-2.5" />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        )}
+                                  </div>
+                                );
+                              } else {
+                                const hasFree =
+                                  stockRec.freeMassG > 0.0001 || stockRec.freeVolumeMl > 0.0001;
+
+                                if (!hasFree) {
+                                  stockTooltip = t('stockWarehouseAndAllocated', {
+                                    warehouse: warehouseLabel,
+                                    allocated: allocatedLabel || '0',
+                                  });
+                                  stockCellNode = (
+                                    <div className="flex flex-col items-end">
+                                      <span className="font-bold text-amber-700">0</span>
+                                      <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
+                                        {stockTooltip}
+                                      </span>
                                     </div>
-                                </td>
-                              )}
-                              <td className="px-4 py-4 align-top">
-                                  <ul className="space-y-3">
-                                      {products.map((p, productIndex) => {
-                                          const isUkrainian = language === 'uk';
-                                          const displayName = isUkrainian ? p.productName : (p.activeIngredientEN || p.activeIngredient);
-                                          const subHeading = isUkrainian ? p.activeIngredient : '';
-                                          const rate = plotType === 'home' ? p.rateHome : p.rateField;
-                                          const localizedRate = localizeRate(rate, language);
-                                          const manufacturer = getManufacturer(p.productName);
-                                          const resistance = getProductResistanceSummary(p);
-                                          const formulation = getProductFormulation(p.productName, compatibilityDb, p.formulation);
-                                          const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
-                                          const groupTitle = resistance.codes
-                                            .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
-                                            .join(' + ');
-                                          
-                                          const isEditing = editingRateId === `${treatmentIndex}-${productIndex}`;
-                                          const rotationCount =
-                                            rotationReport.countsByProduct[
-                                              p.productName.trim().toLowerCase()
-                                            ] || 0;
-                                          const rotationMax = getProductMaxApplications(
-                                            p.productName,
-                                            compatibilityDb
-                                          );
-                                          const isRotationExceeded = rotationCount > rotationMax;
-                                          const registryCheck: ProductRegistryCheckResult | undefined =
-                                            registryReport?.resultsByProductKey[
-                                              p.productName.trim().toLowerCase()
-                                            ];
+                                  );
+                                } else {
+                                  const freeLabel = formatAggregatedProductQuantity(
+                                    stockRec.freeMassG,
+                                    stockRec.freeVolumeMl,
+                                    language
+                                  );
+                                  const isVolume = stockRec.freeVolumeMl > 0.0001;
+                                  const freeBase = isVolume ? stockRec.freeVolumeMl : stockRec.freeMassG;
+                                  const needBase = isVolume
+                                    ? planTotal?.volumeMl || 0
+                                    : planTotal?.massG || 0;
+                                  const baseUnit = isVolume ? 'ml' : 'g';
 
-                                          let registryBadgeNode: React.ReactNode = null;
-                                          if (registryCheck && cropType) {
-                                            const cropLabel = t(cropType);
-                                            const reg = registryCheck.matchedEntry?.regNumber || '—';
-                                            const exp = registryCheck.matchedEntry?.expirationDateDisplay || '—';
+                                  const tooltipParts = [
+                                    `${t('analyticsColStock')}: ${warehouseLabel}`,
+                                    ...(allocatedLabel
+                                      ? [`${language === 'uk' ? 'Зайнято іншими системами' : 'Reserved by other plans'}: ${allocatedLabel}`]
+                                      : []),
+                                    `${t('freeStockColHeader')}: ${freeLabel}`,
+                                  ];
 
-                                            let badgeLabel = '';
-                                            let badgeCls = '';
-                                            let badgeTooltip = '';
+                                  let subLine: React.ReactNode;
+                                  let primaryColorClass = 'text-teal-800';
 
-                                            if (registryCheck.status === 'registered_active') {
-                                              badgeLabel = t('stateRegistryStatusActiveBadge');
-                                              badgeCls = 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
-                                              badgeTooltip = t('stateRegistryLineActive', {
-                                                name: registryCheck.matchedEntry?.tradeName || p.productName,
-                                                crop: cropLabel,
-                                                reg,
-                                                exp,
-                                              });
-                                            } else if (registryCheck.status === 'other_crops') {
-                                              badgeLabel = t('stateRegistryStatusOtherCropsBadge', { crop: cropLabel });
-                                              badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
-                                              badgeTooltip =
-                                                registryCheck.otherCropsList.length > 0
-                                                  ? t('stateRegistryLineOtherCrops', {
-                                                      name: p.productName,
-                                                      crop: cropLabel,
-                                                      crops: registryCheck.otherCropsList.map((c) => t(c)).join(', '),
-                                                      reg,
-                                                      exp,
-                                                    })
-                                                  : t('stateRegistryLineOtherCropsNoVeg', {
-                                                      name: p.productName,
-                                                      crop: cropLabel,
-                                                      reg,
-                                                      exp,
-                                                    });
-                                            } else if (registryCheck.status === 'registered_expired') {
-                                              badgeLabel = t('stateRegistryStatusExpiredBadge');
-                                              badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
-                                              badgeTooltip = t('stateRegistryLineExpired', {
-                                                name: p.productName,
-                                                crop: cropLabel,
-                                                exp,
-                                                reg,
-                                              });
-                                            } else if (registryCheck.status === 'registered_cancelled') {
-                                              badgeLabel = t('stateRegistryStatusCancelledBadge');
-                                              badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
-                                              badgeTooltip = t('stateRegistryLineCancelled', {
-                                                name: p.productName,
-                                                crop: cropLabel,
-                                                reg,
-                                              });
-                                            } else {
-                                              badgeLabel = t('stateRegistryStatusNotFoundBadge');
-                                              badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
-                                              badgeTooltip = t('stateRegistryLineNotFound', {
-                                                name: p.productName,
-                                              });
-                                            }
-
-                                            registryBadgeNode = onOpenStateRegistryDb ? (
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  onOpenStateRegistryDb(
-                                                    registryCheck.searchQuerySuggestion || p.productName,
-                                                    registryCheck.status === 'registered_active' ? cropType : 'ALL'
-                                                  )
-                                                }
-                                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border transition-colors ${badgeCls}`}
-                                                title={badgeTooltip}
-                                              >
-                                                {badgeLabel}
-                                              </button>
-                                            ) : (
-                                              <span
-                                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${badgeCls}`}
-                                                title={badgeTooltip}
-                                              >
-                                                {badgeLabel}
-                                              </span>
-                                            );
-                                          }
-
-                                          return (
-                                              <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
-                                                  <div className="flex-grow">
-                                                      <div className="flex flex-wrap items-center gap-1.5">
-                                                          <span className="font-bold text-gray-900 text-base">
-                                                              {displayName}
-                                                          </span>
-                                                          {resistance.displayBadge && resistance.system && (
-                                                            <ResistanceClassBadge
-                                                              system={resistance.system}
-                                                              codes={resistance.codes}
-                                                              label={resistance.displayBadge}
-                                                            />
-                                                          )}
-                                                          {formulation && (
-                                                            <span
-                                                              className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 border border-slate-200"
-                                                              title={formulationFull || t('compatDirectionFormulation')}
-                                                            >
-                                                              {formulation}
-                                                            </span>
-                                                          )}
-                                                          {p.type === 'insecticide' && p.preCare && (
-                                                            <span
-                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-green-100 text-green-800 border border-green-200"
-                                                              title={t('preCareTooltip')}
-                                                            >
-                                                              <LeafIcon className="h-3 w-3" />
-                                                              {t('preCareBadge')}
-                                                            </span>
-                                                          )}
-                                                          {isPreCare &&
-                                                            p.type === 'insecticide' &&
-                                                            !p.preCare &&
-                                                            isSeedlingRow &&
-                                                            (p.productName.trim().toLowerCase() === 'актара' ||
-                                                              p.productName.trim().toLowerCase().startsWith('актара ')) && (
-                                                            <span
-                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                                              title={t('preCareTooltip')}
-                                                            >
-                                                              <LeafIcon className="h-3 w-3" />
-                                                              {t('preCareAktaraSeedlingBadge')}
-                                                            </span>
-                                                          )}
-                                                          {isPreCare &&
-                                                            p.type === 'insecticide' &&
-                                                            !p.preCare &&
-                                                            treatment.treatmentNumber === 0 &&
-                                                            (p.productName.trim().toLowerCase() === 'пірінекс супер' ||
-                                                              p.productName.trim().toLowerCase() === 'пірінекс' ||
-                                                              p.productName.trim().toLowerCase().startsWith('пірінекс ')) && (
-                                                            <span
-                                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                                              title={t('preCareTooltip')}
-                                                            >
-                                                              <LeafIcon className="h-3 w-3" />
-                                                              {t('preCarePirinexFertigationBadge')}
-                                                            </span>
-                                                          )}
-                                                          {registryBadgeNode}
-                                                          {isRotationExceeded && (
-                                                            <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 border border-red-200">
-                                                              {t('rotationProductExceededBadge', {
-                                                                count: rotationCount,
-                                                                max: rotationMax,
-                                                              })}
-                                                            </span>
-                                                          )}
-                                                      </div>
-                                                      <div className="text-[10px] text-blue-600 font-medium leading-none mb-1 mt-0.5">{manufacturer}</div>
-                                                      {isUkrainian && subHeading && (
-                                                          <span className="text-gray-500 text-xs block mt-0.5">
-                                                              {subHeading} <span className="mx-1">•</span> 
-                                                              {readOnly ? (
-                                                                  <span className="font-semibold text-gray-700">
-                                                                    {localizedRate || t('manualReference')}
-                                                                  </span>
-                                                              ) : isEditing ? (
-                                                                  <input 
-                                                                    type="text"
-                                                                    value={editValue}
-                                                                    onChange={(e) => setEditValue(e.target.value)}
-                                                                    onBlur={() => saveRate(treatmentIndex, productIndex)}
-                                                                    onKeyDown={(e) => handleRateKeyDown(e, treatmentIndex, productIndex)}
-                                                                    className="font-semibold text-gray-700 bg-white border border-green-300 px-1 py-0.5 rounded text-xs w-24 focus:outline-none focus:ring-1 focus:ring-green-500"
-                                                                    autoFocus
-                                                                  />
-                                                              ) : (
-                                                                  <span 
-                                                                    onClick={() => startEditingRate(treatmentIndex, productIndex, rate || '')}
-                                                                    className="font-semibold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded cursor-pointer hover:bg-gray-200 hover:text-green-700 inline-flex items-center gap-1 transition-colors"
-                                                                    title="Натисніть, щоб змінити норму"
-                                                                  >
-                                                                    {localizedRate || t('manualReference')}
-                                                                    <PencilIcon className="w-3 h-3 text-gray-400" />
-                                                                  </span>
-                                                              )}
-                                                          </span>
-                                                      )}
-                                                  </div>
-                                                   <div className="flex flex-wrap items-center justify-end gap-1 ml-3 flex-shrink-0">
-                                                      {!readOnly &&
-                                                        registryCheck &&
-                                                        registryCheck.status !== 'registered_active' &&
-                                                        onOpenStateRegistryReplaceModal && (
-                                                          <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                              onOpenStateRegistryReplaceModal(
-                                                                treatmentIndex,
-                                                                productIndex,
-                                                                p,
-                                                                registryCheck
-                                                              )
-                                                            }
-                                                            className="px-2 py-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                                                            title={t('stateRegistryReplaceBtn')}
-                                                          >
-                                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                                                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                                            </svg>
-                                                            <span>{t('stateRegistryReplaceShortBtn')}</span>
-                                                          </button>
-                                                        )}
-                                                      {onOpenAnalogModal && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => onOpenAnalogModal(treatmentIndex, productIndex, p, readOnly)}
-                                                            className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-800 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                                                            title={t('findAnalogBtn')}
-                                                        >
-                                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                                                              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
-                                                            </svg>
-                                                            <span>{t('findAnalogBtn')}</span>
-                                                        </button>
-                                                      )}
-                                                      {!readOnly && (
-                                                        <div className="flex items-center opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-                                                            <button
-                                                                onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
-                                                                className="p-1.5 rounded-full hover:bg-green-100 text-gray-400 hover:text-green-600 transition-colors"
-                                                                aria-label={`${t('replacePreparation')} ${displayName}`}
-                                                            >
-                                                                <PencilIcon className="w-4 h-4" />
-                                                            </button>
-                                                            <button
-                                                                onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
-                                                                className="p-1.5 rounded-full hover:bg-red-100 text-gray-400 hover:text-red-600 ml-1 transition-colors"
-                                                                aria-label={`${t('delete')} ${displayName}`}
-                                                            >
-                                                                <TrashIcon className="w-4 h-4" />
-                                                            </button>
-                                                        </div>
-                                                      )}
-                                                  </div>
-                                              </li>
-                                          );
-                                      })}
-                                  </ul>
-                                  {!readOnly && products.length < 4 && (
-                                      <button
-                                        onClick={() => onOpenReplacementModal(treatmentIndex, null)}
-                                        className="mt-3 w-full text-center text-xs font-semibold text-green-600 hover:text-green-800 hover:bg-green-50 py-1.5 rounded border border-dashed border-green-300 hover:border-green-500 transition-all"
-                                      >
-                                        {t('addPreparation')}
-                                      </button>
-                                  )}
-                              </td>
-                              {area && (
-                                  <td className="px-4 py-4 align-top whitespace-nowrap text-sm font-bold text-gray-800 bg-gray-50/50">
-                                      <ul className="space-y-3">
-                                          {products.map((p, pIdx) => {
-                                          const rate = plotType === 'home' ? p.rateHome : p.rateField;
-                                          const calculatedAmount = calculateAmountForArea(rate || '', area, plotType, language);
-                                          return (
-                                              <li key={`${p.productName}-${pIdx}-amount`} className="flex items-center min-h-[2.5rem]">
-                                                  {calculatedAmount}
-                                              </li>
-                                          );
+                                  if (area && area > 0 && needBase > 0.0001) {
+                                    const needLabel = formatAmount(needBase, baseUnit, language);
+                                    tooltipParts.push(
+                                      `${language === 'uk' ? 'Потреба цього плану' : 'This plan need'}: ${needLabel}`
+                                    );
+                                    if (freeBase + 0.0001 >= needBase) {
+                                      const afterVal = Math.max(0, freeBase - needBase);
+                                      const afterLabel =
+                                        afterVal > 0.0001 ? formatAmount(afterVal, baseUnit, language) : '0';
+                                      subLine = (
+                                        <span className="text-[11px] text-emerald-700 whitespace-normal text-right leading-tight">
+                                          {t('stockAfterPlanLabel', { qty: afterLabel })}
+                                        </span>
+                                      );
+                                    } else {
+                                      primaryColorClass = 'text-amber-700';
+                                      const deficitLabel = formatAmount(
+                                        needBase - freeBase,
+                                        baseUnit,
+                                        language
+                                      );
+                                      subLine = (
+                                        <span className="text-[11px] font-medium text-amber-700 whitespace-normal text-right leading-tight">
+                                          {t('stockShortfallLabel', {
+                                            deficit: deficitLabel,
+                                            need: needLabel,
                                           })}
-                                      </ul>
-                                  </td>
-                              )}
-                              <td className="px-4 py-4 align-top whitespace-nowrap text-right text-sm bg-teal-50/20 tabular-nums">
-                                  <ul className="space-y-3">
-                                    {products.map((p, pIdx) => {
-                                      const stockKey = normalizeProductNameKey(p.productName);
-                                      const stockRec = freeStockMap?.get(stockKey);
-                                      const appNeed = planStockConsumption.appNeedByCell.get(`${treatmentIndex}-${pIdx}`);
-                                      const planTotal = planStockConsumption.totalByKey.get(stockKey);
-
-                                      if (
-                                        !stockRec ||
-                                        (stockRec.warehouseMassG <= 0.0001 && stockRec.warehouseVolumeMl <= 0.0001)
-                                      ) {
-                                        return (
-                                          <li
-                                            key={`${p.productName}-${pIdx}-stock`}
-                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
-                                          >
-                                            <span className="font-semibold text-slate-400">0</span>
-                                            {onOpenStockDb ? (
-                                              <button
-                                                type="button"
-                                                onClick={() => onOpenStockDb([p.productName])}
-                                                className="text-[11px] font-medium text-slate-500 hover:text-teal-700 underline"
-                                              >
-                                                {t('stockNoneInWarehouse')}
-                                              </button>
-                                            ) : (
-                                              <span className="text-[11px] text-slate-400">
-                                                {t('stockNoneInWarehouse')}
-                                              </span>
-                                            )}
-                                          </li>
-                                        );
-                                      }
-
-                                      const warehouseLabel = formatAggregatedProductQuantity(
-                                        stockRec.warehouseMassG,
-                                        stockRec.warehouseVolumeMl,
-                                        language
+                                        </span>
                                       );
-                                      const allocatedLabel = formatAggregatedProductQuantity(
-                                        stockRec.allocatedMassG,
-                                        stockRec.allocatedVolumeMl,
-                                        language
-                                      );
-                                      const hasCellDimensionMismatch = Boolean(
-                                        appNeed &&
-                                          ((appNeed.dimension === 'mass' &&
-                                            stockRec.warehouseVolumeMl > 0.0001 &&
-                                            stockRec.warehouseMassG <= 0.0001) ||
-                                            (appNeed.dimension === 'volume' &&
-                                              stockRec.warehouseMassG > 0.0001 &&
-                                              stockRec.warehouseVolumeMl <= 0.0001))
-                                      );
+                                    }
+                                  } else if (allocatedLabel) {
+                                    subLine = (
+                                      <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
+                                        {t('stockWarehouseAndAllocated', {
+                                          warehouse: warehouseLabel,
+                                          allocated: allocatedLabel,
+                                        })}
+                                      </span>
+                                    );
+                                  } else {
+                                    subLine = (
+                                      <span className="text-[11px] text-teal-700 whitespace-normal text-right leading-tight">
+                                        {t('stockAvailableOnWarehouse')}
+                                      </span>
+                                    );
+                                  }
 
-                                      if (stockRec.unitMismatch || hasCellDimensionMismatch) {
-                                        return (
-                                          <li
-                                            key={`${p.productName}-${pIdx}-stock`}
-                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
-                                            title={warehouseLabel}
-                                          >
-                                            <span className="font-bold text-amber-700">{warehouseLabel}</span>
-                                            {onOpenStockDb ? (
-                                              <button
-                                                type="button"
-                                                onClick={() => onOpenStockDb([p.productName])}
-                                                className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
-                                              >
-                                                {t('stockUnitMismatchShort')}
-                                              </button>
-                                            ) : (
-                                              <span className="text-[11px] text-amber-700">
-                                                {t('stockUnitMismatchShort')}
-                                              </span>
-                                            )}
-                                          </li>
-                                        );
-                                      }
+                                  stockTooltip = tooltipParts.join(' • ');
+                                  stockCellNode = (
+                                    <div className="flex flex-col items-end">
+                                      <span className={`font-bold ${primaryColorClass}`}>
+                                        {freeLabel}
+                                      </span>
+                                      {subLine}
+                                    </div>
+                                  );
+                                }
+                              }
+                            }
 
-                                      const hasFree =
-                                        stockRec.freeMassG > 0.0001 || stockRec.freeVolumeMl > 0.0001;
+                            const costItem = trItems[productIndex];
 
-                                      if (!hasFree) {
-                                        return (
-                                          <li
-                                            key={`${p.productName}-${pIdx}-stock`}
-                                            className="flex flex-col items-end justify-center min-h-[2.5rem]"
-                                            title={t('stockWarehouseAndAllocated', {
-                                              warehouse: warehouseLabel,
-                                              allocated: allocatedLabel || '0',
-                                            })}
-                                          >
-                                            <span className="font-bold text-amber-700">0</span>
-                                            <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
-                                              {t('stockWarehouseAndAllocated', {
-                                                warehouse: warehouseLabel,
-                                                allocated: allocatedLabel || '0',
-                                              })}
-                                            </span>
-                                          </li>
-                                        );
-                                      }
+                            return (
+                              <tr
+                                key={`${p.productName}-${productIndex}`}
+                                className={`group/row hover:bg-slate-50/80 transition-colors ${
+                                  productIndex > 0
+                                    ? 'border-t border-slate-100'
+                                    : treatmentIndex > 0
+                                      ? 'border-t-2 border-slate-200'
+                                      : ''
+                                }`}
+                              >
+                                {productIndex === 0 && stageCell}
+                                {productIndex === 0 && dateCell}
 
-                                      const freeLabel = formatAggregatedProductQuantity(
-                                        stockRec.freeMassG,
-                                        stockRec.freeVolumeMl,
-                                        language
-                                      );
-                                      const isVolume = stockRec.freeVolumeMl > 0.0001;
-                                      const freeBase = isVolume ? stockRec.freeVolumeMl : stockRec.freeMassG;
-                                      const needBase = isVolume
-                                        ? planTotal?.volumeMl || 0
-                                        : planTotal?.massG || 0;
-                                      const baseUnit = isVolume ? 'ml' : 'g';
-
-                                      const tooltipParts = [
-                                        `${t('analyticsColStock')}: ${warehouseLabel}`,
-                                        ...(allocatedLabel
-                                          ? [`${language === 'uk' ? 'Зайнято іншими системами' : 'Reserved by other plans'}: ${allocatedLabel}`]
-                                          : []),
-                                        `${t('freeStockColHeader')}: ${freeLabel}`,
-                                      ];
-
-                                      let subLine: React.ReactNode;
-                                      let primaryColorClass = 'text-teal-800';
-
-                                      if (area && area > 0 && needBase > 0.0001) {
-                                        const needLabel = formatAmount(needBase, baseUnit, language);
-                                        tooltipParts.push(
-                                          `${language === 'uk' ? 'Потреба цього плану' : 'This plan need'}: ${needLabel}`
-                                        );
-                                        if (freeBase + 0.0001 >= needBase) {
-                                          const afterVal = Math.max(0, freeBase - needBase);
-                                          const afterLabel =
-                                            afterVal > 0.0001 ? formatAmount(afterVal, baseUnit, language) : '0';
-                                          subLine = (
-                                            <span className="text-[11px] text-emerald-700 whitespace-normal text-right leading-tight">
-                                              {t('stockAfterPlanLabel', { qty: afterLabel })}
-                                            </span>
-                                          );
-                                        } else {
-                                          primaryColorClass = 'text-amber-700';
-                                          const deficitLabel = formatAmount(
-                                            needBase - freeBase,
-                                            baseUnit,
-                                            language
-                                          );
-                                          subLine = (
-                                            <span className="text-[11px] font-medium text-amber-700 whitespace-normal text-right leading-tight">
-                                              {t('stockShortfallLabel', {
-                                                deficit: deficitLabel,
-                                                need: needLabel,
-                                              })}
-                                            </span>
-                                          );
-                                        }
-                                      } else if (allocatedLabel) {
-                                        subLine = (
-                                          <span className="text-[11px] text-slate-500 whitespace-normal text-right leading-tight">
-                                            {t('stockWarehouseAndAllocated', {
-                                              warehouse: warehouseLabel,
-                                              allocated: allocatedLabel,
-                                            })}
+                                {/* Product cell */}
+                                <td className="px-4 py-3 align-middle">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                        <span className="font-bold text-slate-900 text-[15px] leading-snug">
+                                          {displayName}
+                                        </span>
+                                        {manufacturer && (
+                                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                            {manufacturer}
                                           </span>
-                                        );
-                                      } else {
-                                        subLine = (
-                                          <span className="text-[11px] text-teal-700">
-                                            {t('stockAvailableOnWarehouse')}
-                                          </span>
-                                        );
-                                      }
-
-                                      return (
-                                        <li
-                                          key={`${p.productName}-${pIdx}-stock`}
-                                          className="flex flex-col items-end justify-center min-h-[2.5rem]"
-                                          title={tooltipParts.join(' • ')}
-                                        >
-                                          <span className={`font-bold ${primaryColorClass}`}>
-                                            {freeLabel}
-                                          </span>
-                                          {subLine}
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                              </td>
-                              <td className="px-4 py-4 align-top whitespace-nowrap text-right text-sm bg-emerald-50/20 tabular-nums">
-                                  {(() => {
-                                    const trCost = costReport.treatmentCosts[treatmentIndex];
-                                    const trItems = trCost?.items || [];
-                                    return (
-                                      <div className="flex flex-col justify-between h-full">
-                                        <ul className="space-y-3">
-                                          {products.map((p, pIdx) => {
-                                            const item = trItems[pIdx];
-                                            return (
-                                              <li
-                                                key={`${p.productName}-${pIdx}-cost`}
-                                                className="flex flex-col items-end justify-center min-h-[2.5rem]"
-                                              >
-                                                {item && item.cost !== null ? (
-                                                  <>
-                                                    <span className="font-bold text-emerald-800">
-                                                      {formatMoney(item.cost, item.currency, language)}
-                                                    </span>
-                                                    {costReport.hasArea && item.costPerUnitArea !== null && (
-                                                      <span className="text-[10px] text-slate-500">
-                                                        {formatMoney(item.costPerUnitArea, item.currency, language)}/{plotType === 'field' ? 'га' : 'сот.'}
-                                                      </span>
-                                                    )}
-                                                  </>
-                                                ) : item?.reason === 'non_area_rate' ? (
-                                                  <span className="text-[11px] text-slate-400">
-                                                    {language === 'uk' ? 'На тонну' : 'Per ton'}
-                                                  </span>
-                                                ) : item?.reason === 'unit_mismatch' ? (
-                                                  onOpenPriceDb ? (
-                                                    <button
-                                                      type="button"
-                                                      onClick={() => onOpenPriceDb([p.productName])}
-                                                      className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
-                                                      title={language === 'uk' ? 'Невідповідність одиниць (л / кг) — натисніть для виправлення' : 'Unit mismatch — click to fix'}
-                                                    >
-                                                      {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
-                                                    </button>
-                                                  ) : (
-                                                    <span className="text-[11px] text-amber-700" title={language === 'uk' ? 'Невідповідність одиниць (л / кг)' : 'Unit mismatch'}>
-                                                      {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
-                                                    </span>
-                                                  )
-                                                ) : onOpenPriceDb ? (
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => onOpenPriceDb([p.productName])}
-                                                    className="text-xs font-medium text-amber-700 hover:text-amber-900 underline"
-                                                  >
-                                                    {t('systemCostNoPriceShort')}
-                                                  </button>
-                                                ) : (
-                                                  <span className="text-xs text-slate-400">—</span>
-                                                )}
-                                              </li>
-                                            );
-                                          })}
-                                        </ul>
-                                        {trCost && trCost.pricedCount > 0 && !costReport.mixedCurrencies && (
-                                          <div className="mt-3 pt-2 border-t border-emerald-200/70 text-xs font-bold text-emerald-900">
-                                            {t('systemCostPerTreatment')}: {formatMoney(trCost.totalCost, costReport.primaryCurrency, language)}
-                                          </div>
                                         )}
                                       </div>
-                                    );
-                                  })()}
-                              </td>
-                              <td className="px-4 py-4 align-top">
-                                  <div className="flex flex-wrap gap-1.5">
-                                      {coveredTargets.map(target => (
-                                          <span key={target} className="px-2 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-md border border-green-200">
-                                              {targetNameMap[target]}
+
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 leading-snug">
+                                        {isUkrainian && subHeading && (
+                                          <span>{subHeading}</span>
+                                        )}
+                                        {isUkrainian && subHeading && (
+                                          <span className="text-slate-300" aria-hidden="true">·</span>
+                                        )}
+                                        {readOnly ? (
+                                          <span className="font-semibold text-slate-800 tabular-nums">
+                                            {localizedRate || t('manualReference')}
                                           </span>
-                                      ))}
-                                      {uncoveredTargets.length > 0 && uncoveredTargets.map(target => (
-                                          <span key={target} className="px-2 py-1 bg-red-50 text-red-700 text-xs font-semibold rounded-md border border-red-200 opacity-75" title="Не знайдено ефективного препарату">
-                                              {targetNameMap[target] || target}
-                                          </span>
-                                      ))}
+                                        ) : isEditing ? (
+                                          <input
+                                            type="text"
+                                            value={editValue}
+                                            onChange={(e) => setEditValue(e.target.value)}
+                                            onBlur={() => saveRate(treatmentIndex, productIndex)}
+                                            onKeyDown={(e) => handleRateKeyDown(e, treatmentIndex, productIndex)}
+                                            className="font-semibold text-slate-800 bg-white border border-emerald-400 px-1.5 py-0.5 rounded text-xs w-24 focus:outline-none focus:ring-1 focus:ring-emerald-500 tabular-nums"
+                                            autoFocus
+                                          />
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => startEditingRate(treatmentIndex, productIndex, rate || '')}
+                                            className="font-semibold text-slate-800 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200/70 hover:border-emerald-300 px-1.5 py-0.5 rounded inline-flex items-center gap-1 transition-colors tabular-nums"
+                                            title={language === 'uk' ? 'Натисніть, щоб змінити норму' : 'Click to edit rate'}
+                                          >
+                                            <span>{localizedRate || t('manualReference')}</span>
+                                            <PencilIcon className="w-2.5 h-2.5 text-slate-400" />
+                                          </button>
+                                        )}
+                                      </div>
+
+                                      {(resistance.displayBadge ||
+                                        formulation ||
+                                        registryBadgeNode ||
+                                        isRotationExceeded ||
+                                        (p.type === 'insecticide' && p.preCare) ||
+                                        isPreCare) && (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                          {resistance.displayBadge && resistance.system && (
+                                            <ResistanceClassBadge
+                                              system={resistance.system}
+                                              codes={resistance.codes}
+                                              label={resistance.displayBadge}
+                                            />
+                                          )}
+                                          {formulation && (
+                                            <span
+                                              className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600"
+                                              title={formulationFull || t('compatDirectionFormulation')}
+                                            >
+                                              {formulation}
+                                            </span>
+                                          )}
+                                          {registryBadgeNode}
+                                          {p.type === 'insecticide' && p.preCare && (
+                                            <span
+                                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                              title={t('preCareTooltip')}
+                                            >
+                                              <LeafIcon className="h-3 w-3" />
+                                              {t('preCareBadge')}
+                                            </span>
+                                          )}
+                                          {isPreCare &&
+                                            p.type === 'insecticide' &&
+                                            !p.preCare &&
+                                            isSeedlingRow &&
+                                            (p.productName.trim().toLowerCase() === 'актара' ||
+                                              p.productName.trim().toLowerCase().startsWith('актара ')) && (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                title={t('preCareTooltip')}
+                                              >
+                                                <LeafIcon className="h-3 w-3" />
+                                                {t('preCareAktaraSeedlingBadge')}
+                                              </span>
+                                            )}
+                                          {isPreCare &&
+                                            p.type === 'insecticide' &&
+                                            !p.preCare &&
+                                            treatment.treatmentNumber === 0 &&
+                                            (p.productName.trim().toLowerCase() === 'пірінекс супер' ||
+                                              p.productName.trim().toLowerCase() === 'пірінекс' ||
+                                              p.productName.trim().toLowerCase().startsWith('пірінекс ')) && (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                title={t('preCareTooltip')}
+                                              >
+                                                <LeafIcon className="h-3 w-3" />
+                                                {t('preCarePirinexFertigationBadge')}
+                                              </span>
+                                            )}
+                                          {isRotationExceeded && (
+                                            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-red-50 text-red-700 border border-red-200">
+                                              {t('rotationProductExceededBadge', {
+                                                count: rotationCount,
+                                                max: rotationMax,
+                                              })}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center justify-end gap-1 shrink-0 pt-0.5">
+                                      {!readOnly &&
+                                        registryCheck &&
+                                        registryCheck.status !== 'registered_active' &&
+                                        onOpenStateRegistryReplaceModal && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onOpenStateRegistryReplaceModal(
+                                                treatmentIndex,
+                                                productIndex,
+                                                p,
+                                                registryCheck
+                                              )
+                                            }
+                                            className="px-2 py-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                                            title={t('stateRegistryReplaceBtn')}
+                                          >
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            </svg>
+                                            <span>{t('stateRegistryReplaceShortBtn')}</span>
+                                          </button>
+                                        )}
+                                      {onOpenAnalogModal && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onOpenAnalogModal(treatmentIndex, productIndex, p, readOnly)}
+                                          className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-600 hover:text-emerald-800 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                                          title={t('findAnalogBtn')}
+                                        >
+                                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                                          </svg>
+                                          <span>{t('findAnalogBtn')}</span>
+                                        </button>
+                                      )}
+                                      {!readOnly && (
+                                        <div className="flex items-center opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+                                          <button
+                                            onClick={() => onOpenReplacementModal(treatmentIndex, productIndex)}
+                                            className="p-1.5 rounded-md hover:bg-emerald-50 text-slate-400 hover:text-emerald-700 transition-colors"
+                                            aria-label={`${t('replacePreparation')} ${displayName}`}
+                                          >
+                                            <PencilIcon className="w-3.5 h-3.5" />
+                                          </button>
+                                          <button
+                                            onClick={() => onDeleteProduct(treatmentIndex, productIndex)}
+                                            className="p-1.5 rounded-md hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
+                                            aria-label={`${t('delete')} ${displayName}`}
+                                          >
+                                            <TrashIcon className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
-                                  {resistanceReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
-                                    <div className="mt-2 space-y-1">
-                                      {resistanceReport.issuesByTreatment[treatmentIndex].map((issue, iIdx) => (
-                                        <div
-                                          key={iIdx}
-                                          className={`text-[11px] px-2 py-1 rounded border font-medium ${
-                                            issue.severity === 'error'
-                                              ? 'bg-red-50 text-red-700 border-red-200'
-                                              : 'bg-amber-50 text-amber-800 border-amber-200'
-                                          }`}
+                                </td>
+
+                                {/* Amount cell */}
+                                {area && (
+                                  <td className="px-3 py-3 align-middle whitespace-nowrap text-right font-bold text-slate-900 text-[13.5px] border-l border-slate-100 tabular-nums">
+                                    {calculatedAmount}
+                                  </td>
+                                )}
+
+                                {/* Stock cell */}
+                                <td
+                                  className="px-3 py-3 align-middle whitespace-nowrap text-right text-[13.5px] border-l border-slate-100 tabular-nums"
+                                  title={stockTooltip}
+                                >
+                                  {stockCellNode}
+                                </td>
+
+                                {/* Cost cell */}
+                                <td className="px-3 py-3 align-middle whitespace-nowrap text-right text-[13.5px] border-l border-slate-100 tabular-nums">
+                                  <div className="flex flex-col items-end">
+                                    {costItem && costItem.cost !== null ? (
+                                      <>
+                                        <span className="font-bold text-emerald-800">
+                                          {formatMoney(costItem.cost, costItem.currency, language)}
+                                        </span>
+                                        {costReport.hasArea && costItem.costPerUnitArea !== null && (
+                                          <span className="text-[11px] text-slate-500 mt-0.5">
+                                            {formatMoney(costItem.costPerUnitArea, costItem.currency, language)}/{plotType === 'field' ? 'га' : 'сот.'}
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : costItem?.reason === 'non_area_rate' ? (
+                                      <span className="text-[11px] text-slate-400">
+                                        {language === 'uk' ? 'На тонну' : 'Per ton'}
+                                      </span>
+                                    ) : costItem?.reason === 'unit_mismatch' ? (
+                                      onOpenPriceDb ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => onOpenPriceDb([p.productName])}
+                                          className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
+                                          title={language === 'uk' ? 'Невідповідність одиниць (л / кг) — натисніть для виправлення' : 'Unit mismatch — click to fix'}
                                         >
-                                          {language === 'uk' ? issue.messageUK : issue.messageEN}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                  {compatibilityReport.issuesByTreatment[treatmentIndex]?.length > 0 && (
-                                    <div className="mt-2 space-y-1">
-                                      {compatibilityReport.issuesByTreatment[treatmentIndex].map((issue, cIdx) => (
-                                        <div
-                                          key={`${issue.ruleId}-${cIdx}`}
-                                          className={`text-[11px] px-2 py-1 rounded border font-medium ${
-                                            issue.status === 'incompatible'
-                                              ? 'bg-red-50 text-red-700 border-red-200'
-                                              : 'bg-amber-50 text-amber-800 border-amber-200'
-                                          }`}
-                                        >
-                                          <span className="font-bold">
-                                            {issue.status === 'incompatible'
-                                              ? t('compatMixIncompatibleBadge')
-                                              : t('compatMixConditionalBadge')}
-                                            :
-                                          </span>{' '}
-                                          {issue.productAName} + {issue.productBName} ({issue.matchedA} + {issue.matchedB})
-                                          {issue.note ? ` — ${issue.note}` : ''}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
+                                          {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
+                                        </button>
+                                      ) : (
+                                        <span className="text-[11px] text-amber-700" title={language === 'uk' ? 'Невідповідність одиниць (л / кг)' : 'Unit mismatch'}>
+                                          {language === 'uk' ? 'Перевірте од.' : 'Unit mismatch'}
+                                        </span>
+                                      )
+                                    ) : onOpenPriceDb ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenPriceDb([p.productName])}
+                                        className="text-xs font-medium text-amber-700 hover:text-amber-900 underline"
+                                      >
+                                        {t('systemCostNoPriceShort')}
+                                      </button>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">—</span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                {productIndex === 0 && targetsCell}
+                              </tr>
+                            );
+                          })}
+
+                          {hasFooterRow && (
+                            <tr className="border-t border-slate-100 bg-slate-50/60">
+                              <td colSpan={area ? 3 : 2} className="px-4 py-2 align-middle">
+                                {canAddProduct && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenReplacementModal(treatmentIndex, null)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-white hover:bg-emerald-50 rounded-md border border-dashed border-emerald-300 hover:border-emerald-500 transition-colors"
+                                  >
+                                    {t('addPreparation')}
+                                  </button>
+                                )}
                               </td>
-                          </tr>
-                      );
-                  })}
-              </tbody>
+                              <td className="px-3 py-2 align-middle text-right border-l border-slate-100 tabular-nums">
+                                {hasCostSubtotal && (
+                                  <div className="flex flex-col items-end">
+                                    <span className="text-[10px] font-medium text-slate-500">
+                                      {t('systemCostPerTreatment')}:
+                                    </span>
+                                    <span className="text-xs font-bold text-emerald-900 whitespace-nowrap">
+                                      {formatMoney(trCost.totalCost, costReport.primaryCurrency, language)}
+                                    </span>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      )}
+                    </tbody>
+                  );
+              })}
           </table>
       </div>
       
