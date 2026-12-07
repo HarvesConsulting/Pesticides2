@@ -1219,7 +1219,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   };
 
-  const handleUpdatePlan = (newProduct: Product) => {
+  const handleUpdatePlan = (newProduct: Product, options?: { fromStateRegistry?: boolean }) => {
     if (!editablePlan || !replacementContext) return;
     const normalizedName = newProduct.productName.trim().toLowerCase();
     const isPirinex = normalizedName === 'пірінекс супер' || normalizedName === 'пірінекс' || normalizedName.startsWith('пірінекс ');
@@ -1227,7 +1227,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const isAllowedAktaraSeedling =
       isSeedlingTreatment && (normalizedName === 'актара' || normalizedName.startsWith('актара '));
     const isAllowedPirinexFertigation = isFertigationTreatment && isPirinex;
-    if (isPreCare && newProduct.type === 'insecticide' && !newProduct.preCare && !isAllowedAktaraSeedling && !isAllowedPirinexFertigation) return;
+    if (
+      !options?.fromStateRegistry &&
+      isPreCare &&
+      newProduct.type === 'insecticide' &&
+      !newProduct.preCare &&
+      !isAllowedAktaraSeedling &&
+      !isAllowedPirinexFertigation
+    ) {
+      return;
+    }
 
     const { treatmentIndex, productIndexToReplace } = replacementContext;
     const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
@@ -2447,6 +2456,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           planProductUsageCounts={planProductUsageCountsForModal}
           customCropData={effectiveCropData}
           freeStockMap={freeStockMapForCurrentPlan}
+          plotType={selectedPlotType || 'field'}
+          customProducts={customProducts}
+          onSaveCustomProduct={onSaveCustomProduct}
           onOpenStateRegistryReplacement={
             replacementContext.productIndexToReplace !== null &&
             editablePlan[replacementContext.treatmentIndex]?.products?.[

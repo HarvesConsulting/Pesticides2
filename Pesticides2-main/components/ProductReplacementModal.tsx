@@ -1,6 +1,14 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { CropData, CropType, Product, TankMixCompatibilityDatabase } from '../types';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
+import {
+  CropData,
+  CropType,
+  CustomProductEntry,
+  CustomProductType,
+  PlotType,
+  Product,
+  TankMixCompatibilityDatabase,
+} from '../types';
 import { FungicideIcon } from './icons/FungicideIcon';
 import { InsecticideIcon } from './icons/InsecticideIcon';
 import { HerbicideIcon } from './icons/HerbicideIcon';
@@ -23,12 +31,21 @@ import {
   formatAggregatedProductQuantity,
   FreeStockRemainder,
 } from '../services/systemsAnalyticsService';
+import { SaveCustomProductInput } from '../services/productDbService';
+import {
+  buildProductFromRegistryReplacement,
+  findRegistryReplacementsForProduct,
+  loadStateRegistry,
+  StateRegistryEntry,
+  StateRegistryReplacementCandidate,
+  toSaveCustomProductInput,
+} from '../services/stateRegistryService';
 import CollapsibleInfo from './CollapsibleInfo';
 
 interface ProductReplacementModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (product: Product) => void;
+  onSave: (product: Product, options?: { fromStateRegistry?: boolean }) => void;
   allAvailableProducts: Product[];
   allCatalogProducts?: Product[];
   productCropsMap?: Record<string, CropType[]>;
@@ -43,10 +60,15 @@ interface ProductReplacementModalProps {
   planProductUsageCounts?: Record<string, number>;
   customCropData?: Record<CropType, CropData>;
   freeStockMap?: Map<string, FreeStockRemainder>;
+  plotType?: PlotType;
+  customProducts?: CustomProductEntry[];
+  onSaveCustomProduct?: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onOpenStateRegistryReplacement?: () => void;
 }
 
-type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
+type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'stateRegistry' | 'manual';
+
+const REGISTRY_INITIAL_LIMIT = 35;
 
 const isAktaraProductName = (name: string) => {
   const n = name.trim().toLowerCase();
@@ -76,18 +98,71 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   planProductUsageCounts = {},
   customCropData,
   freeStockMap,
+  plotType = 'field',
+  customProducts = [],
+  onSaveCustomProduct,
   onOpenStateRegistryReplacement,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [catalogScope, setCatalogScope] = useState<'crop' | 'all'>('crop');
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
+  // State Registry Tab States
+  const [registryEntries, setRegistryEntries] = useState<StateRegistryEntry[] | null>(null);
+  const [isRegistryLoading, setIsRegistryLoading] = useState(false);
+  const [registryLoadError, setRegistryLoadError] = useState<string | null>(null);
+  const [registryCategoryFilter, setRegistryCategoryFilter] = useState<'ALL' | CustomProductType>('ALL');
+  const [registryVisibleLimit, setRegistryVisibleLimit] = useState(REGISTRY_INITIAL_LIMIT);
+  const [registryExpandedScopes, setRegistryExpandedScopes] = useState<Record<string, boolean>>({});
+  const [registryRateOverrides, setRegistryRateOverrides] = useState<
+    Record<string, { rateField: string; rateHome: string }>
+  >({});
+  const [registrySavingIds, setRegistrySavingIds] = useState<Record<string, boolean>>({});
+  const [registrySavedIds, setRegistrySavedIds] = useState<Record<string, boolean>>({});
+  const [registrySaveFeedback, setRegistrySaveFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setCatalogScope('crop');
       setSearchTerm('');
+      setRegistryCategoryFilter('ALL');
+      setRegistryVisibleLimit(REGISTRY_INITIAL_LIMIT);
+      setRegistryExpandedScopes({});
+      setRegistryRateOverrides({});
+      setRegistrySaveFeedback(null);
+      if (!selectedCrop && activeTab === 'stateRegistry') {
+        setActiveTab('fungicides');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, selectedCrop]);
+
+  useEffect(() => {
+    if (!isOpen || !selectedCrop || registryEntries) return;
+    let cancelled = false;
+    setIsRegistryLoading(true);
+    setRegistryLoadError(null);
+    loadStateRegistry()
+      .then((entries) => {
+        if (!cancelled) {
+          setRegistryEntries(entries);
+          setIsRegistryLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRegistryLoadError(err instanceof Error ? err.message : t('stateRegistryCheckLoadError'));
+          setIsRegistryLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selectedCrop, registryEntries]);
+
+  useEffect(() => {
+    setRegistryVisibleLimit(REGISTRY_INITIAL_LIMIT);
+  }, [deferredSearchTerm, registryCategoryFilter]);
   
   // Manual Entry States
   const [manualName, setManualName] = useState('');
@@ -249,6 +324,107 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
     });
   }, [catalogScope, allCatalogProducts.length, generalTabProducts, cropTabProducts, searchTerm, compatibilityDb, freeStockMap]);
 
+  const registryCandidatesAllCategories = useMemo(() => {
+    if (!selectedCrop || !registryEntries) return [];
+    return findRegistryReplacementsForProduct({
+      cropType: selectedCrop,
+      entries: registryEntries,
+      targetProduct: null,
+      categoryFilter: 'ALL',
+      query: deferredSearchTerm,
+      mode: 'all',
+      cropCatalogProducts: allAvailableProducts,
+      allCatalogProducts,
+      excludeProductNames: currentProductsInMix.map((p) => p.productName),
+    });
+  }, [
+    selectedCrop,
+    registryEntries,
+    deferredSearchTerm,
+    allAvailableProducts,
+    allCatalogProducts,
+    currentProductsInMix,
+  ]);
+
+  const registryCategoryCounts = useMemo(() => {
+    let fungicide = 0;
+    let insecticide = 0;
+    let herbicide = 0;
+    for (const c of registryCandidatesAllCategories) {
+      if (c.productType === 'fungicide') fungicide += 1;
+      else if (c.productType === 'insecticide') insecticide += 1;
+      else if (c.productType === 'herbicide') herbicide += 1;
+    }
+    return {
+      all: registryCandidatesAllCategories.length,
+      fungicide,
+      insecticide,
+      herbicide,
+    };
+  }, [registryCandidatesAllCategories]);
+
+  const filteredRegistryCandidates = useMemo(() => {
+    if (registryCategoryFilter === 'ALL') return registryCandidatesAllCategories;
+    return registryCandidatesAllCategories.filter((c) => c.productType === registryCategoryFilter);
+  }, [registryCandidatesAllCategories, registryCategoryFilter]);
+
+  const visibleRegistryCandidates = useMemo(
+    () => filteredRegistryCandidates.slice(0, registryVisibleLimit),
+    [filteredRegistryCandidates, registryVisibleLimit]
+  );
+
+  const customDbKeys = useMemo(() => {
+    const set = new Set<string>();
+    customProducts.forEach((cp) => {
+      set.add(`${cp.productName.trim().toLowerCase()}::${cp.productType}`);
+    });
+    return set;
+  }, [customProducts]);
+
+  const handleApplyRegistryCandidate = (candidate: StateRegistryReplacementCandidate) => {
+    const newProduct = buildProductFromRegistryReplacement(
+      candidate,
+      null,
+      registryRateOverrides[candidate.entry.id]
+    );
+    onSave(newProduct, { fromStateRegistry: true });
+  };
+
+  const handleSaveRegistryCandidateToDb = async (candidate: StateRegistryReplacementCandidate) => {
+    if (!onSaveCustomProduct || !selectedCrop) return;
+    const id = candidate.entry.id;
+    const input = toSaveCustomProductInput(candidate.entry, [selectedCrop]);
+    if (!input) return;
+
+    const override = registryRateOverrides[id];
+    const effectiveField =
+      override?.rateField?.trim() || candidate.extractedRates.fieldRate || input.rateField;
+    const effectiveHome =
+      override?.rateHome?.trim() || candidate.extractedRates.homeRate || input.rateHome;
+
+    setRegistrySavingIds((prev) => ({ ...prev, [id]: true }));
+    setRegistrySaveFeedback(null);
+    try {
+      await onSaveCustomProduct({
+        ...input,
+        productName: candidate.cleanTradeName,
+        rateField: effectiveField,
+        rateHome: effectiveHome,
+      });
+      setRegistrySavedIds((prev) => ({ ...prev, [id]: true }));
+      setRegistrySaveFeedback(
+        t('registryReplaceSavedToDbNotice', {
+          name: candidate.cleanTradeName,
+          crop: t(selectedCrop),
+        })
+      );
+    } catch (err) {
+      setRegistrySaveFeedback(err instanceof Error ? err.message : t('productDbSaveError'));
+    } finally {
+      setRegistrySavingIds((prev) => ({ ...prev, [id]: false }));
+    }
+  };
+
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualName.trim()) return;
@@ -332,7 +508,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col h-[90dvh] max-h-[750px]"
+        className="agro-modal-panel bg-white rounded-lg shadow-xl w-full max-w-3xl flex flex-col h-[90dvh] max-h-[780px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-4 border-b">
@@ -379,32 +555,134 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
         <div className="p-4 border-b">
           <div className="flex border-b mb-4 overflow-x-auto">
             <button 
+              type="button"
               onClick={() => setActiveTab('fungicides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'fungicides' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-3.5 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'fungicides' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <FungicideIcon /> {t('fungicides')}
             </button>
             <button 
+              type="button"
               onClick={() => setActiveTab('insecticides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'insecticides' ? 'border-b-2 border-red-600 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-3.5 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'insecticides' ? 'border-b-2 border-red-600 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <InsecticideIcon /> {t('insecticides')}
             </button>
             <button 
+              type="button"
               onClick={() => setActiveTab('herbicides')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'herbicides' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-3.5 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'herbicides' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <HerbicideIcon /> {t('herbicides')}
             </button>
+            {selectedCrop && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('stateRegistry')}
+                className={`flex items-center gap-1.5 px-3.5 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'stateRegistry' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+                <span>{t('tabStateRegistry')}</span>
+                {registryEntries && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${
+                      activeTab === 'stateRegistry'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {registryCategoryCounts.all}
+                  </span>
+                )}
+              </button>
+            )}
             <button 
+              type="button"
               onClick={() => setActiveTab('manual')}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'manual' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`flex items-center gap-2 px-3.5 py-2 font-semibold text-sm whitespace-nowrap transition-colors ${activeTab === 'manual' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
               <PencilIcon /> {t('manualEntry')}
             </button>
           </div>
 
-          {activeTab !== 'manual' ? (
+          {activeTab === 'stateRegistry' && selectedCrop ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md">
+                    {t('registryTabListHeader', { crop: t(selectedCrop) })}
+                  </span>
+                  {!isRegistryLoading && !registryLoadError && (
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                      {t('registryReplaceFoundCount', { count: filteredRegistryCandidates.length })}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { key: 'ALL', label: t('registryReplaceAllCategories'), count: registryCategoryCounts.all },
+                      { key: 'fungicide', label: t('fungicides'), count: registryCategoryCounts.fungicide },
+                      { key: 'insecticide', label: t('insecticides'), count: registryCategoryCounts.insecticide },
+                      { key: 'herbicide', label: t('herbicides'), count: registryCategoryCounts.herbicide },
+                    ] as const
+                  ).map((cat) => {
+                    const isActive = registryCategoryFilter === cat.key;
+                    return (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        onClick={() => setRegistryCategoryFilter(cat.key)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                          isActive
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span>{cat.label}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] tabular-nums ${
+                            isActive ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {cat.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <SearchIcon className="h-4 w-4 text-gray-400" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={t('registryReplaceSearchPlaceholder')}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-9 pr-9 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm('')}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-700 text-xs font-bold"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {registrySaveFeedback && (
+                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">
+                    {registrySaveFeedback}
+                  </div>
+                )}
+              </div>
+          ) : activeTab !== 'manual' ? (
               <div className="space-y-3">
                 {allCatalogProducts.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -617,6 +895,356 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
                     </button>
                   </div>
               </form>
+          ) : activeTab === 'stateRegistry' && selectedCrop ? (
+              <div className="space-y-3">
+                {isRegistryLoading ? (
+                  <div className="text-center py-12 text-sm text-gray-600 font-medium">
+                    {t('stateRegistryCheckLoading')}
+                  </div>
+                ) : registryLoadError ? (
+                  <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+                    {registryLoadError}
+                  </div>
+                ) : visibleRegistryCandidates.length === 0 ? (
+                  <div className="text-center py-10 space-y-3">
+                    <p className="text-sm text-gray-600 font-medium">
+                      {t('registryReplaceEmpty', { crop: t(selectedCrop) })}
+                    </p>
+                    {registryCategoryFilter !== 'ALL' && (
+                      <button
+                        type="button"
+                        onClick={() => setRegistryCategoryFilter('ALL')}
+                        className="px-3 py-1.5 rounded-lg bg-white text-gray-700 border border-gray-300 text-xs font-bold hover:bg-gray-100"
+                      >
+                        {t('registryReplaceAllCategories')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {visibleRegistryCandidates.map((candidate) => {
+                      const { entry, productType, cleanTradeName, extractedRates, catalogMatch } = candidate;
+                      const syntheticProduct = buildProductFromRegistryReplacement(
+                        candidate,
+                        null,
+                        registryRateOverrides[entry.id]
+                      );
+                      const isUk = language === 'uk';
+                      const res = getProductResistanceSummary(syntheticProduct);
+                      const hasMixConflict =
+                        (res.system === 'FRAC' && res.singleSiteCodes.some((c) => mixSingleSiteFrac.has(c))) ||
+                        (res.system === 'IRAC' && res.codeStrings.some((c) => mixIrac.has(c)));
+                      const hasAdjacentConflict =
+                        (res.system === 'FRAC' && res.singleSiteCodes.some((c) => adjacentSingleSiteFrac.has(c))) ||
+                        (res.system === 'IRAC' && res.codeStrings.some((c) => adjacentIrac.has(c)));
+
+                      const compatRes = checkCandidateAgainstMix(
+                        syntheticProduct,
+                        currentProductsInMix,
+                        compatibilityDb
+                      );
+                      const isIncompatible = compatRes.status === 'incompatible';
+                      const isConditional = compatRes.status === 'conditional';
+                      const formulation = getProductFormulation(
+                        cleanTradeName,
+                        compatibilityDb,
+                        entry.formulation
+                      );
+                      const formulationFull = formulation ? getFormulationLabel(formulation, language) : '';
+                      const usedInPlan = planProductUsageCounts[cleanTradeName.trim().toLowerCase()] || 0;
+                      const maxAllowed = getProductMaxApplications(cleanTradeName, compatibilityDb);
+                      const isRotationReached = usedInPlan >= maxAllowed;
+
+                      const freeStockRec = freeStockMap?.get(normalizeProductNameKey(cleanTradeName));
+                      const freeStockLabel =
+                        freeStockRec &&
+                        !freeStockRec.unitMismatch &&
+                        (freeStockRec.freeMassG > 0.0001 || freeStockRec.freeVolumeMl > 0.0001)
+                          ? formatAggregatedProductQuantity(
+                              freeStockRec.freeMassG,
+                              freeStockRec.freeVolumeMl,
+                              language
+                            )
+                          : '';
+
+                      const currentFieldRate =
+                        registryRateOverrides[entry.id]?.rateField ??
+                        (catalogMatch?.rateField || extractedRates.fieldRate || '');
+                      const currentHomeRate =
+                        registryRateOverrides[entry.id]?.rateHome ??
+                        (catalogMatch?.rateHome || extractedRates.homeRate || '');
+
+                      const isAllowedAktaraSeedling =
+                        isPreCare && isSeedlingTreatment && isAktaraProductName(cleanTradeName);
+                      const isPirinexBlocked =
+                        !isFertigationTreatment && isPirinexProductName(cleanTradeName);
+                      const isPreCareMismatch =
+                        isPreCare &&
+                        syntheticProduct.type === 'insecticide' &&
+                        !syntheticProduct.preCare &&
+                        !isAllowedAktaraSeedling &&
+                        !(isFertigationTreatment && isPirinexProductName(cleanTradeName));
+
+                      const dbKey = `${cleanTradeName.trim().toLowerCase()}::${productType}`;
+                      const isAlreadySavedInDb =
+                        Boolean(registrySavedIds[entry.id]) ||
+                        candidate.inCropCatalog ||
+                        customDbKeys.has(dbKey);
+                      const isScopeExpanded = Boolean(registryExpandedScopes[entry.id]);
+
+                      const catBadge =
+                        productType === 'fungicide'
+                          ? { label: t('registryCatFungicide'), cls: 'bg-blue-50 text-blue-700 border-blue-200' }
+                          : productType === 'insecticide'
+                            ? { label: t('registryCatInsecticide'), cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+                            : { label: t('registryCatHerbicide'), cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className={`rounded-xl border bg-white p-3.5 shadow-sm transition-colors ${
+                            isIncompatible
+                              ? 'border-red-300 bg-red-50/30'
+                              : freeStockLabel
+                                ? 'border-teal-200'
+                                : 'border-gray-200'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-gray-900 text-base">
+                                  {cleanTradeName}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${catBadge.cls}`}>
+                                  {catBadge.label}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold tabular-nums">
+                                  № {entry.regNumber || '—'} • {isUk ? 'до' : 'until'}{' '}
+                                  {entry.expirationDateDisplay || '—'}
+                                </span>
+                                {candidate.inCropCatalog && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">
+                                    {t('registryReplaceInCatalogBadge')}
+                                  </span>
+                                )}
+                                {freeStockLabel && (
+                                  <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 border border-teal-200 text-[10px] font-bold tabular-nums">
+                                    {t('freeStockBadge', { qty: freeStockLabel })}
+                                  </span>
+                                )}
+                                {formulation && (
+                                  <span
+                                    className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[10px] font-bold"
+                                    title={formulationFull || t('formulationLabel')}
+                                  >
+                                    {formulation}
+                                  </span>
+                                )}
+                                {res.displayBadge && res.system && (
+                                  <ResistanceClassBadge
+                                    system={res.system}
+                                    codes={res.codes}
+                                    label={res.displayBadge}
+                                    stopPropagation={true}
+                                  />
+                                )}
+                              </div>
+
+                              <p className="text-xs text-gray-700">
+                                <span className="font-semibold">
+                                  {entry.activeIngredient || t('registryReplaceAiNotSpecified')}
+                                </span>
+                                {(entry.producer || entry.applicant) && (
+                                  <span className="text-gray-500">
+                                    {' '}
+                                    • {(entry.producer || entry.applicant).split(';')[0].split(',')[0]}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1">
+                              {isIncompatible && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                                  {t('compatMixIncompatibleBadge')}
+                                </span>
+                              )}
+                              {isConditional && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  {t('compatMixConditionalBadge')}
+                                </span>
+                              )}
+                              {hasMixConflict && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                                  {t('resistanceMixConflict')}
+                                </span>
+                              )}
+                              {!hasMixConflict && hasAdjacentConflict && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                  {t('resistanceAdjacentConflict')}
+                                </span>
+                              )}
+                              {isRotationReached ? (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                                  {t('rotationModalLimitReachedBadge', { count: usedInPlan, max: maxAllowed })}
+                                </span>
+                              ) : usedInPlan > 0 ? (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                  {t('rotationModalUsageBadge', { count: usedInPlan, max: maxAllowed })}
+                                </span>
+                              ) : null}
+                              {isPreCareMismatch && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                                  {t('registryReplaceVerifyPreCareBadge')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 text-xs text-slate-700">
+                            <span className="font-semibold text-slate-900">
+                              {t('registryReplaceScopeLabel', { crop: t(selectedCrop) })}:{' '}
+                            </span>
+                            <span>
+                              {isScopeExpanded
+                                ? `${entry.scope}${entry.notes ? ` (${entry.notes})` : ''}`
+                                : extractedRates.matchedSnippet || entry.scope}
+                            </span>
+                            {(entry.scope.length > 140 || entry.notes) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRegistryExpandedScopes((prev) => ({
+                                    ...prev,
+                                    [entry.id]: !isScopeExpanded,
+                                  }))
+                                }
+                                className="ml-2 text-emerald-700 font-semibold hover:underline"
+                              >
+                                {isScopeExpanded
+                                  ? t('registryReplaceHideFullScope')
+                                  : t('registryReplaceShowFullScope')}
+                              </button>
+                            )}
+                          </div>
+
+                          {compatRes.issues.length > 0 && (
+                            <div className="mt-1.5 space-y-0.5">
+                              {compatRes.issues.map((issue, iIdx) => (
+                                <p
+                                  key={`${issue.ruleId}-${iIdx}`}
+                                  className={`text-[11px] font-medium ${
+                                    issue.status === 'incompatible' ? 'text-red-700' : 'text-amber-800'
+                                  }`}
+                                >
+                                  • [{issue.direction === 'formulation' ? t('compatDirectionFormulation') : t('compatDirectionAi')}: {issue.matchedA} + {issue.matchedB}]
+                                  {issue.note ? ` — ${issue.note}` : ''}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+
+                          {isPirinexBlocked && (
+                            <p className="mt-1.5 text-[11px] font-semibold text-red-700">
+                              {t('pirinexFertigationOnlyError')}
+                            </p>
+                          )}
+
+                          <div className="mt-3 pt-2.5 border-t border-gray-100 flex flex-wrap items-end justify-between gap-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {plotType === 'field' ? (
+                                <label className="text-[11px] text-gray-600 font-semibold flex flex-col gap-0.5">
+                                  <span>{t('rateField')}</span>
+                                  <input
+                                    type="text"
+                                    value={currentFieldRate}
+                                    onChange={(e) =>
+                                      setRegistryRateOverrides((prev) => ({
+                                        ...prev,
+                                        [entry.id]: {
+                                          rateField: e.target.value,
+                                          rateHome: currentHomeRate,
+                                        },
+                                      }))
+                                    }
+                                    placeholder={isUk ? 'напр. 0,6 л/га' : 'e.g. 0.6 L/ha'}
+                                    className="w-36 px-2 py-1 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 tabular-nums"
+                                  />
+                                </label>
+                              ) : (
+                                <label className="text-[11px] text-gray-600 font-semibold flex flex-col gap-0.5">
+                                  <span>{t('rateHome')}</span>
+                                  <input
+                                    type="text"
+                                    value={currentHomeRate}
+                                    onChange={(e) =>
+                                      setRegistryRateOverrides((prev) => ({
+                                        ...prev,
+                                        [entry.id]: {
+                                          rateField: currentFieldRate,
+                                          rateHome: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder={isUk ? 'напр. 10 мл/10 л' : 'e.g. 10 ml/10 L'}
+                                    className="w-40 px-2 py-1 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 tabular-nums"
+                                  />
+                                </label>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {onSaveCustomProduct && (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(registrySavingIds[entry.id]) || isAlreadySavedInDb}
+                                  onClick={() => void handleSaveRegistryCandidateToDb(candidate)}
+                                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                                    isAlreadySavedInDb
+                                      ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-default'
+                                      : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+                                  }`}
+                                >
+                                  {registrySavingIds[entry.id]
+                                    ? '...'
+                                    : isAlreadySavedInDb
+                                      ? t('registryReplaceInDbDone')
+                                      : t('registryReplaceSaveToDbBtn')}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isPirinexBlocked}
+                                onClick={() => handleApplyRegistryCandidate(candidate)}
+                                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition-colors"
+                              >
+                                {isAdding ? t('registryAddToPlanBtn') : t('registryReplaceApplyBtn')}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {filteredRegistryCandidates.length > registryVisibleLimit && (
+                      <div className="pt-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRegistryVisibleLimit((prev) => prev + REGISTRY_INITIAL_LIMIT)
+                          }
+                          className="px-4 py-2 rounded-lg bg-white border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-100 transition-colors"
+                        >
+                          {t('registryReplaceLoadMore', {
+                            remaining: filteredRegistryCandidates.length - registryVisibleLimit,
+                          })}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
           ) : (
               <>
                 {filteredProducts.length > 0 ? (
