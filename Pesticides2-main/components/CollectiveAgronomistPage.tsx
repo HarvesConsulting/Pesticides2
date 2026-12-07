@@ -374,6 +374,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [stockDbHighlightProducts, setStockDbHighlightProducts] = useState<string[]>([]);
   const [stockDbReturnStep, setStockDbReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
   const [savedSystemsReturnStep, setSavedSystemsReturnStep] = useState<'plot' | 'results' | 'systemsAnalytics'>('plot');
+  const [stateRegistrySearchQuery, setStateRegistrySearchQuery] = useState<string>('');
+  const [stateRegistryCropFilter, setStateRegistryCropFilter] = useState<'ALL' | CropType>('ALL');
+  const [stateRegistryReturnStep, setStateRegistryReturnStep] = useState<'plot' | 'results'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const [savedBaselineSnapshot, setSavedBaselineSnapshot] = useState<string>('');
   interface StepForwardSnapshot {
@@ -401,6 +404,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     stockDbHighlightProducts: string[];
     stockDbReturnStep: 'plot' | 'results' | 'systemsAnalytics';
     savedSystemsReturnStep: 'plot' | 'results' | 'systemsAnalytics';
+    stateRegistrySearchQuery: string;
+    stateRegistryCropFilter: 'ALL' | CropType;
+    stateRegistryReturnStep: 'plot' | 'results';
     templateCropFilter: CropType | 'ALL';
   }
   const [forwardStack, setForwardStack] = useState<StepForwardSnapshot[]>([]);
@@ -705,6 +711,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       }
       if (requestedSection === 'savedSystems') {
         setSavedSystemsReturnStep('plot');
+      }
+      if (requestedSection === 'stateRegistryDb') {
+        setStateRegistrySearchQuery('');
+        setStateRegistryCropFilter('ALL');
+        setStateRegistryReturnStep('plot');
       }
       setEnteredViaDirectSection(true);
       setPlanningLevel('base');
@@ -1590,6 +1601,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setStep('savedSystems');
   };
 
+  const handleOpenStateRegistryDbView = (
+    initialQuery = '',
+    cropFilter: CropType | 'ALL' = 'ALL',
+    returnTo: 'plot' | 'results' = 'plot'
+  ) => {
+    setStateRegistrySearchQuery(initialQuery);
+    setStateRegistryCropFilter(cropFilter);
+    setStateRegistryReturnStep(returnTo);
+    setForwardStack([]);
+    setStep('stateRegistryDb');
+  };
+
   const cloneHistoryTrack = (track: PlanHistoryTrack): PlanHistoryTrack => ({
     current: track.current ? clonePlanSnapshot(track.current) : null,
     past: track.past.map((p) => clonePlanSnapshot(p)),
@@ -1621,6 +1644,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     stockDbHighlightProducts: [...stockDbHighlightProducts],
     stockDbReturnStep,
     savedSystemsReturnStep,
+    stateRegistrySearchQuery,
+    stateRegistryCropFilter,
+    stateRegistryReturnStep,
     templateCropFilter,
   });
 
@@ -1690,11 +1716,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           setStep('plot');
         }
         break;
+      case 'stateRegistryDb':
+        if (stateRegistryReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (enteredViaDirectSection) {
+          onBackToLanding();
+        } else {
+          setStep('plot');
+        }
+        break;
       case 'weeklySchedules':
       case 'compatibilityDb':
       case 'templates':
       case 'productDb':
-      case 'stateRegistryDb':
       case 'systemsAnalytics':
         if (enteredViaDirectSection) {
           onBackToLanding();
@@ -1785,6 +1819,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setStockDbHighlightProducts(target.stockDbHighlightProducts);
         setStockDbReturnStep(target.stockDbReturnStep);
         setSavedSystemsReturnStep(target.savedSystemsReturnStep);
+        setStateRegistrySearchQuery(target.stateRegistrySearchQuery);
+        setStateRegistryCropFilter(target.stateRegistryCropFilter);
+        setStateRegistryReturnStep(target.stateRegistryReturnStep);
         setTemplateCropFilter(target.templateCropFilter);
         setStep(target.step);
         return;
@@ -2127,6 +2164,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           <StateRegistryDatabaseView
             customProducts={customProducts}
             onSaveCustomProduct={onSaveCustomProduct}
+            initialSearchQuery={stateRegistrySearchQuery}
+            initialCropFilter={stateRegistryCropFilter}
+            onBackToPlan={
+              stateRegistryReturnStep === 'results' && integratedPlan
+                ? () => setStep('results')
+                : undefined
+            }
           />
         );
       case 'crop':
@@ -2208,6 +2252,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onOpenStockDb={(planProducts) =>
                 runWithUnsavedGuard(() =>
                   handleOpenStockDbView(planProducts || [], 'results')
+                )
+              }
+              onOpenStateRegistryDb={(initialQuery, cropFilter) =>
+                runWithUnsavedGuard(() =>
+                  handleOpenStateRegistryDbView(initialQuery || '', cropFilter || 'ALL', 'results')
                 )
               }
               customCropData={effectiveCropData}

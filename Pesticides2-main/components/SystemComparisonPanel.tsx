@@ -33,6 +33,7 @@ interface SystemComparisonPanelProps {
   onOpenCompatibilityDb?: () => void;
   onOpenPriceDb?: (planProducts?: string[]) => void;
   onOpenStockDb?: (planProducts?: string[]) => void;
+  onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
@@ -71,6 +72,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenStockDb,
+  onOpenStateRegistryDb,
   onOpenAnalogModal,
   onOpenReplacementModal,
   onDeleteProduct,
@@ -853,6 +855,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenPriceDb={onOpenPriceDb}
             freeStockMap={freeStockMap}
             onOpenStockDb={onOpenStockDb}
+            onOpenStateRegistryDb={onOpenStateRegistryDb}
             onOpenAnalogModal={onOpenAnalogModal}
             readOnly={true}
           />
@@ -880,6 +883,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenPriceDb={onOpenPriceDb}
             freeStockMap={freeStockMap}
             onOpenStockDb={onOpenStockDb}
+            onOpenStateRegistryDb={onOpenStateRegistryDb}
             onOpenAnalogModal={onOpenAnalogModal}
             canUndo={canUndo}
             canRedo={canRedo}

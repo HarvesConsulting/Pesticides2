@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { PlotType, Plan, CropType, TankMixCompatibilityDatabase, ProductPriceEntry, PriceCurrency, Product } from '../types';
 import {
   calculateAmountForArea,
@@ -32,6 +32,12 @@ import {
   FreeStockRemainder,
   toBaseDimensionAmount,
 } from '../services/systemsAnalyticsService';
+import {
+  analyzePlanStateRegistry,
+  loadStateRegistry,
+  ProductRegistryCheckResult,
+  StateRegistryEntry,
+} from '../services/stateRegistryService';
 import CollapsibleInfo from './CollapsibleInfo';
 
 interface IntegratedSystemTableProps {
@@ -55,6 +61,7 @@ interface IntegratedSystemTableProps {
   onOpenPriceDb?: (planProducts?: string[]) => void;
   freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenStockDb?: (planProducts?: string[]) => void;
+  onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   readOnly?: boolean;
   canUndo?: boolean;
@@ -86,6 +93,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onOpenPriceDb,
     freeStockMap,
     onOpenStockDb,
+    onOpenStateRegistryDb,
     onOpenAnalogModal,
     readOnly = false,
     canUndo = false,
@@ -104,6 +112,31 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [intervalValue, setIntervalValue] = useState('');
     const [isCustomIntervalOpen, setIsCustomIntervalOpen] = useState(false);
     const [customIntervalInput, setCustomIntervalInput] = useState('');
+    const [registryEntries, setRegistryEntries] = useState<StateRegistryEntry[] | null>(null);
+    const [isRegistryLoading, setIsRegistryLoading] = useState<boolean>(true);
+    const [registryLoadError, setRegistryLoadError] = useState<boolean>(false);
+
+    useEffect(() => {
+      let isCancelled = false;
+      setIsRegistryLoading(true);
+      setRegistryLoadError(false);
+      loadStateRegistry()
+        .then((entries) => {
+          if (!isCancelled) {
+            setRegistryEntries(entries);
+            setIsRegistryLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!isCancelled) {
+            setRegistryLoadError(true);
+            setIsRegistryLoading(false);
+          }
+        });
+      return () => {
+        isCancelled = true;
+      };
+    }, []);
 
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
     const compatibilityReport = useMemo(
@@ -114,6 +147,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       () => analyzePlanRotationLimits(plan || [], compatibilityDb),
       [plan, compatibilityDb]
     );
+    const registryReport = useMemo(() => {
+      if (!cropType || !registryEntries) return null;
+      return analyzePlanStateRegistry(plan || [], cropType, registryEntries);
+    }, [plan, cropType, registryEntries]);
     const costReport = useMemo(
       () => calculatePlanCostReport(plan || [], plotType, area, productPrices),
       [plan, plotType, area, productPrices]
@@ -467,7 +504,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       </CollapsibleInfo>
 
       <CollapsibleInfo
-        className="mb-4"
+        className="mb-3"
         variant="banner"
         tone={rotationReport.exceededProducts.length > 0 ? 'red' : 'neutral'}
         title={t('rotationPlanControlTitle')}
@@ -515,6 +552,140 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           )}
         </div>
       </CollapsibleInfo>
+
+      {cropType && (
+        <CollapsibleInfo
+          className="mb-4"
+          variant="banner"
+          tone={
+            isRegistryLoading
+              ? 'neutral'
+              : registryLoadError
+                ? 'amber'
+                : !registryReport || registryReport.isFullyCompliant
+                  ? 'emerald'
+                  : registryReport.notFoundCount > 0 || registryReport.cancelledCount > 0
+                    ? 'red'
+                    : 'amber'
+          }
+          title={t('stateRegistryCheckTitle')}
+          badge={
+            <span
+              className={`text-xs font-bold px-2 py-0.5 rounded border tabular-nums ${
+                isRegistryLoading
+                  ? 'bg-white text-slate-600 border-slate-200'
+                  : registryLoadError
+                    ? 'bg-white text-amber-800 border-amber-200'
+                    : !registryReport || registryReport.isFullyCompliant
+                      ? 'bg-white text-emerald-800 border-emerald-200'
+                      : registryReport.notFoundCount > 0 || registryReport.cancelledCount > 0
+                        ? 'bg-white text-red-800 border-red-200'
+                        : 'bg-white text-amber-800 border-amber-200'
+              }`}
+            >
+              {isRegistryLoading
+                ? '…'
+                : registryLoadError
+                  ? '!'
+                  : !registryReport || registryReport.isFullyCompliant
+                    ? 'OK'
+                    : registryReport.issueCount}
+            </span>
+          }
+          actionSlot={
+            onOpenStateRegistryDb ? (
+              <button
+                type="button"
+                onClick={() => onOpenStateRegistryDb('', cropType)}
+                className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 transition-colors"
+              >
+                {t('stateRegistryCheckManageBtn')}
+              </button>
+            ) : undefined
+          }
+        >
+          {isRegistryLoading ? (
+            <p className="font-medium">{t('stateRegistryCheckLoading')}</p>
+          ) : registryLoadError ? (
+            <p className="font-medium">{t('stateRegistryCheckLoadError')}</p>
+          ) : registryReport ? (
+            <div className="space-y-2">
+              <p className="font-medium">
+                {registryReport.isFullyCompliant
+                  ? t('stateRegistryCheckCompliant', {
+                      total: registryReport.totalUniqueProducts,
+                      crop: t(cropType),
+                    })
+                  : t('stateRegistryCheckIssuesFound', {
+                      count: registryReport.issueCount,
+                      total: registryReport.totalUniqueProducts,
+                      crop: t(cropType),
+                    })}
+              </p>
+              {registryReport.flaggedResults.length > 0 && (
+                <ul className="space-y-1 text-xs list-disc list-inside">
+                  {registryReport.flaggedResults.map((item) => {
+                    const cropLabel = t(cropType);
+                    const reg = item.matchedEntry?.regNumber || '—';
+                    const exp = item.matchedEntry?.expirationDateDisplay || '—';
+                    let text: string;
+                    if (item.status === 'other_crops') {
+                      text =
+                        item.otherCropsList.length > 0
+                          ? t('stateRegistryLineOtherCrops', {
+                              name: item.productName,
+                              crop: cropLabel,
+                              crops: item.otherCropsList.map((c) => t(c)).join(', '),
+                            })
+                          : t('stateRegistryLineOtherCropsNoVeg', {
+                              name: item.productName,
+                              crop: cropLabel,
+                            });
+                    } else if (item.status === 'registered_expired') {
+                      text = t('stateRegistryLineExpired', {
+                        name: item.productName,
+                        crop: cropLabel,
+                        exp,
+                        reg,
+                      });
+                    } else if (item.status === 'registered_cancelled') {
+                      text = t('stateRegistryLineCancelled', {
+                        name: item.productName,
+                        crop: cropLabel,
+                        reg,
+                      });
+                    } else {
+                      text = t('stateRegistryLineNotFound', {
+                        name: item.productName,
+                      });
+                    }
+
+                    return (
+                      <li key={item.productKey}>
+                        <span>{text}</span>
+                        {onOpenStateRegistryDb && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenStateRegistryDb(
+                                item.searchQuerySuggestion || item.productName,
+                                'ALL'
+                              )
+                            }
+                            className="ml-2 font-bold underline hover:opacity-80 whitespace-nowrap"
+                          >
+                            {t('stateRegistryCheckManageBtn')} →
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          ) : null}
+        </CollapsibleInfo>
+      )}
 
       {/* Protection System Cost Evaluation Panel */}
       <div className="mb-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm text-sm">
@@ -860,6 +1031,92 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                             compatibilityDb
                                           );
                                           const isRotationExceeded = rotationCount > rotationMax;
+                                          const registryCheck: ProductRegistryCheckResult | undefined =
+                                            registryReport?.resultsByProductKey[
+                                              p.productName.trim().toLowerCase()
+                                            ];
+
+                                          let registryBadgeNode: React.ReactNode = null;
+                                          if (registryCheck && cropType) {
+                                            const cropLabel = t(cropType);
+                                            const reg = registryCheck.matchedEntry?.regNumber || '—';
+                                            const exp = registryCheck.matchedEntry?.expirationDateDisplay || '—';
+
+                                            let badgeLabel = '';
+                                            let badgeCls = '';
+                                            let badgeTooltip = '';
+
+                                            if (registryCheck.status === 'registered_active') {
+                                              badgeLabel = t('stateRegistryStatusActiveBadge');
+                                              badgeCls = 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+                                              badgeTooltip = t('stateRegistryLineActive', {
+                                                name: registryCheck.matchedEntry?.tradeName || p.productName,
+                                                crop: cropLabel,
+                                                reg,
+                                                exp,
+                                              });
+                                            } else if (registryCheck.status === 'other_crops') {
+                                              badgeLabel = t('stateRegistryStatusOtherCropsBadge', { crop: cropLabel });
+                                              badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+                                              badgeTooltip =
+                                                registryCheck.otherCropsList.length > 0
+                                                  ? t('stateRegistryLineOtherCrops', {
+                                                      name: p.productName,
+                                                      crop: cropLabel,
+                                                      crops: registryCheck.otherCropsList.map((c) => t(c)).join(', '),
+                                                    })
+                                                  : t('stateRegistryLineOtherCropsNoVeg', {
+                                                      name: p.productName,
+                                                      crop: cropLabel,
+                                                    });
+                                            } else if (registryCheck.status === 'registered_expired') {
+                                              badgeLabel = t('stateRegistryStatusExpiredBadge');
+                                              badgeCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+                                              badgeTooltip = t('stateRegistryLineExpired', {
+                                                name: p.productName,
+                                                crop: cropLabel,
+                                                exp,
+                                                reg,
+                                              });
+                                            } else if (registryCheck.status === 'registered_cancelled') {
+                                              badgeLabel = t('stateRegistryStatusCancelledBadge');
+                                              badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
+                                              badgeTooltip = t('stateRegistryLineCancelled', {
+                                                name: p.productName,
+                                                crop: cropLabel,
+                                                reg,
+                                              });
+                                            } else {
+                                              badgeLabel = t('stateRegistryStatusNotFoundBadge');
+                                              badgeCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100';
+                                              badgeTooltip = t('stateRegistryLineNotFound', {
+                                                name: p.productName,
+                                              });
+                                            }
+
+                                            registryBadgeNode = onOpenStateRegistryDb ? (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  onOpenStateRegistryDb(
+                                                    registryCheck.searchQuerySuggestion || p.productName,
+                                                    registryCheck.status === 'registered_active' ? cropType : 'ALL'
+                                                  )
+                                                }
+                                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border transition-colors ${badgeCls}`}
+                                                title={badgeTooltip}
+                                              >
+                                                {badgeLabel}
+                                              </button>
+                                            ) : (
+                                              <span
+                                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${badgeCls}`}
+                                                title={badgeTooltip}
+                                              >
+                                                {badgeLabel}
+                                              </span>
+                                            );
+                                          }
 
                                           return (
                                               <li key={`${p.productName}-${productIndex}`} className="flex items-start justify-between group p-1 -m-1 rounded hover:bg-white">
@@ -921,6 +1178,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                               {t('preCarePirinexFertigationBadge')}
                                                             </span>
                                                           )}
+                                                          {registryBadgeNode}
                                                           {isRotationExceeded && (
                                                             <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 border border-red-200">
                                                               {t('rotationProductExceededBadge', {

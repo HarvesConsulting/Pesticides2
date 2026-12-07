@@ -43,6 +43,7 @@ interface ResultsDisplayProps {
   onOpenPriceDb?: (planProducts?: string[]) => void;
   freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenStockDb?: (highlightProducts?: string[]) => void;
+  onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
   customCropData?: Record<CropType, CropData>;
   analogAutoSavedNotice?: string | null;
   onOpenProductDb?: () => void;
@@ -107,6 +108,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   onOpenPriceDb,
   freeStockMap,
   onOpenStockDb,
+  onOpenStateRegistryDb,
   customCropData,
   analogAutoSavedNotice,
   onOpenProductDb,
@@ -1045,6 +1047,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 onOpenCompatibilityDb={onOpenCompatibilityDb}
                 onOpenPriceDb={onOpenPriceDb}
                 onOpenStockDb={onOpenStockDb}
+                onOpenStateRegistryDb={onOpenStateRegistryDb}
                 onOpenAnalogModal={onOpenAnalogModal}
                 onOpenReplacementModal={onOpenReplacementModal}
                 onDeleteProduct={onDeleteProduct}
@@ -1099,6 +1102,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   onOpenPriceDb={onOpenPriceDb}
                   freeStockMap={freeStockMap}
                   onOpenStockDb={onOpenStockDb}
+                  onOpenStateRegistryDb={onOpenStateRegistryDb}
                   onOpenAnalogModal={onOpenAnalogModal}
                 />
               </>

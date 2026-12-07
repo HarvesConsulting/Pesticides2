@@ -19,6 +19,9 @@ import CollapsibleInfo from './CollapsibleInfo';
 interface StateRegistryDatabaseViewProps {
   customProducts: CustomProductEntry[];
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
+  initialSearchQuery?: string;
+  initialCropFilter?: 'ALL' | CropType;
+  onBackToPlan?: () => void;
 }
 
 const PAGE_SIZE = 50;
@@ -38,6 +41,9 @@ const QUICK_VEGETABLE_CROPS: CropType[] = [
 const StateRegistryDatabaseView: React.FC<StateRegistryDatabaseViewProps> = ({
   customProducts,
   onSaveCustomProduct,
+  initialSearchQuery = '',
+  initialCropFilter = 'ALL',
+  onBackToPlan,
 }) => {
   const { t, language } = useTranslation();
   const isUk = language === 'uk';
@@ -46,14 +52,22 @@ const StateRegistryDatabaseView: React.FC<StateRegistryDatabaseViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const deferredSearch = useDeferredValue(searchQuery);
   const [periodFilter, setPeriodFilter] = useState<'ALL' | RegistryPeriod>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | RegistryStatus>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | RegistryCategory>('ALL');
-  const [cropFilter, setCropFilter] = useState<'ALL' | CropType>('ALL');
+  const [cropFilter, setCropFilter] = useState<'ALL' | CropType>(initialCropFilter);
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setSearchQuery(initialSearchQuery);
+  }, [initialSearchQuery]);
+
+  useEffect(() => {
+    setCropFilter(initialCropFilter);
+  }, [initialCropFilter]);
 
   // Inline crop picker for adding compatible registry products to Pesticides DB
   const [addingEntry, setAddingEntry] = useState<StateRegistryEntry | null>(null);
@@ -295,6 +309,15 @@ const StateRegistryDatabaseView: React.FC<StateRegistryDatabaseViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {onBackToPlan && (
+              <button
+                type="button"
+                onClick={onBackToPlan}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors"
+              >
+                <span>← {t('stateRegistryCheckBackToPlanBtn')}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={isLoading || filteredEntries.length === 0}
