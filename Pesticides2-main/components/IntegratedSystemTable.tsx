@@ -63,6 +63,12 @@ interface IntegratedSystemTableProps {
   onOpenStockDb?: (planProducts?: string[]) => void;
   onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
+  onOpenStateRegistryReplaceModal?: (
+    treatmentIndex: number,
+    productIndex: number,
+    product: Product,
+    checkResult?: ProductRegistryCheckResult
+  ) => void;
   readOnly?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -95,6 +101,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onOpenStockDb,
     onOpenStateRegistryDb,
     onOpenAnalogModal,
+    onOpenStateRegistryReplaceModal,
     readOnly = false,
     canUndo = false,
     canRedo = false,
@@ -636,10 +643,14 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               name: item.productName,
                               crop: cropLabel,
                               crops: item.otherCropsList.map((c) => t(c)).join(', '),
+                              reg,
+                              exp,
                             })
                           : t('stateRegistryLineOtherCropsNoVeg', {
                               name: item.productName,
                               crop: cropLabel,
+                              reg,
+                              exp,
                             });
                     } else if (item.status === 'registered_expired') {
                       text = t('stateRegistryLineExpired', {
@@ -660,9 +671,39 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                       });
                     }
 
+                    let firstOccurrence: { tIdx: number; pIdx: number; product: Product } | null = null;
+                    if (!readOnly && onOpenStateRegistryReplaceModal) {
+                      for (let tIdx = 0; tIdx < (plan || []).length; tIdx += 1) {
+                        const prods = plan[tIdx]?.products || [];
+                        for (let pIdx = 0; pIdx < prods.length; pIdx += 1) {
+                          if (prods[pIdx]?.productName?.trim().toLowerCase() === item.productKey) {
+                            firstOccurrence = { tIdx, pIdx, product: prods[pIdx] };
+                            break;
+                          }
+                        }
+                        if (firstOccurrence) break;
+                      }
+                    }
+
                     return (
                       <li key={item.productKey}>
                         <span>{text}</span>
+                        {firstOccurrence && onOpenStateRegistryReplaceModal && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenStateRegistryReplaceModal(
+                                firstOccurrence.tIdx,
+                                firstOccurrence.pIdx,
+                                firstOccurrence.product,
+                                item
+                              )
+                            }
+                            className="ml-2 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap transition-colors"
+                          >
+                            {t('stateRegistryReplaceBtn')}
+                          </button>
+                        )}
                         {onOpenStateRegistryDb && (
                           <button
                             type="button"
@@ -1064,10 +1105,14 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                       name: p.productName,
                                                       crop: cropLabel,
                                                       crops: registryCheck.otherCropsList.map((c) => t(c)).join(', '),
+                                                      reg,
+                                                      exp,
                                                     })
                                                   : t('stateRegistryLineOtherCropsNoVeg', {
                                                       name: p.productName,
                                                       crop: cropLabel,
+                                                      reg,
+                                                      exp,
                                                     });
                                             } else if (registryCheck.status === 'registered_expired') {
                                               badgeLabel = t('stateRegistryStatusExpiredBadge');
@@ -1219,7 +1264,30 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                                           </span>
                                                       )}
                                                   </div>
-                                                  <div className="flex items-center gap-1 ml-3 flex-shrink-0">
+                                                   <div className="flex flex-wrap items-center justify-end gap-1 ml-3 flex-shrink-0">
+                                                      {!readOnly &&
+                                                        registryCheck &&
+                                                        registryCheck.status !== 'registered_active' &&
+                                                        onOpenStateRegistryReplaceModal && (
+                                                          <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                              onOpenStateRegistryReplaceModal(
+                                                                treatmentIndex,
+                                                                productIndex,
+                                                                p,
+                                                                registryCheck
+                                                              )
+                                                            }
+                                                            className="px-2 py-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                                                            title={t('stateRegistryReplaceBtn')}
+                                                          >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                                            </svg>
+                                                            <span>{t('stateRegistryReplaceShortBtn')}</span>
+                                                          </button>
+                                                        )}
                                                       {onOpenAnalogModal && (
                                                         <button
                                                             type="button"

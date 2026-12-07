@@ -14,7 +14,9 @@ import IntegratedSystemModal, { ModalFreeStockItem } from './IntegratedSystemMod
 import IntegratedPlanLoader from './IntegratedPlanLoader';
 import ProductReplacementModal from './ProductReplacementModal';
 import AnalogFinderModal from './AnalogFinderModal';
+import StateRegistryReplacementModal from './StateRegistryReplacementModal';
 import UnsavedChangesModal from './UnsavedChangesModal';
+import type { ProductRegistryCheckResult } from '../services/stateRegistryService';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   computeFreeStockRemainders,
@@ -54,6 +56,13 @@ interface AnalogModalContext {
   productIndex: number;
   product: Product;
   readOnly: boolean;
+}
+
+interface StateRegistryReplaceContext {
+  treatmentIndex: number;
+  productIndex: number;
+  product: Product;
+  checkResult?: ProductRegistryCheckResult;
 }
 
 export interface UnsavedChangesGuard {
@@ -361,6 +370,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);
   const [analogContext, setAnalogContext] = useState<AnalogModalContext | null>(null);
+  const [stateRegistryReplaceContext, setStateRegistryReplaceContext] =
+    useState<StateRegistryReplaceContext | null>(null);
   
   const [isProductListModalOpen, setIsProductListModalOpen] = useState(false);
   const [productListModalData, setProductListModalData] = useState<ProductListModalData[]>([]);
@@ -568,6 +579,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       isLoading ||
       isReplacementModalOpen ||
       !!analogContext ||
+      !!stateRegistryReplaceContext ||
       isProductListModalOpen
     ) {
       return;
@@ -608,6 +620,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     isLoading,
     isReplacementModalOpen,
     analogContext,
+    stateRegistryReplaceContext,
     isProductListModalOpen,
     canUndoPlan,
     canRedoPlan,
@@ -1051,6 +1064,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
     setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
   };
 
   const handleExitComparison = () => {
@@ -1058,6 +1072,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
     setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
   };
 
   const handleOpenAnalogModal = (
@@ -1067,6 +1082,43 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     readOnly = false
   ) => {
     setAnalogContext({ treatmentIndex, productIndex, product, readOnly });
+  };
+
+  const handleOpenStateRegistryReplaceModal = (
+    treatmentIndex: number,
+    productIndex: number,
+    product: Product,
+    checkResult?: ProductRegistryCheckResult
+  ) => {
+    setStateRegistryReplaceContext({ treatmentIndex, productIndex, product, checkResult });
+  };
+
+  const handleApplyRegistryReplacementProduct = (newProduct: Product) => {
+    if (!editablePlan || !stateRegistryReplaceContext) return;
+    const { treatmentIndex, productIndex } = stateRegistryReplaceContext;
+    const newPlan: Plan[] = JSON.parse(JSON.stringify(editablePlan));
+    const treatment = newPlan[treatmentIndex];
+    if (!treatment || !treatment.products) return;
+
+    treatment.products[productIndex] = newProduct;
+
+    const coveredTargets = new Set<string>();
+    treatment.products.forEach((product: Product) => {
+      const controls = product.controls as Record<string, boolean>;
+      if (controls) {
+        Object.keys(controls).forEach((target) => {
+          if (controls[target]) {
+            coveredTargets.add(target);
+          }
+        });
+      }
+    });
+    treatment.uncoveredTargets = ALL_POSSIBLE_FOLIAR_TARGETS.filter(
+      (target) => !coveredTargets.has(target)
+    );
+
+    setEditablePlan(newPlan);
+    setStateRegistryReplaceContext(null);
   };
 
   const handleApplyAnalogProduct = async (
@@ -1740,6 +1792,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setIntegratedPlanFresh(null);
         setComparedPlanFresh(null);
         setAnalogContext(null);
+        setStateRegistryReplaceContext(null);
         setActiveTemplateName(null);
         setLoadedPlanId(null);
         setLoadedPlanIsLocked(false);
@@ -1788,6 +1841,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsLoading(false);
     setError(null);
     setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
     setIsReplacementModalOpen(false);
     setReplacementContext(null);
 
@@ -1884,6 +1938,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIntegratedPlanFresh(null);
     setComparedPlanFresh(null);
     setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
     setGrowingPeriod(90);
     setIsPreCare(false);
     setIsAdamaOnly(false);
@@ -2268,6 +2323,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 })
               }
               onOpenAnalogModal={handleOpenAnalogModal}
+              onOpenStateRegistryReplaceModal={handleOpenStateRegistryReplaceModal}
               onOpenReplacementModal={handleOpenReplacementModal}
               onDeleteProduct={handleDeleteProduct}
               onAddTreatment={handleAddTreatment}
@@ -2391,6 +2447,22 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           planProductUsageCounts={planProductUsageCountsForModal}
           customCropData={effectiveCropData}
           freeStockMap={freeStockMapForCurrentPlan}
+          onOpenStateRegistryReplacement={
+            replacementContext.productIndexToReplace !== null &&
+            editablePlan[replacementContext.treatmentIndex]?.products?.[
+              replacementContext.productIndexToReplace
+            ]
+              ? () => {
+                  const tIdx = replacementContext.treatmentIndex;
+                  const pIdx = replacementContext.productIndexToReplace!;
+                  const targetProd = editablePlan[tIdx]?.products?.[pIdx];
+                  if (!targetProd) return;
+                  setIsReplacementModalOpen(false);
+                  setReplacementContext(null);
+                  handleOpenStateRegistryReplaceModal(tIdx, pIdx, targetProd);
+                }
+              : undefined
+          }
         />
       )}
       {analogContext && editablePlan && selectedCrop && (
@@ -2414,6 +2486,32 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onAddProductToMix={(newProduct, analog) =>
             void handleApplyAnalogProduct(newProduct, analog, 'add')
           }
+          onSaveCustomProduct={onSaveCustomProduct}
+        />
+      )}
+      {stateRegistryReplaceContext && editablePlan && selectedCrop && (
+        <StateRegistryReplacementModal
+          isOpen={!!stateRegistryReplaceContext}
+          onClose={() => setStateRegistryReplaceContext(null)}
+          targetProduct={stateRegistryReplaceContext.product}
+          targetCheckResult={stateRegistryReplaceContext.checkResult || null}
+          cropType={selectedCrop}
+          plotType={selectedPlotType || 'field'}
+          currentProductsInMix={(
+            editablePlan[stateRegistryReplaceContext.treatmentIndex]?.products || []
+          ).filter((_, idx) => idx !== stateRegistryReplaceContext.productIndex)}
+          adjacentProducts={[
+            ...(editablePlan[stateRegistryReplaceContext.treatmentIndex - 1]?.products || []),
+            ...(editablePlan[stateRegistryReplaceContext.treatmentIndex + 1]?.products || []),
+          ]}
+          cropCatalogProducts={availableProducts}
+          allCatalogProducts={allCatalogProductsForModal}
+          compatibilityDb={compatibilityDb}
+          planProductUsageCounts={planProductUsageCountsForModal}
+          freeStockMap={freeStockMapForCurrentPlan}
+          customProducts={customProducts}
+          isPreCare={isPreCare}
+          onReplaceProduct={(newProduct) => handleApplyRegistryReplacementProduct(newProduct)}
           onSaveCustomProduct={onSaveCustomProduct}
         />
       )}

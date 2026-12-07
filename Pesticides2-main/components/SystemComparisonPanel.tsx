@@ -15,6 +15,7 @@ import { localizeRate } from '../services/calculationService';
 import { FreeStockRemainder } from '../services/systemsAnalyticsService';
 import IntegratedSystemTable from './IntegratedSystemTable';
 import CollapsibleInfo from './CollapsibleInfo';
+import type { ProductRegistryCheckResult } from '../services/stateRegistryService';
 
 type ComparisonSubView = 'edit_clone' | 'diff_table' | 'view_base';
 
@@ -35,6 +36,12 @@ interface SystemComparisonPanelProps {
   onOpenStockDb?: (planProducts?: string[]) => void;
   onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
+  onOpenStateRegistryReplaceModal?: (
+    treatmentIndex: number,
+    productIndex: number,
+    product: Product,
+    checkResult?: ProductRegistryCheckResult
+  ) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
@@ -74,6 +81,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
   onOpenStockDb,
   onOpenStateRegistryDb,
   onOpenAnalogModal,
+  onOpenStateRegistryReplaceModal,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -857,6 +865,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenStockDb={onOpenStockDb}
             onOpenStateRegistryDb={onOpenStateRegistryDb}
             onOpenAnalogModal={onOpenAnalogModal}
+            onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
             readOnly={true}
           />
         </div>
@@ -885,6 +894,7 @@ const SystemComparisonPanel: React.FC<SystemComparisonPanelProps> = ({
             onOpenStockDb={onOpenStockDb}
             onOpenStateRegistryDb={onOpenStateRegistryDb}
             onOpenAnalogModal={onOpenAnalogModal}
+            onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
             canUndo={canUndo}
             canRedo={canRedo}
             undoCount={undoCount}

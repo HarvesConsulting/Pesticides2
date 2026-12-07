@@ -1,5 +1,6 @@
-import { CropType, CustomProductType, Plan } from '../types';
+import { CropType, CustomProductType, Plan, Product } from '../types';
 import { SaveCustomProductInput } from './productDbService';
+import { getFungicideFracInfos, getInsecticideIracInfos } from './resistanceService';
 
 export type RegistryPeriod = '2020-2024' | '2008-2019';
 export type RegistryStatus = 'active' | 'expired' | 'cancelled';
@@ -104,14 +105,18 @@ function parseRegistryDate(raw: string): { display: string; timestamp: number | 
     }
   }
 
-  // DD.MM.YYYY or DD.MM.YY
-  const dotMatch = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+  // DD.MM.YYYY, DD.MM.YY, or "DD.MM YYYY" (space before year typo in source)
+  const dotMatch = s.match(/^(\d{1,2})\.(\d{1,2})[.\s]+(\d{2,4})$/);
   if (dotMatch) {
     const day = parseInt(dotMatch[1], 10);
-    const month = parseInt(dotMatch[2], 10);
+    let month = parseInt(dotMatch[2], 10);
     let year = parseInt(dotMatch[3], 10);
     if (year < 100) {
       year += year >= 70 ? 1900 : 2000;
+    }
+    // Source dataset typo: "31.21.2021" / "31.21.2030" (transposed digits for December)
+    if (month === 21) {
+      month = 12;
     }
     if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       const dd = String(day).padStart(2, '0');
@@ -135,10 +140,11 @@ function extractTradeNameAndFormulation2020(raw: string): {
 } {
   const cleaned = raw
     .replace(
-      /,?\s*(фунгіцид|інсектицид|гербіцид|протруйник|акарицид|інсекто-акарицид|десикант|регулятор росту рослин|регулятор росту|прилипач|ад.?ювант|добриво|біопрепарат|родентицид|молюскоцид)\b/gi,
+      /,?\s*(інсекто-?фунгіцид(?:и)?|фунгіцид|інсекто-?акарицид|інсектицид|гербіцид|протруйник|акарицид|десикант|регулятор росту рослин|регулятор росту|прилипач|ад.?ювант|добриво|біопрепарат|родентицид|молюскоцид)(?:\s+для\s+(?:обробки|протруювання)\s+насіння(?:\s+та\s+бульб)?)?(?=$|[\s,.;()])/gi,
       ''
     )
     .replace(/\s+/g, ' ')
+    .replace(/,\s*$/, '')
     .trim();
 
   const parts = cleaned
@@ -175,8 +181,10 @@ function extractNameAiFormulation2008(raw: string): {
   let text = raw.trim();
   let activeIngredient = '';
 
-  const parenMatch = text.match(/\(([^()]{3,})\)\s*\)?\s*$/);
-  if (parenMatch) {
+  const parenMatch = text.match(
+    /\(([^()]{3,})\)\s*\)?(?:\s*,?\s*(?:фунгіцид|інсектицид|гербіцид|протруйник|акарицид|інсекто-?акарицид|десикант|регулятор\s+росту(?:\s+рослин)?|добриво|біопрепарат|родентицид|молюскоцид|для\s+обробки\s+[^,]+)[.\s]*)?$/i
+  );
+  if (parenMatch && parenMatch.index !== undefined) {
     activeIngredient = parenMatch[1].trim();
     text = text.slice(0, parenMatch.index).trim();
   }
@@ -205,23 +213,29 @@ function detectCategory(rawName: string, scope: string, activeIngredient: string
 }
 
 const CROP_MATCHERS: Array<{ crop: CropType; regex: RegExp }> = [
-  { crop: CropType.Tomato, regex: /томат|помідор/i },
-  { crop: CropType.Pepper, regex: /перець|перц/i },
-  { crop: CropType.Cabbage, regex: /капуст/i },
-  { crop: CropType.Onion, regex: /цибул/i },
-  { crop: CropType.Carrot, regex: /моркв/i },
-  { crop: CropType.Pumpkin, regex: /огір|кабач|гарбуз|баштан/i },
-  { crop: CropType.Eggplant, regex: /баклажан/i },
-  { crop: CropType.Beet, regex: /буряк/i },
-  { crop: CropType.Celery, regex: /селер/i },
-  { crop: CropType.Leek, regex: /порей/i },
-  { crop: CropType.Daikon, regex: /дайкон|редьк/i },
-  { crop: CropType.Garlic, regex: /часник/i },
-  { crop: CropType.Watermelon, regex: /кавун/i },
-  { crop: CropType.Melon, regex: /дин[яіь]/i },
-  { crop: CropType.Potato, regex: /картопл/i },
-  { crop: CropType.IcebergLettuce, regex: /салат/i },
-  { crop: CropType.Corn, regex: /кукурудз/i },
+  { crop: CropType.Tomato, regex: /(?:^|[^а-яіїєґ])(?:томат|пом[іи]дор)/i },
+  { crop: CropType.Pepper, regex: /(?:^|[^а-яіїєґ])пер(?:ець|ц)/i },
+  { crop: CropType.Cabbage, regex: /(?:^|[^а-яіїєґ])капуст/i },
+  { crop: CropType.Onion, regex: /(?:^|[^а-яіїєґ])цибул/i },
+  {
+    crop: CropType.Carrot,
+    regex: /(?:^|[^а-яіїєґ])(?:моркв|морв[аиі](?=$|[^а-яіїєґ])|мокв[аиі](?=$|[^а-яіїєґ]))/i,
+  },
+  {
+    crop: CropType.Pumpkin,
+    regex: /(?:^|[^а-яіїєґ])(?:огір|кабач|гарбуз|баштан|цук[іи]н|патисон)/i,
+  },
+  { crop: CropType.Eggplant, regex: /(?:^|[^а-яіїєґ])баклажан/i },
+  { crop: CropType.Beet, regex: /(?:^|[^а-яіїєґ])буряк/i },
+  { crop: CropType.Celery, regex: /(?:^|[^а-яіїєґ])селер/i },
+  { crop: CropType.Leek, regex: /(?:^|[^а-яіїєґ])поре[йюя]/i },
+  { crop: CropType.Daikon, regex: /(?:^|[^а-яіїєґ])(?:дайкон|редьк)/i },
+  { crop: CropType.Garlic, regex: /(?:^|[^а-яіїєґ])часник/i },
+  { crop: CropType.Watermelon, regex: /(?:^|[^а-яіїєґ])кавун/i },
+  { crop: CropType.Melon, regex: /(?:^|[^а-яіїєґ])дин[яіь]/i },
+  { crop: CropType.Potato, regex: /(?:^|[^а-яіїєґ])картопл/i },
+  { crop: CropType.IcebergLettuce, regex: /(?:^|[^а-яіїєґ])салат/i },
+  { crop: CropType.Corn, regex: /(?:^|[^а-яіїєґ])кукуру[д]?з/i },
 ];
 
 export function detectVegetableCropsFromScope(scope: string): CropType[] {
@@ -233,6 +247,22 @@ export function detectVegetableCropsFromScope(scope: string): CropType[] {
     }
   }
   return matched;
+}
+
+function detectVegetableCropsWithNotes(
+  scope: string,
+  notes: string,
+  status: RegistryStatus
+): CropType[] {
+  const fromScope = detectVegetableCropsFromScope(scope);
+  if (status === 'cancelled' || !notes || !/розшир/i.test(notes)) {
+    return fromScope;
+  }
+  const expansionMatch = notes.match(/розшир[\s\S]*/i);
+  if (!expansionMatch) return fromScope;
+  const fromNotes = detectVegetableCropsFromScope(expansionMatch[0]);
+  if (fromNotes.length === 0) return fromScope;
+  return Array.from(new Set([...fromScope, ...fromNotes]));
 }
 
 function resolveStatus(
@@ -287,8 +317,8 @@ function normalizeRegistryData(payload: RawRegistryPayload): StateRegistryEntry[
     const expParsed = parseRegistryDate(expRaw);
     const { tradeName, formulation } = extractTradeNameAndFormulation2020(rawName);
     const category = detectCategory(rawName, scope, activeIngredient);
-    const matchedVegetableCrops = detectVegetableCropsFromScope(scope);
     const status = resolveStatus(expParsed.timestamp, cancellationDate, notes, nowMs);
+    const matchedVegetableCrops = detectVegetableCropsWithNotes(scope, notes, status);
 
     entries.push({
       id: `2020_${regNumber || i}_${i}`,
@@ -337,8 +367,8 @@ function normalizeRegistryData(payload: RawRegistryPayload): StateRegistryEntry[
     const expParsed = parseRegistryDate(expRaw);
     const { tradeName, activeIngredient, formulation } = extractNameAiFormulation2008(rawName);
     const category = detectCategory(rawName, scope, activeIngredient);
-    const matchedVegetableCrops = detectVegetableCropsFromScope(scope);
     const status = resolveStatus(expParsed.timestamp, '', notes, nowMs);
+    const matchedVegetableCrops = detectVegetableCropsWithNotes(scope, notes, status);
 
     entries.push({
       id: `2008_${regNumber || i}_${i}`,
@@ -817,7 +847,7 @@ function getRegistryIndex(entries: StateRegistryEntry[]): RegistryLookupIndex {
   for (const entry of entries) {
     const stem = parseBrandStem(entry.tradeName || entry.rawName);
     if (!stem.base) continue;
-    const aiNormalized = normalizeRegistryScript(entry.activeIngredient || '', true);
+    const aiNormalized = normalizeRegistryScript(entry.activeIngredient || entry.rawName, true);
     const item: IndexedRegistryItem = { entry, stem, aiNormalized };
 
     addToIndexMap(index.byWithNum, stem.withNum, item);
@@ -841,12 +871,17 @@ const SAFE_BRAND_SUFFIX_TOKENS = new Set([
   'мц',
   'мз',
   'асо',
+  'аквафло',
   'супер',
   'преміум',
   'екстра',
   'макс',
   'зеон',
 ]);
+
+const PRODUCT_NAME_ALIASES: Record<string, string> = {
+  'бі 58 н': 'Бі-58 новий',
+};
 
 function hasActiveIngredientOverlap(queryAi: string | undefined, entryAiNormalized: string): boolean {
   if (!queryAi || !entryAiNormalized) return false;
@@ -863,16 +898,20 @@ function findMatchingEntriesForSingleProduct(
   index: RegistryLookupIndex,
   activeIngredient?: string
 ): { entries: StateRegistryEntry[]; suggestion: string } {
-  const q = parseBrandStem(productName);
+  const initialStem = parseBrandStem(productName);
+  const aliasTarget = PRODUCT_NAME_ALIASES[initialStem.withNumPhon];
+  const q = aliasTarget ? parseBrandStem(aliasTarget) : initialStem;
   if (!q.base) return { entries: [], suggestion: productName.trim() };
 
-  const exactNum = index.byWithNum.get(q.withNum) || index.byWithNumPhon.get(q.withNumPhon);
-  if (exactNum && exactNum.length > 0) {
-    return { entries: exactNum.map((i) => i.entry), suggestion: q.displaySuggestion || productName.trim() };
+  const queryHasNumber = q.withNum !== q.base;
+  if (queryHasNumber) {
+    const exactNum = index.byWithNum.get(q.withNum) || index.byWithNumPhon.get(q.withNumPhon);
+    if (exactNum && exactNum.length > 0) {
+      return { entries: exactNum.map((i) => i.entry), suggestion: q.displaySuggestion || productName.trim() };
+    }
   }
 
-  // Exact brand base match when query didn't specify a conflicting concentration number
-  const queryHasNumber = q.withNum !== q.base;
+  // Exact brand base match: merges both numbered (e.g. "Інфініто 687,5 SC") and un-numbered entries when query has no number
   const baseMatches = index.byBase.get(q.base) || index.byBasePhon.get(q.basePhon);
   if (baseMatches && baseMatches.length > 0) {
     if (!queryHasNumber) {
@@ -1157,6 +1196,470 @@ export function analyzePlanStateRegistry(
     isFullyCompliant: issueCount === 0,
     resultsByProductKey,
     flaggedResults,
+  };
+}
+
+// --- State Registry Replacement Search & Product Builder ---
+
+export interface RegistryExtractedCropRates {
+  fieldRate: string;
+  homeRate: string;
+  matchedSnippet: string;
+}
+
+export interface StateRegistryReplacementCandidate {
+  entry: StateRegistryEntry;
+  productType: CustomProductType;
+  cleanTradeName: string;
+  aiMatch: boolean;
+  resistanceCodes: string[];
+  resistanceSystem: 'FRAC' | 'IRAC' | null;
+  sameResistanceClass: boolean;
+  extractedRates: RegistryExtractedCropRates;
+  catalogMatch: Product | null;
+  inCropCatalog: boolean;
+}
+
+function getCropRegexForType(cropType: CropType): RegExp | null {
+  return CROP_MATCHERS.find((m) => m.crop === cropType)?.regex || null;
+}
+
+function normalizeRateString(raw: string): string {
+  return raw
+    .replace(/\s*[-–—]\s*/g, '–')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractCropRateFromRegistryScope(
+  scope: string,
+  notes: string,
+  cropType: CropType
+): RegistryExtractedCropRates {
+  const regex = getCropRegexForType(cropType);
+  if (!regex) {
+    return { fieldRate: '', homeRate: '', matchedSnippet: '' };
+  }
+
+  const expansionNotes =
+    notes && /розшир/i.test(notes) ? notes.match(/розшир[\s\S]*/i)?.[0] || '' : '';
+  const combinedText = [scope, expansionNotes].filter(Boolean).join('; ');
+  if (!combinedText) {
+    return { fieldRate: '', homeRate: '', matchedSnippet: '' };
+  }
+
+  const rawClauses = combinedText
+    .replace(/(Для\s+роздрібного\s+продажу\s+населенню[^:;]*[:;]?)/gi, '; $1 ')
+    .split(/[;\n]+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const cropClauses = rawClauses.filter((c) => regex.test(c));
+  if (cropClauses.length === 0) {
+    return { fieldRate: '', homeRate: '', matchedSnippet: '' };
+  }
+
+  let fieldRate = '';
+  let homeRate = '';
+
+  const fieldRateRegex =
+    /(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?\s*(?:л|кг|г|мл)\s*\/\s*(?:га|т))(?=$|[\s,.;)!?])/i;
+  const homeRateRegex =
+    /(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?\s*(?:мл|г|л|кг)\s*(?:препарату\s*)?(?:на|\/)\s*(?:\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?\s*(?:л(?:\s*води)?|сотку|сотки|100\s*м\s*[²2]?)|100\s*м\s*[²2]?))/i;
+
+  const extractSubSegmentForCrop = (clause: string): string => {
+    const m = clause.match(regex);
+    if (!m || m.index === undefined) return clause;
+    const tail = clause.slice(m.index);
+    // Stop at next comma-separated crop phrase if this crop already has parentheses or dash rate
+    const parenIdx = tail.indexOf(')');
+    if (parenIdx !== -1 && parenIdx < 80) {
+      return tail.slice(0, parenIdx + 1);
+    }
+    return tail;
+  };
+
+  for (const clause of cropClauses) {
+    const isRetailClause = /роздрібн|приватн|населен/i.test(clause);
+    const cropSlice = extractSubSegmentForCrop(clause);
+    if (!homeRate) {
+      const hm = cropSlice.match(homeRateRegex) || clause.match(homeRateRegex);
+      if (hm && hm[1]) {
+        homeRate = normalizeRateString(hm[1]);
+      }
+    }
+    if (!fieldRate && !isRetailClause) {
+      const fm = cropSlice.match(fieldRateRegex) || clause.match(fieldRateRegex);
+      if (fm && fm[1]) {
+        fieldRate = normalizeRateString(fm[1]);
+      }
+    }
+  }
+
+  if (!fieldRate) {
+    for (const clause of cropClauses) {
+      const cropSlice = extractSubSegmentForCrop(clause);
+      const fm = cropSlice.match(fieldRateRegex) || clause.match(fieldRateRegex);
+      if (fm && fm[1]) {
+        fieldRate = normalizeRateString(fm[1]);
+        break;
+      }
+    }
+  }
+
+  const firstSlice = extractSubSegmentForCrop(cropClauses[0]);
+  const snippetSource = firstSlice.length >= 12 ? firstSlice : cropClauses[0];
+  const matchedSnippet =
+    snippetSource.length > 180 ? `${snippetSource.slice(0, 177)}...` : snippetSource;
+
+  return { fieldRate, homeRate, matchedSnippet };
+}
+
+function cleanRegistryTradeNameForPlan(entry: StateRegistryEntry): string {
+  let name = (entry.tradeName || entry.rawName || '').trim();
+  name = name
+    .replace(/\([^()]{8,}\)/g, ' ')
+    .replace(
+      /,?\s*(інсекто-?фунгіцид(?:и)?|фунгіцид|інсекто-?акарицид|інсектицид|гербіцид|протруйник|акарицид|десикант|регулятор росту рослин|регулятор росту|прилипач|ад.?ювант|добриво|біопрепарат|родентицид|молюскоцид)(?:\s+для\s+(?:обробки|протруювання)\s+насіння(?:\s+та\s+бульб)?)?(?=$|[\s,.;()])/gi,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .replace(/[,;\s]+$/, '')
+    .trim();
+  return name || entry.tradeName || entry.rawName;
+}
+
+function inferResistanceForRegistryEntry(
+  entry: StateRegistryEntry,
+  productType: CustomProductType
+): { system: 'FRAC' | 'IRAC' | null; codes: string[] } {
+  const aiText = entry.activeIngredient || entry.rawName || '';
+  if (productType === 'fungicide') {
+    const infos = getFungicideFracInfos(aiText);
+    if (infos.length > 0) {
+      return { system: 'FRAC', codes: Array.from(new Set(infos.map((i) => i.code))) };
+    }
+  } else if (productType === 'insecticide') {
+    const infos = getInsecticideIracInfos(aiText);
+    if (infos.length > 0) {
+      return { system: 'IRAC', codes: Array.from(new Set(infos.map((i) => i.code))) };
+    }
+  }
+  return { system: null, codes: [] };
+}
+
+function getRegistryReplacementType(entry: StateRegistryEntry): CustomProductType | null {
+  if (isCompatibleProductCategory(entry.category)) {
+    return entry.category;
+  }
+  return null;
+}
+
+function buildCatalogStemMap(products: Product[]): Map<string, Product> {
+  const map = new Map<string, Product>();
+  for (const p of products) {
+    const stem = parseBrandStem(p.productName);
+    if (!stem.basePhon) continue;
+    const keyWithNum = `${p.type}::${stem.withNumPhon}`;
+    if (!map.has(keyWithNum)) map.set(keyWithNum, p);
+    const keyBase = `${p.type}::${stem.basePhon}`;
+    if (!map.has(keyBase)) map.set(keyBase, p);
+  }
+  return map;
+}
+
+export function findRegistryReplacementsForProduct(params: {
+  cropType: CropType;
+  entries: StateRegistryEntry[];
+  targetProduct?: Product | null;
+  categoryFilter?: 'ALL' | CustomProductType;
+  query?: string;
+  mode?: 'all' | 'same_ai' | 'different_resistance';
+  cropCatalogProducts?: Product[];
+  allCatalogProducts?: Product[];
+  excludeProductNames?: string[];
+}): StateRegistryReplacementCandidate[] {
+  const {
+    cropType,
+    entries,
+    targetProduct = null,
+    categoryFilter = targetProduct ? targetProduct.type : 'ALL',
+    query = '',
+    mode = 'all',
+    cropCatalogProducts = [],
+    allCatalogProducts = [],
+    excludeProductNames = [],
+  } = params;
+
+  const cropCatalogMap = buildCatalogStemMap(cropCatalogProducts);
+  const allCatalogMap = buildCatalogStemMap(
+    allCatalogProducts.length > 0 ? allCatalogProducts : cropCatalogProducts
+  );
+  const excludedStems = new Set(
+    excludeProductNames.map((n) => parseBrandStem(n).basePhon).filter(Boolean)
+  );
+  if (targetProduct?.productName) {
+    const targetStem = parseBrandStem(targetProduct.productName).basePhon;
+    if (targetStem) excludedStems.add(targetStem);
+  }
+
+  const targetAiText = [
+    targetProduct?.activeIngredient || '',
+    targetProduct?.activeIngredientEN || '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const targetResistance = targetProduct
+    ? inferResistanceForRegistryEntry(
+        {
+          activeIngredient: targetAiText,
+          rawName: targetAiText,
+        } as StateRegistryEntry,
+        targetProduct.type
+      )
+    : { system: null, codes: [] as string[] };
+  const targetFracExplicit =
+    targetProduct?.type === 'fungicide' && targetProduct.fracCode
+      ? targetProduct.fracCode.split(/[+,/\s]+/).filter(Boolean)
+      : [];
+  const targetIracExplicit =
+    targetProduct?.type === 'insecticide' && targetProduct.iracCode
+      ? targetProduct.iracCode.split(/[+,/\s]+/).filter(Boolean)
+      : [];
+  const targetResCodes = new Set([
+    ...targetResistance.codes,
+    ...targetFracExplicit,
+    ...targetIracExplicit,
+  ]);
+
+  const queryTokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  // Deduplicate active entries by (productType + stem.withNumPhon), preferring 2020-2024 and newer expiration
+  const deduped = new Map<string, { entry: StateRegistryEntry; productType: CustomProductType }>();
+
+  for (const entry of entries) {
+    if (entry.status !== 'active') continue;
+    if (!entry.matchedVegetableCrops.includes(cropType)) continue;
+    const pType = getRegistryReplacementType(entry);
+    if (!pType) continue;
+    if (categoryFilter !== 'ALL' && pType !== categoryFilter) continue;
+
+    if (queryTokens.length > 0) {
+      const matchesAllTokens = queryTokens.every((tok) => entry.searchText.includes(tok));
+      if (!matchesAllTokens) continue;
+    }
+
+    const stem = parseBrandStem(entry.tradeName || entry.rawName);
+    if (!stem.basePhon) continue;
+    if (excludedStems.has(stem.basePhon)) continue;
+
+    const dedupeKey = `${pType}::${stem.withNumPhon || stem.basePhon}`;
+    const existing = deduped.get(dedupeKey);
+    if (!existing) {
+      deduped.set(dedupeKey, { entry, productType: pType });
+    } else {
+      const existingScore =
+        (existing.entry.period === '2020-2024' ? 1e13 : 0) +
+        (existing.entry.expirationTimestamp ?? 0);
+      const nextScore =
+        (entry.period === '2020-2024' ? 1e13 : 0) + (entry.expirationTimestamp ?? 0);
+      if (nextScore > existingScore) {
+        deduped.set(dedupeKey, { entry, productType: pType });
+      }
+    }
+  }
+
+  const results: StateRegistryReplacementCandidate[] = [];
+
+  for (const { entry, productType } of deduped.values()) {
+    const cleanTradeName = cleanRegistryTradeNameForPlan(entry);
+    const stem = parseBrandStem(cleanTradeName);
+    const entryAiNorm = normalizeRegistryScript(entry.activeIngredient || entry.rawName, true);
+    const aiMatch = Boolean(targetAiText && hasActiveIngredientOverlap(targetAiText, entryAiNorm));
+
+    const resistance = inferResistanceForRegistryEntry(entry, productType);
+    const sameResistanceClass =
+      targetResCodes.size > 0 &&
+      resistance.codes.some((code) => targetResCodes.has(code));
+
+    if (mode === 'same_ai' && !aiMatch) continue;
+    if (mode === 'different_resistance' && (sameResistanceClass || resistance.codes.length === 0)) {
+      continue;
+    }
+
+    const cropMatch =
+      cropCatalogMap.get(`${productType}::${stem.withNumPhon}`) ||
+      cropCatalogMap.get(`${productType}::${stem.basePhon}`) ||
+      null;
+    const generalMatch =
+      cropMatch ||
+      allCatalogMap.get(`${productType}::${stem.withNumPhon}`) ||
+      allCatalogMap.get(`${productType}::${stem.basePhon}`) ||
+      null;
+
+    const extractedRates = extractCropRateFromRegistryScope(entry.scope, entry.notes, cropType);
+
+    results.push({
+      entry,
+      productType,
+      cleanTradeName,
+      aiMatch,
+      resistanceCodes: resistance.codes,
+      resistanceSystem: resistance.system,
+      sameResistanceClass,
+      extractedRates,
+      catalogMatch: generalMatch,
+      inCropCatalog: Boolean(cropMatch),
+    });
+  }
+
+  results.sort((a, b) => {
+    if (a.aiMatch !== b.aiMatch) return a.aiMatch ? -1 : 1;
+    if (a.inCropCatalog !== b.inCropCatalog) return a.inCropCatalog ? -1 : 1;
+    const aCat = a.catalogMatch ? 1 : 0;
+    const bCat = b.catalogMatch ? 1 : 0;
+    if (aCat !== bCat) return bCat - aCat;
+    const aRate = a.extractedRates.fieldRate || a.extractedRates.homeRate ? 1 : 0;
+    const bRate = b.extractedRates.fieldRate || b.extractedRates.homeRate ? 1 : 0;
+    if (aRate !== bRate) return bRate - aRate;
+    if (a.entry.period !== b.entry.period) {
+      return a.entry.period === '2020-2024' ? -1 : 1;
+    }
+    return a.cleanTradeName.localeCompare(b.cleanTradeName, 'uk');
+  });
+
+  return results;
+}
+
+export function buildProductFromRegistryReplacement(
+  candidate: StateRegistryReplacementCandidate,
+  originalProduct?: Product | null,
+  overrideRates?: { rateField?: string; rateHome?: string }
+): Product {
+  const { entry, productType, cleanTradeName, extractedRates, catalogMatch } = candidate;
+  const resolvedField =
+    overrideRates?.rateField?.trim() ||
+    catalogMatch?.rateField ||
+    extractedRates.fieldRate ||
+    (candidate.aiMatch && originalProduct?.rateField ? originalProduct.rateField : '') ||
+    '';
+  const resolvedHome =
+    overrideRates?.rateHome?.trim() ||
+    catalogMatch?.rateHome ||
+    extractedRates.homeRate ||
+    (candidate.aiMatch && originalProduct?.rateHome ? originalProduct.rateHome : '') ||
+    '';
+
+  if (catalogMatch && catalogMatch.type === productType) {
+    return {
+      ...catalogMatch,
+      rateField: resolvedField || catalogMatch.rateField,
+      rateHome: resolvedHome || catalogMatch.rateHome,
+    };
+  }
+
+  const manufacturer =
+    extractFirstManufacturerName(entry.producer) ||
+    extractFirstManufacturerName(entry.applicant) ||
+    undefined;
+  const ai = entry.activeIngredient || (candidate.aiMatch ? originalProduct?.activeIngredient : '') || cleanTradeName;
+  const formulation = entry.formulation || undefined;
+
+  if (productType === 'fungicide') {
+    const sameTypeOriginal = originalProduct?.type === 'fungicide' ? originalProduct : null;
+    const fracCode =
+      candidate.resistanceSystem === 'FRAC' && candidate.resistanceCodes.length > 0
+        ? candidate.resistanceCodes.join('+')
+        : undefined;
+    return {
+      type: 'fungicide',
+      productName: cleanTradeName,
+      manufacturer,
+      formulation,
+      activeIngredient: ai,
+      fracCode,
+      category: sameTypeOriginal?.category ?? 2,
+      applicationType: sameTypeOriginal?.applicationType ?? 'foliar',
+      rateField: resolvedField,
+      rateHome: resolvedHome,
+      controls: sameTypeOriginal?.controls
+        ? { ...sameTypeOriginal.controls }
+        : {
+            bacteriosis: false,
+            phytophthora: false,
+            rots: false,
+            rootRots: false,
+          },
+    };
+  }
+
+  if (productType === 'insecticide') {
+    const sameTypeOriginal = originalProduct?.type === 'insecticide' ? originalProduct : null;
+    const iracCode =
+      candidate.resistanceSystem === 'IRAC' && candidate.resistanceCodes.length > 0
+        ? candidate.resistanceCodes.join('+')
+        : undefined;
+    return {
+      type: 'insecticide',
+      productName: cleanTradeName,
+      manufacturer,
+      formulation,
+      activeIngredient: ai,
+      iracCode,
+      applicationType: sameTypeOriginal?.applicationType ?? 'foliar',
+      systemicType: sameTypeOriginal?.systemicType ?? 'системно-контактний',
+      preCare: Boolean(sameTypeOriginal?.preCare && candidate.aiMatch),
+      rateField: resolvedField,
+      rateHome: resolvedHome,
+      controls: sameTypeOriginal?.controls
+        ? { ...sameTypeOriginal.controls }
+        : {
+            aphids: false,
+            thrips: false,
+            whiteflies: false,
+            mites: false,
+            lepidoptera: false,
+            coleoptera: false,
+          },
+    };
+  }
+
+  const sameTypeOriginal = originalProduct?.type === 'herbicide' ? originalProduct : null;
+  return {
+    type: 'herbicide',
+    productName: cleanTradeName,
+    manufacturer,
+    formulation,
+    activeIngredient: ai,
+    applicationTime: sameTypeOriginal?.applicationTime ?? 'після',
+    registrationUA: '+',
+    description: `Держреєстр № ${entry.regNumber || '—'}${entry.expirationDateDisplay ? ` (до ${entry.expirationDateDisplay})` : ''}`,
+    applicationInfo: resolvedField || extractedRates.matchedSnippet || entry.scope.slice(0, 140),
+    spectrum: sameTypeOriginal?.spectrum
+      ? {
+          sensitive: [...sameTypeOriginal.spectrum.sensitive],
+          moderatelySensitive: [...sameTypeOriginal.spectrum.moderatelySensitive],
+          resistant: [...sameTypeOriginal.spectrum.resistant],
+        }
+      : {
+          sensitive: [],
+          moderatelySensitive: [],
+          resistant: [],
+        },
+    rateField: resolvedField,
+    rateHome: resolvedHome,
+    controls: sameTypeOriginal?.controls
+      ? { ...sameTypeOriginal.controls }
+      : {
+          bacteriosis: false,
+          phytophthora: false,
+          rots: false,
+          rootRots: false,
+        },
   };
 }
 

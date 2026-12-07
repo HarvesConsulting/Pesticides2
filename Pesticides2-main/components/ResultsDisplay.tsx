@@ -20,6 +20,7 @@ import SystemComparisonPanel from './SystemComparisonPanel';
 import { FreeStockRemainder } from '../services/systemsAnalyticsService';
 import { normalizeProductNameKey } from '../services/priceCalculationService';
 import CollapsibleInfo from './CollapsibleInfo';
+import type { ProductRegistryCheckResult } from '../services/stateRegistryService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
@@ -48,6 +49,12 @@ interface ResultsDisplayProps {
   analogAutoSavedNotice?: string | null;
   onOpenProductDb?: () => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
+  onOpenStateRegistryReplaceModal?: (
+    treatmentIndex: number,
+    productIndex: number,
+    product: Product,
+    checkResult?: ProductRegistryCheckResult
+  ) => void;
   onOpenReplacementModal: (treatmentIndex: number, productIndexToReplace: number | null) => void;
   onDeleteProduct: (treatmentIndex: number, productIndex: number) => void;
   onAddTreatment: (type?: 'foliar' | 'soilHerbicide' | 'postHerbicide' | 'soilInsecticide') => void;
@@ -113,6 +120,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   analogAutoSavedNotice,
   onOpenProductDb,
   onOpenAnalogModal,
+  onOpenStateRegistryReplaceModal,
   onOpenReplacementModal,
   onDeleteProduct,
   onAddTreatment,
@@ -1049,6 +1057,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 onOpenStockDb={onOpenStockDb}
                 onOpenStateRegistryDb={onOpenStateRegistryDb}
                 onOpenAnalogModal={onOpenAnalogModal}
+                onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
                 onOpenReplacementModal={onOpenReplacementModal}
                 onDeleteProduct={onDeleteProduct}
                 onAddTreatment={onAddTreatment}
@@ -1104,6 +1113,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   onOpenStockDb={onOpenStockDb}
                   onOpenStateRegistryDb={onOpenStateRegistryDb}
                   onOpenAnalogModal={onOpenAnalogModal}
+                  onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
                 />
               </>
             )}

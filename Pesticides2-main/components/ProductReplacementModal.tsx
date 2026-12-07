@@ -43,6 +43,7 @@ interface ProductReplacementModalProps {
   planProductUsageCounts?: Record<string, number>;
   customCropData?: Record<CropType, CropData>;
   freeStockMap?: Map<string, FreeStockRemainder>;
+  onOpenStateRegistryReplacement?: () => void;
 }
 
 type Tab = 'fungicides' | 'insecticides' | 'herbicides' | 'manual';
@@ -75,6 +76,7 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
   planProductUsageCounts = {},
   customCropData,
   freeStockMap,
+  onOpenStateRegistryReplacement,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('fungicides');
   const [catalogScope, setCatalogScope] = useState<'crop' | 'all'>('crop');
@@ -338,12 +340,23 @@ const ProductReplacementModal: React.FC<ProductReplacementModalProps> = ({
             <h2 className="text-xl font-bold text-gray-800">
               {isAdding ? t('addPreparation') : t('replacePreparation')}
             </h2>
-            {isPreCare && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-100 text-green-800 border border-green-300 text-xs font-bold">
-                <LeafIcon className="h-3.5 w-3.5" />
-                {t('preCareBadge')}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!isAdding && onOpenStateRegistryReplacement && (
+                <button
+                  type="button"
+                  onClick={onOpenStateRegistryReplacement}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition-colors"
+                >
+                  <span>{t('stateRegistryReplaceBtn')} →</span>
+                </button>
+              )}
+              {isPreCare && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-100 text-green-800 border border-green-300 text-xs font-bold">
+                  <LeafIcon className="h-3.5 w-3.5" />
+                  {t('preCareBadge')}
+                </span>
+              )}
+            </div>
           </div>
           {isPreCare && (
             <CollapsibleInfo
