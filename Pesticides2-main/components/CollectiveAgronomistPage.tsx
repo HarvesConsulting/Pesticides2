@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { AnalogCandidate, AppSection, CropData, CropType, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
+import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
 import { getTodayDateISO, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
@@ -151,6 +151,9 @@ interface CollectiveAgronomistPageProps {
   ) => Promise<void>;
   onDeleteProcurementRequest: (requestId: string) => Promise<void>;
   unsavedGuardRef?: React.MutableRefObject<UnsavedChangesGuard | null>;
+  activeFarmProfile?: FarmProfile | null;
+  farmSwitchRevision?: number;
+  onOpenFarmManager?: () => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -228,7 +231,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onCreateProcurementRequest,
   onUpdateProcurementRequestStatus,
   onDeleteProcurementRequest,
-  unsavedGuardRef
+  unsavedGuardRef,
+  activeFarmProfile = null,
+  farmSwitchRevision = 0,
+  onOpenFarmManager,
 }) => {
   const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
     loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
@@ -427,6 +433,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const pendingLeaveActionRef = useRef<(() => void) | null>(null);
   const generationTimerRef = useRef<number | null>(null);
   const analogNoticeTimerRef = useRef<number | null>(null);
+  const lastFarmSwitchRevisionRef = useRef<number>(farmSwitchRevision);
   const effectiveCropData = useMemo(() => getEffectiveCropData(customProducts), [customProducts]);
   const unifiedCatalogProducts = useMemo(
     () => getUnifiedCatalogProducts(customProducts),
@@ -2221,6 +2228,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onSaveCustomProduct={onSaveCustomProduct}
             onSaveCustomProductsBatch={onSaveCustomProductsBatch}
             onDeleteCustomProduct={onDeleteCustomProduct}
+            onSaveProductFormulation={onSaveProductFormulation}
+            onDeleteProductFormulation={onDeleteProductFormulation}
+            onSaveProductRotationLimit={onSaveProductRotationLimit}
           />
         );
       case 'stateRegistryDb':
@@ -2373,8 +2383,73 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (farmSwitchRevision === lastFarmSwitchRevisionRef.current) return;
+    lastFarmSwitchRevisionRef.current = farmSwitchRevision;
+
+    if (generationTimerRef.current !== null) {
+      window.clearTimeout(generationTimerRef.current);
+      generationTimerRef.current = null;
+    }
+    setIsLoading(false);
+    setError(null);
+    setIntegratedPlanFresh(null);
+    setComparedPlanFresh(null);
+    setLoadedPlanId(null);
+    setLoadedPlanIsLocked(false);
+    setActiveTemplateName(null);
+    setSavedBaselineSnapshot('');
+    setForwardStack([]);
+    setSelectedCrop(null);
+    setSelectedProblem(null);
+    setSelectedPlotType(null);
+    setAreaState('');
+    setSowingDateState('');
+    setFieldNameState('');
+    setHybridNameState('');
+    setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
+    setIsReplacementModalOpen(false);
+    setReplacementContext(null);
+    setIsIntegratedModalOpen(false);
+    setStep((prev) =>
+      prev === 'crop' || prev === 'problem' || prev === 'results' ? 'plot' : prev
+    );
+  }, [farmSwitchRevision]);
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
+      {activeFarmProfile && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-950">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <span className="font-medium text-emerald-700">{t('farmContextBannerLabel')}:</span>
+            <span className="font-bold text-slate-900 truncate">{activeFarmProfile.farmName}</span>
+            {(activeFarmProfile.region || typeof activeFarmProfile.totalAreaHa === 'number') && (
+              <span className="text-slate-600">
+                (
+                {[
+                  activeFarmProfile.region,
+                  typeof activeFarmProfile.totalAreaHa === 'number'
+                    ? `${activeFarmProfile.totalAreaHa} га`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                )
+              </span>
+            )}
+          </div>
+          {onOpenFarmManager && (
+            <button
+              type="button"
+              onClick={onOpenFarmManager}
+              className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100/70 font-semibold text-emerald-800 transition-colors shrink-0"
+            >
+              {t('farmContextChangeBtn')}
+            </button>
+          )}
+        </div>
+      )}
       {error && step !== 'results' && (
         <div
           role="alert"

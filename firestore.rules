@@ -34,11 +34,12 @@ service cloud.firestore {
           'area', 'areaUnit', 'plan', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
+          'ownerId', 'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
           'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
         && data.cropType is string && data.cropType.size() >= 1 && data.cropType.size() <= 80
         && data.plotType in ['home', 'field']
         && data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 120
@@ -131,10 +132,11 @@ service cloud.firestore {
           'ownerId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'createdAt', 'updatedAt'
+          'ownerId', 'farmId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
         && (data.price is int || data.price is float) && data.price > 0 && data.price <= 10000000
         && data.currency in ['UAH', 'USD', 'EUR']
@@ -191,10 +193,11 @@ service cloud.firestore {
           'ownerId', 'productName', 'quantity', 'unit', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'productName', 'quantity', 'unit', 'batchNote', 'createdAt', 'updatedAt'
+          'ownerId', 'farmId', 'productName', 'quantity', 'unit', 'batchNote', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
         && (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 1000000
         && data.unit in ['л', 'кг', 'г', 'мл']
@@ -209,12 +212,13 @@ service cloud.firestore {
           'sowingDate', 'area', 'areaUnit', 'plan', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
+          'ownerId', 'farmId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
           'isPreCare', 'isAdamaOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
         && isValidId(data.basePlanId)
         && data.basePlanSnapshot is list && data.basePlanSnapshot.size() >= 1 && data.basePlanSnapshot.size() <= 60 && data.basePlanSnapshot[0] is map
         && (!('operationalName' in data) || (data.operationalName is string && data.operationalName.size() <= 140))
@@ -239,13 +243,14 @@ service cloud.firestore {
           'scheduledDate', 'status', 'items', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'fieldName', 'cropType', 'plotType', 'area', 'areaUnit',
+          'ownerId', 'farmId', 'fieldName', 'cropType', 'plotType', 'area', 'areaUnit',
           'scheduledDate', 'operationalPlanId', 'treatmentOperationalId',
           'status', 'note', 'items', 'totalEstimatedCost', 'primaryCurrency',
           'stockRestockedAtMs', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
         && data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 120
         && data.cropType is string && data.cropType.size() >= 1 && data.cropType.size() <= 80
         && data.plotType in ['home', 'field']
@@ -289,6 +294,27 @@ service cloud.firestore {
         && data.lastLoginAt is timestamp;
     }
 
+    function isValidFarmProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'farmName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'farmName', 'region', 'totalAreaHa', 'defaultPlotType',
+          'defaultAreaUnit', 'notes', 'isDefault', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 140
+        && (!('region' in data) || (data.region is string && data.region.size() <= 100))
+        && (!('totalAreaHa' in data) || ((data.totalAreaHa is int || data.totalAreaHa is float) && data.totalAreaHa > 0 && data.totalAreaHa <= 10000000))
+        && (!('defaultPlotType' in data) || data.defaultPlotType in ['field', 'home'])
+        && (!('defaultAreaUnit' in data) || data.defaultAreaUnit in ['га', 'соток'])
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('isDefault' in data) || data.isDefault is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -316,6 +342,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /farm_profiles/{farmId} {
+      allow get: if isValidId(farmId) && (
+        (isSignedIn() && farmId == ('farm_default_' + request.auth.uid) && resource == null) ||
+        (resource != null && isOwner(existing().ownerId))
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(farmId)
+        && isSignedIn()
+        && isValidFarmProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(farmId)
+        && isOwner(existing().ownerId)
+        && isValidFarmProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'farmName', 'region', 'totalAreaHa', 'defaultPlotType',
+          'defaultAreaUnit', 'notes', 'isDefault', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(farmId) && isOwner(existing().ownerId);
+    }
+
     match /protection_plans/{planId} {
       allow get: if isValidId(planId) && isOwner(existing().ownerId);
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
@@ -333,7 +386,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
+          'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
           'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
@@ -452,7 +505,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'updatedAt'
+          'farmId', 'productName', 'price', 'currency', 'packAmount', 'packUnit', 'sourceType', 'sourceName', 'sourceUrl', 'matchedTitle', 'updatedAt'
         ]);
 
       allow delete: if isValidId(priceId) && isOwner(existing().ownerId);
@@ -502,7 +555,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'productName', 'quantity', 'unit', 'batchNote', 'updatedAt'
+          'farmId', 'productName', 'quantity', 'unit', 'batchNote', 'updatedAt'
         ]);
 
       allow delete: if isValidId(stockId) && isOwner(existing().ownerId);
@@ -526,7 +579,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
+          'farmId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
           'isPreCare', 'isAdamaOnly', 'plan', 'updatedAt'
         ]);

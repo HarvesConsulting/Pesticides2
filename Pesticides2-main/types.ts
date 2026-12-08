@@ -109,6 +109,7 @@ export interface Plan {
 
 export interface SavedPlan {
   id: string;
+  farmId?: string;
   cropType: CropType;
   plotType: PlotType;
   area: number;
@@ -191,6 +192,7 @@ export type PriceSourceType = 'manual' | 'parsed';
 
 export interface ProductPriceEntry {
   id: string;
+  farmId?: string;
   productName: string;
   price: number;
   currency: PriceCurrency;
@@ -205,6 +207,7 @@ export interface ProductPriceEntry {
 
 export interface ProductStockEntry {
   id: string;
+  farmId?: string;
   productName: string;
   quantity: number;
   unit: PricePackUnit;
@@ -471,6 +474,7 @@ export interface OperationalTreatment extends Plan {
 
 export interface OperationalPlan {
   id: string;
+  farmId?: string;
   basePlanId: string;
   basePlanSnapshot: Plan[];
   operationalName?: string;
@@ -513,6 +517,7 @@ export interface ProcurementRequestItem {
 
 export interface ProcurementRequest {
   id: string;
+  farmId?: string;
   fieldName: string;
   cropType: CropType;
   plotType: PlotType;
@@ -569,4 +574,27 @@ export interface UpdateUserProfileInput {
   phone?: string;
   defaultAreaUnit?: 'га' | 'соток';
   defaultPlotType?: PlotType;
+}
+
+export interface FarmProfile {
+  id: string;
+  farmName: string;
+  region?: string;
+  totalAreaHa?: number;
+  defaultPlotType?: PlotType;
+  defaultAreaUnit?: 'га' | 'соток';
+  notes?: string;
+  isDefault?: boolean;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveFarmProfileInput {
+  farmName: string;
+  region?: string;
+  totalAreaHa?: number;
+  defaultPlotType?: PlotType;
+  defaultAreaUnit?: 'га' | 'соток';
+  notes?: string;
+  isDefault?: boolean;
 }

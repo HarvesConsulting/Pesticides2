@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { AppSection, UserProfile } from '../types';
+import { AppSection, FarmProfile, UserProfile } from '../types';
 import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -15,6 +15,10 @@ interface HeaderProps {
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
   stateRegistryCount?: number;
+  farmProfiles?: FarmProfile[];
+  activeFarmProfile?: FarmProfile | null;
+  onSelectFarmProfile?: (farmId: string) => void;
+  onOpenFarmManager?: () => void;
   userProfile?: UserProfile | null;
   firebaseUser?: User | null;
   isCloudAuthenticated?: boolean;
@@ -58,6 +62,10 @@ const Header: React.FC<HeaderProps> = ({
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
   stateRegistryCount = 13360,
+  farmProfiles = [],
+  activeFarmProfile = null,
+  onSelectFarmProfile,
+  onOpenFarmManager,
   userProfile = null,
   firebaseUser = null,
   isCloudAuthenticated = false,
@@ -84,9 +92,11 @@ const Header: React.FC<HeaderProps> = ({
 }) => {
   const { t } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
+  const [isFarmMenuOpen, setIsFarmMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
+  const farmMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -94,10 +104,13 @@ const Header: React.FC<HeaderProps> = ({
   }, [userProfile?.photoURL, firebaseUser?.photoURL]);
 
   useEffect(() => {
-    if (!isDbDropdownOpen && !isProfileMenuOpen) return;
+    if (!isDbDropdownOpen && !isFarmMenuOpen && !isProfileMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (dbDropdownRef.current && !dbDropdownRef.current.contains(event.target as Node)) {
         setIsDbDropdownOpen(false);
+      }
+      if (farmMenuRef.current && !farmMenuRef.current.contains(event.target as Node)) {
+        setIsFarmMenuOpen(false);
       }
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
         setIsProfileMenuOpen(false);
@@ -106,6 +119,7 @@ const Header: React.FC<HeaderProps> = ({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsDbDropdownOpen(false);
+        setIsFarmMenuOpen(false);
         setIsProfileMenuOpen(false);
       }
     };
@@ -115,7 +129,7 @@ const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isDbDropdownOpen, isProfileMenuOpen]);
+  }, [isDbDropdownOpen, isFarmMenuOpen, isProfileMenuOpen]);
 
   const profileName =
     userProfile?.displayName ||
@@ -138,7 +152,7 @@ const Header: React.FC<HeaderProps> = ({
   const isInSchedules = activeSection === 'operational' || activeSection === 'weeklySchedules';
 
   const navLinkCls = (isActive: boolean) =>
-    `inline-flex items-center h-16 px-0.5 text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+    `inline-flex items-center h-16 px-0.5 text-xs xl:text-[13px] 2xl:text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
       isActive
         ? 'border-emerald-600 text-slate-900 font-semibold'
         : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
@@ -174,9 +188,9 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="w-full bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-      <div className="agro-app-header-bar w-full px-2.5 sm:px-4 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-4">
+      <div className="agro-app-header-bar w-full px-2.5 sm:px-4 xl:px-6 2xl:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 xl:gap-4">
         {/* Zone 1: History Back/Forward + Brand Badge + Title */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 lg:flex-initial min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 lg:flex-initial min-w-0">
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
@@ -212,7 +226,7 @@ const Header: React.FC<HeaderProps> = ({
             title={t('headerTitle')}
             className="flex items-center gap-2 min-h-[36px] min-w-0 flex-1 lg:flex-initial text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
           >
-            <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
               <svg
                 className="w-4 h-4 sm:w-5 sm:h-5"
                 viewBox="0 0 24 24"
@@ -223,7 +237,7 @@ const Header: React.FC<HeaderProps> = ({
                 <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
               </svg>
             </span>
-            <span className="text-xs sm:text-sm xl:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate min-w-0 lg:max-w-[190px] xl:max-w-[250px]">
+            <span className="text-xs sm:text-sm 2xl:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate min-w-0 lg:max-w-[115px] xl:max-w-[155px] 2xl:max-w-[205px]">
               {t('headerTitle')}
             </span>
           </button>
@@ -232,7 +246,7 @@ const Header: React.FC<HeaderProps> = ({
         {/* Zone 2: Primary Desktop Section Navigation */}
         <nav
           aria-label={t('navGroupMain')}
-          className="hidden lg:flex items-center gap-3.5 xl:gap-5 min-w-0 shrink"
+          className="hidden lg:flex items-center gap-2.5 xl:gap-3.5 2xl:gap-4 shrink-0"
         >
           <button
             type="button"
@@ -333,25 +347,155 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </nav>
 
-        {/* Zone 3: Quick Saved Systems + Language (+ Mobile Drawer Toggle) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
+        {/* Zone 3: Active Farm Switcher + Quick Saved Systems + Language (+ Mobile Drawer Toggle) */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {(activeFarmProfile || onOpenFarmManager) && (
+            <div ref={farmMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsFarmMenuOpen((prev) => !prev)}
+                aria-expanded={isFarmMenuOpen}
+                aria-haspopup="menu"
+                title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
+                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 h-8 w-8 sm:w-auto sm:h-9 sm:px-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-900 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-3.5 h-3.5 text-emerald-700 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
+                  />
+                </svg>
+                <span className="hidden sm:inline max-w-[92px] xl:max-w-[120px] 2xl:max-w-[145px] truncate font-semibold">
+                  {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                </span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className={`hidden sm:block w-3 h-3 text-emerald-700 transition-transform duration-150 shrink-0 ${
+                    isFarmMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {isFarmMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={t('farmProfilesTitle')}
+                  className="fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                >
+                  <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-500">
+                      {t('farmProfilesTitle')}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                      {farmProfiles.length}
+                    </span>
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto space-y-0.5">
+                    {farmProfiles.map((farm) => {
+                      const isActive = activeFarmProfile?.id === farm.id;
+                      return (
+                        <button
+                          key={farm.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsFarmMenuOpen(false);
+                            onSelectFarmProfile?.(farm.id);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-sm transition-colors ${
+                            isActive
+                              ? 'bg-emerald-50 text-emerald-900 font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50 font-medium'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate">{farm.farmName}</div>
+                            {(farm.region || typeof farm.totalAreaHa === 'number') && (
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {[
+                                  farm.region,
+                                  typeof farm.totalAreaHa === 'number' ? `${farm.totalAreaHa} га` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                          {isActive && (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="w-4 h-4 text-emerald-600 shrink-0"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {onOpenFarmManager && (
+                    <>
+                      <div className="my-1 border-t border-slate-100" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsFarmMenuOpen(false);
+                          onOpenFarmManager();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] rounded-lg text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                      >
+                        <span>{t('farmSwitcherManage')}</span>
+                        <span aria-hidden="true">+</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onOpenSavedPlans}
             title={`${t('navSaved')} · ${savedPlansCount}`}
             aria-label={`${t('navSaved')} (${savedPlansCount})`}
             aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 h-8 sm:h-9 px-1.5 sm:px-2 xl:px-2.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
               activeSection === 'savedSystems'
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
                 : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
             }`}
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 sm:hidden shrink-0 ${activeSection === 'savedSystems' ? 'text-emerald-700' : 'text-slate-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 md:hidden lg:inline xl:hidden shrink-0 ${activeSection === 'savedSystems' ? 'text-emerald-700' : 'text-slate-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
             </svg>
-            <span className="hidden sm:inline">{t('navSaved')}</span>
-            <span className={`hidden sm:inline ${activeSection === 'savedSystems' ? 'text-emerald-300' : 'text-slate-300'}`} aria-hidden="true">·</span>
+            <span className="hidden md:inline lg:hidden xl:inline">{t('navSaved')}</span>
+            <span className={`hidden md:inline lg:hidden xl:inline ${activeSection === 'savedSystems' ? 'text-emerald-300' : 'text-slate-300'}`} aria-hidden="true">·</span>
             <span className={`font-semibold ${activeSection === 'savedSystems' ? 'text-emerald-900' : 'text-slate-900'}`}>{savedPlansCount}</span>
           </button>
 
@@ -364,7 +508,7 @@ const Header: React.FC<HeaderProps> = ({
               disabled={isGoogleSigningIn}
               title={t('headerSignInGoogleFull')}
               aria-label={t('headerSignInGoogleFull')}
-              className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 xl:px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 w-9 2xl:w-auto 2xl:px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
@@ -372,7 +516,7 @@ const Header: React.FC<HeaderProps> = ({
                 <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
                 <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
               </svg>
-              <span className="hidden md:inline lg:hidden xl:inline">
+              <span className="hidden 2xl:inline">
                 {isGoogleSigningIn ? t('authSigningIn') : t('headerSignInGoogleShort')}
               </span>
             </button>
@@ -387,7 +531,7 @@ const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               aria-label={t('profileModalTitle')}
               title={profileEmail ? `${profileName} (${profileEmail})` : profileName}
-              className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-1 sm:pl-1.5 sm:pr-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:h-9 sm:pl-1.5 sm:pr-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               {profilePhoto ? (
                 <img
@@ -406,12 +550,12 @@ const Header: React.FC<HeaderProps> = ({
                   {profileInitials}
                 </span>
               )}
-              <span className="hidden md:inline lg:hidden xl:inline text-sm font-medium text-slate-800 max-w-[96px] xl:max-w-[140px] truncate">
+              <span className="hidden 2xl:inline text-sm font-medium text-slate-800 max-w-[115px] truncate">
                 {profileName}
               </span>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className={`hidden sm:block w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                className={`hidden sm:block w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
                   isProfileMenuOpen ? 'rotate-180 text-emerald-700' : ''
                 }`}
                 fill="none"
@@ -427,7 +571,7 @@ const Header: React.FC<HeaderProps> = ({
               <div
                 role="menu"
                 aria-label={t('profileModalTitle')}
-                className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                className="fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
               >
                 <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
                   <div className="text-sm font-semibold text-slate-900 truncate">

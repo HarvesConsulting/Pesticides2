@@ -9,11 +9,13 @@ import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
 import UserProfileModal from './components/UserProfileModal';
+import FarmProfileModal from './components/FarmProfileModal';
 import FirstVisitHintModal from './components/FirstVisitHintModal';
 import {
   AppSection,
   CompatibilityRule,
   CustomProductEntry,
+  FarmProfile,
   OperationalPlan,
   PlanningLevel,
   ProcurementRequest,
@@ -23,6 +25,7 @@ import {
   ProductRotationLimitMapping,
   ProductStockEntry,
   ProtectionTemplate,
+  SaveFarmProfileInput,
   SavedPlan,
   TankMixCompatibilityDatabase,
   UpdateUserProfileInput,
@@ -138,6 +141,20 @@ import {
   setActiveLocalProfileId,
   updateLocalProfile,
 } from './services/localProfileService';
+import {
+  createFarmProfile,
+  createLocalFarmProfile,
+  deleteFarmProfile,
+  deleteLocalFarmProfile,
+  doesRecordBelongToFarm,
+  ensureDefaultFarmProfile,
+  getLocalFarmProfiles,
+  getStoredActiveFarmId,
+  setStoredActiveFarmId,
+  subscribeFarmProfiles,
+  updateFarmProfile,
+  updateLocalFarmProfile,
+} from './services/farmProfileDbService';
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 
 type Page = 'landing' | 'builder';
@@ -168,6 +185,7 @@ const App: React.FC = () => {
     }
   });
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isFarmModalOpen, setIsFarmModalOpen] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
@@ -191,7 +209,7 @@ const App: React.FC = () => {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
-  const [savedPlans, setSavedPlans] = useState<SavedPlan[]>([]);
+  const [allSavedPlans, setAllSavedPlans] = useState<SavedPlan[]>([]);
   const [sharedCloudTemplates, setSharedCloudTemplates] = useState<ProtectionTemplate[]>([]);
   const [localTemplates, setLocalTemplates] = useState<ProtectionTemplate[]>([]);
   const [isTemplatesLoading, setIsTemplatesLoading] = useState(false);
@@ -200,21 +218,29 @@ const App: React.FC = () => {
   const [compatibilityRules, setCompatibilityRules] = useState<CompatibilityRule[]>([]);
   const [productFormulations, setProductFormulations] = useState<ProductFormulationMapping[]>([]);
   const [productRotationLimits, setProductRotationLimits] = useState<ProductRotationLimitMapping[]>([]);
-  const [productPrices, setProductPrices] = useState<ProductPriceEntry[]>([]);
+  const [allProductPrices, setAllProductPrices] = useState<ProductPriceEntry[]>([]);
   const [isPricesLoading, setIsPricesLoading] = useState(false);
   const [pricesError, setPricesError] = useState<string | null>(null);
-  const [productStock, setProductStock] = useState<ProductStockEntry[]>([]);
+  const [allProductStock, setAllProductStock] = useState<ProductStockEntry[]>([]);
   const [isStockLoading, setIsStockLoading] = useState(false);
   const [stockError, setStockError] = useState<string | null>(null);
   const [customProducts, setCustomProducts] = useState<CustomProductEntry[]>([]);
   const [isCustomProductsLoading, setIsCustomProductsLoading] = useState(false);
   const [customProductsError, setCustomProductsError] = useState<string | null>(null);
-  const [operationalPlans, setOperationalPlans] = useState<OperationalPlan[]>([]);
+  const [allOperationalPlans, setAllOperationalPlans] = useState<OperationalPlan[]>([]);
   const [isOperationalLoading, setIsOperationalLoading] = useState(false);
   const [operationalError, setOperationalError] = useState<string | null>(null);
-  const [procurementRequests, setProcurementRequests] = useState<ProcurementRequest[]>([]);
+  const [allProcurementRequests, setAllProcurementRequests] = useState<ProcurementRequest[]>([]);
   const [isProcurementLoading, setIsProcurementLoading] = useState(false);
   const [procurementError, setProcurementError] = useState<string | null>(null);
+  const [cloudFarmProfiles, setCloudFarmProfiles] = useState<FarmProfile[]>([]);
+  const [localFarmProfiles, setLocalFarmProfiles] = useState<FarmProfile[]>(() =>
+    getLocalFarmProfiles(getActiveLocalProfileId())
+  );
+  const [activeFarmId, setActiveFarmId] = useState<string | null>(() =>
+    getStoredActiveFarmId(getActiveLocalProfileId())
+  );
+  const [farmSwitchRevision, setFarmSwitchRevision] = useState(0);
   const [hasLoadedBasePlans, setHasLoadedBasePlans] = useState(false);
   const [hasLoadedOperationalPlans, setHasLoadedOperationalPlans] = useState(false);
   const [isCompatLoading, setIsCompatLoading] = useState(false);
@@ -233,6 +259,7 @@ const App: React.FC = () => {
   const hasFetchedTemplatesRef = useRef(false);
   const loadedBuilderDbUidRef = useRef<string | null>(null);
   const ensuredProfileUidRef = useRef<string | null>(null);
+  const ensuredDefaultFarmUidRef = useRef<string | null>(null);
   const hydratedLocalProfileIdRef = useRef<string | null>(null);
   const cleanedOrphanOpIdsRef = useRef<Set<string>>(new Set());
   const inFlightOpDeletesRef = useRef<Set<string>>(new Set());
@@ -246,6 +273,76 @@ const App: React.FC = () => {
   );
 
   const activeUserProfile = isCloudAuthenticated ? userProfile : activeLocalProfile;
+
+  const farmStorageScopeKey =
+    isCloudAuthenticated && cloudUserUid ? cloudUserUid : activeLocalProfileId;
+
+  useEffect(() => {
+    setActiveFarmId(getStoredActiveFarmId(farmStorageScopeKey));
+  }, [farmStorageScopeKey]);
+
+  const farmProfiles = useMemo<FarmProfile[]>(() => {
+    if (isCloudAuthenticated) {
+      if (cloudFarmProfiles.length > 0) {
+        return cloudFarmProfiles;
+      }
+      return [
+        {
+          id: `farm_default_${cloudUserUid}`,
+          farmName: userProfile?.farmName?.trim() || 'Основне господарство',
+          region: userProfile?.region,
+          defaultPlotType: userProfile?.defaultPlotType === 'home' ? 'home' : 'field',
+          defaultAreaUnit: userProfile?.defaultAreaUnit === 'соток' ? 'соток' : 'га',
+          isDefault: true,
+        },
+      ];
+    }
+    return localFarmProfiles;
+  }, [isCloudAuthenticated, cloudFarmProfiles, cloudUserUid, userProfile, localFarmProfiles]);
+
+  const activeFarmProfile = useMemo<FarmProfile | null>(() => {
+    if (activeFarmId) {
+      const matched = farmProfiles.find((f) => f.id === activeFarmId);
+      if (matched) return matched;
+    }
+    return farmProfiles.find((f) => f.isDefault) || farmProfiles[0] || null;
+  }, [farmProfiles, activeFarmId]);
+
+  const activeFarmScopeId = activeFarmProfile?.id;
+
+  const savedPlans = useMemo(
+    () => allSavedPlans.filter((plan) => doesRecordBelongToFarm(plan.farmId, activeFarmProfile)),
+    [allSavedPlans, activeFarmProfile]
+  );
+
+  const operationalPlans = useMemo(
+    () => allOperationalPlans.filter((op) => doesRecordBelongToFarm(op.farmId, activeFarmProfile)),
+    [allOperationalPlans, activeFarmProfile]
+  );
+
+  const procurementRequests = useMemo(
+    () =>
+      allProcurementRequests.filter((req) =>
+        doesRecordBelongToFarm(req.farmId, activeFarmProfile)
+      ),
+    [allProcurementRequests, activeFarmProfile]
+  );
+
+  const productStock = useMemo(
+    () =>
+      allProductStock.filter((stock) =>
+        doesRecordBelongToFarm(stock.farmId, activeFarmProfile)
+      ),
+    [allProductStock, activeFarmProfile]
+  );
+
+  const productPrices = useMemo(
+    () =>
+      allProductPrices.filter((price) =>
+        doesRecordBelongToFarm(price.farmId, activeFarmProfile)
+      ),
+    [allProductPrices, activeFarmProfile]
+  );
 
   const savedTemplates = useMemo(() => {
     const map = new Map<string, ProtectionTemplate>();
@@ -409,7 +506,16 @@ const App: React.FC = () => {
     }
     const localData = loadLocalWorkspaceData(activeLocalProfileId);
     hydratedLocalProfileIdRef.current = activeLocalProfileId;
-    setSavedPlans(localData.savedPlans);
+    setLocalFarmProfiles(
+      getLocalFarmProfiles(activeLocalProfileId, {
+        farmName: activeLocalProfile?.farmName,
+        region: activeLocalProfile?.region,
+        defaultPlotType: activeLocalProfile?.defaultPlotType,
+        defaultAreaUnit: activeLocalProfile?.defaultAreaUnit,
+      })
+    );
+    setActiveFarmId(getStoredActiveFarmId(activeLocalProfileId));
+    setAllSavedPlans(localData.savedPlans);
     setLocalTemplates(
       localData.savedTemplates.map((tpl) => ({
         ...tpl,
@@ -419,11 +525,11 @@ const App: React.FC = () => {
     setCompatibilityRules(localData.compatibilityRules);
     setProductFormulations(localData.productFormulations);
     setProductRotationLimits(localData.productRotationLimits);
-    setProductPrices(localData.productPrices);
-    setProductStock(localData.productStock);
+    setAllProductPrices(localData.productPrices);
+    setAllProductStock(localData.productStock);
     setCustomProducts(localData.customProducts);
-    setOperationalPlans(localData.operationalPlans);
-    setProcurementRequests(localData.procurementRequests);
+    setAllOperationalPlans(localData.operationalPlans);
+    setAllProcurementRequests(localData.procurementRequests);
     setIsDbLoading(false);
     setDbError(null);
     setIsCompatLoading(false);
@@ -440,37 +546,37 @@ const App: React.FC = () => {
     setProcurementError(null);
     setHasLoadedBasePlans(true);
     setHasLoadedOperationalPlans(true);
-  }, [isCloudAuthenticated, activeLocalProfileId]);
+  }, [isCloudAuthenticated, activeLocalProfileId, activeLocalProfile]);
 
   // Persist workspace mutations to active browser-local profile when offline/guest
   useEffect(() => {
     if (isCloudAuthenticated) return;
     if (hydratedLocalProfileIdRef.current !== activeLocalProfileId) return;
     saveLocalWorkspaceData(activeLocalProfileId, {
-      savedPlans,
+      savedPlans: allSavedPlans,
       savedTemplates: localTemplates,
       compatibilityRules,
       productFormulations,
       productRotationLimits,
-      productPrices,
-      productStock,
+      productPrices: allProductPrices,
+      productStock: allProductStock,
       customProducts,
-      operationalPlans,
-      procurementRequests,
+      operationalPlans: allOperationalPlans,
+      procurementRequests: allProcurementRequests,
     });
   }, [
     isCloudAuthenticated,
     activeLocalProfileId,
-    savedPlans,
+    allSavedPlans,
     localTemplates,
     compatibilityRules,
     productFormulations,
     productRotationLimits,
-    productPrices,
-    productStock,
+    allProductPrices,
+    allProductStock,
     customProducts,
-    operationalPlans,
-    procurementRequests,
+    allOperationalPlans,
+    allProcurementRequests,
   ]);
 
   const handleCloudReadError = useCallback(
@@ -522,7 +628,9 @@ const App: React.FC = () => {
     if (!isAuthReady) return;
     if (!cloudUserUid) {
       setUserProfile(null);
+      setCloudFarmProfiles([]);
       ensuredProfileUidRef.current = null;
+      ensuredDefaultFarmUidRef.current = null;
       loadedBuilderDbUidRef.current = null;
       cleanedOrphanOpIdsRef.current.clear();
       inFlightOpDeletesRef.current.clear();
@@ -563,10 +671,39 @@ const App: React.FC = () => {
         });
     }
 
+    const unsubscribeFarms = subscribeFarmProfiles(
+      cloudUserUid,
+      (farms) => {
+        setCloudFarmProfiles(farms);
+        if (farms.length === 0 && ensuredDefaultFarmUidRef.current !== cloudUserUid) {
+          ensuredDefaultFarmUidRef.current = cloudUserUid;
+          void ensureDefaultFarmProfile(cloudUserUid, {
+            farmName: userProfile?.farmName,
+            region: userProfile?.region,
+            defaultPlotType: userProfile?.defaultPlotType,
+            defaultAreaUnit: userProfile?.defaultAreaUnit,
+          }).catch((err) => {
+            if (isFirestoreQuotaError(err)) {
+              setFirestoreQuotaExceeded(true);
+            } else {
+              console.error('Failed to initialize default farm profile:', err);
+            }
+          });
+        }
+      },
+      (err) => {
+        if (isFirestoreQuotaError(err)) {
+          setFirestoreQuotaExceeded(true);
+        } else {
+          console.error('Failed to load farm profiles:', err);
+        }
+      }
+    );
+
     const unsubscribePlans = subscribeProtectionPlans(
       cloudUserUid,
       (plans) => {
-        setSavedPlans(plans);
+        setAllSavedPlans(plans);
         setIsDbLoading(false);
         setDbError(null);
         setHasLoadedBasePlans(true);
@@ -584,7 +721,7 @@ const App: React.FC = () => {
     const unsubscribeOperationalPlans = subscribeOperationalPlans(
       cloudUserUid,
       (plans) => {
-        setOperationalPlans(plans);
+        setAllOperationalPlans(plans);
         setIsOperationalLoading(false);
         setOperationalError(null);
         setHasLoadedOperationalPlans(true);
@@ -602,7 +739,7 @@ const App: React.FC = () => {
     const unsubscribeProcurementRequests = subscribeProcurementRequests(
       cloudUserUid,
       (reqs) => {
-        setProcurementRequests(reqs);
+        setAllProcurementRequests(reqs);
         setIsProcurementLoading(false);
         setProcurementError(null);
       },
@@ -617,6 +754,7 @@ const App: React.FC = () => {
     );
 
     return () => {
+      unsubscribeFarms();
       unsubscribePlans();
       unsubscribeOperationalPlans();
       unsubscribeProcurementRequests();
@@ -691,7 +829,7 @@ const App: React.FC = () => {
       setIsCompatLoading(false);
 
       if (pricesRes.status === 'fulfilled') {
-        setProductPrices(pricesRes.value);
+        setAllProductPrices(pricesRes.value);
         setPricesError(null);
       } else {
         handleCloudReadError(
@@ -703,7 +841,7 @@ const App: React.FC = () => {
       setIsPricesLoading(false);
 
       if (stockRes.status === 'fulfilled') {
-        setProductStock(stockRes.value);
+        setAllProductStock(stockRes.value);
         setStockError(null);
       } else {
         handleCloudReadError(
@@ -745,6 +883,12 @@ const App: React.FC = () => {
     return map;
   }, [savedPlans]);
 
+  const allSavedPlanById = useMemo(() => {
+    const map = new Map<string, SavedPlan>();
+    allSavedPlans.forEach((plan) => map.set(plan.id, plan));
+    return map;
+  }, [allSavedPlans]);
+
   // Never expose operational schedules whose base protection system no longer exists
   const activeOperationalPlans = useMemo(() => {
     if (isDbLoading) return [];
@@ -767,8 +911,8 @@ const App: React.FC = () => {
       return;
     }
 
-    operationalPlans.forEach((op) => {
-      const basePlan = savedPlanById.get(op.basePlanId);
+    allOperationalPlans.forEach((op) => {
+      const basePlan = allSavedPlanById.get(op.basePlanId);
       if (!basePlan) {
         if (
           !op.id.startsWith('local_op_') &&
@@ -819,8 +963,8 @@ const App: React.FC = () => {
     isOperationalLoading,
     dbError,
     operationalError,
-    operationalPlans,
-    savedPlanById,
+    allOperationalPlans,
+    allSavedPlanById,
   ]);
 
   const handleSignInWithGoogle = useCallback(async (): Promise<User | null> => {
@@ -971,18 +1115,200 @@ const App: React.FC = () => {
     const migrated = await migrateLocalWorkspaceToCloud(
       activeUser.uid,
       localData,
-      productPrices,
+      allProductPrices,
       customProducts,
-      safeAuthorName
+      safeAuthorName,
+      activeLocalProfileId
     );
     clearLocalWorkspaceData(activeLocalProfileId);
+    setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
     setLocalTemplates([]);
     setLocalMigrationRevision((prev) => prev + 1);
     loadedBuilderDbUidRef.current = null;
     hasFetchedTemplatesRef.current = false;
     setCloudDataRefreshTick((prev) => prev + 1);
     return migrated;
-  }, [firebaseUser, activeLocalProfileId, productPrices, customProducts, userProfile]);
+  }, [firebaseUser, activeLocalProfileId, allProductPrices, customProducts, userProfile]);
+
+  const handleSelectFarmProfile = useCallback(
+    (farmId: string) => {
+      if (farmId === activeFarmProfile?.id) return;
+      runWithUnsavedGuard(() => {
+        setActiveFarmId(farmId);
+        setStoredActiveFarmId(farmStorageScopeKey, farmId);
+        setLoadPlanRequest(null);
+        setFarmSwitchRevision((prev) => prev + 1);
+      });
+    },
+    [activeFarmProfile?.id, farmStorageScopeKey, runWithUnsavedGuard]
+  );
+
+  const handleCreateFarmProfile = useCallback(
+    async (input: SaveFarmProfileInput): Promise<FarmProfile> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        if (cloudFarmProfiles.length === 0) {
+          await ensureDefaultFarmProfile(activeUser.uid, {
+            farmName: userProfile?.farmName,
+            region: userProfile?.region,
+            defaultPlotType: userProfile?.defaultPlotType,
+            defaultAreaUnit: userProfile?.defaultAreaUnit,
+          });
+        }
+        const created = await createFarmProfile(activeUser.uid, {
+          ...input,
+          isDefault: false,
+        });
+        setActiveFarmId(created.id);
+        setStoredActiveFarmId(activeUser.uid, created.id);
+        setLoadPlanRequest(null);
+        setFarmSwitchRevision((prev) => prev + 1);
+        return created;
+      }
+
+      const created = createLocalFarmProfile(activeLocalProfileId, input);
+      setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
+      setActiveFarmId(created.id);
+      setStoredActiveFarmId(activeLocalProfileId, created.id);
+      setLoadPlanRequest(null);
+      setFarmSwitchRevision((prev) => prev + 1);
+      return created;
+    },
+    [firebaseUser, cloudFarmProfiles.length, userProfile, activeLocalProfileId]
+  );
+
+  const handleUpdateFarmProfile = useCallback(
+    async (farmId: string, input: SaveFarmProfileInput): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !farmId.startsWith('local_')) {
+        const existing = cloudFarmProfiles.find((f) => f.id === farmId);
+        await updateFarmProfile(farmId, {
+          ...input,
+          isDefault: existing?.isDefault,
+        });
+        return;
+      }
+      updateLocalFarmProfile(activeLocalProfileId, farmId, input);
+      setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
+    },
+    [firebaseUser, cloudFarmProfiles, activeLocalProfileId]
+  );
+
+  const handleDeleteFarmProfile = useCallback(
+    async (farmId: string): Promise<void> => {
+      const targetFarm = farmProfiles.find((f) => f.id === farmId);
+      if (!targetFarm) return;
+      if (farmProfiles.length <= 1) {
+        throw new Error(t('farmDeleteLastError'));
+      }
+
+      const farmPlans = allSavedPlans.filter((p) => doesRecordBelongToFarm(p.farmId, targetFarm));
+      if (farmPlans.some((p) => p.isLocked)) {
+        throw new Error(t('farmDeleteLockedError', { name: targetFarm.farmName }));
+      }
+
+      const remainingFarms = farmProfiles.filter((f) => f.id !== farmId);
+      const nextActiveFarm = remainingFarms.find((f) => f.isDefault) || remainingFarms[0] || null;
+      const wasActive = activeFarmProfile?.id === farmId;
+
+      const farmPlanIds = new Set(farmPlans.map((p) => p.id));
+      const farmOps = allOperationalPlans.filter(
+        (op) => doesRecordBelongToFarm(op.farmId, targetFarm) || farmPlanIds.has(op.basePlanId)
+      );
+      const farmReqs = allProcurementRequests.filter((r) =>
+        doesRecordBelongToFarm(r.farmId, targetFarm)
+      );
+      const farmStock = allProductStock.filter((s) =>
+        doesRecordBelongToFarm(s.farmId, targetFarm)
+      );
+      const farmPrices = allProductPrices.filter((p) =>
+        doesRecordBelongToFarm(p.farmId, targetFarm)
+      );
+
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !farmId.startsWith('local_')) {
+        if (targetFarm.isDefault && nextActiveFarm && !nextActiveFarm.id.startsWith('local_')) {
+          await updateFarmProfile(nextActiveFarm.id, {
+            farmName: nextActiveFarm.farmName,
+            region: nextActiveFarm.region,
+            totalAreaHa: nextActiveFarm.totalAreaHa,
+            defaultPlotType: nextActiveFarm.defaultPlotType,
+            defaultAreaUnit: nextActiveFarm.defaultAreaUnit,
+            notes: nextActiveFarm.notes,
+            isDefault: true,
+          });
+        }
+
+        const cloudOps = farmOps.filter((op) => !op.id.startsWith('local_op_'));
+        cloudOps.forEach((op) => cleanedOrphanOpIdsRef.current.add(op.id));
+
+        await Promise.allSettled([
+          ...cloudOps.map((op) => deleteOperationalPlan(op.id)),
+          ...farmPlans
+            .filter((p) => !p.id.startsWith('local_'))
+            .map((p) => deleteProtectionPlan(p.id)),
+          ...farmReqs
+            .filter((r) => !r.id.startsWith('local_'))
+            .map((r) => deleteProcurementRequest(r.id)),
+          ...farmStock
+            .filter((s) => !s.id.startsWith('local_'))
+            .map((s) => deleteProductStock(s.id)),
+          ...farmPrices
+            .filter((p) => !p.id.startsWith('local_'))
+            .map((p) => deleteProductPrice(p.id)),
+        ]);
+
+        await deleteFarmProfile(farmId);
+
+        setAllProductPrices((prev) =>
+          prev.filter((p) => !doesRecordBelongToFarm(p.farmId, targetFarm))
+        );
+        setAllProductStock((prev) =>
+          prev.filter((s) => !doesRecordBelongToFarm(s.farmId, targetFarm))
+        );
+      } else {
+        const updatedLocalFarms = deleteLocalFarmProfile(activeLocalProfileId, farmId);
+        setLocalFarmProfiles(updatedLocalFarms);
+        setAllOperationalPlans((prev) =>
+          prev.filter(
+            (op) => !doesRecordBelongToFarm(op.farmId, targetFarm) && !farmPlanIds.has(op.basePlanId)
+          )
+        );
+        setAllSavedPlans((prev) =>
+          prev.filter((p) => !doesRecordBelongToFarm(p.farmId, targetFarm))
+        );
+        setAllProcurementRequests((prev) =>
+          prev.filter((r) => !doesRecordBelongToFarm(r.farmId, targetFarm))
+        );
+        setAllProductStock((prev) =>
+          prev.filter((s) => !doesRecordBelongToFarm(s.farmId, targetFarm))
+        );
+        setAllProductPrices((prev) =>
+          prev.filter((p) => !doesRecordBelongToFarm(p.farmId, targetFarm))
+        );
+      }
+
+      if (wasActive && nextActiveFarm) {
+        setActiveFarmId(nextActiveFarm.id);
+        setStoredActiveFarmId(farmStorageScopeKey, nextActiveFarm.id);
+        setLoadPlanRequest(null);
+        setFarmSwitchRevision((prev) => prev + 1);
+      }
+    },
+    [
+      farmProfiles,
+      allSavedPlans,
+      allOperationalPlans,
+      allProcurementRequests,
+      allProductStock,
+      allProductPrices,
+      activeFarmProfile,
+      firebaseUser,
+      activeLocalProfileId,
+      farmStorageScopeKey,
+      t,
+    ]
+  );
 
   const handleLogout = useCallback(() => {
     runWithUnsavedGuard(() => {
@@ -996,10 +1322,13 @@ const App: React.FC = () => {
         }
         setFirebaseUser(null);
         setUserProfile(null);
+        setCloudFarmProfiles([]);
         ensuredProfileUidRef.current = null;
+        ensuredDefaultFarmUidRef.current = null;
         loadedBuilderDbUidRef.current = null;
         hydratedLocalProfileIdRef.current = null;
         setIsProfileModalOpen(false);
+        setIsFarmModalOpen(false);
         setLoadPlanRequest(null);
         setCurrentPage('landing');
         localStorage.removeItem('is_auth');
@@ -1076,30 +1405,40 @@ const App: React.FC = () => {
   }, [currentPage, landingForwardSection]);
   
   const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
+    const scopedPlan: Omit<SavedPlan, 'id'> = {
+      ...plan,
+      farmId: plan.farmId || activeFarmScopeId,
+    };
     const activeUser = firebaseUser || auth.currentUser;
     if (activeUser && activeUser.emailVerified) {
-      return createProtectionPlan(activeUser.uid, plan);
+      return createProtectionPlan(activeUser.uid, scopedPlan);
     }
 
     const localPlan: SavedPlan = {
-      ...JSON.parse(JSON.stringify(plan)),
+      ...JSON.parse(JSON.stringify(scopedPlan)),
       id: `local_plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     };
-    setSavedPlans((prev) => [localPlan, ...prev]);
+    setAllSavedPlans((prev) => [localPlan, ...prev]);
     return localPlan;
-  }, [firebaseUser]);
+  }, [firebaseUser, activeFarmScopeId]);
 
   const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
-    const updatedBasePlan: SavedPlan = { ...plan, id: planId };
-    const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
+    const existingBasePlan = allSavedPlans.find((existing) => existing.id === planId);
+    const resolvedFarmId = existingBasePlan?.farmId || plan.farmId || activeFarmScopeId;
+    const scopedPlanInput: Omit<SavedPlan, 'id'> = {
+      ...plan,
+      farmId: resolvedFarmId,
+    };
+    const updatedBasePlan: SavedPlan = { ...scopedPlanInput, id: planId };
+    const linkedOperational = allOperationalPlans.filter((op) => op.basePlanId === planId);
     const activeUser = firebaseUser || auth.currentUser;
 
     if (planId.startsWith('local_') || !(activeUser && activeUser.emailVerified)) {
-      setSavedPlans(prev =>
+      setAllSavedPlans(prev =>
         prev.map(existing => (existing.id === planId ? updatedBasePlan : existing))
       );
       if (linkedOperational.length > 0) {
-        setOperationalPlans((prev) =>
+        setAllOperationalPlans((prev) =>
           prev.map((op) => {
             if (op.basePlanId !== planId) return op;
             const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
@@ -1115,7 +1454,7 @@ const App: React.FC = () => {
       return;
     }
 
-    await updateProtectionPlan(activeUser.uid, planId, plan);
+    await updateProtectionPlan(activeUser.uid, planId, scopedPlanInput);
 
     if (linkedOperational.length > 0) {
       const baseSignature = getBasePlanSyncSignature(updatedBasePlan);
@@ -1126,7 +1465,7 @@ const App: React.FC = () => {
             syncedBaseOpSignaturesRef.current.add(`${op.id}::${baseSignature}`);
             await updateOperationalPlan(activeUser.uid, op.id, syncedPayload);
           } else {
-            setOperationalPlans((prev) =>
+            setAllOperationalPlans((prev) =>
               prev.map((existing) =>
                 existing.id === op.id
                   ? {
@@ -1142,14 +1481,14 @@ const App: React.FC = () => {
         })
       );
     }
-  }, [firebaseUser, operationalPlans]);
+  }, [firebaseUser, allSavedPlans, allOperationalPlans, activeFarmScopeId]);
   
   const handleDeletePlan = useCallback(async (planId: string) => {
-    const targetPlan = savedPlans.find(plan => plan.id === planId);
+    const targetPlan = allSavedPlans.find(plan => plan.id === planId);
     if (targetPlan?.isLocked) {
       return;
     }
-    const linkedOperational = operationalPlans.filter((op) => op.basePlanId === planId);
+    const linkedOperational = allOperationalPlans.filter((op) => op.basePlanId === planId);
     const activeUser = firebaseUser || auth.currentUser;
 
     if (activeUser && activeUser.emailVerified && !planId.startsWith('local_')) {
@@ -1174,19 +1513,19 @@ const App: React.FC = () => {
           opsToDelete.forEach((op) => inFlightOpDeletesRef.current.delete(op.id));
         }
       }
-      setOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
+      setAllOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
     } else {
-      setSavedPlans(prev => prev.filter(plan => plan.id !== planId));
-      setOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
+      setAllSavedPlans(prev => prev.filter(plan => plan.id !== planId));
+      setAllOperationalPlans((prev) => prev.filter((op) => op.basePlanId !== planId));
     }
-  }, [firebaseUser, savedPlans, operationalPlans]);
+  }, [firebaseUser, allSavedPlans, allOperationalPlans]);
 
   const handleTogglePlanLock = useCallback(async (planId: string, isLocked: boolean) => {
     const activeUser = firebaseUser || auth.currentUser;
     if (activeUser && activeUser.emailVerified && !planId.startsWith('local_')) {
       await updateProtectionPlanLock(planId, isLocked);
     } else {
-      setSavedPlans(prev =>
+      setAllSavedPlans(prev =>
         prev.map(plan => (plan.id === planId ? { ...plan, isLocked } : plan))
       );
     }
@@ -1289,21 +1628,25 @@ const App: React.FC = () => {
       await Promise.all(
         plans.map((p) => {
           const { id: _ignored, ...rest } = p;
-          return createProtectionPlan(activeUser.uid, rest);
+          return createProtectionPlan(activeUser.uid, {
+            ...rest,
+            farmId: activeFarmScopeId,
+          });
         })
       );
     } else {
       const newPlansWithUniqueIds = plans.map((p, idx) => ({
         ...JSON.parse(JSON.stringify(p)),
+        farmId: activeFarmScopeId,
         id: `local_plan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
       }));
-      setSavedPlans(prev => [...newPlansWithUniqueIds, ...prev]);
+      setAllSavedPlans(prev => [...newPlansWithUniqueIds, ...prev]);
     }
     setLandingForwardSection(null);
     setRequestedPlanningLevel('base');
     setRequestedBuilderSection('savedSystems');
     setCurrentPage('builder');
-  }, [firebaseUser]);
+  }, [firebaseUser, activeFarmScopeId]);
 
   const compatibilityDb = useMemo<TankMixCompatibilityDatabase>(
     () => ({
@@ -1689,6 +2032,11 @@ const App: React.FC = () => {
 
   const handleSaveProductPrice = useCallback(
     async (input: SaveProductPriceInput, existingId?: string) => {
+      const targetFarmId = input.farmId ?? activeFarmScopeId;
+      const scopedInput: SaveProductPriceInput = {
+        ...input,
+        farmId: targetFarmId,
+      };
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
         const match =
@@ -1696,8 +2044,8 @@ const App: React.FC = () => {
           productPrices.find(
             (p) => p.productName.trim().toLowerCase() === input.productName.trim().toLowerCase()
           )?.id;
-        const saved = await saveProductPrice(activeUser.uid, input, match);
-        setProductPrices((prev) => {
+        const saved = await saveProductPrice(activeUser.uid, scopedInput, match);
+        setAllProductPrices((prev) => {
           const filtered = prev.filter((p) => p.id !== saved.id);
           return [...filtered, saved].sort((a, b) =>
             a.productName.localeCompare(b.productName, 'uk')
@@ -1706,14 +2054,18 @@ const App: React.FC = () => {
         return;
       }
 
-      // Session-local update when signed in with local password only
-      setProductPrices((prev) => {
+      // Session-local update scoped to active farm
+      setAllProductPrices((prev) => {
         const key = input.productName.trim().toLowerCase();
         const existingIdx = prev.findIndex(
-          (p) => (existingId && p.id === existingId) || p.productName.trim().toLowerCase() === key
+          (p) =>
+            (existingId && p.id === existingId) ||
+            (doesRecordBelongToFarm(p.farmId, activeFarmProfile) &&
+              p.productName.trim().toLowerCase() === key)
         );
         const nextEntry: ProductPriceEntry = {
           id: existingIdx >= 0 ? prev[existingIdx].id : `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          farmId: targetFarmId,
           productName: input.productName.trim(),
           price: Math.round(input.price * 100) / 100,
           currency: input.currency || 'UAH',
@@ -1728,37 +2080,49 @@ const App: React.FC = () => {
         if (existingIdx >= 0) {
           const copy = [...prev];
           copy[existingIdx] = nextEntry;
-          return copy;
+          return copy.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
         }
         return [...prev, nextEntry].sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
       });
     },
-    [firebaseUser, productPrices]
+    [firebaseUser, productPrices, activeFarmScopeId, activeFarmProfile]
   );
 
   const handleSaveProductPricesBatch = useCallback(
     async (items: SaveProductPriceInput[]): Promise<number> => {
       if (items.length === 0) return 0;
+      const scopedItems = items.map((item) => ({
+        ...item,
+        farmId: item.farmId ?? activeFarmScopeId,
+      }));
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        const count = await saveProductPricesBatch(activeUser.uid, items, productPrices);
+        const count = await saveProductPricesBatch(activeUser.uid, scopedItems, productPrices);
         if (count > 0) {
           void fetchProductPrices(activeUser.uid)
-            .then(setProductPrices)
+            .then(setAllProductPrices)
             .catch(() => {});
         }
         return count;
       }
 
-      setProductPrices((prev) => {
-        const map = new Map<string, ProductPriceEntry>();
-        prev.forEach((p) => map.set(p.productName.trim().toLowerCase(), p));
-        items.forEach((item, idx) => {
+      setAllProductPrices((prev) => {
+        const otherFarms: ProductPriceEntry[] = [];
+        const activeFarmMap = new Map<string, ProductPriceEntry>();
+        prev.forEach((p) => {
+          if (doesRecordBelongToFarm(p.farmId, activeFarmProfile)) {
+            activeFarmMap.set(p.productName.trim().toLowerCase(), p);
+          } else {
+            otherFarms.push(p);
+          }
+        });
+        scopedItems.forEach((item, idx) => {
           const key = item.productName.trim().toLowerCase();
           if (!key) return;
-          const prevEntry = map.get(key);
-          map.set(key, {
+          const prevEntry = activeFarmMap.get(key);
+          activeFarmMap.set(key, {
             id: prevEntry?.id || `local_${Date.now()}_${idx}`,
+            farmId: item.farmId,
             productName: item.productName.trim(),
             price: Math.round(item.price * 100) / 100,
             currency: item.currency || 'UAH',
@@ -1771,11 +2135,13 @@ const App: React.FC = () => {
             updatedAtMs: Date.now(),
           });
         });
-        return Array.from(map.values()).sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+        return [...otherFarms, ...Array.from(activeFarmMap.values())].sort((a, b) =>
+          a.productName.localeCompare(b.productName, 'uk')
+        );
       });
       return items.length;
     },
-    [firebaseUser, productPrices]
+    [firebaseUser, productPrices, activeFarmScopeId, activeFarmProfile]
   );
 
   const handleDeleteProductPrice = useCallback(
@@ -1784,14 +2150,19 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !priceId.startsWith('local_')) {
         await deleteProductPrice(priceId);
       }
-      setProductPrices((prev) => prev.filter((p) => p.id !== priceId));
+      setAllProductPrices((prev) => prev.filter((p) => p.id !== priceId));
     },
     [firebaseUser]
   );
 
   const handleSaveProductStock = useCallback(
     async (input: SaveProductStockInput, existingId?: string) => {
-      const clean = sanitizeProductStockInput(input);
+      const targetFarmId = input.farmId ?? activeFarmScopeId;
+      const scopedInput: SaveProductStockInput = {
+        ...input,
+        farmId: targetFarmId,
+      };
+      const clean = sanitizeProductStockInput(scopedInput);
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
         const match =
@@ -1799,8 +2170,8 @@ const App: React.FC = () => {
           productStock.find(
             (s) => s.productName.trim().toLowerCase() === clean.productName.trim().toLowerCase()
           )?.id;
-        const saved = await saveProductStock(activeUser.uid, input, match);
-        setProductStock((prev) => {
+        const saved = await saveProductStock(activeUser.uid, scopedInput, match);
+        setAllProductStock((prev) => {
           const filtered = prev.filter((s) => s.id !== saved.id);
           return [...filtered, saved].sort((a, b) =>
             a.productName.localeCompare(b.productName, 'uk')
@@ -1809,16 +2180,20 @@ const App: React.FC = () => {
         return;
       }
 
-      setProductStock((prev) => {
+      setAllProductStock((prev) => {
         const key = clean.productName.trim().toLowerCase();
         const existingIdx = prev.findIndex(
-          (s) => (existingId && s.id === existingId) || s.productName.trim().toLowerCase() === key
+          (s) =>
+            (existingId && s.id === existingId) ||
+            (doesRecordBelongToFarm(s.farmId, activeFarmProfile) &&
+              s.productName.trim().toLowerCase() === key)
         );
         const nextEntry: ProductStockEntry = {
           id:
             existingIdx >= 0
               ? prev[existingIdx].id
               : `local_ps_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          farmId: targetFarmId,
           productName: clean.productName,
           quantity: clean.quantity,
           unit: clean.unit,
@@ -1833,7 +2208,7 @@ const App: React.FC = () => {
         return [...prev, nextEntry].sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
       });
     },
-    [firebaseUser, productStock]
+    [firebaseUser, productStock, activeFarmScopeId, activeFarmProfile]
   );
 
   const handleDeleteProductStock = useCallback(
@@ -1842,7 +2217,7 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !stockId.startsWith('local_')) {
         await deleteProductStock(stockId);
       }
-      setProductStock((prev) => prev.filter((s) => s.id !== stockId));
+      setAllProductStock((prev) => prev.filter((s) => s.id !== stockId));
     },
     [firebaseUser]
   );
@@ -1954,36 +2329,46 @@ const App: React.FC = () => {
 
   const handleCreateOperationalPlan = useCallback(
     async (planData: Omit<OperationalPlan, 'id'>): Promise<OperationalPlan> => {
+      const basePlan = allSavedPlanById.get(planData.basePlanId);
+      const scopedPlanData: Omit<OperationalPlan, 'id'> = {
+        ...planData,
+        farmId: planData.farmId || basePlan?.farmId || activeFarmScopeId,
+      };
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return createOperationalPlan(activeUser.uid, planData);
+        return createOperationalPlan(activeUser.uid, scopedPlanData);
       }
 
       const localEntry: OperationalPlan = {
-        ...JSON.parse(JSON.stringify(planData)),
+        ...JSON.parse(JSON.stringify(scopedPlanData)),
         id: `local_op_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         createdAtMs: Date.now(),
         updatedAtMs: Date.now(),
       };
-      setOperationalPlans((prev) => [localEntry, ...prev]);
+      setAllOperationalPlans((prev) => [localEntry, ...prev]);
       return localEntry;
     },
-    [firebaseUser]
+    [firebaseUser, allSavedPlanById, activeFarmScopeId]
   );
 
   const handleUpdateOperationalPlan = useCallback(
     async (operationalPlanId: string, planData: Omit<OperationalPlan, 'id'>): Promise<void> => {
+      const existingOp = allOperationalPlans.find((op) => op.id === operationalPlanId);
+      const scopedPlanData: Omit<OperationalPlan, 'id'> = {
+        ...planData,
+        farmId: existingOp?.farmId || planData.farmId || activeFarmScopeId,
+      };
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !operationalPlanId.startsWith('local_')) {
-        await updateOperationalPlan(activeUser.uid, operationalPlanId, planData);
+        await updateOperationalPlan(activeUser.uid, operationalPlanId, scopedPlanData);
         return;
       }
 
-      setOperationalPlans((prev) =>
+      setAllOperationalPlans((prev) =>
         prev.map((existing) =>
           existing.id === operationalPlanId
             ? {
-                ...JSON.parse(JSON.stringify(planData)),
+                ...JSON.parse(JSON.stringify(scopedPlanData)),
                 id: operationalPlanId,
                 createdAtMs: existing.createdAtMs || Date.now(),
                 updatedAtMs: Date.now(),
@@ -1992,7 +2377,7 @@ const App: React.FC = () => {
         )
       );
     },
-    [firebaseUser]
+    [firebaseUser, allOperationalPlans, activeFarmScopeId]
   );
 
   const handleDeleteOperationalPlan = useCallback(
@@ -2013,7 +2398,7 @@ const App: React.FC = () => {
           inFlightOpDeletesRef.current.delete(operationalPlanId);
         }
       } else {
-        setOperationalPlans((prev) => prev.filter((p) => p.id !== operationalPlanId));
+        setAllOperationalPlans((prev) => prev.filter((p) => p.id !== operationalPlanId));
       }
     },
     [firebaseUser]
@@ -2021,22 +2406,26 @@ const App: React.FC = () => {
 
   const handleCreateProcurementRequest = useCallback(
     async (input: CreateProcurementRequestInput): Promise<ProcurementRequest> => {
+      const scopedInput: CreateProcurementRequestInput = {
+        ...input,
+        farmId: input.farmId || activeFarmScopeId,
+      };
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
-        return createProcurementRequest(activeUser.uid, input);
+        return createProcurementRequest(activeUser.uid, scopedInput);
       }
 
       const localEntry: ProcurementRequest = {
-        ...JSON.parse(JSON.stringify(input)),
+        ...JSON.parse(JSON.stringify(scopedInput)),
         id: `local_pr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         status: 'pending',
         createdAtMs: Date.now(),
         updatedAtMs: Date.now(),
       };
-      setProcurementRequests((prev) => [localEntry, ...prev]);
+      setAllProcurementRequests((prev) => [localEntry, ...prev]);
       return localEntry;
     },
-    [firebaseUser]
+    [firebaseUser, activeFarmScopeId]
   );
 
   const handleUpdateProcurementRequestStatus = useCallback(
@@ -2051,7 +2440,7 @@ const App: React.FC = () => {
         return;
       }
 
-      setProcurementRequests((prev) =>
+      setAllProcurementRequests((prev) =>
         prev.map((req) =>
           req.id === requestId
             ? {
@@ -2076,7 +2465,7 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !requestId.startsWith('local_')) {
         await deleteProcurementRequest(requestId);
       } else {
-        setProcurementRequests((prev) => prev.filter((r) => r.id !== requestId));
+        setAllProcurementRequests((prev) => prev.filter((r) => r.id !== requestId));
       }
     },
     [firebaseUser]
@@ -2257,6 +2646,9 @@ const App: React.FC = () => {
                   onUpdateProcurementRequestStatus={handleUpdateProcurementRequestStatus}
                   onDeleteProcurementRequest={handleDeleteProcurementRequest}
                   unsavedGuardRef={unsavedGuardRef}
+                  activeFarmProfile={activeFarmProfile}
+                  farmSwitchRevision={farmSwitchRevision}
+                  onOpenFarmManager={() => setIsFarmModalOpen(true)}
                 />;
       case 'landing':
       default:
@@ -2310,6 +2702,10 @@ const App: React.FC = () => {
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
         stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
+        farmProfiles={farmProfiles}
+        activeFarmProfile={activeFarmProfile}
+        onSelectFarmProfile={handleSelectFarmProfile}
+        onOpenFarmManager={() => setIsFarmModalOpen(true)}
         userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
         isCloudAuthenticated={isCloudAuthenticated}
@@ -2337,6 +2733,10 @@ const App: React.FC = () => {
       <Sidebar 
         isOpen={isSidebarOpen}
         activeSection={activeSection}
+        farmProfiles={farmProfiles}
+        activeFarmProfile={activeFarmProfile}
+        onSelectFarmProfile={handleSelectFarmProfile}
+        onOpenFarmManager={() => setIsFarmModalOpen(true)}
         userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
         isCloudAuthenticated={isCloudAuthenticated}
@@ -2432,12 +2832,30 @@ const App: React.FC = () => {
         onImportLocalBackup={handleImportLocalBackup}
         localMigrationCount={localMigrationCount}
         onMigrateLocalToCloud={handleMigrateLocalToCloud}
+        farmCount={farmProfiles.length}
+        onOpenFarmManager={() => setIsFarmModalOpen(true)}
         stats={{
           savedPlansCount: savedPlans.length,
           operationalPlansCount: activeOperationalPlans.length,
           templatesCount: savedTemplates.length,
           stockPositionsCount,
         }}
+      />
+      <FarmProfileModal
+        isOpen={isFarmModalOpen}
+        onClose={() => setIsFarmModalOpen(false)}
+        farmProfiles={farmProfiles}
+        activeFarmProfile={activeFarmProfile}
+        isCloudAuthenticated={isCloudAuthenticated}
+        allSavedPlans={allSavedPlans}
+        allOperationalPlans={allOperationalPlans}
+        allProductStock={allProductStock}
+        allProductPrices={allProductPrices}
+        allProcurementRequests={allProcurementRequests}
+        onSelectFarm={handleSelectFarmProfile}
+        onCreateFarm={handleCreateFarmProfile}
+        onUpdateFarm={handleUpdateFarmProfile}
+        onDeleteFarm={handleDeleteFarmProfile}
       />
       <FirstVisitHintModal
         isOpen={isFirstVisitHintOpen}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
-import { AppSection, UserProfile } from '../types';
+import { AppSection, FarmProfile, UserProfile } from '../types';
 import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
@@ -17,6 +17,10 @@ import { HeartIcon } from './icons/HeartIcon';
 interface SidebarProps {
   isOpen: boolean;
   activeSection?: AppSection;
+  farmProfiles?: FarmProfile[];
+  activeFarmProfile?: FarmProfile | null;
+  onSelectFarmProfile?: (farmId: string) => void;
+  onOpenFarmManager?: () => void;
   userProfile?: UserProfile | null;
   firebaseUser?: User | null;
   isCloudAuthenticated?: boolean;
@@ -61,6 +65,10 @@ const DATABASE_SECTIONS: AppSection[] = [
 const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   activeSection = 'landing' as AppSection,
+  farmProfiles = [],
+  activeFarmProfile = null,
+  onSelectFarmProfile,
+  onOpenFarmManager,
   userProfile = null,
   firebaseUser = null,
   isCloudAuthenticated = false,
@@ -281,6 +289,70 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="p-4 flex-grow overflow-y-auto space-y-5">
+          {(activeFarmProfile || onOpenFarmManager) && (
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-emerald-700">
+                    {t('farmSwitcherLabel')}
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                  </div>
+                  {(activeFarmProfile?.region || typeof activeFarmProfile?.totalAreaHa === 'number') && (
+                    <div className="text-[11px] text-slate-600 truncate">
+                      {[
+                        activeFarmProfile?.region,
+                        typeof activeFarmProfile?.totalAreaHa === 'number'
+                          ? `${activeFarmProfile.totalAreaHa} га`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
+                </div>
+                {onOpenFarmManager && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenFarmManager();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-800 shrink-0 transition-colors"
+                  >
+                    {t('farmContextChangeBtn')}
+                  </button>
+                )}
+              </div>
+
+              {farmProfiles.length > 1 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {farmProfiles.map((farm) => {
+                    const isActive = activeFarmProfile?.id === farm.id;
+                    return (
+                      <button
+                        key={farm.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectFarmProfile?.(farm.id);
+                          onClose();
+                        }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-medium truncate max-w-[140px] transition-colors ${
+                          isActive
+                            ? 'bg-emerald-600 text-white font-semibold'
+                            : 'bg-white border border-emerald-200/80 text-slate-700 hover:bg-emerald-100/70'
+                        }`}
+                      >
+                        {farm.farmName}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Group 1: Program Sections */}
           <div>
             <div className="px-3 mb-1.5 text-xs font-semibold text-slate-400">

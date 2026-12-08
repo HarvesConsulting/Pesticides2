@@ -178,6 +178,11 @@ export function sanitizeProcurementRequestPayload(
     payload.primaryCurrency = input.primaryCurrency;
   }
 
+  const trimmedFarmId = (input.farmId || '').trim();
+  if (trimmedFarmId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFarmId)) {
+    payload.farmId = trimmedFarmId;
+  }
+
   return payload;
 }
 
@@ -200,6 +205,7 @@ export function subscribeProcurementRequests(
         const rawStatus = String(data.status || 'pending') as ProcurementRequestStatus;
         return {
           id: docSnap.id,
+          farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
           fieldName: String(data.fieldName || ''),
           cropType: data.cropType as CropType,
           plotType: data.plotType === 'home' ? 'home' : 'field',
@@ -257,6 +263,7 @@ export async function createProcurementRequest(
 
     return {
       id: requestId,
+      farmId: sanitized.farmId as string | undefined,
       fieldName: sanitized.fieldName as string,
       cropType: sanitized.cropType as CropType,
       plotType: sanitized.plotType as PlotType,

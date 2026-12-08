@@ -92,6 +92,11 @@ function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
     payload.hybridName = trimmedHybrid;
   }
 
+  const trimmedFarmId = (input.farmId || '').trim();
+  if (trimmedFarmId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFarmId)) {
+    payload.farmId = trimmedFarmId;
+  }
+
   if (typeof input.period === 'number' && Number.isFinite(input.period)) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
@@ -127,6 +132,7 @@ export function subscribeProtectionPlans(
         const data = docSnap.data();
         const plan: SavedPlan = {
           id: docSnap.id,
+          farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
           cropType: data.cropType as CropType,
           plotType: data.plotType === 'home' ? 'home' : 'field',
           area: Number(data.area) || 0,
@@ -178,6 +184,7 @@ export async function createProtectionPlan(
 
     return {
       id: planId,
+      farmId: sanitized.farmId as string | undefined,
       cropType: sanitized.cropType as CropType,
       plotType: sanitized.plotType as PlotType,
       area: sanitized.area as number,
@@ -215,6 +222,7 @@ export async function updateProtectionPlan(
     isAdamaOnly: sanitized.isAdamaOnly,
     isLocked: sanitized.isLocked,
     plan: sanitized.plan,
+    farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
     updatedAt: serverTimestamp(),
@@ -224,6 +232,7 @@ export async function updateProtectionPlan(
     await updateDoc(doc(db, COLLECTION_NAME, planId), updatePayload);
     return {
       id: planId,
+      farmId: sanitized.farmId as string | undefined,
       cropType: sanitized.cropType as CropType,
       plotType: sanitized.plotType as PlotType,
       area: sanitized.area as number,

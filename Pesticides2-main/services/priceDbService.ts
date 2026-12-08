@@ -57,6 +57,7 @@ function sanitizeHttpsUrl(raw?: string): string | undefined {
 
 export interface SaveProductPriceInput {
   id?: string;
+  farmId?: string;
   productName: string;
   price: number;
   currency?: PriceCurrency;
@@ -93,8 +94,12 @@ function sanitizeInput(input: SaveProductPriceInput) {
   const sourceName = input.sourceName ? input.sourceName.trim().slice(0, 120) : undefined;
   const sourceUrl = sanitizeHttpsUrl(input.sourceUrl);
   const matchedTitle = input.matchedTitle ? input.matchedTitle.trim().slice(0, 240) : undefined;
+  const trimmedFarmId = input.farmId ? input.farmId.trim() : '';
+  const farmId =
+    trimmedFarmId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFarmId) ? trimmedFarmId : undefined;
 
   return {
+    farmId,
     productName,
     price,
     currency,
@@ -117,6 +122,7 @@ function mapPricesSnapshot(snapshot: QuerySnapshot<DocumentData>): ProductPriceE
 
     return {
       id: docSnap.id,
+      farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
       productName: String(data.productName || ''),
       price: Number(data.price) || 0,
       currency: ALLOWED_CURRENCIES.has(rawCurrency) ? rawCurrency : 'UAH',
@@ -192,6 +198,7 @@ export async function saveProductPrice(
       packAmount: clean.packAmount,
       packUnit: clean.packUnit,
       sourceType: clean.sourceType,
+      farmId: clean.farmId ? clean.farmId : deleteField(),
       sourceName: clean.sourceName ? clean.sourceName : deleteField(),
       sourceUrl: clean.sourceUrl ? clean.sourceUrl : deleteField(),
       matchedTitle: clean.matchedTitle ? clean.matchedTitle : deleteField(),
@@ -225,6 +232,7 @@ export async function saveProductPrice(
     updatedAt: serverTimestamp(),
   };
 
+  if (clean.farmId) createPayload.farmId = clean.farmId;
   if (clean.sourceName) createPayload.sourceName = clean.sourceName;
   if (clean.sourceUrl) createPayload.sourceUrl = clean.sourceUrl;
   if (clean.matchedTitle) createPayload.matchedTitle = clean.matchedTitle;
@@ -291,6 +299,7 @@ export async function saveProductPricesBatch(
         packAmount: clean.packAmount,
         packUnit: clean.packUnit,
         sourceType: clean.sourceType,
+        farmId: clean.farmId ? clean.farmId : deleteField(),
         sourceName: clean.sourceName ? clean.sourceName : deleteField(),
         sourceUrl: clean.sourceUrl ? clean.sourceUrl : deleteField(),
         matchedTitle: clean.matchedTitle ? clean.matchedTitle : deleteField(),
@@ -309,6 +318,7 @@ export async function saveProductPricesBatch(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (clean.farmId) createPayload.farmId = clean.farmId;
       if (clean.sourceName) createPayload.sourceName = clean.sourceName;
       if (clean.sourceUrl) createPayload.sourceUrl = clean.sourceUrl;
       if (clean.matchedTitle) createPayload.matchedTitle = clean.matchedTitle;

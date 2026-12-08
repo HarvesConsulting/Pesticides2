@@ -23,6 +23,8 @@ interface UserProfileModalProps {
   onImportLocalBackup: (file: File) => Promise<void>;
   localMigrationCount: number;
   onMigrateLocalToCloud: () => Promise<number>;
+  farmCount?: number;
+  onOpenFarmManager?: () => void;
   stats: {
     savedPlansCount: number;
     operationalPlansCount: number;
@@ -73,6 +75,8 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onImportLocalBackup,
   localMigrationCount,
   onMigrateLocalToCloud,
+  farmCount,
+  onOpenFarmManager,
   stats,
 }) => {
   const { t } = useTranslation();
@@ -627,7 +631,19 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div />
             )}
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onOpenFarmManager && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenFarmManager();
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-sm font-semibold text-emerald-800 transition-colors"
+                >
+                  {t('farmOpenManagerFromProfile', { count: farmCount ?? 1 })}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}

@@ -38,6 +38,7 @@ function getTimestampMillis(ts: unknown): number {
 
 export interface SaveProductStockInput {
   id?: string;
+  farmId?: string;
   productName: string;
   quantity: number;
   unit: PricePackUnit;
@@ -57,8 +58,12 @@ export function sanitizeProductStockInput(input: SaveProductStockInput) {
 
   const unit: PricePackUnit = ALLOWED_PACK_UNITS.has(input.unit) ? input.unit : 'л';
   const batchNote = input.batchNote ? input.batchNote.trim().slice(0, 240) : undefined;
+  const trimmedFarmId = input.farmId ? input.farmId.trim() : '';
+  const farmId =
+    trimmedFarmId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFarmId) ? trimmedFarmId : undefined;
 
   return {
+    farmId,
     productName,
     quantity,
     unit,
@@ -75,6 +80,7 @@ function mapStockSnapshot(snapshot: QuerySnapshot<DocumentData>): ProductStockEn
 
     return {
       id: docSnap.id,
+      farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
       productName: String(data.productName || ''),
       quantity: Math.max(0, Number(data.quantity) || 0),
       unit: ALLOWED_PACK_UNITS.has(rawUnit) ? rawUnit : 'л',
@@ -142,6 +148,7 @@ export async function saveProductStock(
       productName: clean.productName,
       quantity: clean.quantity,
       unit: clean.unit,
+      farmId: clean.farmId ? clean.farmId : deleteField(),
       batchNote: clean.batchNote ? clean.batchNote : deleteField(),
       updatedAt: serverTimestamp(),
     };
@@ -170,6 +177,9 @@ export async function saveProductStock(
     updatedAt: serverTimestamp(),
   };
 
+  if (clean.farmId) {
+    createPayload.farmId = clean.farmId;
+  }
   if (clean.batchNote) {
     createPayload.batchNote = clean.batchNote;
   }
@@ -232,6 +242,7 @@ export async function saveProductStockBatch(
         productName: clean.productName,
         quantity: clean.quantity,
         unit: clean.unit,
+        farmId: clean.farmId ? clean.farmId : deleteField(),
         batchNote: clean.batchNote ? clean.batchNote : deleteField(),
         updatedAt: serverTimestamp(),
       });
@@ -245,6 +256,7 @@ export async function saveProductStockBatch(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (clean.farmId) createPayload.farmId = clean.farmId;
       if (clean.batchNote) createPayload.batchNote = clean.batchNote;
       batch.set(doc(db, PRODUCT_STOCK_COLLECTION, stockId), createPayload);
     }

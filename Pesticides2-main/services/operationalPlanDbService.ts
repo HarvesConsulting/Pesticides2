@@ -157,6 +157,7 @@ export function buildOperationalPlanFromBase(
     `${(basePlan.fieldName || '').trim() || basePlan.cropType}`;
 
   return {
+    farmId: basePlan.farmId,
     basePlanId: basePlan.id,
     basePlanSnapshot: clonedBaseSnapshot,
     operationalName: defaultName.slice(0, 140),
@@ -411,6 +412,7 @@ export function syncOperationalPlanWithBase(
   });
 
   return {
+    farmId: updatedBase.farmId ?? existingOp.farmId,
     basePlanId: updatedBase.id,
     basePlanSnapshot: nextBaseSnapshot,
     operationalName: nextOperationalName,
@@ -604,6 +606,11 @@ export function sanitizeOperationalPlanPayload(
     payload.hybridName = trimmedHybrid;
   }
 
+  const trimmedFarmId = (input.farmId || '').trim();
+  if (trimmedFarmId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFarmId)) {
+    payload.farmId = trimmedFarmId;
+  }
+
   if (typeof input.period === 'number' && Number.isFinite(input.period)) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
@@ -644,6 +651,7 @@ export function subscribeOperationalPlans(
         const data = docSnap.data();
         const opPlan: OperationalPlan = {
           id: docSnap.id,
+          farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
           basePlanId: String(data.basePlanId || ''),
           basePlanSnapshot: Array.isArray(data.basePlanSnapshot)
             ? (data.basePlanSnapshot as Plan[])
@@ -699,6 +707,7 @@ export async function createOperationalPlan(
 
     return {
       id: operationalPlanId,
+      farmId: sanitized.farmId as string | undefined,
       basePlanId: sanitized.basePlanId as string,
       basePlanSnapshot: sanitized.basePlanSnapshot as Plan[],
       operationalName: sanitized.operationalName as string | undefined,
@@ -740,6 +749,7 @@ export async function updateOperationalPlan(
     isPreCare: sanitized.isPreCare,
     isAdamaOnly: sanitized.isAdamaOnly,
     plan: sanitized.plan,
+    farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
     operationalName: sanitized.operationalName ? sanitized.operationalName : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
@@ -750,6 +760,7 @@ export async function updateOperationalPlan(
     await updateDoc(doc(db, COLLECTION_NAME, operationalPlanId), updatePayload);
     return {
       id: operationalPlanId,
+      farmId: sanitized.farmId as string | undefined,
       basePlanId: sanitized.basePlanId as string,
       basePlanSnapshot: sanitized.basePlanSnapshot as Plan[],
       operationalName: sanitized.operationalName as string | undefined,

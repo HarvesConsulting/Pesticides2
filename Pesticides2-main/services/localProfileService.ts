@@ -25,6 +25,12 @@ import { saveProductStock } from './stockDbService';
 import { saveCustomProductsBatch } from './productDbService';
 import { createOperationalPlan } from './operationalPlanDbService';
 import { createProcurementRequest } from './procurementDbService';
+import {
+  createFarmProfile,
+  DEFAULT_LOCAL_FARM_ID,
+  ensureDefaultFarmProfile,
+  getLocalFarmProfiles,
+} from './farmProfileDbService';
 
 const PROFILES_STORAGE_KEY = 'agro_local_profiles_v1';
 const ACTIVE_PROFILE_STORAGE_KEY = 'agro_active_local_profile_v1';
@@ -233,6 +239,8 @@ export function deleteLocalProfile(uid: string): UserProfile {
   saveLocalProfiles(remaining);
   try {
     localStorage.removeItem(`${WORKSPACE_STORAGE_PREFIX}${uid}`);
+    localStorage.removeItem(`agro_local_farms_v1_${uid}`);
+    localStorage.removeItem(`agro_active_farm_id_v1_${uid}`);
   } catch {
     // ignore storage delete error
   }
@@ -375,17 +383,50 @@ export async function migrateLocalWorkspaceToCloud(
   localData: LocalWorkspaceData,
   existingCloudPrices: ProductPriceEntry[],
   existingCloudCustomProducts: CustomProductEntry[],
-  authorName?: string
+  authorName?: string,
+  sourceLocalProfileUid?: string
 ): Promise<number> {
   let migratedCount = 0;
   const planIdMap = new Map<string, string>();
   const opPlanIdMap = new Map<string, string>();
+  const farmIdMap = new Map<string, string>();
   const safeAuthorName =
     authorName && !authorName.includes('@') ? authorName.trim().slice(0, 120) : undefined;
 
+  const defaultCloudFarm = await ensureDefaultFarmProfile(cloudUid);
+  farmIdMap.set(DEFAULT_LOCAL_FARM_ID, defaultCloudFarm.id);
+
+  if (sourceLocalProfileUid) {
+    const localFarms = getLocalFarmProfiles(sourceLocalProfileUid);
+    for (const lf of localFarms) {
+      if (lf.isDefault || lf.id === DEFAULT_LOCAL_FARM_ID) {
+        farmIdMap.set(lf.id, defaultCloudFarm.id);
+        continue;
+      }
+      const createdFarm = await createFarmProfile(cloudUid, {
+        farmName: lf.farmName,
+        region: lf.region,
+        totalAreaHa: lf.totalAreaHa,
+        defaultPlotType: lf.defaultPlotType,
+        defaultAreaUnit: lf.defaultAreaUnit,
+        notes: lf.notes,
+        isDefault: false,
+      });
+      farmIdMap.set(lf.id, createdFarm.id);
+    }
+  }
+
+  const resolveTargetFarmId = (localFarmId?: string): string | undefined => {
+    if (!localFarmId) return defaultCloudFarm.id;
+    return farmIdMap.get(localFarmId) || defaultCloudFarm.id;
+  };
+
   for (const plan of localData.savedPlans) {
     const { id: oldId, ...rest } = plan;
-    const created = await createProtectionPlan(cloudUid, rest);
+    const created = await createProtectionPlan(cloudUid, {
+      ...rest,
+      farmId: resolveTargetFarmId(plan.farmId),
+    });
     planIdMap.set(oldId, created.id);
     migratedCount += 1;
   }
@@ -433,6 +474,7 @@ export async function migrateLocalWorkspaceToCloud(
     migratedCount += await saveProductPricesBatch(
       cloudUid,
       localData.productPrices.map((p) => ({
+        farmId: resolveTargetFarmId(p.farmId),
         productName: p.productName,
         price: p.price,
         currency: p.currency,
@@ -449,6 +491,7 @@ export async function migrateLocalWorkspaceToCloud(
 
   for (const stock of localData.productStock) {
     await saveProductStock(cloudUid, {
+      farmId: resolveTargetFarmId(stock.farmId),
       productName: stock.productName,
       quantity: stock.quantity,
       unit: stock.unit,
@@ -495,6 +538,7 @@ export async function migrateLocalWorkspaceToCloud(
     const { id: oldOpId, createdAtMs: _c, updatedAtMs: _u, ...rest } = op;
     const createdOp = await createOperationalPlan(cloudUid, {
       ...rest,
+      farmId: resolveTargetFarmId(op.farmId),
       basePlanId: mappedBaseId,
     });
     opPlanIdMap.set(oldOpId, createdOp.id);
@@ -507,6 +551,7 @@ export async function migrateLocalWorkspaceToCloud(
         (req.operationalPlanId.startsWith('local_') ? undefined : req.operationalPlanId)
       : undefined;
     await createProcurementRequest(cloudUid, {
+      farmId: resolveTargetFarmId(req.farmId),
       fieldName: req.fieldName,
       cropType: req.cropType,
       plotType: req.plotType,

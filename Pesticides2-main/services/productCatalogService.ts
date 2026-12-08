@@ -109,6 +109,35 @@ function mergeControls(
   return merged;
 }
 
+const BUILT_IN_PRODUCT_KEYS: Set<string> = (() => {
+  const keys = new Set<string>();
+  (Object.values(cropData) as CropData[]).forEach((data) => {
+    data.fungicides.forEach((f) => {
+      if (f.productName.trim()) {
+        keys.add(`${f.productName.trim().toLowerCase()}::fungicide`);
+      }
+    });
+    data.insecticides.forEach((i) => {
+      if (i.productName.trim()) {
+        keys.add(`${i.productName.trim().toLowerCase()}::insecticide`);
+      }
+    });
+    data.herbicides.forEach((h) => {
+      if (h.productName.trim()) {
+        keys.add(`${h.productName.trim().toLowerCase()}::herbicide`);
+      }
+    });
+  });
+  return keys;
+})();
+
+export function isBuiltInCatalogProduct(
+  productName: string,
+  productType: 'fungicide' | 'insecticide' | 'herbicide'
+): boolean {
+  return BUILT_IN_PRODUCT_KEYS.has(`${productName.trim().toLowerCase()}::${productType}`);
+}
+
 export function getEffectiveCropData(
   customProducts: CustomProductEntry[] = []
 ): Record<CropType, CropData> {
@@ -131,6 +160,31 @@ export function getEffectiveCropData(
     const normName = entry.productName.trim().toLowerCase();
     if (!normName) return;
 
+    const assignedCrops = new Set(entry.crops || []);
+    const isAuthoritativeEdit =
+      entry.sourceType === 'manual' && entry.sourceName !== 'Державний реєстр пестицидів';
+
+    if (isAuthoritativeEdit) {
+      (Object.keys(merged) as CropType[]).forEach((crop) => {
+        if (assignedCrops.has(crop)) return;
+        const target = merged[crop];
+        if (!target) return;
+        if (entry.productType === 'fungicide') {
+          target.fungicides = target.fungicides.filter(
+            (f) => f.productName.trim().toLowerCase() !== normName
+          );
+        } else if (entry.productType === 'insecticide') {
+          target.insecticides = target.insecticides.filter(
+            (i) => i.productName.trim().toLowerCase() !== normName
+          );
+        } else if (entry.productType === 'herbicide') {
+          target.herbicides = target.herbicides.filter(
+            (h) => h.productName.trim().toLowerCase() !== normName
+          );
+        }
+      });
+    }
+
     (entry.crops || []).forEach((crop) => {
       const target = merged[crop];
       if (!target) return;
@@ -141,12 +195,28 @@ export function getEffectiveCropData(
           (f) => f.productName.trim().toLowerCase() === normName
         );
         if (existingIdx >= 0) {
-          target.fungicides[existingIdx] = {
-            ...target.fungicides[existingIdx],
-            ...nextItem,
-            rateHome: nextItem.rateHome || target.fungicides[existingIdx].rateHome,
-            rateField: nextItem.rateField || target.fungicides[existingIdx].rateField,
-          };
+          const prev = target.fungicides[existingIdx];
+          target.fungicides[existingIdx] = isAuthoritativeEdit
+            ? {
+                ...prev,
+                ...nextItem,
+                manufacturer: nextItem.manufacturer,
+                formulation: nextItem.formulation,
+                activeIngredientEN: nextItem.activeIngredientEN,
+                fracCode: nextItem.fracCode,
+                rateHome: nextItem.rateHome,
+                rateField: nextItem.rateField,
+              }
+            : {
+                ...prev,
+                ...nextItem,
+                manufacturer: nextItem.manufacturer || prev.manufacturer,
+                formulation: nextItem.formulation || prev.formulation,
+                activeIngredientEN: nextItem.activeIngredientEN || prev.activeIngredientEN,
+                fracCode: nextItem.fracCode || prev.fracCode,
+                rateHome: nextItem.rateHome || prev.rateHome,
+                rateField: nextItem.rateField || prev.rateField,
+              };
         } else {
           target.fungicides.push(nextItem);
         }
@@ -156,12 +226,28 @@ export function getEffectiveCropData(
           (i) => i.productName.trim().toLowerCase() === normName
         );
         if (existingIdx >= 0) {
-          target.insecticides[existingIdx] = {
-            ...target.insecticides[existingIdx],
-            ...nextItem,
-            rateHome: nextItem.rateHome || target.insecticides[existingIdx].rateHome,
-            rateField: nextItem.rateField || target.insecticides[existingIdx].rateField,
-          };
+          const prev = target.insecticides[existingIdx];
+          target.insecticides[existingIdx] = isAuthoritativeEdit
+            ? {
+                ...prev,
+                ...nextItem,
+                manufacturer: nextItem.manufacturer,
+                formulation: nextItem.formulation,
+                activeIngredientEN: nextItem.activeIngredientEN,
+                iracCode: nextItem.iracCode,
+                rateHome: nextItem.rateHome,
+                rateField: nextItem.rateField,
+              }
+            : {
+                ...prev,
+                ...nextItem,
+                manufacturer: nextItem.manufacturer || prev.manufacturer,
+                formulation: nextItem.formulation || prev.formulation,
+                activeIngredientEN: nextItem.activeIngredientEN || prev.activeIngredientEN,
+                iracCode: nextItem.iracCode || prev.iracCode,
+                rateHome: nextItem.rateHome || prev.rateHome,
+                rateField: nextItem.rateField || prev.rateField,
+              };
         } else {
           target.insecticides.push(nextItem);
         }
@@ -171,10 +257,27 @@ export function getEffectiveCropData(
           (h) => h.productName.trim().toLowerCase() === normName
         );
         if (existingIdx >= 0) {
+          const prev = target.herbicides[existingIdx];
           target.herbicides[existingIdx] = {
-            ...target.herbicides[existingIdx],
+            ...prev,
             ...nextItem,
-            applicationInfo: nextItem.applicationInfo || target.herbicides[existingIdx].applicationInfo,
+            manufacturer: isAuthoritativeEdit
+              ? nextItem.manufacturer
+              : nextItem.manufacturer || prev.manufacturer,
+            formulation: isAuthoritativeEdit
+              ? nextItem.formulation
+              : nextItem.formulation || prev.formulation,
+            activeIngredientEN: isAuthoritativeEdit
+              ? nextItem.activeIngredientEN
+              : nextItem.activeIngredientEN || prev.activeIngredientEN,
+            registrationUA: prev.registrationUA || nextItem.registrationUA,
+            registrationWorld: prev.registrationWorld,
+            spectrum: prev.spectrum || nextItem.spectrum,
+            description:
+              entry.description !== undefined ? entry.description : prev.description,
+            applicationInfo: isAuthoritativeEdit
+              ? nextItem.applicationInfo
+              : nextItem.applicationInfo || prev.applicationInfo,
           };
         } else {
           target.herbicides.push(nextItem);

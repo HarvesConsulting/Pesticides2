@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   CompatibilityRule,
@@ -19,6 +19,7 @@ import {
   ALL_CROP_TYPES,
   CORE_VEGETABLE_CROPS,
   getUnifiedCatalogProducts,
+  isBuiltInCatalogProduct,
 } from '../services/productCatalogService';
 import { SaveCustomProductInput } from '../services/productDbService';
 import {
@@ -63,6 +64,9 @@ interface ProductDatabaseViewProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
+  onSaveProductFormulation?: (productName: string, formulation: string) => Promise<void>;
+  onDeleteProductFormulation?: (mappingId: string) => Promise<void>;
+  onSaveProductRotationLimit?: (productName: string, maxApplications: number) => Promise<void>;
 }
 
 type ViewTab = 'catalog' | 'parse' | 'manual';
@@ -156,6 +160,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   onSaveCustomProduct,
   onSaveCustomProductsBatch,
   onDeleteCustomProduct,
+  onSaveProductFormulation,
+  onDeleteProductFormulation,
+  onSaveProductRotationLimit,
 }) => {
   const { t, language } = useTranslation();
   const isUk = language === 'uk';
@@ -337,8 +344,12 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setExpandedRowKeys(next);
   };
 
-  // Manual Add / Edit Form State
+  // Manual Add / Edit Form & Modal State
+  const [editingProductTarget, setEditingProductTarget] = useState<UnifiedCatalogProduct | null>(null);
   const [editingCustomId, setEditingCustomId] = useState<string | undefined>(undefined);
+  const [editingSourceType, setEditingSourceType] = useState<'manual' | 'parsed'>('manual');
+  const [editingSourceName, setEditingSourceName] = useState<string | undefined>(undefined);
+  const [editingSourceUrl, setEditingSourceUrl] = useState<string | undefined>(undefined);
   const [formName, setFormName] = useState('');
   const [formType, setFormType] = useState<CustomProductType>('fungicide');
   const [formManufacturer, setFormManufacturer] = useState('');
@@ -346,6 +357,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [formAI, setFormAI] = useState('');
   const [formAIEn, setFormAIEn] = useState('');
   const [formResistanceCode, setFormResistanceCode] = useState('');
+  const [formMaxApplications, setFormMaxApplications] = useState('2');
   const [formCategory, setFormCategory] = useState<1 | 2 | 3>(2);
   const [formApplicationType, setFormApplicationType] = useState<'soil' | 'foliar'>('foliar');
   const [formSystemicType, setFormSystemicType] = useState<SystemicType>('системно-контактний');
@@ -360,7 +372,11 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [isSavingForm, setIsSavingForm] = useState(false);
 
   const resetManualForm = () => {
+    setEditingProductTarget(null);
     setEditingCustomId(undefined);
+    setEditingSourceType('manual');
+    setEditingSourceName(undefined);
+    setEditingSourceUrl(undefined);
     setFormName('');
     setFormType('fungicide');
     setFormManufacturer('');
@@ -368,6 +384,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setFormAI('');
     setFormAIEn('');
     setFormResistanceCode('');
+    setFormMaxApplications('2');
     setFormCategory(2);
     setFormApplicationType('foliar');
     setFormSystemicType('системно-контактний');
@@ -381,27 +398,43 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setFormError(null);
   };
 
+  useEffect(() => {
+    if (!editingProductTarget) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSavingForm) {
+        resetManualForm();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [editingProductTarget, isSavingForm]);
+
   const openEditOrExtendProduct = (item: UnifiedCatalogProduct) => {
+    const meta = getProductCatalogMeta.get(`${item.productName}::${item.productType}`);
+    setEditingProductTarget(item);
     setEditingCustomId(item.customEntry?.id);
+    setEditingSourceType(item.customEntry?.sourceType || 'manual');
+    setEditingSourceName(item.customEntry?.sourceName);
+    setEditingSourceUrl(item.customEntry?.sourceUrl);
     setFormName(item.productName);
     setFormType(item.productType);
     setFormManufacturer(item.manufacturer === 'Інше' ? '' : item.manufacturer);
-    setFormFormulation(item.formulation || '');
+    setFormFormulation(meta?.formulation || item.formulation || '');
     setFormAI(item.activeIngredient || '');
     setFormAIEn(item.activeIngredientEN || '');
     setFormResistanceCode(item.resistanceCode || '');
+    setFormMaxApplications(String(meta?.maxApplications ?? 2));
     setFormCategory(item.category || 2);
     setFormApplicationType(item.applicationType || 'foliar');
     setFormSystemicType(item.systemicType || 'системно-контактний');
     setFormPreCare(Boolean(item.preCare));
     setFormRateField(item.rateField || item.applicationInfo || '');
     setFormRateHome(item.rateHome || '');
-    setFormControls(item.controls || {});
-    setFormApplicationTime(item.customEntry?.applicationTime || 'після');
-    setFormDescription(item.customEntry?.description || '');
+    setFormControls(item.controls ? { ...item.controls } : {});
+    setFormApplicationTime(item.applicationTime || item.customEntry?.applicationTime || 'після');
+    setFormDescription(item.description || item.customEntry?.description || '');
     setFormCrops(item.crops.length > 0 ? [...item.crops] : [CropType.Tomato]);
     setFormError(null);
-    setActiveTab('manual');
   };
 
   const handleToggleFormCrop = (crop: CropType) => {
@@ -414,36 +447,78 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     e.preventDefault();
     setFormError(null);
     setIsSavingForm(true);
+    const trimmedName = formName.trim();
+    const trimmedFormulation = formFormulation.trim();
+    const parsedMaxApps = parseInt(formMaxApplications, 10);
+    const prevMeta = editingProductTarget
+      ? getProductCatalogMeta.get(`${editingProductTarget.productName}::${editingProductTarget.productType}`)
+      : undefined;
+
+    const preservedSourceType: 'manual' | 'parsed' =
+      editingSourceType === 'parsed' ? 'parsed' : 'manual';
+    const preservedSourceName =
+      preservedSourceType === 'parsed'
+        ? editingSourceName
+        : editingSourceName === 'Державний реєстр пестицидів'
+          ? undefined
+          : editingSourceName;
+    const preservedSourceUrl = preservedSourceType === 'parsed' ? editingSourceUrl : undefined;
+
     try {
       await onSaveCustomProduct(
         {
           id: editingCustomId,
-          productName: formName,
+          productName: trimmedName,
           productType: formType,
-          manufacturer: formManufacturer || undefined,
-          formulation: formFormulation || undefined,
+          manufacturer: formManufacturer.trim() || undefined,
+          formulation: trimmedFormulation || undefined,
           activeIngredient: formAI,
-          activeIngredientEN: formAIEn || undefined,
-          resistanceCode: formResistanceCode || undefined,
+          activeIngredientEN: formAIEn.trim() || undefined,
+          resistanceCode: formResistanceCode.trim() || undefined,
           category: formType === 'fungicide' ? formCategory : undefined,
           applicationType: formType !== 'herbicide' ? formApplicationType : undefined,
           systemicType: formType === 'insecticide' ? formSystemicType : undefined,
           preCare: formType === 'insecticide' ? formPreCare : undefined,
-          rateField: formRateField || undefined,
-          rateHome: formRateHome || undefined,
+          rateField: formRateField.trim() || undefined,
+          rateHome: formRateHome.trim() || undefined,
           controls: formType !== 'herbicide' ? formControls : undefined,
           applicationTime: formType === 'herbicide' ? formApplicationTime : undefined,
-          description: formType === 'herbicide' ? formDescription || undefined : undefined,
-          applicationInfo: formType === 'herbicide' ? formRateField || undefined : undefined,
+          description: formType === 'herbicide' ? formDescription.trim() || undefined : undefined,
+          applicationInfo: formType === 'herbicide' ? formRateField.trim() || undefined : undefined,
           crops: formCrops,
-          sourceType: 'manual',
+          sourceType: preservedSourceType,
+          sourceName: preservedSourceName,
+          sourceUrl: preservedSourceUrl,
         },
         editingCustomId
       );
+
+      // Sync custom formulation override if changed and callbacks are provided
+      if (trimmedFormulation && trimmedFormulation !== (prevMeta?.formulation || editingProductTarget?.formulation || '')) {
+        await onSaveProductFormulation?.(trimmedName, trimmedFormulation);
+      } else if (!trimmedFormulation && prevMeta?.formulation && onDeleteProductFormulation) {
+        const existingFormulationMapping = compatibilityDb?.productFormulations.find(
+          (m) => m.productName.trim().toLowerCase() === trimmedName.toLowerCase()
+        );
+        if (existingFormulationMapping) {
+          await onDeleteProductFormulation(existingFormulationMapping.id);
+        }
+      }
+
+      // Sync rotation limit override if changed
+      if (
+        Number.isFinite(parsedMaxApps) &&
+        parsedMaxApps >= 1 &&
+        parsedMaxApps <= 50 &&
+        parsedMaxApps !== (prevMeta?.maxApplications ?? 2)
+      ) {
+        await onSaveProductRotationLimit?.(trimmedName, parsedMaxApps);
+      }
+
       setCatalogNotice(
         isUk
-          ? `Препарат «${formName.trim()}» збережено для ${formCrops.length} культур.`
-          : `Saved "${formName.trim()}" across ${formCrops.length} crop(s).`
+          ? `Препарат «${trimmedName}» збережено для ${formCrops.length} культур.`
+          : `Saved "${trimmedName}" across ${formCrops.length} crop(s).`
       );
       resetManualForm();
       setActiveTab('catalog');
@@ -989,20 +1064,17 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('manual')}
+            onClick={() => {
+              resetManualForm();
+              setActiveTab('manual');
+            }}
             className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'manual'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {editingCustomId
-              ? isUk
-                ? 'Редагування препарату'
-                : 'Edit Product'
-              : isUk
-                ? 'Додати вручну'
-                : 'Add Manually'}
+            {isUk ? 'Додати вручну' : 'Add Manually'}
           </button>
         </div>
       </div>
@@ -1197,13 +1269,17 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                               <div>{item.manufacturer || (isUk ? 'Інше' : 'Other')}</div>
                               <div className={item.isCustom ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
                                 {item.isCustom
-                                  ? item.sourceType === 'parsed'
+                                  ? isBuiltInCatalogProduct(item.productName, item.productType)
                                     ? isUk
-                                      ? `Спарсено (${item.sourceName || 'сайт'})`
-                                      : `Parsed (${item.sourceName || 'web'})`
-                                    : isUk
-                                      ? 'Додано вручну'
-                                      : 'Custom'
+                                      ? 'Базовий · змінено користувачем'
+                                      : 'Built-in · User edited'
+                                    : item.sourceType === 'parsed'
+                                      ? isUk
+                                        ? `Спарсено (${item.sourceName || 'сайт'})`
+                                        : `Parsed (${item.sourceName || 'web'})`
+                                      : isUk
+                                        ? 'Додано вручну'
+                                        : 'Custom'
                                   : isUk
                                     ? 'Базовий каталог'
                                     : 'Built-in'}
@@ -1421,13 +1497,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                 onClick={() => openEditOrExtendProduct(item)}
                                 className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0"
                               >
-                                {item.isCustom
-                                  ? isUk
-                                    ? 'Редагувати'
-                                    : 'Edit'
-                                  : isUk
-                                    ? '+ Культури'
-                                    : '+ Crops'}
+                                {isUk ? 'Редагувати' : 'Edit'}
                               </button>
                               {item.customEntry && (
                                 <button
@@ -1438,7 +1508,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                   }
                                   className="px-2.5 py-1 rounded-md border border-red-200 bg-white hover:bg-red-50 text-xs font-semibold text-red-700 disabled:opacity-50 whitespace-nowrap shrink-0"
                                 >
-                                  {isUk ? 'Видалити' : 'Delete'}
+                                  {isBuiltInCatalogProduct(item.productName, item.productType)
+                                    ? isUk ? 'Скинути' : 'Reset'
+                                    : isUk ? 'Видалити' : 'Delete'}
                                 </button>
                               )}
                             </div>
@@ -1449,6 +1521,18 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                         {isExpanded && (
                           <tr className="bg-slate-50/80">
                             <td colSpan={9} className="px-4 py-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+                                <div className="text-xs font-semibold text-slate-700">
+                                  {item.productName} · {typeLabel(item.productType)}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditOrExtendProduct(item)}
+                                  className="px-3 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+                                >
+                                  {isUk ? 'Редагувати характеристики' : 'Edit Specifications'}
+                                </button>
+                              </div>
                               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs text-slate-700">
                                 {/* Block A: Identity, Formulation, Resistance & Registration */}
                                 <div className="space-y-2.5">
@@ -2559,7 +2643,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         </div>
       )}
 
-      {/* TAB 3: MANUAL ADD / EDIT FORM */}
+      {/* TAB 3: MANUAL ADD FORM */}
       {activeTab === 'manual' && (
         <form
           onSubmit={(e) => void handleSubmitManualForm(e)}
@@ -2568,13 +2652,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-slate-900">
-                {editingCustomId
-                  ? isUk
-                    ? 'Редагувати препарат та культури'
-                    : 'Edit Product & Assigned Crops'
-                  : isUk
-                    ? 'Додати новий препарат вручну'
-                    : 'Add New Pesticide Manually'}
+                {isUk ? 'Додати новий препарат вручну' : 'Add New Pesticide Manually'}
               </h3>
               <CollapsibleInfo variant="inline" className="mt-1">
                 <p className="text-xs text-slate-500">
@@ -2584,16 +2662,15 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                 </p>
               </CollapsibleInfo>
             </div>
-            {editingCustomId && (
-              <button
-                type="button"
-                onClick={resetManualForm}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {isUk ? 'Новий запис' : 'New entry'}
-              </button>
-            )}
           </div>
+
+          <datalist id="product-formulations-list">
+            {STANDARD_FORMULATIONS.map((f) => (
+              <option key={f.code} value={f.code}>
+                {isUk ? f.nameUK : f.nameEN}
+              </option>
+            ))}
+          </datalist>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
             <div>
@@ -2638,7 +2715,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 {isUk ? 'Діюча речовина (укр) *' : 'Active Ingredient (UK) *'}
               </label>
@@ -2654,20 +2731,30 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {isUk ? 'Діюча речовина (англ)' : 'Active Ingredient (EN)'}
+              </label>
+              <input
+                type="text"
+                value={formAIEn}
+                onChange={(e) => setFormAIEn(e.target.value)}
+                placeholder="e.g. cyprodinil + fludioxonil"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 {isUk ? 'Препаративна форма' : 'Formulation'}
               </label>
-              <select
+              <input
+                type="text"
+                list="product-formulations-list"
+                maxLength={40}
                 value={formFormulation}
                 onChange={(e) => setFormFormulation(e.target.value)}
+                placeholder={isUk ? 'КС, ВГ, КЕ, ЗП...' : 'SC, WG, EC, WP...'}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
-              >
-                <option value="">{isUk ? 'Не вказано' : 'Not specified'}</option>
-                {STANDARD_FORMULATIONS.map((f) => (
-                  <option key={f.code} value={f.code}>
-                    {isUk ? f.nameUK : f.nameEN}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
@@ -2692,6 +2779,20 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                 value={formRateHome}
                 onChange={(e) => setFormRateHome(e.target.value)}
                 placeholder="10 г / 10л"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {isUk ? 'Ліміт внесень у ротації (1–50)' : 'Rotation Limit (1–50)'}
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={formMaxApplications}
+                onChange={(e) => setFormMaxApplications(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
               />
             </div>
@@ -2907,7 +3008,10 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setActiveTab('catalog')}
+              onClick={() => {
+                resetManualForm();
+                setActiveTab('catalog');
+              }}
               className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               {isUk ? 'Скасувати' : 'Cancel'}
@@ -2927,6 +3031,442 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
             </button>
           </div>
         </form>
+      )}
+
+      {/* EDIT PRODUCT MODAL (preserves catalog filters and scroll position) */}
+      {editingProductTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-catalog-product-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSavingForm) {
+              resetManualForm();
+            }
+          }}
+        >
+          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <h3 id="edit-catalog-product-title" className="text-lg font-bold text-slate-900 truncate">
+                  {isUk
+                    ? `Редагувати препарат: ${editingProductTarget.productName}`
+                    : `Edit Product: ${editingProductTarget.productName}`}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {isBuiltInCatalogProduct(editingProductTarget.productName, editingProductTarget.productType)
+                    ? isUk
+                      ? 'Редагування запису базового каталогу — зміни застосуються в усіх розрахунках і можуть бути скинуті у будь-який момент.'
+                      : 'Editing built-in catalog item — overrides apply to all calculations and can be reset anytime.'
+                    : isUk
+                      ? 'Оновіть характеристики, норми, формуляцію, ліміт ротації та привʼязку до культур.'
+                      : 'Update specifications, rates, formulation, rotation limit, and assigned crops.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingForm}
+                onClick={resetManualForm}
+                aria-label={t('close')}
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors shrink-0"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleSubmitManualForm(e)}
+              className="overflow-y-auto px-6 py-5 space-y-5"
+            >
+              <datalist id="modal-product-formulations-list">
+                {STANDARD_FORMULATIONS.map((f) => (
+                  <option key={f.code} value={f.code}>
+                    {isUk ? f.nameUK : f.nameEN}
+                  </option>
+                ))}
+              </datalist>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Назва препарату *' : 'Product Name *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    readOnly={isBuiltInCatalogProduct(editingProductTarget.productName, editingProductTarget.productType)}
+                    className={`w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                      isBuiltInCatalogProduct(editingProductTarget.productName, editingProductTarget.productType)
+                        ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                        : ''
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Тип препарату *' : 'Product Type *'}
+                  </label>
+                  <select
+                    value={formType}
+                    onChange={(e) => setFormType(e.target.value as CustomProductType)}
+                    disabled={isBuiltInCatalogProduct(editingProductTarget.productName, editingProductTarget.productType)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-600"
+                  >
+                    <option value="fungicide">{isUk ? 'Фунгіцид' : 'Fungicide'}</option>
+                    <option value="insecticide">{isUk ? 'Інсектицид' : 'Insecticide'}</option>
+                    <option value="herbicide">{isUk ? 'Гербіцид' : 'Herbicide'}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Виробник' : 'Manufacturer'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formManufacturer}
+                    onChange={(e) => setFormManufacturer(e.target.value)}
+                    placeholder="SYNGENTA / BAYER / BASF..."
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Діюча речовина (укр) *' : 'Active Ingredient (UK) *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formAI}
+                    onChange={(e) => setFormAI(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Діюча речовина (англ)' : 'Active Ingredient (EN)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formAIEn}
+                    onChange={(e) => setFormAIEn(e.target.value)}
+                    placeholder="e.g. propamocarb + fosetyl-Al"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Препаративна форма' : 'Formulation'}
+                  </label>
+                  <input
+                    type="text"
+                    list="modal-product-formulations-list"
+                    maxLength={40}
+                    value={formFormulation}
+                    onChange={(e) => setFormFormulation(e.target.value)}
+                    placeholder={isUk ? 'КС, ВГ, КЕ, ЗП...' : 'SC, WG, EC, WP...'}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Норма витрати (поле)' : 'Field Rate'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formRateField}
+                    onChange={(e) => setFormRateField(e.target.value)}
+                    placeholder="0,8–1,0 л/га"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Норма витрати (присадибна)' : 'Home Rate'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formRateHome}
+                    onChange={(e) => setFormRateHome(e.target.value)}
+                    placeholder="10 г / 10л"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isUk ? 'Ліміт внесень у ротації (1–50)' : 'Rotation Limit (1–50)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={formMaxApplications}
+                    onChange={(e) => setFormMaxApplications(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {formType === 'fungicide'
+                      ? 'FRAC код'
+                      : formType === 'insecticide'
+                        ? 'IRAC код'
+                        : isUk
+                          ? 'Строк внесення'
+                          : 'Timing'}
+                  </label>
+                  {formType === 'herbicide' ? (
+                    <select
+                      value={formApplicationTime}
+                      onChange={(e) =>
+                        setFormApplicationTime(e.target.value as 'до' | 'після' | 'до/після')
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value="до">{isUk ? 'До сходів' : 'Pre-emergence'}</option>
+                      <option value="після">{isUk ? 'Після сходів' : 'Post-emergence'}</option>
+                      <option value="до/після">{isUk ? 'До / після сходів' : 'Pre / Post'}</option>
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={formResistanceCode}
+                      onChange={(e) => setFormResistanceCode(e.target.value)}
+                      placeholder={formType === 'fungicide' ? 'Напр.: 7+11' : 'Напр.: 28'}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono"
+                    />
+                  )}
+                </div>
+
+                {formType !== 'herbicide' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {isUk ? 'Спосіб внесення' : 'Application Method'}
+                    </label>
+                    <select
+                      value={formApplicationType}
+                      onChange={(e) => setFormApplicationType(e.target.value as 'soil' | 'foliar')}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value="foliar">{isUk ? 'По вегетації (листкове)' : 'Foliar spray'}</option>
+                      <option value="soil">{isUk ? 'Ґрунтове / фертигація' : 'Soil / fertigation'}</option>
+                    </select>
+                  </div>
+                )}
+
+                {formType === 'fungicide' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {isUk ? 'Тип дії фунгіциду' : 'Fungicide Action'}
+                    </label>
+                    <select
+                      value={formCategory}
+                      onChange={(e) => setFormCategory(Number(e.target.value) as 1 | 2 | 3)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value={1}>{isUk ? 'Контактний' : 'Contact'}</option>
+                      <option value={2}>{isUk ? 'Системний / комбінований' : 'Systemic / Combined'}</option>
+                      <option value={3}>{isUk ? 'Біологічний' : 'Biological'}</option>
+                    </select>
+                  </div>
+                )}
+
+                {formType === 'insecticide' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {isUk ? 'Механізм дії' : 'Systemic Mode'}
+                      </label>
+                      <select
+                        value={formSystemicType}
+                        onChange={(e) => setFormSystemicType(e.target.value as SystemicType)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                      >
+                        {SYSTEMIC_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-end pb-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formPreCare}
+                          onChange={(e) => setFormPreCare(e.target.checked)}
+                          className="rounded border-slate-300 text-emerald-600"
+                        />
+                        <span>
+                          {isUk ? 'Безпечний для бджіл (PreCare)' : 'Pollinator-safe (PreCare)'}
+                        </span>
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {formType === 'herbicide' && (
+                  <div className="md:col-span-2 lg:col-span-3">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {isUk ? 'Опис та спектр бур’янів' : 'Description & Weed Spectrum'}
+                    </label>
+                    <input
+                      type="text"
+                      value={formDescription}
+                      onChange={(e) => setFormDescription(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {formType !== 'herbicide' && (
+                <div className="pt-2 border-t border-slate-100">
+                  <div className="text-xs font-semibold text-slate-700 mb-2">
+                    {isUk ? 'Контрольовані об’єкти:' : 'Controlled Targets:'}
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-xs">
+                    {(formType === 'fungicide' ? FUNGICIDE_CONTROLS : INSECTICIDE_CONTROLS).map(
+                      (ctrl) => (
+                        <label
+                          key={ctrl.key}
+                          className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formControls[ctrl.key])}
+                            onChange={(e) =>
+                              setFormControls((prev) => ({
+                                ...prev,
+                                [ctrl.key]: e.target.checked,
+                              }))
+                            }
+                            className="rounded border-slate-300 text-emerald-600"
+                          />
+                          <span>{isUk ? ctrl.uk : ctrl.en}</span>
+                        </label>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    {isUk
+                      ? `Овочеві культури, для яких активний препарат * (${formCrops.length}):`
+                      : `Vegetable crops where this product applies * (${formCrops.length}):`}
+                  </span>
+                  <div className="flex items-center gap-3 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setFormCrops([...CORE_VEGETABLE_CROPS])}
+                      className="text-slate-600 hover:text-slate-900 underline"
+                    >
+                      {isUk ? 'Основні овочі' : 'Core vegetables'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormCrops([...ALL_CROP_TYPES])}
+                      className="text-slate-600 hover:text-slate-900 underline"
+                    >
+                      {isUk ? 'Усі культури' : 'All crops'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormCrops([])}
+                      className="text-slate-500 hover:text-slate-800 underline"
+                    >
+                      {isUk ? 'Очистити' : 'Clear'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {ALL_CROP_TYPES.map((crop) => {
+                    const active = formCrops.includes(crop);
+                    return (
+                      <button
+                        key={crop}
+                        type="button"
+                        onClick={() => handleToggleFormCrop(crop)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                          active
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {t(crop)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {formError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                  {formError}
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                {editingCustomId ? (
+                  <button
+                    type="button"
+                    disabled={isSavingForm}
+                    onClick={async () => {
+                      const targetId = editingCustomId;
+                      const targetName = editingProductTarget.productName;
+                      resetManualForm();
+                      await handleDeleteCustom(targetId, targetName);
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-semibold text-red-700 transition-colors"
+                  >
+                    {isBuiltInCatalogProduct(editingProductTarget.productName, editingProductTarget.productType)
+                      ? isUk ? 'Скинути до базових даних' : 'Reset to built-in defaults'
+                      : isUk ? 'Видалити запис' : 'Delete entry'}
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={isSavingForm}
+                    onClick={resetManualForm}
+                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {isUk ? 'Скасувати' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingForm}
+                    className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                  >
+                    {isSavingForm
+                      ? isUk ? 'Збереження...' : 'Saving...'
+                      : isUk ? 'Зберегти зміни' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
