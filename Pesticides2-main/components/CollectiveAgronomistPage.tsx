@@ -80,11 +80,13 @@ export interface BuilderNavControls {
   forward: () => void;
   newCalculation: () => void;
   discardDraft: () => void;
+  startNewSystem: () => void;
 }
 
 export interface ActiveBuilderDraftInfo {
   cropType: CropType;
   fieldName?: string;
+  templateName?: string;
   treatmentsCount: number;
   isUnsaved: boolean;
   isNewUnsaved: boolean;
@@ -586,6 +588,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       onActiveDraftChange({
         cropType: selectedCrop,
         fieldName: fieldName.trim() || undefined,
+        templateName: activeTemplateName?.trim() || undefined,
         treatmentsCount: integratedPlan.length,
         isUnsaved: hasUnsavedIntegratedChanges,
         isNewUnsaved: isUnsavedNewPlan,
@@ -599,6 +602,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     selectedProblem,
     integratedPlan,
     fieldName,
+    activeTemplateName,
     hasUnsavedIntegratedChanges,
     isUnsavedNewPlan,
     isLoading,
@@ -2238,12 +2242,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     forward: handleForward,
     newCalculation: handleNewCalculation,
     discardDraft: executeDiscardDraft,
+    startNewSystem: executeNewCalculation,
   });
   navActionsRef.current = {
     back: handleBack,
     forward: handleForward,
     newCalculation: handleNewCalculation,
     discardDraft: executeDiscardDraft,
+    startNewSystem: executeNewCalculation,
   };
 
   useEffect(() => {
@@ -2253,6 +2259,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       forward: () => navActionsRef.current.forward(),
       newCalculation: () => navActionsRef.current.newCalculation(),
       discardDraft: () => navActionsRef.current.discardDraft(),
+      startNewSystem: () => navActionsRef.current.startNewSystem(),
     };
     return () => {
       if (navControlsRef) {

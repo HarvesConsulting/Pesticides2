@@ -274,6 +274,7 @@ const App: React.FC = () => {
   const [hasMountedBuilder, setHasMountedBuilder] = useState(false);
   const [activeBuilderDraft, setActiveBuilderDraft] = useState<ActiveBuilderDraftInfo | null>(null);
   const [confirmDiscardDraft, setConfirmDiscardDraft] = useState(false);
+  const [isStartNewPromptOpen, setIsStartNewPromptOpen] = useState(false);
 
   useEffect(() => {
     if (currentPage === 'builder' && !hasMountedBuilder) {
@@ -283,7 +284,21 @@ const App: React.FC = () => {
 
   useEffect(() => {
     setConfirmDiscardDraft(false);
+    if (!activeBuilderDraft) {
+      setIsStartNewPromptOpen(false);
+    }
   }, [currentPage, activeBuilderDraft]);
+
+  useEffect(() => {
+    if (!isStartNewPromptOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsStartNewPromptOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isStartNewPromptOpen]);
 
   useEffect(() => {
     if (currentPage === 'chat' && !hasVisitedChat) {
@@ -2537,9 +2552,42 @@ const App: React.FC = () => {
 
   const handleDiscardBuilderDraft = useCallback(() => {
     setConfirmDiscardDraft(false);
+    setIsStartNewPromptOpen(false);
     builderNavControlsRef.current?.discardDraft();
     setActiveBuilderDraft(null);
   }, []);
+
+  const handleStartFreshBuilderSystem = useCallback(() => {
+    setConfirmDiscardDraft(false);
+    setIsStartNewPromptOpen(false);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel(null);
+    setRequestedBuilderSection(null);
+    if (builderNavControlsRef.current) {
+      builderNavControlsRef.current.startNewSystem();
+      setActiveBuilderDraft(null);
+      setCurrentPage('builder');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('builder');
+      setCurrentPage('builder');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleStartBuilderFromLanding = useCallback(() => {
+    if (activeBuilderDraft?.isUnsaved) {
+      setConfirmDiscardDraft(false);
+      setIsStartNewPromptOpen(true);
+      return;
+    }
+    if (activeBuilderDraft) {
+      handleStartFreshBuilderSystem();
+      return;
+    }
+    handleOpenBaseLevelFromSidebar();
+  }, [activeBuilderDraft, handleStartFreshBuilderSystem, handleOpenBaseLevelFromSidebar]);
 
   const handleOpenOperationalLevelFromSidebar = useCallback(() => {
     setLandingForwardSection(null);
@@ -2734,7 +2782,7 @@ const App: React.FC = () => {
         )}
         {currentPage === 'landing' && (
           <LandingPage
-            onStartBuilder={handleOpenBaseLevelFromSidebar}
+            onStartBuilder={handleStartBuilderFromLanding}
             onOpenSavedPlans={handleOpenSavedPlans}
             onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
             onOpenTemplates={handleOpenTemplatesFromSidebar}
@@ -2893,7 +2941,11 @@ const App: React.FC = () => {
                 </span>
                 <span className="font-bold text-slate-900 truncate max-w-[260px] sm:max-w-none">
                   {t(activeBuilderDraft.cropType)}
-                  {activeBuilderDraft.fieldName ? ` · ${activeBuilderDraft.fieldName}` : ''}
+                  {activeBuilderDraft.fieldName
+                    ? ` · ${activeBuilderDraft.fieldName}`
+                    : activeBuilderDraft.templateName
+                      ? ` · ${t('activeDraftTemplatePrefix')}: ${activeBuilderDraft.templateName}`
+                      : ''}
                 </span>
                 <span className="text-slate-400" aria-hidden="true">·</span>
                 <span className="text-slate-600 whitespace-nowrap">
@@ -3087,6 +3139,108 @@ const App: React.FC = () => {
         onSignInGoogle={handleSignInWithGoogle}
         onDismiss={handleDismissFirstVisitHint}
       />
+      {isStartNewPromptOpen && activeBuilderDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="start-new-unsaved-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] p-4"
+          onClick={() => setIsStartNewPromptOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-amber-50/70">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-5 h-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
+                  </svg>
+                </span>
+                <h2
+                  id="start-new-unsaved-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  {t('startNewUnsavedTitle')}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsStartNewPromptOpen(false)}
+                aria-label={t('activeDraftDiscardConfirmCancel')}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-amber-100/70 transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="px-5 py-4 space-y-3">
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {t('startNewUnsavedDesc')}
+              </p>
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                <span className="font-bold text-slate-900">
+                  {t(activeBuilderDraft.cropType)}
+                  {activeBuilderDraft.fieldName
+                    ? ` · ${activeBuilderDraft.fieldName}`
+                    : activeBuilderDraft.templateName
+                      ? ` · ${t('activeDraftTemplatePrefix')}: ${activeBuilderDraft.templateName}`
+                      : ''}
+                </span>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="text-slate-600">
+                  {t('activeDraftTreatmentsShort', { count: activeBuilderDraft.treatmentsCount })}
+                </span>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStartNewPromptOpen(false);
+                  handleOpenBaseLevelFromSidebar();
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-sm font-semibold text-slate-800 transition-colors whitespace-nowrap"
+              >
+                {t('startNewOpenExistingBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={handleStartFreshBuilderSystem}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold text-white transition-colors whitespace-nowrap shadow-xs"
+              >
+                {t('startNewConfirmDiscardBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div id="agro-portal-root" />
     </div>
   );
