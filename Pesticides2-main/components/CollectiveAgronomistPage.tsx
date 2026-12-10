@@ -79,6 +79,7 @@ export interface BuilderNavControls {
   back: () => void;
   forward: () => void;
   newCalculation: () => void;
+  discardDraft: () => void;
 }
 
 export interface ActiveBuilderDraftInfo {
@@ -2178,6 +2179,49 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setError(null);
   };
 
+  const executeDiscardDraft = () => {
+    if (generationTimerRef.current !== null) {
+      window.clearTimeout(generationTimerRef.current);
+      generationTimerRef.current = null;
+    }
+    setIsLoading(false);
+    setForwardStack([]);
+    setSelectedCrop(null);
+    setSelectedProblem(null);
+    setSelectedPlotType(null);
+    setIntegratedPlanFresh(null);
+    setComparedPlanFresh(null);
+    setAnalogContext(null);
+    setStateRegistryReplaceContext(null);
+    setGrowingPeriod(90);
+    setIsPreCare(false);
+    setIsAdamaOnly(false);
+    setIsUaLawOnly(false);
+    setAreaState('');
+    setSowingDateState('');
+    setFieldNameState('');
+    setHybridNameState('');
+    setActiveTemplateName(null);
+    setLoadedPlanId(null);
+    setLoadedPlanIsLocked(false);
+    setSavedBaselineSnapshot('');
+    setError(null);
+    setSecondaryReturnStep('plot');
+    setPriceDbReturnStep('plot');
+    setStockDbReturnStep('plot');
+    setSavedSystemsReturnStep('plot');
+    setStateRegistryReturnStep('plot');
+    setEuRegistryReturnStep('plot');
+
+    // Only reset builder step to 'plot' if currently on a builder wizard step,
+    // so discarding from another section (e.g., Saved Systems or Schedules) keeps the user there.
+    setStep((prevStep) =>
+      prevStep === 'results' || prevStep === 'problem' || prevStep === 'crop'
+        ? 'plot'
+        : prevStep
+    );
+  };
+
   const handleNewCalculation = () => {
     runWithUnsavedGuard(executeNewCalculation);
   };
@@ -2193,11 +2237,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     back: handleBack,
     forward: handleForward,
     newCalculation: handleNewCalculation,
+    discardDraft: executeDiscardDraft,
   });
   navActionsRef.current = {
     back: handleBack,
     forward: handleForward,
     newCalculation: handleNewCalculation,
+    discardDraft: executeDiscardDraft,
   };
 
   useEffect(() => {
@@ -2206,6 +2252,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       back: () => navActionsRef.current.back(),
       forward: () => navActionsRef.current.forward(),
       newCalculation: () => navActionsRef.current.newCalculation(),
+      discardDraft: () => navActionsRef.current.discardDraft(),
     };
     return () => {
       if (navControlsRef) {

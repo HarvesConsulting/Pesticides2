@@ -273,12 +273,17 @@ const App: React.FC = () => {
   const [pageBeforeAbout, setPageBeforeAbout] = useState<'landing' | 'builder'>('landing');
   const [hasMountedBuilder, setHasMountedBuilder] = useState(false);
   const [activeBuilderDraft, setActiveBuilderDraft] = useState<ActiveBuilderDraftInfo | null>(null);
+  const [confirmDiscardDraft, setConfirmDiscardDraft] = useState(false);
 
   useEffect(() => {
     if (currentPage === 'builder' && !hasMountedBuilder) {
       setHasMountedBuilder(true);
     }
   }, [currentPage, hasMountedBuilder]);
+
+  useEffect(() => {
+    setConfirmDiscardDraft(false);
+  }, [currentPage, activeBuilderDraft]);
 
   useEffect(() => {
     if (currentPage === 'chat' && !hasVisitedChat) {
@@ -2522,11 +2527,18 @@ const App: React.FC = () => {
   );
 
   const handleOpenBaseLevelFromSidebar = useCallback(() => {
+    setConfirmDiscardDraft(false);
     setLandingForwardSection(null);
     setRequestedPlanningLevel('base');
     setRequestedBuilderSection('builder');
     setCurrentPage('builder');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleDiscardBuilderDraft = useCallback(() => {
+    setConfirmDiscardDraft(false);
+    builderNavControlsRef.current?.discardDraft();
+    setActiveBuilderDraft(null);
   }, []);
 
   const handleOpenOperationalLevelFromSidebar = useCallback(() => {
@@ -2898,28 +2910,86 @@ const App: React.FC = () => {
                     : t('activeDraftSavedLabel')}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={handleOpenBaseLevelFromSidebar}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 shadow-xs ${
-                  activeBuilderDraft.isUnsaved
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                <span>{t('activeDraftReturnBtn')}</span>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="w-4 h-4 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {confirmDiscardDraft && activeBuilderDraft.isUnsaved ? (
+                  <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs">
+                    <span className="font-semibold text-rose-800 whitespace-nowrap">
+                      {t('activeDraftDiscardConfirmPrompt')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDiscardBuilderDraft}
+                      className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {t('activeDraftDiscardConfirmYes')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDiscardDraft(false)}
+                      className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {t('activeDraftDiscardConfirmCancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeBuilderDraft.isUnsaved) {
+                          setConfirmDiscardDraft(true);
+                        } else {
+                          handleDiscardBuilderDraft();
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        activeBuilderDraft.isUnsaved
+                          ? 'border-amber-300 bg-white hover:bg-rose-50 hover:border-rose-300 text-amber-900 hover:text-rose-800'
+                          : 'border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-900'
+                      }`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-3.5 h-3.5 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      <span>
+                        {activeBuilderDraft.isUnsaved
+                          ? t('activeDraftDiscardBtn')
+                          : t('activeDraftCloseBtn')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenBaseLevelFromSidebar}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 shadow-xs ${
+                        activeBuilderDraft.isUnsaved
+                          ? 'bg-amber-600 hover:bg-amber-700'
+                          : 'bg-emerald-600 hover:bg-emerald-700'
+                      }`}
+                    >
+                      <span>{t('activeDraftReturnBtn')}</span>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                      </svg>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         )}
