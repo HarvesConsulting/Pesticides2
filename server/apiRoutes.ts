@@ -12,6 +12,7 @@ import {
   parseVegetableProductsAcrossSites,
 } from './productScraper.ts';
 import { findAnalogsOnline } from './analogScraper.ts';
+import { getEuActiveSubstancesDataset } from './euPesticidesService.ts';
 
 const ALLOWED_SOURCE_IDS = new Set<MonitoringSiteInfo['id']>([
   'syngenta',
@@ -52,10 +53,12 @@ export interface ApiDispatchResult {
 export async function dispatchApiRequest(params: {
   method: string;
   path: string;
+  query?: Record<string, string>;
   body?: unknown;
 }): Promise<ApiDispatchResult> {
   const method = params.method.toUpperCase();
   const path = params.path.replace(/\/+$/, '') || '/';
+  const queryParams = params.query || {};
   const body: Record<string, unknown> =
     params.body && typeof params.body === 'object' && !Array.isArray(params.body)
       ? (params.body as Record<string, unknown>)
@@ -63,6 +66,33 @@ export async function dispatchApiRequest(params: {
 
   if (method === 'GET' && path === '/api/health') {
     return { status: 200, payload: { ok: true } };
+  }
+
+  if (method === 'GET' && path === '/api/eu-pesticides/active-substances') {
+    try {
+      const forceRefresh = queryParams.refresh === '1' || queryParams.refresh === 'true';
+      const data = await getEuActiveSubstancesDataset(forceRefresh);
+      return { status: 200, payload: data };
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Не вдалося завантажити дані активних речовин ЄС (data.europa.eu).';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/eu-pesticides/sync') {
+    try {
+      const data = await getEuActiveSubstancesDataset(true);
+      return { status: 200, payload: data };
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Не вдалося синхронізувати реєстр ЄС із data.europa.eu.';
+      return { status: 502, payload: { error: message } };
+    }
   }
 
   if (method === 'GET' && path === '/api/prices/sources') {

@@ -36,6 +36,7 @@ interface SidebarProps {
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
   stateRegistryCount?: number;
+  euRegistryCount?: number;
   onOpenBaseLevel?: () => void;
   onOpenOperationalLevel?: () => void;
   onOpenTemplates?: () => void;
@@ -44,6 +45,7 @@ interface SidebarProps {
   onOpenStockDb?: () => void;
   onOpenProductDb?: () => void;
   onOpenStateRegistryDb?: () => void;
+  onOpenEuRegistryDb?: () => void;
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
@@ -60,6 +62,7 @@ const DATABASE_SECTIONS: AppSection[] = [
   'priceDb',
   'productDb',
   'stateRegistryDb',
+  'euRegistryDb',
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -84,6 +87,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
   stateRegistryCount = 13360,
+  euRegistryCount = 1486,
   onOpenBaseLevel,
   onOpenOperationalLevel,
   onOpenTemplates,
@@ -92,6 +96,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenStockDb,
   onOpenProductDb,
   onOpenStateRegistryDb,
+  onOpenEuRegistryDb,
   onShowAbout,
   onShowHelp,
   onShowSupport,
@@ -194,6 +199,15 @@ const Sidebar: React.FC<SidebarProps> = ({
   const handleOpenStateRegistryDb = () => {
     if (onOpenStateRegistryDb) {
       onOpenStateRegistryDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenEuRegistryDb = () => {
+    if (onOpenEuRegistryDb) {
+      onOpenEuRegistryDb();
     } else {
       onNavigate('builder');
     }
@@ -476,7 +490,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <span className="truncate text-left">{t('databasesMenuTitle')}</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs font-semibold text-slate-500 tabular-nums">5</span>
+                    <span className="text-xs font-semibold text-slate-500 tabular-nums">6</span>
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className={`h-4 w-4 text-slate-400 transition-transform duration-150 ${
@@ -550,6 +564,18 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate text-left">{t('menuStateRegistryDb')}</span>
                         <span className="text-xs text-slate-400 tabular-nums shrink-0">
                           {stateRegistryCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenEuRegistryDb}
+                        className={subItemCls(activeSection === 'euRegistryDb')}
+                      >
+                        <span className="truncate text-left">{t('menuEuRegistryDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {euRegistryCount}
                         </span>
                       </button>
                     </li>

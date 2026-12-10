@@ -156,6 +156,7 @@ import {
   updateLocalFarmProfile,
 } from './services/farmProfileDbService';
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
+import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
 
 type Page = 'landing' | 'builder';
 
@@ -246,7 +247,7 @@ const App: React.FC = () => {
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null
+    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null
   >(null);
   const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
   const [builderActiveSection, setBuilderActiveSection] = useState<AppSection>('builder');
@@ -2534,6 +2535,15 @@ const App: React.FC = () => {
     });
   }, [runWithUnsavedGuard]);
 
+  const handleOpenEuRegistryDbFromSidebar = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      setLandingForwardSection(null);
+      setRequestedPlanningLevel('base');
+      setRequestedBuilderSection('euRegistryDb');
+      setCurrentPage('builder');
+    });
+  }, [runWithUnsavedGuard]);
+
   const handleOpenTemplatesFromSidebar = useCallback(() => {
     runWithUnsavedGuard(() => {
       setLandingForwardSection(null);
@@ -2664,6 +2674,7 @@ const App: React.FC = () => {
             onOpenPriceDb={handleOpenPriceDbFromSidebar}
             onOpenProductDb={handleOpenProductDbFromSidebar}
             onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
+            onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
             savedPlansCount={savedPlans.length}
             operationalPlansCount={activeOperationalPlans.length}
             templatesCount={savedTemplates.length}
@@ -2673,6 +2684,7 @@ const App: React.FC = () => {
             totalCatalogProductsCount={totalCatalogProductsCount}
             customProductsCount={customProducts.length}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
+            euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
           />
         );
     }
@@ -2702,6 +2714,7 @@ const App: React.FC = () => {
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
         stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
+        euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
         farmProfiles={farmProfiles}
         activeFarmProfile={activeFarmProfile}
         onSelectFarmProfile={handleSelectFarmProfile}
@@ -2723,6 +2736,7 @@ const App: React.FC = () => {
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
+        onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
@@ -2752,6 +2766,7 @@ const App: React.FC = () => {
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
         stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
+        euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
         onOpenBaseLevel={handleOpenBaseLevelFromSidebar}
         onOpenOperationalLevel={handleOpenOperationalLevelFromSidebar}
         onOpenTemplates={handleOpenTemplatesFromSidebar}
@@ -2760,6 +2775,7 @@ const App: React.FC = () => {
         onOpenStockDb={handleOpenStockDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
+        onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onShowAbout={() => setIsAboutModalOpen(true)}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}

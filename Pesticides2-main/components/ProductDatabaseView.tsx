@@ -51,6 +51,14 @@ import { findProductStockEntry } from '../services/systemsAnalyticsService';
 import { localizeRate } from '../services/calculationService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import CollapsibleInfo from './CollapsibleInfo';
+import EuSubstanceInspectorModal from './EuSubstanceInspectorModal';
+import {
+  checkProductEuRegistration,
+  EuActiveSubstance,
+  loadEuActiveSubstances,
+  ProductEuCheckStatus,
+  ProductEuRegistrationResult,
+} from '../services/euPesticidesService';
 
 interface ProductDatabaseViewProps {
   customProducts: CustomProductEntry[];
@@ -67,6 +75,7 @@ interface ProductDatabaseViewProps {
   onSaveProductFormulation?: (productName: string, formulation: string) => Promise<void>;
   onDeleteProductFormulation?: (mappingId: string) => Promise<void>;
   onSaveProductRotationLimit?: (productName: string, maxApplications: number) => Promise<void>;
+  onOpenEuRegistryDb?: (initialQuery?: string) => void;
 }
 
 type ViewTab = 'catalog' | 'parse' | 'manual';
@@ -163,11 +172,28 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   onSaveProductFormulation,
   onDeleteProductFormulation,
   onSaveProductRotationLimit,
+  onOpenEuRegistryDb,
 }) => {
   const { t, language } = useTranslation();
   const isUk = language === 'uk';
 
   const [activeTab, setActiveTab] = useState<ViewTab>('catalog');
+  const [euSubstances, setEuSubstances] = useState<EuActiveSubstance[] | null>(null);
+  const [euInspectorResult, setEuInspectorResult] = useState<ProductEuRegistrationResult | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadEuActiveSubstances(false)
+      .then((dataset) => {
+        if (!cancelled) setEuSubstances(dataset.items);
+      })
+      .catch(() => {
+        // Non-blocking: EU badges stay hidden if dataset cannot be fetched
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const unifiedProducts = useMemo(
     () => getUnifiedCatalogProducts(customProducts),
@@ -291,9 +317,28 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | CustomProductType>('all');
   const [cropFilter, setCropFilter] = useState<'all' | CropType>('all');
   const [originFilter, setOriginFilter] = useState<'all' | 'custom' | 'builtin'>('all');
+  const [euFilter, setEuFilter] = useState<'all' | ProductEuCheckStatus>('all');
   const [expandedRowKeys, setExpandedRowKeys] = useState<Record<string, boolean>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
+
+  const euCheckByRowKey = useMemo(() => {
+    const map = new Map<string, ProductEuRegistrationResult>();
+    if (!euSubstances) return map;
+    unifiedProducts.forEach((p) => {
+      const key = `${p.productName}::${p.productType}`;
+      map.set(
+        key,
+        checkProductEuRegistration(
+          p.productName,
+          p.activeIngredient || '',
+          p.activeIngredientEN,
+          euSubstances
+        )
+      );
+    });
+    return map;
+  }, [unifiedProducts, euSubstances]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -302,6 +347,10 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
       if (cropFilter !== 'all' && !p.crops.includes(cropFilter)) return false;
       if (originFilter === 'custom' && !p.isCustom) return false;
       if (originFilter === 'builtin' && p.isCustom) return false;
+      if (euFilter !== 'all') {
+        const euCheck = euCheckByRowKey.get(`${p.productName}::${p.productType}`);
+        if (!euCheck || euCheck.overallStatus !== euFilter) return false;
+      }
       if (!q) return true;
       const meta = getProductCatalogMeta.get(`${p.productName}::${p.productType}`);
       const weedMatch = p.spectrum
@@ -321,7 +370,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         weedMatch
       );
     });
-  }, [unifiedProducts, searchTerm, typeFilter, cropFilter, originFilter, getProductCatalogMeta]);
+  }, [unifiedProducts, searchTerm, typeFilter, cropFilter, originFilter, euFilter, euCheckByRowKey, getProductCatalogMeta]);
 
   const areAllVisibleExpanded = useMemo(() => {
     if (filteredCatalog.length === 0) return false;
@@ -1125,6 +1174,20 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               <option value="custom">{isUk ? 'Додані / спарсені' : 'Custom / Parsed'}</option>
               <option value="builtin">{isUk ? 'Базовий каталог' : 'Built-in catalog'}</option>
             </select>
+            {euSubstances && (
+              <select
+                value={euFilter}
+                onChange={(e) => setEuFilter(e.target.value as 'all' | ProductEuCheckStatus)}
+                className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="all">{isUk ? 'ЄС: Усі статуси' : 'EU: All statuses'}</option>
+                <option value="approved">{t('euBadgeApproved')}</option>
+                <option value="approved_warning">{t('euBadgeWarning')}</option>
+                <option value="pending">{t('euBadgePending')}</option>
+                <option value="not_approved">{t('euBadgeNotApproved')}</option>
+                <option value="not_found">{t('euBadgeNotFound')}</option>
+              </select>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1168,6 +1231,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                   setTypeFilter('all');
                   setCropFilter('all');
                   setOriginFilter('all');
+                  setEuFilter('all');
                 }}
                 className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -1355,12 +1419,46 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                             </div>
                           </td>
 
-                          {/* 4. Active Ingredient (UK + EN) */}
-                          <td className="py-3 pr-3 text-xs text-slate-700 max-w-[200px]">
+                          {/* 4. Active Ingredient (UK + EN) & EU Status */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 max-w-[215px]">
                             <div className="font-medium text-slate-800">{item.activeIngredient || '—'}</div>
                             {item.activeIngredientEN && (
                               <div className="text-slate-400 mt-0.5">{item.activeIngredientEN}</div>
                             )}
+                            {(() => {
+                              const euCheck = euCheckByRowKey.get(rowKey);
+                              if (!euCheck) return null;
+                              const badgeCls =
+                                euCheck.overallStatus === 'approved'
+                                  ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
+                                  : euCheck.overallStatus === 'approved_warning'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                                    : euCheck.overallStatus === 'pending'
+                                      ? 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100'
+                                      : euCheck.overallStatus === 'not_approved'
+                                        ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                                        : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200';
+                              const badgeText =
+                                euCheck.overallStatus === 'approved'
+                                  ? t('euBadgeApproved')
+                                  : euCheck.overallStatus === 'approved_warning'
+                                    ? t('euBadgeWarning')
+                                    : euCheck.overallStatus === 'pending'
+                                      ? t('euBadgePending')
+                                      : euCheck.overallStatus === 'not_approved'
+                                        ? t('euBadgeNotApproved')
+                                        : t('euBadgeNotFound');
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => setEuInspectorResult(euCheck)}
+                                  className={`mt-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold rounded border transition-colors whitespace-nowrap ${badgeCls}`}
+                                  title={t('euReportTitle')}
+                                >
+                                  {badgeText}
+                                </button>
+                              );
+                            })()}
                           </td>
 
                           {/* 5. Control Spectrum / Herbicide Target */}
@@ -3468,6 +3566,20 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           </div>
         </div>
       )}
+
+      <EuSubstanceInspectorModal
+        isOpen={Boolean(euInspectorResult)}
+        result={euInspectorResult}
+        onClose={() => setEuInspectorResult(null)}
+        onOpenInEuDb={
+          onOpenEuRegistryDb
+            ? (query) => {
+                setEuInspectorResult(null);
+                onOpenEuRegistryDb(query);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };

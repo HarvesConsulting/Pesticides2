@@ -38,7 +38,14 @@ import {
   ProductRegistryCheckResult,
   StateRegistryEntry,
 } from '../services/stateRegistryService';
+import {
+  analyzePlanEuRegistration,
+  EuActiveSubstance,
+  loadEuActiveSubstances,
+  ProductEuRegistrationResult,
+} from '../services/euPesticidesService';
 import CollapsibleInfo from './CollapsibleInfo';
+import EuSubstanceInspectorModal from './EuSubstanceInspectorModal';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -62,6 +69,7 @@ interface IntegratedSystemTableProps {
   freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenStockDb?: (planProducts?: string[]) => void;
   onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
+  onOpenEuRegistryDb?: (initialQuery?: string) => void;
   onOpenAnalogModal?: (treatmentIndex: number, productIndex: number, product: Product, readOnly?: boolean) => void;
   onOpenStateRegistryReplaceModal?: (
     treatmentIndex: number,
@@ -100,6 +108,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     freeStockMap,
     onOpenStockDb,
     onOpenStateRegistryDb,
+    onOpenEuRegistryDb,
     onOpenAnalogModal,
     onOpenStateRegistryReplaceModal,
     readOnly = false,
@@ -122,6 +131,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [registryEntries, setRegistryEntries] = useState<StateRegistryEntry[] | null>(null);
     const [isRegistryLoading, setIsRegistryLoading] = useState<boolean>(true);
     const [registryLoadError, setRegistryLoadError] = useState<boolean>(false);
+    const [euSubstances, setEuSubstances] = useState<EuActiveSubstance[] | null>(null);
+    const [isEuLoading, setIsEuLoading] = useState<boolean>(true);
+    const [euLoadError, setEuLoadError] = useState<boolean>(false);
+    const [euInspectorResult, setEuInspectorResult] = useState<ProductEuRegistrationResult | null>(null);
 
     useEffect(() => {
       let isCancelled = false;
@@ -145,6 +158,28 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       };
     }, []);
 
+    useEffect(() => {
+      let isCancelled = false;
+      setIsEuLoading(true);
+      setEuLoadError(false);
+      loadEuActiveSubstances(false)
+        .then((dataset) => {
+          if (!isCancelled) {
+            setEuSubstances(dataset.items);
+            setIsEuLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!isCancelled) {
+            setEuLoadError(true);
+            setIsEuLoading(false);
+          }
+        });
+      return () => {
+        isCancelled = true;
+      };
+    }, []);
+
     const resistanceReport = useMemo(() => analyzePlanResistance(plan || []), [plan]);
     const compatibilityReport = useMemo(
       () => analyzePlanCompatibility(plan || [], compatibilityDb),
@@ -158,6 +193,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       if (!cropType || !registryEntries) return null;
       return analyzePlanStateRegistry(plan || [], cropType, registryEntries);
     }, [plan, cropType, registryEntries]);
+    const euReport = useMemo(() => {
+      if (!euSubstances) return null;
+      return analyzePlanEuRegistration(plan || [], euSubstances);
+    }, [plan, euSubstances]);
     const costReport = useMemo(
       () => calculatePlanCostReport(plan || [], plotType, area, productPrices),
       [plan, plotType, area, productPrices]
@@ -728,6 +767,170 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         </CollapsibleInfo>
       )}
 
+      {/* EU Active Substance Registration Compliance Panel (data.europa.eu) */}
+      <CollapsibleInfo
+        className="mb-4"
+        variant="banner"
+        tone={
+          isEuLoading
+            ? 'neutral'
+            : euLoadError
+              ? 'amber'
+              : !euReport || (euReport.isEuCompliant && euReport.approvedWarningCount === 0)
+                ? 'emerald'
+                : euReport.notApprovedCount > 0
+                  ? 'red'
+                  : 'amber'
+        }
+        title={t('euReportTitle')}
+        badge={
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded border tabular-nums ${
+              isEuLoading
+                ? 'bg-white text-slate-600 border-slate-200'
+                : euLoadError
+                  ? 'bg-white text-amber-800 border-amber-200'
+                  : !euReport || (euReport.isEuCompliant && euReport.approvedWarningCount === 0)
+                    ? 'bg-white text-emerald-800 border-emerald-200'
+                    : euReport.notApprovedCount > 0
+                      ? 'bg-white text-red-800 border-red-200'
+                      : 'bg-white text-amber-800 border-amber-200'
+            }`}
+          >
+            {isEuLoading
+              ? '…'
+              : euLoadError
+                ? '!'
+                : !euReport || euReport.flaggedResults.length === 0
+                  ? 'EU OK'
+                  : euReport.flaggedResults.length}
+          </span>
+        }
+        actionSlot={
+          onOpenEuRegistryDb ? (
+            <button
+              type="button"
+              onClick={() => onOpenEuRegistryDb('')}
+              className="text-xs font-bold px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+            >
+              {t('menuEuRegistryDb')}
+            </button>
+          ) : undefined
+        }
+      >
+        {isEuLoading ? (
+          <p className="font-medium">{t('euReportLoading')}</p>
+        ) : euLoadError ? (
+          <p className="font-medium">{t('euReportLoadError')}</p>
+        ) : euReport ? (
+          <div className="space-y-2">
+            <p className="font-medium">
+              {euReport.flaggedResults.length === 0
+                ? t('euReportAllApproved', { total: euReport.totalUniqueProducts })
+                : t('euReportIssuesFound', {
+                    count: euReport.flaggedResults.length,
+                    total: euReport.totalUniqueProducts,
+                  })}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+              <span className="font-semibold text-emerald-800">
+                {language === 'uk' ? 'Схвалено' : 'Approved'}: {euReport.approvedCount}
+              </span>
+              {euReport.approvedWarningCount > 0 && (
+                <span className="font-semibold text-amber-800">
+                  {language === 'uk' ? 'Кандидат на заміну / строк' : 'CfS / Expiring'}:{' '}
+                  {euReport.approvedWarningCount}
+                </span>
+              )}
+              {euReport.pendingCount > 0 && (
+                <span className="font-semibold text-sky-800">
+                  {language === 'uk' ? 'На розгляді' : 'Pending'}: {euReport.pendingCount}
+                </span>
+              )}
+              {euReport.notApprovedCount > 0 && (
+                <span className="font-semibold text-red-700">
+                  {language === 'uk' ? 'Не схвалено в ЄС' : 'Not approved in EU'}:{' '}
+                  {euReport.notApprovedCount}
+                </span>
+              )}
+              {euReport.notFoundCount > 0 && (
+                <span className="font-semibold text-slate-600">
+                  {language === 'uk' ? 'Відсутня в реєстрі ЄС' : 'Not listed'}:{' '}
+                  {euReport.notFoundCount}
+                </span>
+              )}
+            </div>
+            {euReport.flaggedResults.length > 0 && (
+              <ul className="space-y-1.5 text-xs list-disc list-inside">
+                {euReport.flaggedResults.map((item) => {
+                  const ingredientNotes = item.ingredients
+                    .filter((ing) => ing.status !== 'approved')
+                    .map((ing) => {
+                      const sub = ing.matchedSubstance;
+                      const label = sub ? sub.name : ing.rawToken;
+                      if (ing.status === 'not_approved') {
+                        return language === 'uk'
+                          ? `${label} — не схвалено в ЄС`
+                          : `${label} — not approved in EU`;
+                      }
+                      if (ing.status === 'pending') {
+                        return language === 'uk'
+                          ? `${label} — на розгляді`
+                          : `${label} — pending`;
+                      }
+                      if (ing.status === 'approved_warning') {
+                        const reasons: string[] = [];
+                        if (sub?.cfs) {
+                          reasons.push(language === 'uk' ? 'кандидат на заміну (CfS)' : 'Candidate for Substitution');
+                        }
+                        if (ing.isExpiringSoon && sub?.expiryDate) {
+                          reasons.push(
+                            language === 'uk'
+                              ? `строк до ${sub.expiryDate}`
+                              : `expires ${sub.expiryDate}`
+                          );
+                        }
+                        return `${label} (${reasons.join(', ') || (language === 'uk' ? 'увага' : 'warning')})`;
+                      }
+                      return language === 'uk'
+                        ? `${label} — немає в реєстрі ЄС`
+                        : `${label} — not in EU registry`;
+                    });
+                  const firstSearchToken =
+                    item.ingredients.find((ing) => ing.status !== 'approved')?.matchedSubstance?.name ||
+                    item.ingredients[0]?.matchedSubstance?.name ||
+                    item.activeIngredientEN ||
+                    item.activeIngredient;
+
+                  return (
+                    <li key={item.productKey}>
+                      <span className="font-semibold text-slate-900">{item.productName}:</span>{' '}
+                      <span>{ingredientNotes.join('; ')}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEuInspectorResult(item)}
+                        className="ml-2 px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-[11px] whitespace-nowrap transition-colors"
+                      >
+                        {t('euInspectDetailsBtn')}
+                      </button>
+                      {onOpenEuRegistryDb && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenEuRegistryDb(firstSearchToken)}
+                          className="ml-2 font-bold underline hover:opacity-80 whitespace-nowrap"
+                        >
+                          {t('euDbOpenInspector')} →
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </CollapsibleInfo>
+
       {/* Protection System Cost Evaluation Panel */}
       <div className="mb-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -1279,6 +1482,53 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                               );
                             }
 
+                            const euCheck: ProductEuRegistrationResult | undefined =
+                              euReport?.resultsByProductKey[
+                                p.productName.trim().toLowerCase()
+                              ];
+
+                            let euBadgeNode: React.ReactNode = null;
+                            if (euCheck) {
+                              let euLabel = '';
+                              let euCls = '';
+                              if (euCheck.overallStatus === 'approved') {
+                                euLabel = language === 'uk' ? 'ЄС ✓' : 'EU ✓';
+                                euCls = 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100';
+                              } else if (euCheck.overallStatus === 'approved_warning') {
+                                euLabel = t('euBadgeWarning');
+                                euCls = 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+                              } else if (euCheck.overallStatus === 'pending') {
+                                euLabel = t('euBadgePending');
+                                euCls = 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100';
+                              } else if (euCheck.overallStatus === 'not_approved') {
+                                euLabel = t('euBadgeNotApproved');
+                                euCls = 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100';
+                              } else {
+                                euLabel = t('euBadgeNotFound');
+                                euCls = 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200';
+                              }
+
+                              const euTooltip = euCheck.ingredients
+                                .map((ing) => {
+                                  const nm = ing.matchedSubstance?.name || ing.rawToken;
+                                  const st = ing.matchedSubstance?.status || (language === 'uk' ? 'відсутня' : 'not listed');
+                                  const exp = ing.matchedSubstance?.expiryDate ? `, до ${ing.matchedSubstance.expiryDate}` : '';
+                                  return `${nm}: ${st}${exp}`;
+                                })
+                                .join(' | ');
+
+                              euBadgeNode = (
+                                <button
+                                  type="button"
+                                  onClick={() => setEuInspectorResult(euCheck)}
+                                  className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border transition-colors whitespace-nowrap ${euCls}`}
+                                  title={`${t('euReportTitle')} — ${euTooltip}`}
+                                >
+                                  {euLabel}
+                                </button>
+                              );
+                            }
+
                             const calculatedAmount = area
                               ? calculateAmountForArea(rate || '', area, plotType, language)
                               : '';
@@ -1523,6 +1773,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                       {(resistance.displayBadge ||
                                         formulation ||
                                         registryBadgeNode ||
+                                        euBadgeNode ||
                                         isRotationExceeded ||
                                         (p.type === 'insecticide' && p.preCare) ||
                                         isPreCare) && (
@@ -1543,6 +1794,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                                             </span>
                                           )}
                                           {registryBadgeNode}
+                                          {euBadgeNode}
                                           {p.type === 'insecticide' && p.preCare && (
                                             <span
                                               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
@@ -1797,6 +2049,20 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           </button>
         </div>
       )}
+
+      <EuSubstanceInspectorModal
+        isOpen={Boolean(euInspectorResult)}
+        result={euInspectorResult}
+        onClose={() => setEuInspectorResult(null)}
+        onOpenInEuDb={
+          onOpenEuRegistryDb
+            ? (query) => {
+                setEuInspectorResult(null);
+                onOpenEuRegistryDb(query);
+              }
+            : undefined
+        }
+      />
     </>
   );
 };

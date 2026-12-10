@@ -2,14 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { MenuIcon } from './icons/MenuIcon';
 
-interface TopProductItem {
-  name: string;
-  activeIngredientEN: string;
-  categoryLabel: string;
-  categoryTone: string;
-  url?: string;
-}
-
 interface LandingPageProps {
   onStartBuilder: () => void;
   onOpenSavedPlans: () => void;
@@ -21,6 +13,7 @@ interface LandingPageProps {
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
   onOpenStateRegistryDb: () => void;
+  onOpenEuRegistryDb: () => void;
   savedPlansCount?: number;
   operationalPlansCount?: number;
   templatesCount?: number;
@@ -30,6 +23,7 @@ interface LandingPageProps {
   totalCatalogProductsCount?: number;
   customProductsCount?: number;
   stateRegistryCount?: number;
+  euRegistryCount?: number;
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({
@@ -43,6 +37,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   onOpenPriceDb,
   onOpenProductDb,
   onOpenStateRegistryDb,
+  onOpenEuRegistryDb,
   savedPlansCount = 0,
   operationalPlansCount = 0,
   templatesCount = 0,
@@ -52,9 +47,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
   totalCatalogProductsCount = 0,
   customProductsCount = 0,
   stateRegistryCount = 13360,
+  euRegistryCount = 1486,
 }) => {
-  const { t, language } = useTranslation();
-  const [isTickerPaused, setIsTickerPaused] = useState(false);
+  const { t } = useTranslation();
   const [isDbMenuOpen, setIsDbMenuOpen] = useState(false);
   const dbMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -77,41 +72,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isDbMenuOpen]);
-
-  const topProducts: TopProductItem[] = [
-    { name: 'Зорвек Інкантія', activeIngredientEN: 'oxathiapiprolin + famoxadone', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
-    { name: 'Ридоміл Голд Р', activeIngredientEN: 'metalaxyl-m + copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
-    { name: 'Сігнум', activeIngredientEN: 'boscalid + pyraclostrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
-    { name: 'Квадріс', activeIngredientEN: 'azoxystrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
-    { name: 'Медян Екстра', activeIngredientEN: 'copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
-
-    { name: 'Белт', activeIngredientEN: 'flubendiamide', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
-    { name: 'Радіант', activeIngredientEN: 'spinetoram', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
-    { name: 'Проклейм', activeIngredientEN: 'emamectin benzoate', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
-    { name: 'Мовенто', activeIngredientEN: 'spirotetramat', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
-    { name: 'Кораген', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
-
-    { name: 'Зенкор', activeIngredientEN: 'metribuzin', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
-    { name: 'Тітус', activeIngredientEN: 'rimsulfuron', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
-    { name: 'Челендж', activeIngredientEN: 'aclonifen', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
-    { name: 'Фузілад Форте', activeIngredientEN: 'fluazifop-P-butyl', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
-    { name: 'Гезагард', activeIngredientEN: 'prometryn', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
-
-    { name: 'Камбаліо® Смарт', activeIngredientEN: 'fluxapyroxad + pyraclostrobin', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.cropscience.bayer.ua/Products/Fungicides/KambalioSmart' },
-    { name: 'Акваті', activeIngredientEN: 'prosulfocarb', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.syngenta.ua/akvati-800-ec-ke-novynka-vid-synhenta' },
-    { name: 'Ріджбек', activeIngredientEN: 'isocycloseram', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.corteva.com.ua/products-and-solutions/crop-protection/ridgeback.html' },
-    { name: 'Вантакор', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://fmc.com/ua/uk/products/insecticides/vantacor/' },
-    { name: 'Міравіс® Нео', activeIngredientEN: 'azoxystrobin + pydiflumetofen + propiconazole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.syngenta.ua/sites/g/files/kgtney1466/files/media/document/2023/12/22/%D0%BA%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3_%D0%BD%D0%BE%D0%B2%D0%B8%D0%BD%D0%BE%D0%BA_%D0%BA.pdf' },
-  ];
-
-  const handleFindPrice = (product: TopProductItem) => {
-    if (product.url) {
-      window.open(product.url, '_blank', 'noopener,noreferrer');
-    } else {
-      const query = encodeURIComponent(`${product.name} ціна купити`);
-      window.open(`https://www.google.com/search?q=${query}`, '_blank', 'noopener,noreferrer');
-    }
-  };
 
   const databaseItems = [
     {
@@ -144,62 +104,16 @@ const LandingPage: React.FC<LandingPageProps> = ({
       meta: t('stateRegistryDbCountBadge', { count: stateRegistryCount }),
       onClick: onOpenStateRegistryDb,
     },
+    {
+      id: 'euRegistry',
+      title: t('menuEuRegistryDb'),
+      meta: t('euRegistryDbCountBadge', { count: euRegistryCount }),
+      onClick: onOpenEuRegistryDb,
+    },
   ];
-
-  const renderTickerSet = (keyPrefix: string) =>
-    topProducts.map((product) => {
-      const displayName = language === 'uk' ? product.name : product.activeIngredientEN;
-      return (
-        <button
-          key={`${keyPrefix}-${product.name}`}
-          type="button"
-          onClick={() => handleFindPrice(product)}
-          title={`${product.categoryLabel}: ${displayName} — ${t('findPrice')}`}
-          className="inline-flex items-center gap-2 px-4 py-1 text-sm text-slate-700 hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
-        >
-          <span className={`text-xs font-semibold ${product.categoryTone}`}>
-            {product.categoryLabel}
-          </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
-          <span className="font-semibold text-slate-900 hover:text-emerald-700">{displayName}</span>
-          <span className="text-xs text-slate-400">↗</span>
-          <span aria-hidden="true" className="ml-3 text-slate-200">|</span>
-        </button>
-      );
-    });
 
   return (
     <div className="w-full">
-      {/* Running TOP Products Ticker */}
-      <section
-        aria-label={t('landingTopProductsLabel')}
-        className="w-full bg-white border-b border-slate-200"
-      >
-        <div className="flex items-center">
-          <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0">
-            {t('landingTopProductsLabel')}
-          </div>
-
-          <div className="marquee-container flex-1 min-w-0 overflow-hidden py-1.5">
-            <div className={`marquee-track items-center ${isTickerPaused ? 'is-paused' : ''}`}>
-              <div className="flex items-center">{renderTickerSet('a')}</div>
-              <div className="flex items-center" aria-hidden="true">{renderTickerSet('b')}</div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsTickerPaused((prev) => !prev)}
-            aria-pressed={isTickerPaused}
-            aria-label={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
-            title={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
-            className="px-3.5 py-2.5 border-l border-slate-200 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 min-h-[40px]"
-          >
-            {isTickerPaused ? '▶' : '❚❚'}
-          </button>
-        </div>
-      </section>
-
       {/* Main Start Workspace */}
       <div className="agro-safe-x agro-landscape-compact-section max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-20">
         {/* 6 Main Action Buttons */}

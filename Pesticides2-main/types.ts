@@ -548,7 +548,8 @@ export type AppSection =
   | 'compatibilityDb'
   | 'priceDb'
   | 'productDb'
-  | 'stateRegistryDb';
+  | 'stateRegistryDb'
+  | 'euRegistryDb';
 
 export interface UserProfile {
   uid: string;

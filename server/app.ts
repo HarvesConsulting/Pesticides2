@@ -15,9 +15,15 @@ export function createApiApp() {
   });
 
   app.all('/api/{*splat}', async (req, res) => {
+    const query: Record<string, string> = {};
+    for (const [k, v] of Object.entries(req.query || {})) {
+      if (typeof v === 'string') query[k] = v;
+      else if (Array.isArray(v) && typeof v[0] === 'string') query[k] = v[0];
+    }
     const result = await dispatchApiRequest({
       method: req.method,
       path: req.path,
+      query,
       body: req.body,
     });
     res.status(result.status).json(result.payload);

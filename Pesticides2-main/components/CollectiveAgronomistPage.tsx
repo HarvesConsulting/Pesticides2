@@ -34,6 +34,7 @@ import ProductDatabaseView from './ProductDatabaseView';
 import SystemsAnalyticsView from './SystemsAnalyticsView';
 import SavedSystemsPage from './SavedSystemsPage';
 import StateRegistryDatabaseView from './StateRegistryDatabaseView';
+import EuPesticidesDatabaseView from './EuPesticidesDatabaseView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { SaveProductPriceInput } from '../services/priceDbService';
 import { SaveProductStockInput } from '../services/stockDbService';
@@ -44,7 +45,7 @@ import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -127,7 +128,7 @@ interface CollectiveAgronomistPageProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
+  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
   onRequestedSectionHandled?: () => void;
   requestedPlanningLevel?: PlanningLevel | null;
   onRequestedPlanningLevelHandled?: () => void;
@@ -394,6 +395,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [stateRegistrySearchQuery, setStateRegistrySearchQuery] = useState<string>('');
   const [stateRegistryCropFilter, setStateRegistryCropFilter] = useState<'ALL' | CropType>('ALL');
   const [stateRegistryReturnStep, setStateRegistryReturnStep] = useState<'plot' | 'results'>('plot');
+  const [euRegistrySearchQuery, setEuRegistrySearchQuery] = useState<string>('');
+  const [euRegistryReturnStep, setEuRegistryReturnStep] = useState<'plot' | 'results' | 'productDb'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const [savedBaselineSnapshot, setSavedBaselineSnapshot] = useState<string>('');
   interface StepForwardSnapshot {
@@ -424,6 +427,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     stateRegistrySearchQuery: string;
     stateRegistryCropFilter: 'ALL' | CropType;
     stateRegistryReturnStep: 'plot' | 'results';
+    euRegistrySearchQuery: string;
+    euRegistryReturnStep: 'plot' | 'results' | 'productDb';
     templateCropFilter: CropType | 'ALL';
   }
   const [forwardStack, setForwardStack] = useState<StepForwardSnapshot[]>([]);
@@ -736,6 +741,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setStateRegistrySearchQuery('');
         setStateRegistryCropFilter('ALL');
         setStateRegistryReturnStep('plot');
+      }
+      if (requestedSection === 'euRegistryDb') {
+        setEuRegistrySearchQuery('');
+        setEuRegistryReturnStep('plot');
       }
       setEnteredViaDirectSection(true);
       setPlanningLevel('base');
@@ -1681,6 +1690,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setStep('stateRegistryDb');
   };
 
+  const handleOpenEuRegistryDbView = (
+    initialQuery = '',
+    returnTo: 'plot' | 'results' | 'productDb' = 'plot'
+  ) => {
+    setEuRegistrySearchQuery(initialQuery);
+    setEuRegistryReturnStep(returnTo);
+    setForwardStack([]);
+    setStep('euRegistryDb');
+  };
+
   const cloneHistoryTrack = (track: PlanHistoryTrack): PlanHistoryTrack => ({
     current: track.current ? clonePlanSnapshot(track.current) : null,
     past: track.past.map((p) => clonePlanSnapshot(p)),
@@ -1715,6 +1734,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     stateRegistrySearchQuery,
     stateRegistryCropFilter,
     stateRegistryReturnStep,
+    euRegistrySearchQuery,
+    euRegistryReturnStep,
     templateCropFilter,
   });
 
@@ -1787,6 +1808,17 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'stateRegistryDb':
         if (stateRegistryReturnStep === 'results' && integratedPlan) {
           setStep('results');
+        } else if (enteredViaDirectSection) {
+          onBackToLanding();
+        } else {
+          setStep('plot');
+        }
+        break;
+      case 'euRegistryDb':
+        if (euRegistryReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (euRegistryReturnStep === 'productDb') {
+          setStep('productDb');
         } else if (enteredViaDirectSection) {
           onBackToLanding();
         } else {
@@ -1880,6 +1912,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         target.step === 'templates' ||
         target.step === 'productDb' ||
         target.step === 'stateRegistryDb' ||
+        target.step === 'euRegistryDb' ||
         target.step === 'systemsAnalytics' ||
         target.step === 'savedSystems';
 
@@ -1892,6 +1925,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setStateRegistrySearchQuery(target.stateRegistrySearchQuery);
         setStateRegistryCropFilter(target.stateRegistryCropFilter);
         setStateRegistryReturnStep(target.stateRegistryReturnStep);
+        setEuRegistrySearchQuery(target.euRegistrySearchQuery);
+        setEuRegistryReturnStep(target.euRegistryReturnStep);
         setTemplateCropFilter(target.templateCropFilter);
         setStep(target.step);
         return;
@@ -2231,6 +2266,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onSaveProductFormulation={onSaveProductFormulation}
             onDeleteProductFormulation={onDeleteProductFormulation}
             onSaveProductRotationLimit={onSaveProductRotationLimit}
+            onOpenEuRegistryDb={(initialQuery) =>
+              handleOpenEuRegistryDbView(initialQuery || '', 'productDb')
+            }
           />
         );
       case 'stateRegistryDb':
@@ -2244,6 +2282,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               stateRegistryReturnStep === 'results' && integratedPlan
                 ? () => setStep('results')
                 : undefined
+            }
+          />
+        );
+      case 'euRegistryDb':
+        return (
+          <EuPesticidesDatabaseView
+            initialSearchQuery={euRegistrySearchQuery}
+            onBackToPlan={
+              euRegistryReturnStep === 'results' && integratedPlan
+                ? () => setStep('results')
+                : euRegistryReturnStep === 'productDb'
+                  ? () => setStep('productDb')
+                  : undefined
             }
           />
         );
@@ -2331,6 +2382,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               onOpenStateRegistryDb={(initialQuery, cropFilter) =>
                 runWithUnsavedGuard(() =>
                   handleOpenStateRegistryDbView(initialQuery || '', cropFilter || 'ALL', 'results')
+                )
+              }
+              onOpenEuRegistryDb={(initialQuery) =>
+                runWithUnsavedGuard(() =>
+                  handleOpenEuRegistryDbView(initialQuery || '', 'results')
                 )
               }
               customCropData={effectiveCropData}

@@ -12,7 +12,11 @@ export const beetHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Неселективний контактний гербіцид. Використовується до посіву або до висадки розсади буряків.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['всі види бур\'янів'],
+            moderatelySensitive: ['осот (види)', 'хвощ польовий', 'берізка польова'],
+            resistant: [],
+        },
         applicationInfo: 'Неселективний контактний гербіцид. Використовується до посіву або до висадки розсади буряків.',
     },
     {
@@ -23,7 +27,11 @@ export const beetHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Використовується до сходів культури, а також в якості десиканта.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['всі види бур\'янів'],
+            moderatelySensitive: ['осот (види)', 'хвощ польовий', 'берізка польова'],
+            resistant: [],
+        },
         applicationInfo: 'Використовується до сходів культури, а також в якості десиканта.',
     },
     {
@@ -124,7 +132,11 @@ export const beetHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Група гербіцидів для контролю злакових бур\'янів.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['мишій (види)', 'просо (види)', 'лисохвіст (види)', 'пальчатка (види)', 'тонконіг (види)', 'метлюг звичайний', 'гумай', 'вівсюг звичайний', 'пирій повзучий'],
+            moderatelySensitive: [],
+            resistant: [],
+        },
         applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів.',
     },
 ];
@@ -307,7 +319,11 @@ export const celeryHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Група гербіцидів для контролю злакових бур\'янів.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['мишій (види)', 'просо (види)', 'лисохвіст (види)', 'пальчатка (види)', 'тонконіг (види)', 'метлюг звичайний', 'гумай', 'вівсюг звичайний', 'пирій повзучий'],
+            moderatelySensitive: [],
+            resistant: [],
+        },
         applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів.',
     },
 ];
@@ -446,7 +462,11 @@ export const cornHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Неселективний гербіцид системної дії для знищення всіх видів бур’янів до посіву кукурудзи.',
-        spectrum: { sensitive: ['всі бур\'яни'], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['всі види бур\'янів'],
+            moderatelySensitive: ['осот (види)', 'хвощ польовий', 'берізка польова'],
+            resistant: [],
+        },
         applicationInfo: 'Застосовується по вегетуючих бур’янах до висівання культури.',
     },
     {
@@ -457,7 +477,11 @@ export const cornHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Контактний гербіцид суцільної дії.',
-        spectrum: { sensitive: ['всі однорічні бур\'яни'], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['всі види бур\'янів'],
+            moderatelySensitive: ['осот (види)', 'хвощ польовий', 'берізка польова'],
+            resistant: [],
+        },
         applicationInfo: 'Застосовується до висадки або сходів культури.',
     },
     {

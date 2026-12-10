@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product } from '../types';
 import { cropData } from '../data/cropData';
 import HerbicideCard from './HerbicideCard';
+import HerbicideWeedMatrix from './HerbicideWeedMatrix';
 import FungicideCard from './FungicideCard';
 import InsecticideCard from './InsecticideCard';
 import IntegratedSystemTable from './IntegratedSystemTable';
@@ -45,6 +46,7 @@ interface ResultsDisplayProps {
   freeStockMap?: Map<string, FreeStockRemainder>;
   onOpenStockDb?: (highlightProducts?: string[]) => void;
   onOpenStateRegistryDb?: (initialQuery?: string, cropFilter?: CropType | 'ALL') => void;
+  onOpenEuRegistryDb?: (initialQuery?: string) => void;
   customCropData?: Record<CropType, CropData>;
   analogAutoSavedNotice?: string | null;
   onOpenProductDb?: () => void;
@@ -116,6 +118,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   freeStockMap,
   onOpenStockDb,
   onOpenStateRegistryDb,
+  onOpenEuRegistryDb,
   customCropData,
   analogAutoSavedNotice,
   onOpenProductDb,
@@ -168,6 +171,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [fracFilters, setFracFilters] = useState<Record<string, boolean>>({});
   const [iracFilters, setIracFilters] = useState<Record<string, boolean>>({});
   const [groupByClass, setGroupByClass] = useState(false);
+  const [weedsViewMode, setWeedsViewMode] = useState<'both' | 'matrix' | 'cards'>('both');
   const [area, setArea] = useState(initialArea);
   const [sowingDate, setSowingDate] = useState(initialSowingDate);
   const [fieldName, setFieldName] = useState(initialFieldName);
@@ -534,8 +538,43 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     switch (problemType) {
       case ProblemType.Weeds:
         return data.herbicides.length > 0 ? (
-          <div className="space-y-4">
-            {data.herbicides.map((h, index) => <HerbicideCard key={index} herbicide={h} compatibilityDb={compatibilityDb} />)}
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-1 text-xs">
+                {(
+                  [
+                    { id: 'both', label: t('weedsViewBoth') },
+                    { id: 'matrix', label: t('weedsViewMatrix') },
+                    { id: 'cards', label: t('weedsViewCards') },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setWeedsViewMode(mode.id)}
+                    className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      weedsViewMode === mode.id
+                        ? 'bg-white text-emerald-800 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(weedsViewMode === 'both' || weedsViewMode === 'matrix') && (
+              <HerbicideWeedMatrix herbicides={data.herbicides} cropType={cropType} />
+            )}
+
+            {(weedsViewMode === 'both' || weedsViewMode === 'cards') && (
+              <div className="space-y-4">
+                {data.herbicides.map((h, index) => (
+                  <HerbicideCard key={index} herbicide={h} compatibilityDb={compatibilityDb} />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-center text-gray-500 py-4">{t('noDataForCrop')}</p>
@@ -1056,6 +1095,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 onOpenPriceDb={onOpenPriceDb}
                 onOpenStockDb={onOpenStockDb}
                 onOpenStateRegistryDb={onOpenStateRegistryDb}
+                onOpenEuRegistryDb={onOpenEuRegistryDb}
                 onOpenAnalogModal={onOpenAnalogModal}
                 onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
                 onOpenReplacementModal={onOpenReplacementModal}
@@ -1112,6 +1152,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   freeStockMap={freeStockMap}
                   onOpenStockDb={onOpenStockDb}
                   onOpenStateRegistryDb={onOpenStateRegistryDb}
+                  onOpenEuRegistryDb={onOpenEuRegistryDb}
                   onOpenAnalogModal={onOpenAnalogModal}
                   onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
                 />

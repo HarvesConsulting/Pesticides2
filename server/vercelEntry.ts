@@ -105,9 +105,16 @@ export default async function handler(
       parsedBody = bodyResult.body;
     }
 
+    const parsedUrl = new URL(req.url || '/api/health', 'http://localhost');
+    const query: Record<string, string> = {};
+    parsedUrl.searchParams.forEach((value, key) => {
+      if (key !== '__apiPath') query[key] = value;
+    });
+
     const result = await dispatchApiRequest({
       method,
       path: apiPath,
+      query,
       body: parsedBody,
     });
     sendJson(res, result.status, result.payload);

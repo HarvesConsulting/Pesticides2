@@ -9,7 +9,11 @@ export const carrotHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Неселективний контактний гербіцид. Використовується після посіву, але до сходів моркви.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['всі види бур\'янів'],
+            moderatelySensitive: ['осот (види)', 'хвощ польовий', 'берізка польова'],
+            resistant: [],
+        },
         applicationInfo: 'Використовується після посіву, але до сходів моркви.',
     },
     {
@@ -140,7 +144,11 @@ export const carrotHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Група гербіцидів для контролю злакових бур\'янів.',
-        spectrum: { sensitive: [], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['мишій (види)', 'просо (види)', 'лисохвіст (види)', 'пальчатка (види)', 'тонконіг (види)', 'метлюг звичайний', 'гумай', 'вівсюг звичайний', 'пирій повзучий'],
+            moderatelySensitive: [],
+            resistant: [],
+        },
         applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів.',
     },
 ];
@@ -272,7 +280,11 @@ export const pumpkinHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Група гербіцидів для контролю злакових бур\'янів у період вегетації культури.',
-        spectrum: { sensitive: ['пирій повзучий', 'мишій (види)', 'просо куряче', 'вівсюг'], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['мишій (види)', 'просо (види)', 'лисохвіст (види)', 'пальчатка (види)', 'тонконіг (види)', 'метлюг звичайний', 'гумай', 'вівсюг звичайний', 'пирій повзучий'],
+            moderatelySensitive: [],
+            resistant: [],
+        },
         applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів, коли вони знаходяться в активній фазі росту.',
     },
 ];
@@ -399,7 +411,11 @@ export const eggplantHerbicides: Herbicide[] = [
         registrationUA: '+',
         registrationWorld: '+',
         description: 'Група гербіцидів для контролю злакових бур\'янів у період вегетації культури.',
-        spectrum: { sensitive: ['пирій повзучий', 'мишій', 'просо куряче', 'вівсюг'], moderatelySensitive: [], resistant: [] },
+        spectrum: {
+            sensitive: ['мишій (види)', 'просо (види)', 'лисохвіст (види)', 'пальчатка (види)', 'тонконіг (види)', 'метлюг звичайний', 'гумай', 'вівсюг звичайний', 'пирій повзучий'],
+            moderatelySensitive: [],
+            resistant: [],
+        },
         applicationInfo: 'Застосовуються по вегетації культури для контролю злакових бур\'янів у фазі їх активного росту.',
     },
 ];

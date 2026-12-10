@@ -5,6 +5,14 @@ import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
 
+interface TopProductItem {
+  name: string;
+  activeIngredientEN: string;
+  categoryLabel: string;
+  categoryTone: string;
+  url?: string;
+}
+
 interface HeaderProps {
   activeSection: AppSection;
   canGoBack?: boolean;
@@ -15,6 +23,7 @@ interface HeaderProps {
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
   stateRegistryCount?: number;
+  euRegistryCount?: number;
   farmProfiles?: FarmProfile[];
   activeFarmProfile?: FarmProfile | null;
   onSelectFarmProfile?: (farmId: string) => void;
@@ -36,6 +45,7 @@ interface HeaderProps {
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
   onOpenStateRegistryDb: () => void;
+  onOpenEuRegistryDb: () => void;
   onSignInGoogle: () => Promise<User | null>;
   onOpenProfile: () => void;
   onLogout: () => void;
@@ -50,6 +60,7 @@ const DATABASE_SECTIONS: AppSection[] = [
   'priceDb',
   'productDb',
   'stateRegistryDb',
+  'euRegistryDb',
 ];
 
 const Header: React.FC<HeaderProps> = ({
@@ -62,6 +73,7 @@ const Header: React.FC<HeaderProps> = ({
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
   stateRegistryCount = 13360,
+  euRegistryCount = 1486,
   farmProfiles = [],
   activeFarmProfile = null,
   onSelectFarmProfile,
@@ -83,6 +95,7 @@ const Header: React.FC<HeaderProps> = ({
   onOpenPriceDb,
   onOpenProductDb,
   onOpenStateRegistryDb,
+  onOpenEuRegistryDb,
   onSignInGoogle,
   onOpenProfile,
   onLogout,
@@ -90,10 +103,11 @@ const Header: React.FC<HeaderProps> = ({
   isLandscapeMode = false,
   onToggleLandscapeMode,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
   const [isFarmMenuOpen, setIsFarmMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isTickerPaused, setIsTickerPaused] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
   const farmMenuRef = useRef<HTMLDivElement | null>(null);
@@ -140,21 +154,16 @@ const Header: React.FC<HeaderProps> = ({
   const profilePhoto = !avatarFailed
     ? userProfile?.photoURL || firebaseUser?.photoURL || ''
     : '';
-  const profileInitials = profileName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] || '')
-    .join('')
-    .toUpperCase() || 'A';
+  const profileInitial =
+    profileName.trim().charAt(0).toUpperCase() || 'A';
 
   const isInDatabase = DATABASE_SECTIONS.includes(activeSection);
   const isInSchedules = activeSection === 'operational' || activeSection === 'weeklySchedules';
 
-  const navLinkCls = (isActive: boolean) =>
-    `inline-flex items-center h-16 px-0.5 text-xs xl:text-[13px] 2xl:text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+  const navTabCls = (isActive: boolean) =>
+    `inline-flex items-center h-11 px-0.5 text-[13.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
       isActive
-        ? 'border-emerald-600 text-slate-900 font-semibold'
+        ? 'border-emerald-600 text-emerald-700 font-semibold'
         : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
     }`;
 
@@ -184,184 +193,486 @@ const Header: React.FC<HeaderProps> = ({
       count: stateRegistryCount,
       onClick: onOpenStateRegistryDb,
     },
+    {
+      id: 'euRegistryDb',
+      label: t('menuEuRegistryDb'),
+      count: euRegistryCount,
+      onClick: onOpenEuRegistryDb,
+    },
   ];
 
-  return (
-    <header className="w-full bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-      <div className="agro-app-header-bar w-full px-2.5 sm:px-4 xl:px-6 2xl:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 xl:gap-4">
-        {/* Zone 1: History Back/Forward + Brand Badge + Title */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 lg:flex-initial min-w-0">
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={onBackClick}
-              disabled={!canGoBack}
-              aria-label={t('back')}
-              title={t('back')}
-              className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={onForwardClick}
-              disabled={!canGoForward}
-              aria-label={t('forward')}
-              title={t('forward')}
-              className={`${
-                canGoForward ? 'inline-flex' : 'hidden sm:inline-flex'
-              } items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600`}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-          </div>
+  const topProducts: TopProductItem[] = [
+    { name: 'Зорвек Інкантія', activeIngredientEN: 'oxathiapiprolin + famoxadone', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
+    { name: 'Ридоміл Голд Р', activeIngredientEN: 'metalaxyl-m + copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
+    { name: 'Сігнум', activeIngredientEN: 'boscalid + pyraclostrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
+    { name: 'Квадріс', activeIngredientEN: 'azoxystrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
+    { name: 'Медян Екстра', activeIngredientEN: 'copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700' },
 
-          <button
-            type="button"
-            onClick={onHomeClick}
-            title={t('headerTitle')}
-            className="flex items-center gap-2 min-h-[36px] min-w-0 flex-1 lg:flex-initial text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
-          >
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
-              <svg
-                className="w-4 h-4 sm:w-5 sm:h-5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
-              </svg>
-            </span>
-            <span className="text-xs sm:text-sm 2xl:text-base font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate min-w-0 lg:max-w-[115px] xl:max-w-[155px] 2xl:max-w-[205px]">
-              {t('headerTitle')}
-            </span>
-          </button>
-        </div>
+    { name: 'Белт', activeIngredientEN: 'flubendiamide', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
+    { name: 'Радіант', activeIngredientEN: 'spinetoram', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
+    { name: 'Проклейм', activeIngredientEN: 'emamectin benzoate', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
+    { name: 'Мовенто', activeIngredientEN: 'spirotetramat', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
+    { name: 'Кораген', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700' },
 
-        {/* Zone 2: Primary Desktop Section Navigation */}
-        <nav
-          aria-label={t('navGroupMain')}
-          className="hidden lg:flex items-center gap-2.5 xl:gap-3.5 2xl:gap-4 shrink-0"
+    { name: 'Зенкор', activeIngredientEN: 'metribuzin', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
+    { name: 'Тітус', activeIngredientEN: 'rimsulfuron', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
+    { name: 'Челендж', activeIngredientEN: 'aclonifen', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
+    { name: 'Фузілад Форте', activeIngredientEN: 'fluazifop-P-butyl', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
+    { name: 'Гезагард', activeIngredientEN: 'prometryn', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700' },
+
+    { name: 'Камбаліо® Смарт', activeIngredientEN: 'fluxapyroxad + pyraclostrobin', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.cropscience.bayer.ua/Products/Fungicides/KambalioSmart' },
+    { name: 'Акваті', activeIngredientEN: 'prosulfocarb', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.syngenta.ua/akvati-800-ec-ke-novynka-vid-synhenta' },
+    { name: 'Ріджбек', activeIngredientEN: 'isocycloseram', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.corteva.com.ua/products-and-solutions/crop-protection/ridgeback.html' },
+    { name: 'Вантакор', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://fmc.com/ua/uk/products/insecticides/vantacor/' },
+    { name: 'Міравіс® Нео', activeIngredientEN: 'azoxystrobin + pydiflumetofen + propiconazole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.syngenta.ua/sites/g/files/kgtney1466/files/media/document/2023/12/22/%D0%BA%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3_%D0%BD%D0%BE%D0%B2%D0%B8%D0%BD%D0%BE%D0%BA_%D0%BA.pdf' },
+  ];
+
+  const handleFindPrice = (product: TopProductItem) => {
+    if (product.url) {
+      window.open(product.url, '_blank', 'noopener,noreferrer');
+    } else {
+      const query = encodeURIComponent(`${product.name} ціна купити`);
+      window.open(`https://www.google.com/search?q=${query}`, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const renderTickerSet = (keyPrefix: string) =>
+    topProducts.map((product) => {
+      const displayName = language === 'uk' ? product.name : product.activeIngredientEN;
+      return (
+        <button
+          key={`${keyPrefix}-${product.name}`}
+          type="button"
+          onClick={() => handleFindPrice(product)}
+          title={`${product.categoryLabel}: ${displayName} — ${t('findPrice')}`}
+          className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-slate-700 hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
         >
-          <button
-            type="button"
-            onClick={onHomeClick}
-            className={navLinkCls(activeSection === 'landing')}
-            aria-current={activeSection === 'landing' ? 'page' : undefined}
-          >
-            {t('menuHome')}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenBuilder}
-            className={navLinkCls(activeSection === 'builder')}
-            aria-current={activeSection === 'builder' ? 'page' : undefined}
-          >
-            {t('navBuilder')}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenSchedules}
-            className={navLinkCls(isInSchedules)}
-            aria-current={isInSchedules ? 'page' : undefined}
-          >
-            {t('navSchedules')}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAnalytics}
-            className={navLinkCls(activeSection === 'systemsAnalytics')}
-            aria-current={activeSection === 'systemsAnalytics' ? 'page' : undefined}
-          >
-            {t('navAnalytics')}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenTemplates}
-            className={navLinkCls(activeSection === 'templates')}
-            aria-current={activeSection === 'templates' ? 'page' : undefined}
-          >
-            {t('landingBtnTemplates')}
-          </button>
+          <span className={`font-semibold ${product.categoryTone}`}>
+            {product.categoryLabel}
+          </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className="font-semibold text-slate-800 hover:text-emerald-700">{displayName}</span>
+          <span className="text-[11px] text-slate-400">↗</span>
+        </button>
+      );
+    });
 
-          <div ref={dbDropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setIsDbDropdownOpen((prev) => !prev)}
-              aria-expanded={isDbDropdownOpen}
-              aria-haspopup="menu"
-              className={`${navLinkCls(isInDatabase)} gap-1`}
-            >
-              <span>{t('databasesMenuTitle')}</span>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  isDbDropdownOpen ? 'rotate-180 text-emerald-700' : 'text-slate-400'
+  return (
+    <>
+      <header className="w-full bg-white/95 backdrop-blur-md sticky top-0 z-40">
+        {/* ROW 1: Brand + Global Actions */}
+        <div className="border-b border-slate-100">
+          <div className="agro-app-header-bar max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 h-13 sm:h-14 flex items-center justify-between gap-2 sm:gap-4">
+            {/* Left: History + Shield Mark + Full Title */}
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={onBackClick}
+                  disabled={!canGoBack}
+                  aria-label={t('back')}
+                  title={t('back')}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={onForwardClick}
+                  disabled={!canGoForward}
+                  aria-label={t('forward')}
+                  title={t('forward')}
+                  className={`${
+                    canGoForward ? 'inline-flex' : 'hidden sm:inline-flex'
+                  } items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:text-slate-300 disabled:bg-white disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onHomeClick}
+                title={t('headerTitle')}
+                className="flex items-center gap-2.5 min-h-[36px] min-w-0 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
+              >
+                <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white shadow-sm shrink-0 group-hover:bg-emerald-700 transition-colors">
+                  <svg
+                    className="w-4 h-4 sm:w-5 sm:h-5"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />
+                  </svg>
+                </span>
+                <span className="text-sm sm:text-base lg:text-[17px] font-bold tracking-tight text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
+                  {t('headerTitle')}
+                </span>
+              </button>
+            </div>
+
+            {/* Right: Saved · N | Cloud/Profile Pill | Settings | Language (+ Mobile Menu) */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenSavedPlans}
+                title={`${t('navSaved')} · ${savedPlansCount}`}
+                aria-label={`${t('navSaved')} (${savedPlansCount})`}
+                aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                  activeSection === 'savedSystems'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
                 }`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2.2"
               >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+                <span className="hidden sm:inline">{t('navSaved')}</span>
+                <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
+                <span className="font-bold text-emerald-600">{savedPlansCount}</span>
+              </button>
 
-            {isDbDropdownOpen && (
-              <div
-                role="menu"
-                aria-label={t('databasesMenuTitle')}
-                className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
-              >
-                {dbItems.map((item) => {
-                  const active = activeSection === item.id;
-                  return (
+              {/* Cloud / Account Status Pill & Dropdown */}
+              <div ref={profileMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                  aria-expanded={isProfileMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label={t('profileModalTitle')}
+                  title={profileEmail ? `${profileName} (${profileEmail})` : profileName}
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 h-8 sm:h-9 pl-1 pr-1 sm:pl-1.5 sm:pr-3 rounded-full border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                    isCloudAuthenticated
+                      ? 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-800'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  {profilePhoto ? (
+                    <img
+                      src={profilePhoto}
+                      alt={profileName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-6 h-6 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <span
+                      className={`w-6 h-6 rounded-full text-white text-xs font-bold inline-flex items-center justify-center shrink-0 ${
+                        isCloudAuthenticated ? 'bg-emerald-600' : 'bg-slate-600'
+                      }`}
+                    >
+                      {profileInitial}
+                    </span>
+                  )}
+                  <span className="hidden sm:inline">
+                    {isCloudAuthenticated
+                      ? t('headerCloudLabel')
+                      : isGoogleSigningIn
+                        ? t('authSigningIn')
+                        : t('headerLocalLabel')}
+                  </span>
+                </button>
+
+                {isProfileMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t('profileModalTitle')}
+                    className="fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                  >
+                    <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
+                      <div className="text-sm font-semibold text-slate-900 truncate">
+                        {profileName}
+                      </div>
+                      {isCloudAuthenticated && profileEmail ? (
+                        <div className="text-xs text-slate-500 truncate mt-0.5">{profileEmail}</div>
+                      ) : (
+                        <div className="text-xs text-slate-500 mt-0.5">{t('profileLocalModeBadge')}</div>
+                      )}
+                      {activeFarmProfile?.farmName && (
+                        <div className="text-xs text-emerald-700 font-medium truncate mt-1">
+                          {activeFarmProfile.farmName}
+                        </div>
+                      )}
+                    </div>
+
                     <button
-                      key={item.id}
                       type="button"
                       role="menuitem"
                       onClick={() => {
-                        setIsDbDropdownOpen(false);
-                        item.onClick();
+                        setIsProfileMenuOpen(false);
+                        onOpenProfile();
                       }}
-                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[42px] rounded-lg text-left text-sm transition-colors ${
-                        active
-                          ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                          : 'text-slate-700 hover:bg-slate-50 font-medium'
-                      }`}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <span className="truncate">{item.label}</span>
-                      <span className="text-xs text-slate-500 tabular-nums shrink-0">
-                        {item.count}
-                      </span>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                      <span>{t('profileMenuMyProfile')}</span>
                     </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </nav>
 
-        {/* Zone 3: Active Farm Switcher + Quick Saved Systems + Language (+ Mobile Drawer Toggle) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        onMenuClick();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    >
+                      <MenuIcon className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>{t('headerMoreToolsMenu')}</span>
+                    </button>
+
+                    <div className="my-1 border-t border-slate-100" />
+
+                    {isCloudAuthenticated ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          onLogout();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        <span>{t('profileMenuSignOut')}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          void onSignInGoogle().catch(() => {});
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                      >
+                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
+                          <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
+                          <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
+                        </svg>
+                        <span>{t('headerSignInGoogleFull')}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Settings Button (opens Profile & Workspace settings) */}
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                title={t('headerSettingsLabel')}
+                aria-label={t('headerSettingsLabel')}
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 text-slate-500 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span className="hidden lg:inline">{t('headerSettingsLabel')}</span>
+              </button>
+
+              <LanguageSwitcher />
+
+              {onToggleLandscapeMode && (
+                <button
+                  type="button"
+                  onClick={onToggleLandscapeMode}
+                  aria-pressed={isLandscapeMode}
+                  aria-label={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
+                  title={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
+                  className={`md:hidden inline-flex items-center justify-center h-8 w-8 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                    isLandscapeMode
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-4 h-4 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    {isLandscapeMode ? (
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm5 14h.01"
+                      />
+                    ) : (
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2zm14 5h.01"
+                      />
+                    )}
+                  </svg>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onMenuClick}
+                className="md:hidden inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors shrink-0"
+                aria-label={t('openMenu')}
+              >
+                <MenuIcon className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ROW 2: Primary Section Navigation Tabs (Desktop & Tablet) */}
+        <div className="hidden md:block border-b border-slate-200/80 bg-white">
+          <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+            <nav
+              aria-label={t('navGroupMain')}
+              className="flex items-center gap-6"
+            >
+              <button
+                type="button"
+                onClick={onHomeClick}
+                className={navTabCls(activeSection === 'landing')}
+                aria-current={activeSection === 'landing' ? 'page' : undefined}
+              >
+                {t('menuHome')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenBuilder}
+                className={navTabCls(activeSection === 'builder')}
+                aria-current={activeSection === 'builder' ? 'page' : undefined}
+              >
+                {t('navBuilder')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSchedules}
+                className={navTabCls(isInSchedules)}
+                aria-current={isInSchedules ? 'page' : undefined}
+              >
+                {t('navSchedules')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAnalytics}
+                className={navTabCls(activeSection === 'systemsAnalytics')}
+                aria-current={activeSection === 'systemsAnalytics' ? 'page' : undefined}
+              >
+                {t('navAnalytics')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenTemplates}
+                className={navTabCls(activeSection === 'templates')}
+                aria-current={activeSection === 'templates' ? 'page' : undefined}
+              >
+                {t('landingBtnTemplates')}
+              </button>
+
+              <div ref={dbDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsDbDropdownOpen((prev) => !prev)}
+                  aria-expanded={isDbDropdownOpen}
+                  aria-haspopup="menu"
+                  className={`${navTabCls(isInDatabase)} gap-1.5`}
+                >
+                  <span>{t('databasesMenuTitle')}</span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      isDbDropdownOpen ? 'rotate-180 text-emerald-700' : 'text-slate-400'
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {isDbDropdownOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t('databasesMenuTitle')}
+                    className="absolute left-0 top-full mt-1.5 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                  >
+                    {dbItems.map((item) => {
+                      const active = activeSection === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsDbDropdownOpen(false);
+                            item.onClick();
+                          }}
+                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm transition-colors ${
+                            active
+                              ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">{item.label}</span>
+                          <span className="text-xs text-slate-500 tabular-nums shrink-0">
+                            {item.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      {/* ROW 3: Contextual Farm Switcher + Running TOP Products Ticker */}
+      <div className="w-full bg-slate-50/75 border-b border-slate-200 relative z-30">
+        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 h-9 sm:h-10 flex items-center gap-2 sm:gap-3">
+          {/* Left: Clean Inline Farm Selector */}
           {(activeFarmProfile || onOpenFarmManager) && (
-            <div ref={farmMenuRef} className="relative">
+            <div ref={farmMenuRef} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsFarmMenuOpen((prev) => !prev)}
                 aria-expanded={isFarmMenuOpen}
                 aria-haspopup="menu"
                 title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
-                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 h-8 w-8 sm:w-auto sm:h-9 sm:px-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-900 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex items-center gap-1.5 h-8 px-1.5 -ml-1.5 rounded-md hover:bg-slate-200/60 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="w-3.5 h-3.5 text-emerald-700 shrink-0"
+                  className="w-3.5 h-3.5 text-emerald-600 shrink-0"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -374,13 +685,16 @@ const Header: React.FC<HeaderProps> = ({
                     d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
                   />
                 </svg>
-                <span className="hidden sm:inline max-w-[92px] xl:max-w-[120px] 2xl:max-w-[145px] truncate font-semibold">
+                <span className="text-slate-500 font-medium">
+                  {t('farmSwitcherLabel')}:
+                </span>
+                <span className="font-semibold text-slate-900 max-w-[155px] sm:max-w-[200px] truncate">
                   {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className={`hidden sm:block w-3 h-3 text-emerald-700 transition-transform duration-150 shrink-0 ${
-                    isFarmMenuOpen ? 'rotate-180' : ''
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
+                    isFarmMenuOpen ? 'rotate-180 text-emerald-700' : ''
                   }`}
                   fill="none"
                   viewBox="0 0 24 24"
@@ -396,7 +710,7 @@ const Header: React.FC<HeaderProps> = ({
                 <div
                   role="menu"
                   aria-label={t('farmProfilesTitle')}
-                  className="fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                  className="fixed left-3 right-3 top-24 sm:absolute sm:left-0 sm:right-auto sm:top-full mt-1.5 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
                 >
                   <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-500">
@@ -479,221 +793,37 @@ const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenSavedPlans}
-            title={`${t('navSaved')} · ${savedPlansCount}`}
-            aria-label={`${t('navSaved')} (${savedPlansCount})`}
-            aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 h-8 sm:h-9 px-1.5 sm:px-2 xl:px-2.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-              activeSection === 'savedSystems'
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
-                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
-            }`}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 md:hidden lg:inline xl:hidden shrink-0 ${activeSection === 'savedSystems' ? 'text-emerald-700' : 'text-slate-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-            </svg>
-            <span className="hidden md:inline lg:hidden xl:inline">{t('navSaved')}</span>
-            <span className={`hidden md:inline lg:hidden xl:inline ${activeSection === 'savedSystems' ? 'text-emerald-300' : 'text-slate-300'}`} aria-hidden="true">·</span>
-            <span className={`font-semibold ${activeSection === 'savedSystems' ? 'text-emerald-900' : 'text-slate-900'}`}>{savedPlansCount}</span>
-          </button>
-
-          <LanguageSwitcher />
-
-          {!isCloudAuthenticated && (
-            <button
-              type="button"
-              onClick={() => void onSignInGoogle().catch(() => {})}
-              disabled={isGoogleSigningIn}
-              title={t('headerSignInGoogleFull')}
-              aria-label={t('headerSignInGoogleFull')}
-              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 w-9 2xl:w-auto 2xl:px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-                <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
-                <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
-                <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
-              </svg>
-              <span className="hidden 2xl:inline">
-                {isGoogleSigningIn ? t('authSigningIn') : t('headerSignInGoogleShort')}
-              </span>
-            </button>
-          )}
-
-          {/* User Profile Menu */}
-          <div ref={profileMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-              aria-expanded={isProfileMenuOpen}
-              aria-haspopup="menu"
-              aria-label={t('profileModalTitle')}
-              title={profileEmail ? `${profileName} (${profileEmail})` : profileName}
-              className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:h-9 sm:pl-1.5 sm:pr-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              {profilePhoto ? (
-                <img
-                  src={profilePhoto}
-                  alt={profileName}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarFailed(true)}
-                  className="w-6 h-6 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <span
-                  className={`w-6 h-6 rounded-full text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 ${
-                    isCloudAuthenticated ? 'bg-emerald-600' : 'bg-slate-600'
-                  }`}
-                >
-                  {profileInitials}
-                </span>
-              )}
-              <span className="hidden 2xl:inline text-sm font-medium text-slate-800 max-w-[115px] truncate">
-                {profileName}
-              </span>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className={`hidden sm:block w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
-                  isProfileMenuOpen ? 'rotate-180 text-emerald-700' : ''
-                }`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2.2"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-
-            {isProfileMenuOpen && (
-              <div
-                role="menu"
-                aria-label={t('profileModalTitle')}
-                className="fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
-              >
-                <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
-                  <div className="text-sm font-semibold text-slate-900 truncate">
-                    {profileName}
-                  </div>
-                  {isCloudAuthenticated && profileEmail ? (
-                    <div className="text-xs text-slate-500 truncate mt-0.5">{profileEmail}</div>
-                  ) : (
-                    <div className="text-xs text-slate-500 mt-0.5">{t('profileLocalModeBadge')}</div>
-                  )}
-                  {userProfile?.farmName && (
-                    <div className="text-xs text-emerald-700 font-medium truncate mt-1">
-                      {userProfile.farmName}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsProfileMenuOpen(false);
-                    onOpenProfile();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                  <span>{t('profileMenuMyProfile')}</span>
-                </button>
-
-                <div className="my-1 border-t border-slate-100" />
-
-                {isCloudAuthenticated ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsProfileMenuOpen(false);
-                      onLogout();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                    <span>{t('profileMenuSignOut')}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsProfileMenuOpen(false);
-                      void onSignInGoogle().catch(() => {});
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-                      <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
-                      <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
-                      <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
-                    </svg>
-                    <span>{t('headerSignInGoogleFull')}</span>
-                  </button>
-                )}
-              </div>
+          {/* Hairline Vertical Separator + Running TOP Products Ticker */}
+          <div className="hidden md:flex items-center flex-1 min-w-0 gap-2">
+            {(activeFarmProfile || onOpenFarmManager) && (
+              <span className="h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
             )}
-          </div>
 
-          {onToggleLandscapeMode && (
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0 pl-1 pr-2">
+              {t('landingTopProductsLabel')}
+            </span>
+
+            <div className="marquee-container flex-1 min-w-0 overflow-hidden">
+              <div className={`marquee-track items-center ${isTickerPaused ? 'is-paused' : ''}`}>
+                <div className="flex items-center">{renderTickerSet('a')}</div>
+                <div className="flex items-center" aria-hidden="true">{renderTickerSet('b')}</div>
+              </div>
+            </div>
+
             <button
               type="button"
-              onClick={onToggleLandscapeMode}
-              aria-pressed={isLandscapeMode}
-              aria-label={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
-              title={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
-              className={`lg:hidden inline-flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                isLandscapeMode
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-              }`}
+              onClick={() => setIsTickerPaused((prev) => !prev)}
+              aria-pressed={isTickerPaused}
+              aria-label={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
+              title={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
+              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-4 h-4 shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                {isLandscapeMode ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm5 14h.01"
-                  />
-                ) : (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2zm14 5h.01"
-                  />
-                )}
-              </svg>
+              {isTickerPaused ? '▶' : '❚❚'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onMenuClick}
-            className="lg:hidden inline-flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors shrink-0"
-            aria-label={t('openMenu')}
-          >
-            <MenuIcon className="h-5 w-5" />
-          </button>
+          </div>
         </div>
       </div>
-    </header>
+    </>
   );
 };
 
