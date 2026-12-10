@@ -62,6 +62,7 @@ export interface CreateProtectionTemplateInput {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
   plan: Plan[];
 }
 
@@ -108,6 +109,7 @@ function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInp
     plotType,
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
+    isUaLawOnly: Boolean(input.isUaLawOnly),
     plan: sanitizedTreatments,
   };
 
@@ -152,6 +154,7 @@ function mapProtectionTemplatesSnapshot(
       period: typeof data.period === 'number' ? data.period : undefined,
       isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
       isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
+      isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
       plan: Array.isArray(data.plan) ? (data.plan as Plan[]) : [],
       createdAtMs: getTimestampMillis(data.createdAt),
       updatedAtMs: getTimestampMillis(data.updatedAt),
@@ -229,6 +232,7 @@ export async function createProtectionTemplate(
       period: sanitized.period as number | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
+      isUaLawOnly: sanitized.isUaLawOnly as boolean,
       plan: sanitized.plan as Plan[],
       createdAtMs: Date.now(),
       updatedAtMs: Date.now(),

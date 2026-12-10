@@ -1,7 +1,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product, RotDiseaseKey } from '../types';
 import { cropData } from '../data/cropData';
+import { ROT_DISEASE_DEFINITIONS, getEffectiveFungicideRotDetails } from '../data/fungicideRotDetails';
 import HerbicideCard from './HerbicideCard';
 import HerbicideWeedMatrix from './HerbicideWeedMatrix';
 import FungicideCard from './FungicideCard';
@@ -67,6 +68,7 @@ interface ResultsDisplayProps {
   growingPeriod?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
   initialArea?: string;
   initialSowingDate?: string;
   initialFieldName?: string;
@@ -95,6 +97,7 @@ interface ResultsDisplayProps {
   redoCount?: number;
   onUndo?: () => void;
   onRedo?: () => void;
+  onNewCalculation?: () => void;
 }
 
 const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ 
@@ -134,6 +137,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   growingPeriod,
   isPreCare,
   isAdamaOnly,
+  isUaLawOnly,
   initialArea = '',
   initialSowingDate = '',
   initialFieldName = '',
@@ -155,6 +159,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   redoCount = 0,
   onUndo,
   onRedo,
+  onNewCalculation,
 }) => {
   const [isPlanSaved, setIsPlanSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -167,6 +172,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [cloneSaveError, setCloneSaveError] = useState<string | null>(null);
   const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false);
   const [fungicideFilters, setFungicideFilters] = useState<Record<string, boolean>>({});
+  const [rotSubFilters, setRotSubFilters] = useState<Partial<Record<RotDiseaseKey, boolean>>>({});
   const [insecticideFilters, setInsecticideFilters] = useState<Record<string, boolean>>({});
   const [fracFilters, setFracFilters] = useState<Record<string, boolean>>({});
   const [iracFilters, setIracFilters] = useState<Record<string, boolean>>({});
@@ -189,6 +195,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsCloneSaved(false);
     setCloneSaveError(null);
   }, [comparedSystemPlan]);
+
+  useEffect(() => {
+    setRotSubFilters({});
+  }, [cropType, problemType]);
 
   const usedFreeStockProducts = useMemo(() => {
     if (!integratedSystemPlan || !freeStockMap || freeStockMap.size === 0) return [];
@@ -255,16 +265,42 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     return Array.from(codeSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [fungicides, problemType]);
 
+  const rotDiseaseCounts = useMemo(() => {
+    const counts: Record<RotDiseaseKey, number> = {
+      alternaria: 0,
+      grayMold: 0,
+      anthracnose: 0,
+      septoria: 0,
+      stemphylium: 0,
+      fusarium: 0,
+      powderyMildew: 0,
+      whiteMold: 0,
+      phoma: 0,
+      cladosporium: 0,
+    };
+    if (problemType !== ProblemType.Diseases) return counts;
+    fungicides.forEach((f) => {
+      const eff = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
+      ROT_DISEASE_DEFINITIONS.forEach((def) => {
+        if (eff[def.key]) counts[def.key] += 1;
+      });
+    });
+    return counts;
+  }, [fungicides, problemType]);
+
   const filteredFungicides = useMemo(() => {
     const activeTargetFilters = Object.keys(fungicideFilters).filter(key => fungicideFilters[key]);
+    const activeRotFilters = (Object.keys(rotSubFilters) as RotDiseaseKey[]).filter(key => rotSubFilters[key]);
     const activeFracFilters = Object.keys(fracFilters).filter(key => fracFilters[key]);
     return fungicides.filter(f => {
       const matchesTarget = activeTargetFilters.length === 0 || activeTargetFilters.some(filterKey => f.controls[filterKey as keyof typeof f.controls]);
+      const effRots = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
+      const matchesRotSub = activeRotFilters.length === 0 || activeRotFilters.some(rotKey => Boolean(effRots[rotKey]));
       const fCodes = getFungicideFracInfos(f.activeIngredient, f.fracCode).map(c => c.code);
       const matchesFrac = activeFracFilters.length === 0 || activeFracFilters.some(code => fCodes.includes(code));
-      return matchesTarget && matchesFrac;
+      return matchesTarget && matchesRotSub && matchesFrac;
     });
-  }, [fungicides, fungicideFilters, fracFilters]);
+  }, [fungicides, fungicideFilters, rotSubFilters, fracFilters]);
 
   const insecticideOptions: FilterOption[] = useMemo(() => {
     if (problemType !== ProblemType.Pests) return [];
@@ -301,6 +337,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
   const handleFungicideFilterChange = (key: string) => {
     setFungicideFilters(prev => ({...prev, [key]: !prev[key]}));
+  };
+
+  const handleRotSubFilterChange = (key: RotDiseaseKey) => {
+    setRotSubFilters(prev => ({ ...prev, [key]: !prev[key] }));
   };
   
   const handleInsecticideFilterChange = (key: string) => {
@@ -357,6 +397,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         period: growingPeriod,
         isPreCare,
         isAdamaOnly,
+        isUaLawOnly,
     };
 
     setIsSaving(true);
@@ -422,6 +463,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       period: growingPeriod,
       isPreCare,
       isAdamaOnly,
+      isUaLawOnly,
       isLocked: editingPlanIsLocked,
     };
 
@@ -482,6 +524,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       period: growingPeriod,
       isPreCare,
       isAdamaOnly,
+      isUaLawOnly,
     };
 
     setIsSavingClone(true);
@@ -519,6 +562,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         period: growingPeriod,
         isPreCare,
         isAdamaOnly,
+        isUaLawOnly,
     };
 
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
@@ -590,9 +634,53 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
           }))
           .filter(g => g.items.length > 0);
 
+        const hasActiveRotSubFilters = Object.values(rotSubFilters).some(Boolean);
+
         return (
           <>
             <FilterControls options={fungicideOptions} activeFilters={fungicideFilters} onFilterChange={handleFungicideFilterChange} />
+            <div className="mb-4 bg-emerald-50/60 p-4 rounded-lg border border-emerald-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h4 className="font-semibold text-emerald-900 text-sm">
+                  {language === 'uk'
+                    ? 'Фільтр за видами гнилей та плямистостей:'
+                    : 'Filter by rot & foliar diseases:'}
+                </h4>
+                {hasActiveRotSubFilters && (
+                  <button
+                    type="button"
+                    onClick={() => setRotSubFilters({})}
+                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline whitespace-nowrap shrink-0"
+                  >
+                    {language === 'uk' ? 'Скинути вибір' : 'Clear selection'}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {ROT_DISEASE_DEFINITIONS.map((def) => {
+                  const isActive = Boolean(rotSubFilters[def.key]);
+                  const count = rotDiseaseCounts[def.key] || 0;
+                  return (
+                    <button
+                      key={def.key}
+                      type="button"
+                      onClick={() => handleRotSubFilterChange(def.key)}
+                      title={def.latin}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors border whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : count > 0
+                            ? 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100/70'
+                            : 'bg-white/60 text-slate-400 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {language === 'uk' ? def.uk : def.en}{' '}
+                      <span className={isActive ? 'text-emerald-100' : 'text-slate-400'}>({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {availableFracCodes.length > 0 && (
               <div className="mb-6 bg-indigo-50/70 p-4 rounded-lg border border-indigo-100">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1167,6 +1255,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 period={growingPeriod}
                 isPreCare={isPreCare}
                 isAdamaOnly={isAdamaOnly}
+                isUaLawOnly={isUaLawOnly}
                 plan={comparedSystemPlan || integratedSystemPlan}
                 onSaveTemplate={onSaveTemplate}
                 onOpenTemplates={onOpenTemplates}
@@ -1196,12 +1285,36 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               <span>{t('preCareTitle')}</span>
             </span>
           )}
+          {problemType === ProblemType.Integrated && isUaLawOnly && (
+            <span
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber-800 whitespace-nowrap"
+              title={t('uaLawOnlyTooltip')}
+            >
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span>{t('uaLawOnlyTitle')}</span>
+            </span>
+          )}
         </div>
-        {problemType === ProblemType.Integrated && hasUnsavedChanges && (
-          <span className="text-xs sm:text-sm font-semibold text-amber-700 whitespace-nowrap">
-            {t('unsavedChangesBadge')}
-          </span>
-        )}
+        <div className="flex items-center gap-3 shrink-0">
+          {problemType === ProblemType.Integrated && hasUnsavedChanges && (
+            <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber-700 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+              <span>{t('unsavedChangesBadge')}</span>
+            </span>
+          )}
+          {problemType === ProblemType.Integrated && onNewCalculation && (
+            <button
+              type="button"
+              onClick={onNewCalculation}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>{t('newCalculation')}</span>
+            </button>
+          )}
+        </div>
       </div>
       {renderContent()}
     </div>

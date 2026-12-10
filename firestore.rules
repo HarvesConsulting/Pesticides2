@@ -28,6 +28,50 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == ownerId;
     }
 
+    function isCommunityModerator() {
+      return isSignedIn() && request.auth.token.email == 'lashyn.aleksandr@gmail.com';
+    }
+
+    function isValidChatImageDataUrl(url) {
+      return url is string && url.size() <= 350000 && url.matches('^data:image/(jpeg|png|webp);base64,.*');
+    }
+
+    function isValidCommunityMessage(data) {
+      return data.keys().hasAll([
+          'authorId', 'authorName', 'topic', 'text', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId', 'authorName', 'authorRegion', 'authorPhotoUrl',
+          'topic', 'cropType', 'text', 'imageDataUrl', 'imageDataUrls',
+          'replyToId', 'replyToAuthor', 'replyToSnippet', 'isEdited',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && (!('authorRegion' in data) || (data.authorRegion is string && data.authorRegion.size() <= 80))
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500 && data.authorPhotoUrl.matches('^https://.*')))
+        && data.topic in ['diseases', 'pests', 'weeds', 'nutrition', 'general']
+        && (!('cropType' in data) || (data.cropType is string && data.cropType.size() <= 80))
+        && data.text is string && data.text.size() <= 2000
+        && (data.text.size() >= 1 || 'imageDataUrl' in data || ('imageDataUrls' in data && data.imageDataUrls.size() >= 1))
+        && (!('imageDataUrl' in data) || isValidChatImageDataUrl(data.imageDataUrl))
+        && (!('imageDataUrls' in data) || (
+          data.imageDataUrls is list
+          && data.imageDataUrls.size() >= 1
+          && data.imageDataUrls.size() <= 3
+          && isValidChatImageDataUrl(data.imageDataUrls[0])
+          && (data.imageDataUrls.size() < 2 || isValidChatImageDataUrl(data.imageDataUrls[1]))
+          && (data.imageDataUrls.size() < 3 || isValidChatImageDataUrl(data.imageDataUrls[2]))
+        ))
+        && (!('replyToId' in data) || isValidId(data.replyToId))
+        && (!('replyToAuthor' in data) || (data.replyToAuthor is string && data.replyToAuthor.size() <= 80))
+        && (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 160))
+        && (!('isEdited' in data) || data.isEdited is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidProtectionPlan(data) {
       return data.keys().hasAll([
           'ownerId', 'cropType', 'plotType', 'fieldName', 'sowingDate',
@@ -35,7 +79,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
+          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -50,6 +94,7 @@ service cloud.firestore {
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
+        && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
         && (!('isLocked' in data) || data.isLocked is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
@@ -110,7 +155,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'authorName', 'templateName', 'description', 'cropType', 'plotType',
-          'period', 'isPreCare', 'isAdamaOnly', 'plan', 'createdAt', 'updatedAt'
+          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -122,6 +167,7 @@ service cloud.firestore {
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
+        && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -158,7 +204,7 @@ service cloud.firestore {
           'ownerId', 'productName', 'productType', 'manufacturer', 'formulation',
           'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
           'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
-          'controls', 'applicationTime', 'description', 'applicationInfo',
+          'controls', 'rotDetails', 'applicationTime', 'description', 'applicationInfo',
           'crops', 'sourceType', 'sourceName', 'sourceUrl', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
@@ -177,6 +223,7 @@ service cloud.firestore {
         && (!('rateHome' in data) || (data.rateHome is string && data.rateHome.size() <= 120))
         && (!('rateField' in data) || (data.rateField is string && data.rateField.size() <= 120))
         && (!('controls' in data) || (data.controls is map && data.controls.keys().size() <= 12))
+        && (!('rotDetails' in data) || (data.rotDetails is map && data.rotDetails.keys().size() <= 10))
         && (!('applicationTime' in data) || data.applicationTime in ['до', 'після', 'до/після'])
         && (!('description' in data) || (data.description is string && data.description.size() <= 500))
         && (!('applicationInfo' in data) || (data.applicationInfo is string && data.applicationInfo.size() <= 240))
@@ -214,7 +261,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
-          'isPreCare', 'isAdamaOnly', 'plan', 'createdAt', 'updatedAt'
+          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -232,6 +279,7 @@ service cloud.firestore {
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
+        && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -387,7 +435,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isLocked', 'plan', 'updatedAt'
+          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(planId)
@@ -482,7 +530,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'templateName', 'description', 'authorName', 'cropType', 'plotType',
-          'period', 'isPreCare', 'isAdamaOnly', 'plan', 'updatedAt'
+          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(templateId) && isOwner(existing().ownerId);
@@ -531,7 +579,7 @@ service cloud.firestore {
           'productName', 'productType', 'manufacturer', 'formulation',
           'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
           'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
-          'controls', 'applicationTime', 'description', 'applicationInfo',
+          'controls', 'rotDetails', 'applicationTime', 'description', 'applicationInfo',
           'crops', 'sourceType', 'sourceName', 'sourceUrl', 'updatedAt'
         ]);
 
@@ -581,7 +629,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
-          'isPreCare', 'isAdamaOnly', 'plan', 'updatedAt'
+          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(operationalPlanId) && isOwner(existing().ownerId);
@@ -613,6 +661,32 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(requestId) && isOwner(existing().ownerId);
+    }
+
+    match /community_messages/{messageId} {
+      allow get: if isValidId(messageId) && existing().text is string;
+      allow list: if request.query.limit != null && request.query.limit <= 150;
+
+      allow create: if isValidId(messageId)
+        && isSignedIn()
+        && isValidCommunityMessage(incoming())
+        && (!('isEdited' in incoming()) || incoming().isEdited == false)
+        && (!('replyToId' in incoming()) || exists(/databases/$(database)/documents/community_messages/$(incoming().replyToId)))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(messageId)
+        && isOwner(existing().authorId)
+        && isValidCommunityMessage(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().isEdited == true
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'text', 'topic', 'cropType', 'isEdited', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(messageId) && (isOwner(existing().authorId) || isCommunityModerator());
     }
   }
 }

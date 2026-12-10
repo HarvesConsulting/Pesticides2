@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
-import { generateLocalProtectionPlan, isAdamaProduct } from '../services/planService';
+import { generateLocalProtectionPlan, isAdamaProduct, isProductRegisteredInUaForCrop } from '../services/planService';
 import { getTodayDateISO, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
 import { getEffectiveCropData, getUnifiedCatalogProducts } from '../services/productCatalogService';
@@ -16,7 +16,11 @@ import ProductReplacementModal from './ProductReplacementModal';
 import AnalogFinderModal from './AnalogFinderModal';
 import StateRegistryReplacementModal from './StateRegistryReplacementModal';
 import UnsavedChangesModal from './UnsavedChangesModal';
-import type { ProductRegistryCheckResult } from '../services/stateRegistryService';
+import {
+  loadStateRegistry,
+  type ProductRegistryCheckResult,
+  type StateRegistryEntry,
+} from '../services/stateRegistryService';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   computeFreeStockRemainders,
@@ -75,6 +79,14 @@ export interface BuilderNavControls {
   back: () => void;
   forward: () => void;
   newCalculation: () => void;
+}
+
+export interface ActiveBuilderDraftInfo {
+  cropType: CropType;
+  fieldName?: string;
+  treatmentsCount: number;
+  isUnsaved: boolean;
+  isNewUnsaved: boolean;
 }
 
 interface CollectiveAgronomistPageProps {
@@ -155,6 +167,8 @@ interface CollectiveAgronomistPageProps {
   activeFarmProfile?: FarmProfile | null;
   farmSwitchRevision?: number;
   onOpenFarmManager?: () => void;
+  isVisible?: boolean;
+  onActiveDraftChange?: (draft: ActiveBuilderDraftInfo | null) => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -236,6 +250,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   activeFarmProfile = null,
   farmSwitchRevision = 0,
   onOpenFarmManager,
+  isVisible = true,
+  onActiveDraftChange,
 }) => {
   const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
     loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
@@ -308,7 +324,25 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [growingPeriod, setGrowingPeriod] = useState<number>(90);
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
+  const [isUaLawOnly, setIsUaLawOnly] = useState(false);
+  const [stateRegistryEntries, setStateRegistryEntries] = useState<StateRegistryEntry[] | null>(null);
+  const generationRunIdRef = useRef(0);
   const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
+
+  useEffect(() => {
+    if (!isUaLawOnly || stateRegistryEntries) return;
+    let cancelled = false;
+    loadStateRegistry()
+      .then((entries) => {
+        if (!cancelled) {
+          setStateRegistryEntries(entries);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isUaLawOnly, stateRegistryEntries]);
 
   const editablePlan = comparedPlan ?? integratedPlan;
   const setEditablePlan = (updater: React.SetStateAction<Plan[] | null>) => {
@@ -397,6 +431,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [stateRegistryReturnStep, setStateRegistryReturnStep] = useState<'plot' | 'results'>('plot');
   const [euRegistrySearchQuery, setEuRegistrySearchQuery] = useState<string>('');
   const [euRegistryReturnStep, setEuRegistryReturnStep] = useState<'plot' | 'results' | 'productDb'>('plot');
+  const [secondaryReturnStep, setSecondaryReturnStep] = useState<'plot' | 'results'>('plot');
   const [analogAutoSavedNotice, setAnalogAutoSavedNotice] = useState<string | null>(null);
   const [savedBaselineSnapshot, setSavedBaselineSnapshot] = useState<string>('');
   interface StepForwardSnapshot {
@@ -410,6 +445,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     growingPeriod: number;
     isPreCare: boolean;
     isAdamaOnly: boolean;
+    isUaLawOnly: boolean;
     prioritizeFreeStock: boolean;
     area: string;
     sowingDate: string;
@@ -510,20 +546,25 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     [integratedPlan, area, sowingDate, fieldName, hybridName]
   );
 
-  const hasUnsavedBaseChanges = Boolean(
-    planningLevel === 'base' &&
-      step === 'results' &&
-      selectedProblem === ProblemType.Integrated &&
+  const isUnsavedNewPlan = Boolean(
+    selectedProblem === ProblemType.Integrated &&
+      integratedPlan !== null &&
+      !isLoading &&
+      !loadedPlanId
+  );
+
+  const hasUnsavedBaseEdits = Boolean(
+    selectedProblem === ProblemType.Integrated &&
       integratedPlan !== null &&
       !isLoading &&
       savedBaselineSnapshot !== '' &&
       currentBaseSnapshot !== savedBaselineSnapshot
   );
 
+  const hasUnsavedBaseChanges = isUnsavedNewPlan || hasUnsavedBaseEdits;
+
   const hasUnpromotedCloneChanges = Boolean(
-    planningLevel === 'base' &&
-      step === 'results' &&
-      selectedProblem === ProblemType.Integrated &&
+    selectedProblem === ProblemType.Integrated &&
       integratedPlan !== null &&
       comparedPlan !== null &&
       !isLoading &&
@@ -531,6 +572,36 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   );
 
   const hasUnsavedIntegratedChanges = hasUnsavedBaseChanges || hasUnpromotedCloneChanges;
+
+  useEffect(() => {
+    if (!onActiveDraftChange) return;
+    if (
+      selectedCrop &&
+      selectedProblem === ProblemType.Integrated &&
+      integratedPlan &&
+      integratedPlan.length > 0 &&
+      !isLoading
+    ) {
+      onActiveDraftChange({
+        cropType: selectedCrop,
+        fieldName: fieldName.trim() || undefined,
+        treatmentsCount: integratedPlan.length,
+        isUnsaved: hasUnsavedIntegratedChanges,
+        isNewUnsaved: isUnsavedNewPlan,
+      });
+    } else {
+      onActiveDraftChange(null);
+    }
+  }, [
+    onActiveDraftChange,
+    selectedCrop,
+    selectedProblem,
+    integratedPlan,
+    fieldName,
+    hasUnsavedIntegratedChanges,
+    isUnsavedNewPlan,
+    isLoading,
+  ]);
 
   const runWithUnsavedGuard = (action: () => void) => {
     if (!hasUnsavedIntegratedChanges) {
@@ -586,6 +657,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   useEffect(() => {
     if (
+      !isVisible ||
+      planningLevel !== 'base' ||
       step !== 'results' ||
       selectedProblem !== ProblemType.Integrated ||
       isLoading ||
@@ -627,6 +700,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    isVisible,
+    planningLevel,
     step,
     selectedProblem,
     isLoading,
@@ -640,9 +715,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   ]);
 
   const estimatePeriodFromPlan = (plan: Plan[]): number => {
-    const foliar = (plan || []).filter(t => t.treatmentNumber > 0);
-    if (foliar.length === 0) return 90;
-    const sumIntervals = foliar.reduce((acc, t) => acc + (t.interval || 7), 0);
+    const postPlanting = (plan || []).filter(t => t.treatmentNumber !== -1);
+    if (postPlanting.length === 0) return 90;
+    const sumIntervals = postPlanting.reduce((acc, t) => acc + (t.interval || 0), 0);
     return Math.max(21, 20 + sumIntervals);
   };
 
@@ -660,6 +735,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setGrowingPeriod(loadPlanRequest.period || estimatePeriodFromPlan(loadPlanRequest.plan));
       setIsPreCare(!!loadPlanRequest.isPreCare);
       setIsAdamaOnly(!!loadPlanRequest.isAdamaOnly);
+      setIsUaLawOnly(!!loadPlanRequest.isUaLawOnly);
       const nextArea = loadPlanRequest.area ? loadPlanRequest.area.toString() : '';
       const nextSowing = loadPlanRequest.sowingDate || '';
       const nextField = loadPlanRequest.fieldName || '';
@@ -699,21 +775,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   useEffect(() => {
     if (requestedSection) {
+      const current = latestRouteStateRef.current;
+      const hasActivePlan = Boolean(current.integratedPlan && current.integratedPlan.length > 0);
+      const activeReturnStep: 'plot' | 'results' = hasActivePlan ? 'results' : 'plot';
+
       if (requestedSection === 'builder') {
-        const current = latestRouteStateRef.current;
         setEnteredViaDirectSection(false);
         setPlanningLevel('base');
         setForwardStack([]);
-        if (
+        if (hasActivePlan) {
+          setStep('results');
+        } else if (
           current.step !== 'plot' &&
           current.step !== 'crop' &&
           current.step !== 'problem' &&
           current.step !== 'results'
         ) {
           setStep(
-            current.integratedPlan
-              ? 'results'
-              : current.selectedProblem && current.selectedCrop
+            current.selectedProblem && current.selectedCrop
               ? 'problem'
               : current.selectedCrop
               ? 'crop'
@@ -725,28 +804,37 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       }
       if (requestedSection === 'templates') {
         setTemplateCropFilter('ALL');
+        setSecondaryReturnStep(activeReturnStep);
+      }
+      if (
+        requestedSection === 'compatibilityDb' ||
+        requestedSection === 'productDb' ||
+        requestedSection === 'systemsAnalytics' ||
+        requestedSection === 'weeklySchedules'
+      ) {
+        setSecondaryReturnStep(activeReturnStep);
       }
       if (requestedSection === 'priceDb') {
         setPriceDbHighlightProducts([]);
-        setPriceDbReturnStep('plot');
+        setPriceDbReturnStep(activeReturnStep);
       }
       if (requestedSection === 'stockDb') {
         setStockDbHighlightProducts([]);
-        setStockDbReturnStep('plot');
+        setStockDbReturnStep(activeReturnStep);
       }
       if (requestedSection === 'savedSystems') {
-        setSavedSystemsReturnStep('plot');
+        setSavedSystemsReturnStep(activeReturnStep);
       }
       if (requestedSection === 'stateRegistryDb') {
         setStateRegistrySearchQuery('');
         setStateRegistryCropFilter('ALL');
-        setStateRegistryReturnStep('plot');
+        setStateRegistryReturnStep(activeReturnStep);
       }
       if (requestedSection === 'euRegistryDb') {
         setEuRegistrySearchQuery('');
-        setEuRegistryReturnStep('plot');
+        setEuRegistryReturnStep(activeReturnStep);
       }
-      setEnteredViaDirectSection(true);
+      setEnteredViaDirectSection(!hasActivePlan);
       setPlanningLevel('base');
       setForwardStack([]);
       setStep(requestedSection);
@@ -756,17 +844,27 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   useEffect(() => {
     if (requestedPlanningLevel) {
+      const current = latestRouteStateRef.current;
+      const hasActivePlan = Boolean(current.integratedPlan && current.integratedPlan.length > 0);
       if (requestedPlanningLevel === 'operational') {
-        const current = latestRouteStateRef.current;
-        if (current.step === 'plot' && !current.integratedPlan && !current.selectedCrop) {
+        if (current.step === 'plot' && !hasActivePlan && !current.selectedCrop) {
           setEnteredViaDirectSection(true);
+        } else if (hasActivePlan) {
+          setEnteredViaDirectSection(false);
+          setStep('results');
         }
         setPlanningLevel('operational');
       } else {
         setPlanningLevel('base');
         if (!loadPlanRequest && !requestedSection) {
           setEnteredViaDirectSection(false);
-          setStep('plot');
+          setStep(
+            hasActivePlan
+              ? 'results'
+              : current.step === 'crop' || current.step === 'problem' || current.step === 'results'
+              ? current.step
+              : 'plot'
+          );
         }
       }
       setForwardStack([]);
@@ -816,9 +914,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const availableProducts = useMemo((): Product[] => {
     if (!selectedCrop) return [];
     const crop = effectiveCropData[selectedCrop] || cropData[selectedCrop];
+    const shouldEnforceUaLaw = Boolean(isUaLawOnly && stateRegistryEntries && stateRegistryEntries.length > 0);
 
     const fungicides: Product[] = crop.fungicides
       .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
+      .filter(f => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(f.productName, selectedCrop, stateRegistryEntries!, f.activeIngredient))
       .map(f => ({
         ...f,
         type: 'fungicide' as 'fungicide',
@@ -827,6 +927,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const insecticides: Product[] = crop.insecticides
       .filter(i => {
         if (isAdamaOnly && !isAdamaProduct(i.productName)) return false;
+        if (shouldEnforceUaLaw && !isProductRegisteredInUaForCrop(i.productName, selectedCrop, stateRegistryEntries!, i.activeIngredient)) return false;
         const normalized = i.productName.trim().toLowerCase();
         const isPirinex = normalized === 'пірінекс супер' || normalized === 'пірінекс' || normalized.startsWith('пірінекс ');
         if (isPirinex && !isFertigationTreatment) return false;
@@ -842,6 +943,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       }));
     const herbicides: Product[] = crop.herbicides
       .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
+      .filter(h => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(h.productName, selectedCrop, stateRegistryEntries!, h.activeIngredient))
       .map(h => ({ 
         ...h, 
         type: 'herbicide' as 'herbicide',
@@ -856,7 +958,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       seen.add(p.productName);
       return true;
     });
-  }, [selectedCrop, effectiveCropData, isAdamaOnly, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
+  }, [selectedCrop, effectiveCropData, isAdamaOnly, isUaLawOnly, stateRegistryEntries, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
 
   const { allCatalogProductsForModal, productCropsMapForModal } = useMemo(() => {
     const cropsMap: Record<string, CropType[]> = {};
@@ -864,10 +966,17 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     availableProducts.forEach((p) => {
       availableByKey.set(`${p.productName.trim().toLowerCase()}::${p.type}`, p);
     });
+    const shouldEnforceUaLaw = Boolean(isUaLawOnly && selectedCrop && stateRegistryEntries && stateRegistryEntries.length > 0);
 
     const items: Product[] = [];
     unifiedCatalogProducts.forEach((u) => {
       if (isAdamaOnly && !isAdamaProduct(u.productName)) return;
+      if (
+        shouldEnforceUaLaw &&
+        !isProductRegisteredInUaForCrop(u.productName, selectedCrop!, stateRegistryEntries!, u.activeIngredient)
+      ) {
+        return;
+      }
       const key = `${u.productName.trim().toLowerCase()}::${u.productType}`;
       cropsMap[key] = u.crops || [];
 
@@ -946,20 +1055,24 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     });
 
     return { allCatalogProductsForModal: items, productCropsMapForModal: cropsMap };
-  }, [availableProducts, unifiedCatalogProducts, isAdamaOnly]);
+  }, [availableProducts, unifiedCatalogProducts, isAdamaOnly, isUaLawOnly, selectedCrop, stateRegistryEntries]);
 
   const handleGenerateIntegratedPlan = (
     period: number,
     isPreCareVal: boolean,
     isAdamaOnlyVal: boolean,
     prioritizeFreeStockVal: boolean = true,
-    optionalArea?: string
+    optionalArea?: string,
+    isUaLawOnlyVal: boolean = false
   ) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
       if (generationTimerRef.current !== null) {
         window.clearTimeout(generationTimerRef.current);
+        generationTimerRef.current = null;
       }
+      const runId = ++generationRunIdRef.current;
+
       const nextAreaStr = optionalArea !== undefined ? optionalArea : area;
       if (optionalArea !== undefined) {
         setAreaState(optionalArea);
@@ -974,6 +1087,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setGrowingPeriod(period);
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
+      setIsUaLawOnly(isUaLawOnlyVal);
       setPrioritizeFreeStock(prioritizeFreeStockVal);
       setActiveTemplateName(null);
       setLoadedPlanId(null);
@@ -981,8 +1095,26 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSavedBaselineSnapshot('');
       setForwardStack([]);
       setStep('results');
-      
-      generationTimerRef.current = window.setTimeout(() => {
+
+      const delayPromise = new Promise<void>((resolve) => {
+        generationTimerRef.current = window.setTimeout(() => {
+          generationTimerRef.current = null;
+          resolve();
+        }, 1700);
+      });
+
+      const registryPromise: Promise<StateRegistryEntry[] | undefined> = isUaLawOnlyVal
+        ? (stateRegistryEntries
+            ? Promise.resolve(stateRegistryEntries)
+            : loadStateRegistry().catch(() => []))
+        : Promise.resolve(undefined);
+
+      Promise.all([delayPromise, registryPromise]).then(([, loadedEntries]) => {
+        if (generationRunIdRef.current !== runId) return;
+        if (loadedEntries && loadedEntries.length > 0) {
+          setStateRegistryEntries(loadedEntries);
+        }
+
         const result = generateLocalProtectionPlan(
           selectedCrop,
           selectedPlotType,
@@ -996,10 +1128,20 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             freeStockMap: freeStockMapForNewPlan,
             area: effectiveArea,
             prioritizeFreeStock: prioritizeFreeStockVal,
-          }
+          },
+          isUaLawOnlyVal
+            ? {
+                isUaLawOnly: true,
+                stateRegistryEntries: loadedEntries || [],
+              }
+            : undefined
         );
         if (result.length === 0) {
-          setError("Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах.");
+          setError(
+            isUaLawOnlyVal
+              ? t('uaLawOnlyNoProductsError')
+              : "Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах."
+          );
         } else {
           setIntegratedPlanFresh(result);
           setSavedBaselineSnapshot(
@@ -1012,8 +1154,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           );
         }
         setIsLoading(false);
-        generationTimerRef.current = null;
-      }, 1700);
+      });
     }
   };
   
@@ -1341,7 +1482,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           freeStockMap: freeStockMapForCurrentPlan,
           area: effectiveArea,
           prioritizeFreeStock,
-        }
+        },
+        isUaLawOnly
+          ? {
+              isUaLawOnly: true,
+              stateRegistryEntries: stateRegistryEntries || undefined,
+            }
+          : undefined
       );
       if (regenerated.length === 0) {
         return prev.map(item =>
@@ -1473,9 +1620,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const handleShowCropProducts = () => {
     if (!selectedCrop) return;
     const data = effectiveCropData[selectedCrop] || cropData[selectedCrop];
-    const filteredFungicides = data.fungicides.filter(f => !isAdamaOnly || isAdamaProduct(f.productName));
-    const filteredInsecticides = data.insecticides.filter(i => !isAdamaOnly || isAdamaProduct(i.productName));
-    const filteredHerbicides = data.herbicides.filter(h => !isAdamaOnly || isAdamaProduct(h.productName));
+    const shouldEnforceUaLaw = Boolean(isUaLawOnly && stateRegistryEntries && stateRegistryEntries.length > 0);
+    const filteredFungicides = data.fungicides
+      .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
+      .filter(f => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(f.productName, selectedCrop, stateRegistryEntries!, f.activeIngredient));
+    const filteredInsecticides = data.insecticides
+      .filter(i => !isAdamaOnly || isAdamaProduct(i.productName))
+      .filter(i => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(i.productName, selectedCrop, stateRegistryEntries!, i.activeIngredient));
+    const filteredHerbicides = data.herbicides
+      .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
+      .filter(h => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(h.productName, selectedCrop, stateRegistryEntries!, h.activeIngredient));
 
     const cropProducts = [{
       cropName: t(selectedCrop),
@@ -1484,45 +1638,55 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       insecticides: filteredInsecticides,
       herbicides: filteredHerbicides
     }];
+    const prefixes: string[] = [];
+    if (isAdamaOnly) prefixes.push('Adama');
+    if (isUaLawOnly) prefixes.push(t('uaLawOnlyBadge'));
+    const baseTitle = t('productsForCrop', { crop: t(selectedCrop) });
     setProductListModalData(cropProducts);
-    setProductListModalTitle(isAdamaOnly ? `Adama: ${t('productsForCrop', { crop: t(selectedCrop) })}` : t('productsForCrop', { crop: t(selectedCrop) }));
+    setProductListModalTitle(prefixes.length > 0 ? `${prefixes.join(' · ')}: ${baseTitle}` : baseTitle);
     setIsProductListModalOpen(true);
   };
 
   const handleOpenTemplatesView = (cropFilter: CropType | 'ALL' = 'ALL') => {
     setTemplateCropFilter(cropFilter);
+    setSecondaryReturnStep(step === 'results' && integratedPlan ? 'results' : 'plot');
     setForwardStack([]);
     setStep('templates');
   };
 
   const handleApplyTemplate = (template: ProtectionTemplate) => {
-    setIsLoading(false);
-    setError(null);
-    setSelectedCrop(template.cropType);
-    setSelectedPlotType(template.plotType);
-    setSelectedProblem(ProblemType.Integrated);
-    setIntegratedPlanFresh(template.plan);
-    setComparedPlanFresh(null);
-    setGrowingPeriod(template.period || estimatePeriodFromPlan(template.plan));
-    setIsPreCare(!!template.isPreCare);
-    setIsAdamaOnly(!!template.isAdamaOnly);
-    setAreaState('');
-    setSowingDateState('');
-    setFieldNameState('');
-    setHybridNameState('');
-    setActiveTemplateName(template.templateName);
-    setLoadedPlanId(null);
-    setLoadedPlanIsLocked(false);
-    setSavedBaselineSnapshot(
-      buildSystemSnapshot(template.plan, {
-        area: '',
-        sowingDate: '',
-        fieldName: '',
-        hybridName: '',
-      })
-    );
-    setForwardStack([]);
-    setStep('results');
+    runWithUnsavedGuard(() => {
+      setIsLoading(false);
+      setError(null);
+      setSelectedCrop(template.cropType);
+      setSelectedPlotType(template.plotType);
+      setSelectedProblem(ProblemType.Integrated);
+      setIntegratedPlanFresh(template.plan);
+      setComparedPlanFresh(null);
+      setGrowingPeriod(template.period || estimatePeriodFromPlan(template.plan));
+      setIsPreCare(!!template.isPreCare);
+      setIsAdamaOnly(!!template.isAdamaOnly);
+      setIsUaLawOnly(!!template.isUaLawOnly);
+      setAreaState('');
+      setSowingDateState('');
+      setFieldNameState('');
+      setHybridNameState('');
+      setActiveTemplateName(template.templateName);
+      setLoadedPlanId(null);
+      setLoadedPlanIsLocked(false);
+      setSavedBaselineSnapshot(
+        buildSystemSnapshot(template.plan, {
+          area: '',
+          sowingDate: '',
+          fieldName: '',
+          hybridName: '',
+        })
+      );
+      setEnteredViaDirectSection(false);
+      setPlanningLevel('base');
+      setForwardStack([]);
+      setStep('results');
+    });
   };
 
   const handlePlanSaved = (meta: {
@@ -1579,6 +1743,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           period: growingPeriod,
           isPreCare,
           isAdamaOnly,
+          isUaLawOnly,
         });
         setComparedPlanFresh(null);
       } else {
@@ -1594,6 +1759,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           period: growingPeriod,
           isPreCare,
           isAdamaOnly,
+          isUaLawOnly,
           ...(loadedPlanId ? { isLocked: loadedPlanIsLocked } : {}),
         };
 
@@ -1717,6 +1883,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     growingPeriod,
     isPreCare,
     isAdamaOnly,
+    isUaLawOnly,
     prioritizeFreeStock,
     area,
     sowingDate,
@@ -1741,11 +1908,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleSwitchPlanningLevel = (nextLevel: PlanningLevel) => {
     if (nextLevel === planningLevel) return;
-    runWithUnsavedGuard(() => {
-      const snap = captureCurrentStepSnapshot();
-      setForwardStack((prev) => [...prev.slice(-19), snap]);
-      setPlanningLevel(nextLevel);
-    });
+    const snap = captureCurrentStepSnapshot();
+    setForwardStack((prev) => [...prev.slice(-19), snap]);
+    setPlanningLevel(nextLevel);
   };
 
   const executeBack = () => {
@@ -1830,7 +1995,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'templates':
       case 'productDb':
       case 'systemsAnalytics':
-        if (enteredViaDirectSection) {
+        if (secondaryReturnStep === 'results' && integratedPlan) {
+          setStep('results');
+        } else if (enteredViaDirectSection) {
           onBackToLanding();
         } else {
           setStep('plot');
@@ -1862,7 +2029,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   };
 
   const handleBack = () => {
-    runWithUnsavedGuard(executeBack);
+    // Only guard when backing directly out of 'results' (which clears the active integrated plan)
+    if (planningLevel === 'base' && step === 'results') {
+      runWithUnsavedGuard(executeBack);
+      return;
+    }
+    executeBack();
   };
 
   const canGoForward = useMemo(() => {
@@ -1941,6 +2113,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setGrowingPeriod(target.growingPeriod);
         setIsPreCare(target.isPreCare);
         setIsAdamaOnly(target.isAdamaOnly);
+        setIsUaLawOnly(target.isUaLawOnly);
         setPrioritizeFreeStock(target.prioritizeFreeStock);
         setAreaState(target.area);
         setSowingDateState(target.sowingDate);
@@ -1970,7 +2143,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const handleForward = () => {
     if (!canGoForward) return;
-    runWithUnsavedGuard(executeForward);
+    executeForward();
   };
 
   const executeNewCalculation = () => {
@@ -1993,6 +2166,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setGrowingPeriod(90);
     setIsPreCare(false);
     setIsAdamaOnly(false);
+    setIsUaLawOnly(false);
     setAreaState('');
     setSowingDateState('');
     setFieldNameState('');
@@ -2063,30 +2237,37 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            const nextField = planToLoad.fieldName || '';
            const nextHybrid = planToLoad.hybridName || '';
 
-           setSelectedCrop(planToLoad.cropType);
-           setSelectedPlotType(planToLoad.plotType);
-           setSelectedProblem(ProblemType.Integrated);
-           setIntegratedPlanFresh(planToLoad.plan);
-           setComparedPlanFresh(null);
-           setGrowingPeriod(planToLoad.period || estimatePeriodFromPlan(planToLoad.plan));
-           setIsPreCare(!!planToLoad.isPreCare);
-           setIsAdamaOnly(!!planToLoad.isAdamaOnly);
-           setAreaState(nextArea);
-           setSowingDateState(nextSowing);
-           setFieldNameState(nextField);
-           setHybridNameState(nextHybrid);
-           setLoadedPlanId(null);
-           setLoadedPlanIsLocked(false);
-           setSavedBaselineSnapshot(
-             buildSystemSnapshot(planToLoad.plan, {
-               area: nextArea,
-               sowingDate: nextSowing,
-               fieldName: nextField,
-               hybridName: nextHybrid,
-             })
-           );
-           setForwardStack([]);
-           setStep('results');
+           const applyImportedPlan = () => {
+             setSelectedCrop(planToLoad.cropType);
+             setSelectedPlotType(planToLoad.plotType);
+             setSelectedProblem(ProblemType.Integrated);
+             setIntegratedPlanFresh(planToLoad.plan);
+             setComparedPlanFresh(null);
+             setGrowingPeriod(planToLoad.period || estimatePeriodFromPlan(planToLoad.plan));
+             setIsPreCare(!!planToLoad.isPreCare);
+             setIsAdamaOnly(!!planToLoad.isAdamaOnly);
+             setIsUaLawOnly(!!planToLoad.isUaLawOnly);
+             setAreaState(nextArea);
+             setSowingDateState(nextSowing);
+             setFieldNameState(nextField);
+             setHybridNameState(nextHybrid);
+             setLoadedPlanId(null);
+             setLoadedPlanIsLocked(false);
+             setSavedBaselineSnapshot(
+               buildSystemSnapshot(planToLoad.plan, {
+                 area: nextArea,
+                 sowingDate: nextSowing,
+                 fieldName: nextField,
+                 hybridName: nextHybrid,
+               })
+             );
+             setEnteredViaDirectSection(false);
+             setPlanningLevel('base');
+             setForwardStack([]);
+             setStep('results');
+           };
+
+           runWithUnsavedGuard(applyImportedPlan);
         } else {
             setError(t('importError'));
         }
@@ -2329,6 +2510,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               period={growingPeriod}
               isPreCare={isPreCare}
               isAdamaOnly={isAdamaOnly}
+              isUaLawOnly={isUaLawOnly}
             />
           );
         }
@@ -2349,54 +2531,41 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               allSavedPlans={savedPlans}
               onSaveTemplate={onSaveTemplate}
               savedTemplatesCount={savedTemplates.length}
-              onOpenTemplates={() =>
-                runWithUnsavedGuard(() => handleOpenTemplatesView(selectedCrop))
-              }
+              onOpenTemplates={() => handleOpenTemplatesView(selectedCrop)}
               activeTemplateName={activeTemplateName}
               onShowConsolidated={onShowConsolidated}
-              onOpenWeeklySchedules={() =>
-                runWithUnsavedGuard(() => {
-                  setForwardStack([]);
-                  setStep('weeklySchedules');
-                })
-              }
+              onOpenWeeklySchedules={() => {
+                setSecondaryReturnStep('results');
+                setForwardStack([]);
+                setStep('weeklySchedules');
+              }}
               compatibilityDb={compatibilityDb}
-              onOpenCompatibilityDb={() =>
-                runWithUnsavedGuard(() => {
-                  setForwardStack([]);
-                  setStep('compatibilityDb');
-                })
-              }
+              onOpenCompatibilityDb={() => {
+                setSecondaryReturnStep('results');
+                setForwardStack([]);
+                setStep('compatibilityDb');
+              }}
               productPrices={productPrices}
               onOpenPriceDb={(planProducts) =>
-                runWithUnsavedGuard(() =>
-                  handleOpenPriceDbView(planProducts || [], 'results')
-                )
+                handleOpenPriceDbView(planProducts || [], 'results')
               }
               freeStockMap={freeStockMapForCurrentPlan}
               onOpenStockDb={(planProducts) =>
-                runWithUnsavedGuard(() =>
-                  handleOpenStockDbView(planProducts || [], 'results')
-                )
+                handleOpenStockDbView(planProducts || [], 'results')
               }
               onOpenStateRegistryDb={(initialQuery, cropFilter) =>
-                runWithUnsavedGuard(() =>
-                  handleOpenStateRegistryDbView(initialQuery || '', cropFilter || 'ALL', 'results')
-                )
+                handleOpenStateRegistryDbView(initialQuery || '', cropFilter || 'ALL', 'results')
               }
               onOpenEuRegistryDb={(initialQuery) =>
-                runWithUnsavedGuard(() =>
-                  handleOpenEuRegistryDbView(initialQuery || '', 'results')
-                )
+                handleOpenEuRegistryDbView(initialQuery || '', 'results')
               }
               customCropData={effectiveCropData}
               analogAutoSavedNotice={analogAutoSavedNotice}
-              onOpenProductDb={() =>
-                runWithUnsavedGuard(() => {
-                  setForwardStack([]);
-                  setStep('productDb');
-                })
-              }
+              onOpenProductDb={() => {
+                setSecondaryReturnStep('results');
+                setForwardStack([]);
+                setStep('productDb');
+              }}
               onOpenAnalogModal={handleOpenAnalogModal}
               onOpenStateRegistryReplaceModal={handleOpenStateRegistryReplaceModal}
               onOpenReplacementModal={handleOpenReplacementModal}
@@ -2409,6 +2578,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               growingPeriod={growingPeriod}
               isPreCare={isPreCare}
               isAdamaOnly={isAdamaOnly}
+              isUaLawOnly={isUaLawOnly}
               initialArea={area}
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}
@@ -2430,6 +2600,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               redoCount={redoStepsCount}
               onUndo={handleUndoPlan}
               onRedo={handleRedoPlan}
+              onNewCalculation={handleNewCalculation}
             />
           );
         }

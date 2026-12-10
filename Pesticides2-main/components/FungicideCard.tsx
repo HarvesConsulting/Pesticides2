@@ -7,6 +7,7 @@ import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 import CollapsibleInfo from './CollapsibleInfo';
+import { ROT_DISEASE_DEFINITIONS, getEffectiveFungicideRotDetails } from '../data/fungicideRotDetails';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -43,6 +44,13 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
     .map((c) => (isUkrainian ? c.groupNameUK : c.groupNameEN))
     .join(' + ');
 
+  const effectiveRotDetails = getEffectiveFungicideRotDetails(
+    fungicide.productName,
+    fungicide.rotDetails
+  );
+  const activeRotDefs = ROT_DISEASE_DEFINITIONS.filter((def) =>
+    Boolean(effectiveRotDetails[def.key])
+  );
 
   const controls = [
     { label: t('bacteriosis'), controlled: fungicide.controls.bacteriosis },
@@ -127,6 +135,44 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
             ))}
           </div>
         </div>
+      </div>
+
+      {/* --- Detailed Rot & Foliar Disease Breakdown --- */}
+      <div className="mt-3.5 pt-3 border-t border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+            {isUkrainian
+              ? 'Деталізація дії проти гнилей та плямистостей'
+              : 'Rot & Foliar Disease Breakdown'}
+          </p>
+          <span className="text-[11px] font-semibold text-gray-400 tabular-nums">
+            {activeRotDefs.length}/{ROT_DISEASE_DEFINITIONS.length}
+          </span>
+        </div>
+        {activeRotDefs.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {activeRotDefs.map((def) => (
+              <span
+                key={def.key}
+                title={def.latin}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50/70 text-emerald-900 text-xs font-medium whitespace-nowrap"
+              >
+                <span className="text-emerald-600 font-bold">✓</span>
+                <span>{isUkrainian ? def.uk : def.en}</span>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-gray-400 italic">
+            {fungicide.controls.rots
+              ? isUkrainian
+                ? 'Види гнилей ще не деталізовано — можна заповнити вручну в «Базі даних обраних препаратів».'
+                : 'Specific rot diseases not set yet — can be edited manually in Selected Products Database.'
+              : isUkrainian
+                ? 'Не спеціалізується на листових гнилях (уточнення доступне в «Базі даних обраних препаратів»).'
+                : 'Not targeted at foliar rots (can be adjusted in Selected Products Database).'}
+          </p>
+        )}
       </div>
     </div>
   );

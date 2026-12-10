@@ -171,6 +171,7 @@ export function buildOperationalPlanFromBase(
     period: basePlan.period,
     isPreCare: Boolean(basePlan.isPreCare),
     isAdamaOnly: Boolean(basePlan.isAdamaOnly),
+    isUaLawOnly: Boolean(basePlan.isUaLawOnly),
     plan: operationalTreatments,
   };
 }
@@ -201,6 +202,7 @@ function normalizeComparableBaseFields(planLike: {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
 }) {
   const cropType = String(planLike.cropType || '').trim().slice(0, 80);
   const plotType: PlotType = planLike.plotType === 'home' ? 'home' : 'field';
@@ -226,6 +228,7 @@ function normalizeComparableBaseFields(planLike: {
     period,
     isPreCare: Boolean(planLike.isPreCare),
     isAdamaOnly: Boolean(planLike.isAdamaOnly),
+    isUaLawOnly: Boolean(planLike.isUaLawOnly),
   };
 }
 
@@ -426,6 +429,7 @@ export function syncOperationalPlanWithBase(
     period: nextPeriod,
     isPreCare: Boolean(updatedBase.isPreCare),
     isAdamaOnly: Boolean(updatedBase.isAdamaOnly),
+    isUaLawOnly: Boolean(updatedBase.isUaLawOnly),
     plan: [...syncedBaseTreatments, ...preservedExtras],
   };
 }
@@ -593,6 +597,7 @@ export function sanitizeOperationalPlanPayload(
     areaUnit,
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
+    isUaLawOnly: Boolean(input.isUaLawOnly),
     plan: sanitizedPlan,
   };
 
@@ -669,6 +674,7 @@ export function subscribeOperationalPlans(
           period: typeof data.period === 'number' ? data.period : undefined,
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
+          isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
           createdAtMs: getTimestampMillis(data.createdAt),
           updatedAtMs: getTimestampMillis(data.updatedAt),
         };
@@ -722,6 +728,7 @@ export async function createOperationalPlan(
       period: sanitized.period as number | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
+      isUaLawOnly: sanitized.isUaLawOnly as boolean,
       createdAtMs: Date.now(),
       updatedAtMs: Date.now(),
     };
@@ -748,6 +755,7 @@ export async function updateOperationalPlan(
     areaUnit: sanitized.areaUnit,
     isPreCare: sanitized.isPreCare,
     isAdamaOnly: sanitized.isAdamaOnly,
+    isUaLawOnly: sanitized.isUaLawOnly,
     plan: sanitized.plan,
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
     operationalName: sanitized.operationalName ? sanitized.operationalName : deleteField(),
@@ -775,6 +783,7 @@ export async function updateOperationalPlan(
       period: sanitized.period as number | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
+      isUaLawOnly: sanitized.isUaLawOnly as boolean,
       updatedAtMs: Date.now(),
     };
   } catch (error) {

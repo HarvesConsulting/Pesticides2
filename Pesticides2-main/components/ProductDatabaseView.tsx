@@ -5,16 +5,22 @@ import {
   CropType,
   CustomProductEntry,
   CustomProductType,
+  FungicideRotDetails,
   MonitoringSiteInfo,
   ProductControlsMap,
   ProductPriceEntry,
   ProductStockEntry,
+  RotDiseaseKey,
   ScrapedProductCandidate,
   SystemicType,
   TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
 } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import {
+  ROT_DISEASE_DEFINITIONS,
+  getEffectiveFungicideRotDetails,
+} from '../data/fungicideRotDetails';
 import {
   ALL_CROP_TYPES,
   CORE_VEGETABLE_CROPS,
@@ -315,6 +321,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   // Catalog Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | CustomProductType>('all');
+  const [rotDiseaseFilter, setRotDiseaseFilter] = useState<'all' | RotDiseaseKey>('all');
   const [cropFilter, setCropFilter] = useState<'all' | CropType>('all');
   const [originFilter, setOriginFilter] = useState<'all' | 'custom' | 'builtin'>('all');
   const [euFilter, setEuFilter] = useState<'all' | ProductEuCheckStatus>('all');
@@ -344,6 +351,11 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     const q = searchTerm.trim().toLowerCase();
     return unifiedProducts.filter((p) => {
       if (typeFilter !== 'all' && p.productType !== typeFilter) return false;
+      if (rotDiseaseFilter !== 'all') {
+        if (p.productType !== 'fungicide') return false;
+        const effRots = getEffectiveFungicideRotDetails(p.productName, p.rotDetails);
+        if (!effRots[rotDiseaseFilter]) return false;
+      }
       if (cropFilter !== 'all' && !p.crops.includes(cropFilter)) return false;
       if (originFilter === 'custom' && !p.isCustom) return false;
       if (originFilter === 'builtin' && p.isCustom) return false;
@@ -358,6 +370,19 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
             (w) => w.toLowerCase().includes(q)
           )
         : false;
+      const rotMatch =
+        p.productType === 'fungicide'
+          ? (() => {
+              const effRots = getEffectiveFungicideRotDetails(p.productName, p.rotDetails);
+              return ROT_DISEASE_DEFINITIONS.some(
+                (def) =>
+                  Boolean(effRots[def.key]) &&
+                  (def.uk.toLowerCase().includes(q) ||
+                    def.en.toLowerCase().includes(q) ||
+                    def.latin.toLowerCase().includes(q))
+              );
+            })()
+          : false;
       return (
         p.productName.toLowerCase().includes(q) ||
         p.activeIngredient.toLowerCase().includes(q) ||
@@ -367,10 +392,11 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         (meta?.resistance.displayBadge || p.resistanceCode || '').toLowerCase().includes(q) ||
         (p.description || '').toLowerCase().includes(q) ||
         (p.applicationInfo || '').toLowerCase().includes(q) ||
-        weedMatch
+        weedMatch ||
+        rotMatch
       );
     });
-  }, [unifiedProducts, searchTerm, typeFilter, cropFilter, originFilter, euFilter, euCheckByRowKey, getProductCatalogMeta]);
+  }, [unifiedProducts, searchTerm, typeFilter, rotDiseaseFilter, cropFilter, originFilter, euFilter, euCheckByRowKey, getProductCatalogMeta]);
 
   const areAllVisibleExpanded = useMemo(() => {
     if (filteredCatalog.length === 0) return false;
@@ -414,6 +440,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [formRateField, setFormRateField] = useState('');
   const [formRateHome, setFormRateHome] = useState('');
   const [formControls, setFormControls] = useState<ProductControlsMap>({ phytophthora: true });
+  const [formRotDetails, setFormRotDetails] = useState<FungicideRotDetails>({});
   const [formApplicationTime, setFormApplicationTime] = useState<'до' | 'після' | 'до/після'>('після');
   const [formDescription, setFormDescription] = useState('');
   const [formCrops, setFormCrops] = useState<CropType[]>([CropType.Tomato, CropType.Pepper, CropType.Pumpkin]);
@@ -441,6 +468,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setFormRateField('');
     setFormRateHome('');
     setFormControls({ phytophthora: true });
+    setFormRotDetails({});
     setFormApplicationTime('після');
     setFormDescription('');
     setFormCrops([CropType.Tomato, CropType.Pepper, CropType.Pumpkin]);
@@ -480,10 +508,35 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setFormRateField(item.rateField || item.applicationInfo || '');
     setFormRateHome(item.rateHome || '');
     setFormControls(item.controls ? { ...item.controls } : {});
+    setFormRotDetails(
+      item.productType === 'fungicide'
+        ? { ...getEffectiveFungicideRotDetails(item.productName, item.rotDetails) }
+        : {}
+    );
     setFormApplicationTime(item.applicationTime || item.customEntry?.applicationTime || 'після');
     setFormDescription(item.description || item.customEntry?.description || '');
     setFormCrops(item.crops.length > 0 ? [...item.crops] : [CropType.Tomato]);
     setFormError(null);
+  };
+
+  const handleToggleFormRotDisease = (key: RotDiseaseKey, checked: boolean) => {
+    setFormRotDetails((prev) => ({ ...prev, [key]: checked }));
+    if (checked) {
+      setFormControls((prev) => ({ ...prev, rots: true }));
+    }
+  };
+
+  const handleSelectAllFormRotDiseases = () => {
+    const allTrue: FungicideRotDetails = {};
+    ROT_DISEASE_DEFINITIONS.forEach((def) => {
+      allTrue[def.key] = true;
+    });
+    setFormRotDetails(allTrue);
+    setFormControls((prev) => ({ ...prev, rots: true }));
+  };
+
+  const handleClearFormRotDiseases = () => {
+    setFormRotDetails({});
   };
 
   const handleToggleFormCrop = (crop: CropType) => {
@@ -531,6 +584,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           rateField: formRateField.trim() || undefined,
           rateHome: formRateHome.trim() || undefined,
           controls: formType !== 'herbicide' ? formControls : undefined,
+          rotDetails: formType === 'fungicide' ? formRotDetails : undefined,
           applicationTime: formType === 'herbicide' ? formApplicationTime : undefined,
           description: formType === 'herbicide' ? formDescription.trim() || undefined : undefined,
           applicationInfo: formType === 'herbicide' ? formRateField.trim() || undefined : undefined,
@@ -984,13 +1038,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
-              {isUk ? 'База даних усіх препаратів' : 'Complete Pesticide Products Database'}
+              {isUk ? 'База даних обраних препаратів' : 'Selected Pesticide Products Database'}
             </h2>
             <CollapsibleInfo variant="inline" className="mt-1.5">
               <p className="text-sm text-slate-600 max-w-2xl">
                 {isUk
-                  ? 'Єдиний довідник усіх препаратів бази даних із підтримкою ручного додавання, парсингу нових препаратів для овочів та прив’язки до конкретних культур.'
-                  : 'Centralized directory of all pesticides supporting manual additions, live vegetable pesticide scraping, and selective crop assignment.'}
+                  ? 'Єдиний довідник обраних препаратів бази даних із підтримкою ручного додавання, парсингу нових препаратів для овочів та прив’язки до конкретних культур.'
+                  : 'Centralized directory of selected pesticides supporting manual additions, live vegetable pesticide scraping, and selective crop assignment.'}
               </p>
             </CollapsibleInfo>
           </div>
@@ -1145,7 +1199,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
             />
             <select
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as 'all' | CustomProductType)}
+              onChange={(e) => {
+                const nextType = e.target.value as 'all' | CustomProductType;
+                setTypeFilter(nextType);
+                if (nextType !== 'all' && nextType !== 'fungicide') {
+                  setRotDiseaseFilter('all');
+                }
+              }}
               className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
             >
               <option value="all">{isUk ? 'Усі типи' : 'All types'}</option>
@@ -1153,6 +1213,20 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               <option value="insecticide">{isUk ? 'Інсектициди' : 'Insecticides'}</option>
               <option value="herbicide">{isUk ? 'Гербіциди' : 'Herbicides'}</option>
             </select>
+            {(typeFilter === 'all' || typeFilter === 'fungicide') && (
+              <select
+                value={rotDiseaseFilter}
+                onChange={(e) => setRotDiseaseFilter(e.target.value as 'all' | RotDiseaseKey)}
+                className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="all">{isUk ? 'Гнилі: Усі види' : 'Rots: All types'}</option>
+                {ROT_DISEASE_DEFINITIONS.map((def) => (
+                  <option key={def.key} value={def.key}>
+                    {isUk ? def.uk : def.en}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               value={cropFilter}
               onChange={(e) => setCropFilter(e.target.value as 'all' | CropType)}
@@ -1229,6 +1303,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                 onClick={() => {
                   setSearchTerm('');
                   setTypeFilter('all');
+                  setRotDiseaseFilter('all');
                   setCropFilter('all');
                   setOriginFilter('all');
                   setEuFilter('all');
@@ -1303,6 +1378,15 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                               isUk ? c.uk : c.en
                             )
                           : [];
+
+                    const effectiveRotDetails =
+                      item.productType === 'fungicide'
+                        ? getEffectiveFungicideRotDetails(item.productName, item.rotDetails)
+                        : {};
+                    const activeRotDefs =
+                      item.productType === 'fungicide'
+                        ? ROT_DISEASE_DEFINITIONS.filter((def) => Boolean(effectiveRotDetails[def.key]))
+                        : [];
 
                     const cropDetails = item.cropDetails || [];
                     const hasPerCropRateDifferences =
@@ -1464,11 +1548,32 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                           {/* 5. Control Spectrum / Herbicide Target */}
                           <td className="py-3 pr-3 text-xs text-slate-700 max-w-[210px]">
                             {item.productType !== 'herbicide' ? (
-                              activeControlsList.length > 0 ? (
-                                <div>{activeControlsList.join(', ')}</div>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )
+                              <div className="space-y-1">
+                                {activeControlsList.length > 0 ? (
+                                  <div>{activeControlsList.join(', ')}</div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                                {item.productType === 'fungicide' && activeRotDefs.length > 0 && (
+                                  <div
+                                    className="text-[11px] text-emerald-800 leading-snug"
+                                    title={activeRotDefs.map((d) => (isUk ? d.uk : d.en)).join(', ')}
+                                  >
+                                    <span className="font-semibold">
+                                      {isUk
+                                        ? `Гнилі (${activeRotDefs.length}/${ROT_DISEASE_DEFINITIONS.length}): `
+                                        : `Rots (${activeRotDefs.length}/${ROT_DISEASE_DEFINITIONS.length}): `}
+                                    </span>
+                                    <span className="text-slate-600">
+                                      {activeRotDefs
+                                        .slice(0, 3)
+                                        .map((d) => (isUk ? d.uk : d.en))
+                                        .join(', ')}
+                                      {activeRotDefs.length > 3 ? ` +${activeRotDefs.length - 3}` : ''}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
                             ) : (
                               <div className="space-y-1">
                                 {item.spectrum ? (
@@ -1762,21 +1867,60 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                   </div>
 
                                   {item.productType === 'fungicide' && (
-                                    <div className="grid grid-cols-2 gap-2">
-                                      {FUNGICIDE_CONTROLS.map((ctrl) => {
-                                        const isOn = Boolean(item.controls?.[ctrl.key]);
-                                        return (
-                                          <div
-                                            key={ctrl.key}
-                                            className={`flex items-center gap-1.5 ${
-                                              isOn ? 'text-slate-900 font-medium' : 'text-slate-400'
-                                            }`}
-                                          >
-                                            <span>{isOn ? '✓' : '—'}</span>
-                                            <span>{isUk ? ctrl.uk : ctrl.en}</span>
-                                          </div>
-                                        );
-                                      })}
+                                    <div className="space-y-3">
+                                      <div className="grid grid-cols-2 gap-2">
+                                        {FUNGICIDE_CONTROLS.map((ctrl) => {
+                                          const isOn = Boolean(item.controls?.[ctrl.key]);
+                                          return (
+                                            <div
+                                              key={ctrl.key}
+                                              className={`flex items-center gap-1.5 ${
+                                                isOn ? 'text-slate-900 font-medium' : 'text-slate-400'
+                                              }`}
+                                            >
+                                              <span>{isOn ? '✓' : '—'}</span>
+                                              <span>{isUk ? ctrl.uk : ctrl.en}</span>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+
+                                      <div className="pt-2.5 border-t border-slate-200 space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-semibold text-slate-800 text-[11px]">
+                                            {isUk
+                                              ? 'Деталізація контролю гнилей та плямистостей'
+                                              : 'Detailed Rot & Foliar Disease Control'}
+                                          </span>
+                                          <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">
+                                            {activeRotDefs.length}/{ROT_DISEASE_DEFINITIONS.length}
+                                          </span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                                          {ROT_DISEASE_DEFINITIONS.map((def) => {
+                                            const isOn = Boolean(effectiveRotDetails[def.key]);
+                                            return (
+                                              <div
+                                                key={def.key}
+                                                title={def.latin}
+                                                className={`flex items-center gap-1.5 ${
+                                                  isOn ? 'text-emerald-900 font-medium' : 'text-slate-400'
+                                                }`}
+                                              >
+                                                <span className={isOn ? 'text-emerald-600 font-bold' : ''}>
+                                                  {isOn ? '✓' : '—'}
+                                                </span>
+                                                <span className="truncate">{isUk ? def.uk : def.en}</span>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                        <p className="text-[11px] text-slate-500">
+                                          {isUk
+                                            ? 'Відсутні або специфічні позиції можна додати вручну через «Редагувати».'
+                                            : 'Missing or custom disease entries can be edited manually via "Edit".'}
+                                        </p>
+                                      </div>
                                     </div>
                                   )}
 
@@ -3040,6 +3184,60 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                   )
                 )}
               </div>
+
+              {formType === 'fungicide' && (
+                <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">
+                      {isUk
+                        ? `Деталізація боротьби з гнилями (${ROT_DISEASE_DEFINITIONS.filter((d) => Boolean(formRotDetails[d.key])).length}/${ROT_DISEASE_DEFINITIONS.length}):`
+                        : `Detailed rot & foliar disease control (${ROT_DISEASE_DEFINITIONS.filter((d) => Boolean(formRotDetails[d.key])).length}/${ROT_DISEASE_DEFINITIONS.length}):`}
+                    </span>
+                    <div className="flex items-center gap-3 text-xs">
+                      <button
+                        type="button"
+                        onClick={handleSelectAllFormRotDiseases}
+                        className="text-emerald-700 hover:text-emerald-900 underline"
+                      >
+                        {isUk ? 'Обрати всі' : 'Select all'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearFormRotDiseases}
+                        className="text-slate-500 hover:text-slate-800 underline"
+                      >
+                        {isUk ? 'Очистити' : 'Clear'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                    {ROT_DISEASE_DEFINITIONS.map((def) => {
+                      const checked = Boolean(formRotDetails[def.key]);
+                      return (
+                        <label
+                          key={def.key}
+                          className={`flex items-start gap-2 px-2.5 py-1.5 rounded-md border cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => handleToggleFormRotDisease(def.key, e.target.checked)}
+                            className="mt-0.5 rounded border-slate-300 text-emerald-600"
+                          />
+                          <span className="leading-tight">
+                            <span className="font-medium block">{isUk ? def.uk : def.en}</span>
+                            <span className="text-[10px] text-slate-400 italic">{def.latin}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -3459,6 +3657,60 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                       )
                     )}
                   </div>
+
+                  {formType === 'fungicide' && (
+                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-700">
+                          {isUk
+                            ? `Деталізація боротьби з гнилями (${ROT_DISEASE_DEFINITIONS.filter((d) => Boolean(formRotDetails[d.key])).length}/${ROT_DISEASE_DEFINITIONS.length}):`
+                            : `Detailed rot & foliar disease control (${ROT_DISEASE_DEFINITIONS.filter((d) => Boolean(formRotDetails[d.key])).length}/${ROT_DISEASE_DEFINITIONS.length}):`}
+                        </span>
+                        <div className="flex items-center gap-3 text-xs">
+                          <button
+                            type="button"
+                            onClick={handleSelectAllFormRotDiseases}
+                            className="text-emerald-700 hover:text-emerald-900 underline"
+                          >
+                            {isUk ? 'Обрати всі' : 'Select all'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleClearFormRotDiseases}
+                            className="text-slate-500 hover:text-slate-800 underline"
+                          >
+                            {isUk ? 'Очистити' : 'Clear'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                        {ROT_DISEASE_DEFINITIONS.map((def) => {
+                          const checked = Boolean(formRotDetails[def.key]);
+                          return (
+                            <label
+                              key={def.key}
+                              className={`flex items-start gap-2 px-2.5 py-1.5 rounded-md border cursor-pointer transition-colors ${
+                                checked
+                                  ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => handleToggleFormRotDisease(def.key, e.target.checked)}
+                                className="mt-0.5 rounded border-slate-300 text-emerald-600"
+                              />
+                              <span className="leading-tight">
+                                <span className="font-medium block">{isUk ? def.uk : def.en}</span>
+                                <span className="text-[10px] text-slate-400 italic">{def.latin}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface UnsavedChangesModalProps {
@@ -43,12 +44,12 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSaving, onCancel]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const numericArea = parseFloat(areaValue.replace(',', '.'));
   const needsArea = !Number.isFinite(numericArea) || numericArea <= 0;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4 animate-fade-in"
       onClick={() => {
@@ -148,7 +149,8 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

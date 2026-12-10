@@ -14,6 +14,8 @@ export type CollapsibleTone =
 
 export type CollapsibleVariant = 'subtle' | 'banner' | 'card' | 'inline' | 'dark';
 
+export type CollapsibleDisplayMode = 'tooltip' | 'accordion';
+
 interface CollapsibleInfoProps {
   title?: React.ReactNode;
   badge?: React.ReactNode;
@@ -21,6 +23,7 @@ interface CollapsibleInfoProps {
   defaultExpanded?: boolean;
   variant?: CollapsibleVariant;
   tone?: CollapsibleTone;
+  displayMode?: CollapsibleDisplayMode;
   className?: string;
   contentClassName?: string;
   actionSlot?: React.ReactNode;
@@ -29,7 +32,15 @@ interface CollapsibleInfoProps {
 
 const TONE_CLASSES: Record<
   CollapsibleTone,
-  { box: string; title: string; button: string; activeBtn: string; popoverBorder: string }
+  {
+    box: string;
+    title: string;
+    button: string;
+    activeBtn: string;
+    popoverBorder: string;
+    divider: string;
+    chevron: string;
+  }
 > = {
   neutral: {
     box: 'bg-slate-50 border-slate-200 text-slate-700',
@@ -38,6 +49,8 @@ const TONE_CLASSES: Record<
       'bg-white border-slate-300 text-slate-500 hover:text-emerald-700 hover:border-emerald-400',
     activeBtn: 'bg-emerald-600 border-emerald-600 text-white',
     popoverBorder: 'border-slate-200',
+    divider: 'border-slate-200/90',
+    chevron: 'text-slate-500',
   },
   amber: {
     box: 'bg-amber-50 border-amber-200 text-amber-900',
@@ -45,6 +58,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-amber-300 text-amber-800 hover:bg-amber-100',
     activeBtn: 'bg-amber-600 border-amber-600 text-white',
     popoverBorder: 'border-amber-200',
+    divider: 'border-amber-200/90',
+    chevron: 'text-amber-700',
   },
   emerald: {
     box: 'bg-emerald-50 border-emerald-200 text-emerald-900',
@@ -52,6 +67,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-100',
     activeBtn: 'bg-emerald-600 border-emerald-600 text-white',
     popoverBorder: 'border-emerald-200',
+    divider: 'border-emerald-200/90',
+    chevron: 'text-emerald-700',
   },
   blue: {
     box: 'bg-blue-50 border-blue-200 text-blue-900',
@@ -59,6 +76,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-blue-300 text-blue-700 hover:bg-blue-100',
     activeBtn: 'bg-blue-600 border-blue-600 text-white',
     popoverBorder: 'border-blue-200',
+    divider: 'border-blue-200/90',
+    chevron: 'text-blue-700',
   },
   indigo: {
     box: 'bg-indigo-50/70 border-indigo-200 text-indigo-950',
@@ -66,6 +85,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-100',
     activeBtn: 'bg-indigo-600 border-indigo-600 text-white',
     popoverBorder: 'border-indigo-200',
+    divider: 'border-indigo-200/90',
+    chevron: 'text-indigo-700',
   },
   teal: {
     box: 'bg-teal-50 border-teal-200 text-teal-900',
@@ -73,6 +94,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-teal-300 text-teal-700 hover:bg-teal-100',
     activeBtn: 'bg-teal-600 border-teal-600 text-white',
     popoverBorder: 'border-teal-200',
+    divider: 'border-teal-200/90',
+    chevron: 'text-teal-700',
   },
   violet: {
     box: 'bg-violet-50 border-violet-200 text-violet-900',
@@ -80,6 +103,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-violet-300 text-violet-700 hover:bg-violet-100',
     activeBtn: 'bg-violet-600 border-violet-600 text-white',
     popoverBorder: 'border-violet-200',
+    divider: 'border-violet-200/90',
+    chevron: 'text-violet-700',
   },
   red: {
     box: 'bg-red-50 border-red-200 text-red-900',
@@ -87,6 +112,8 @@ const TONE_CLASSES: Record<
     button: 'bg-white border-red-300 text-red-700 hover:bg-red-100',
     activeBtn: 'bg-red-600 border-red-600 text-white',
     popoverBorder: 'border-red-200',
+    divider: 'border-red-200/90',
+    chevron: 'text-red-700',
   },
 };
 
@@ -94,14 +121,16 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
   title,
   badge,
   children,
+  defaultExpanded = false,
   variant = 'banner',
   tone = 'neutral',
+  displayMode = 'tooltip',
   className = '',
   contentClassName = '',
   actionSlot,
   align = 'left',
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultExpanded);
   const [popoverCoords, setPopoverCoords] = useState<{
     top: number;
     left: number;
@@ -116,6 +145,7 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
   const tooltipId = useId();
   const { t } = useTranslation();
   const palette = TONE_CLASSES[tone];
+  const isAccordion = displayMode === 'accordion';
 
   const isRichVariant = variant === 'banner' || variant === 'card' || variant === 'subtle';
 
@@ -205,7 +235,7 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
   }, [align, isRichVariant]);
 
   useLayoutEffect(() => {
-    if (!isOpen) {
+    if (isAccordion || !isOpen) {
       setPopoverCoords(null);
       return;
     }
@@ -220,10 +250,10 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [isOpen, updatePosition]);
+  }, [isAccordion, isOpen, updatePosition]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isAccordion || !isOpen) return;
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
@@ -246,7 +276,7 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isAccordion, isOpen]);
 
   const handleToggleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -392,6 +422,60 @@ const CollapsibleInfo: React.FC<CollapsibleInfoProps> = ({
       : variant === 'card'
       ? 'p-4 rounded-xl border shadow-sm'
       : 'px-3.5 py-2.5 rounded-lg border';
+
+  if (isAccordion) {
+    return (
+      <div className={`${containerPadding} ${palette.box} ${className}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleToggleClick}
+            aria-expanded={isOpen}
+            aria-controls={tooltipId}
+            className="flex-1 min-w-0 flex items-center gap-2 text-left rounded-md py-0.5 -ml-1 pl-1 pr-2 hover:bg-black/[0.03] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${palette.chevron} ${
+                isOpen ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+            <span className={`text-xs sm:text-sm font-semibold ${palette.title}`}>
+              {title || t('additionalInfoLabel')}
+            </span>
+            {badge}
+            <span className="hidden sm:inline text-[11px] font-medium opacity-70 ml-1 whitespace-nowrap">
+              {isOpen ? t('collapseAction') : t('expandAction')}
+            </span>
+          </button>
+          {actionSlot && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">{actionSlot}</div>
+          )}
+        </div>
+
+        {isOpen && (
+          <div
+            id={tooltipId}
+            role="region"
+            className={`mt-2.5 pt-3 border-t ${palette.divider}`}
+          >
+            <div
+              className={`rounded-lg bg-white/90 border ${palette.popoverBorder} p-3.5 text-xs sm:text-sm leading-relaxed text-slate-700 ${contentClassName}`}
+            >
+              {children}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`${containerPadding} ${palette.box} ${className}`}>

@@ -444,6 +444,7 @@ export async function migrateLocalWorkspaceToCloud(
       period: tpl.period,
       isPreCare: tpl.isPreCare,
       isAdamaOnly: tpl.isAdamaOnly,
+      isUaLawOnly: tpl.isUaLawOnly,
       plan: tpl.plan,
     });
     migratedCount += 1;
@@ -518,6 +519,7 @@ export async function migrateLocalWorkspaceToCloud(
         rateHome: cp.rateHome,
         rateField: cp.rateField,
         controls: cp.controls,
+        rotDetails: cp.rotDetails,
         applicationTime: cp.applicationTime,
         description: cp.description,
         applicationInfo: cp.applicationInfo,

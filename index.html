@@ -34,14 +34,37 @@
 
   @media (prefers-reduced-motion: reduce) {
     .marquee,
-    .marquee-track {
-      animation: none;
+    .marquee-track,
+    .agro-chat-beacon-float,
+    .agro-chat-beacon-ring {
+      animation: none !important;
     }
   }
 
   @keyframes marquee {
     0%   { transform: translate(0, 0); }
     100% { transform: translate(-50%, 0); }
+  }
+
+  @keyframes agro-chat-float {
+    0%, 100% { transform: translate(-50%, 0); }
+    50%      { transform: translate(-50%, -5px); }
+  }
+
+  @keyframes agro-chat-ring {
+    0%   { transform: scale(0.95); opacity: 0.75; }
+    70%  { transform: scale(1.65); opacity: 0; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+
+  .agro-chat-beacon-float {
+    animation: agro-chat-float 1.9s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .agro-chat-beacon-ring {
+    animation: agro-chat-ring 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    will-change: transform, opacity;
   }
 
   /* Tooltip styles */

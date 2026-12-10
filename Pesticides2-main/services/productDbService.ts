@@ -21,9 +21,12 @@ import {
   CropType,
   CustomProductEntry,
   CustomProductType,
+  FungicideRotDetails,
   ProductControlsMap,
+  RotDiseaseKey,
   SystemicType,
 } from '../types';
+import { ROT_DISEASE_KEYS } from '../data/fungicideRotDetails';
 
 const CUSTOM_PRODUCTS_COLLECTION = 'custom_products';
 
@@ -49,6 +52,7 @@ const ALLOWED_CONTROL_KEYS = new Set<keyof ProductControlsMap>([
   'lepidoptera',
   'coleoptera',
 ]);
+const ALLOWED_ROT_DETAIL_KEYS = new Set<RotDiseaseKey>(ROT_DISEASE_KEYS);
 
 function getTimestampMillis(ts: unknown): number {
   if (ts instanceof Timestamp) return ts.toMillis();
@@ -92,6 +96,7 @@ export interface SaveCustomProductInput {
   rateHome?: string;
   rateField?: string;
   controls?: ProductControlsMap;
+  rotDetails?: FungicideRotDetails;
   applicationTime?: 'до' | 'після' | 'до/після';
   description?: string;
   applicationInfo?: string;
@@ -110,6 +115,17 @@ function sanitizeControls(raw?: ProductControlsMap): ProductControlsMap | undefi
     }
   });
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeRotDetails(raw?: FungicideRotDetails): FungicideRotDetails | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: FungicideRotDetails = {};
+  (Object.keys(raw) as RotDiseaseKey[]).forEach((k) => {
+    if (ALLOWED_ROT_DETAIL_KEYS.has(k) && typeof raw[k] === 'boolean') {
+      out[k] = Boolean(raw[k]);
+    }
+  });
+  return out;
 }
 
 export function sanitizeCustomProductInput(input: SaveCustomProductInput) {
@@ -165,6 +181,8 @@ export function sanitizeCustomProductInput(input: SaveCustomProductInput) {
   const rateHome = input.rateHome?.trim().slice(0, 120) || undefined;
   const rateField = input.rateField?.trim().slice(0, 120) || undefined;
   const controls = sanitizeControls(input.controls);
+  const rotDetails =
+    productType === 'fungicide' ? sanitizeRotDetails(input.rotDetails) : undefined;
   const applicationTime =
     productType === 'herbicide' &&
     (input.applicationTime === 'до' || input.applicationTime === 'після' || input.applicationTime === 'до/після')
@@ -193,6 +211,7 @@ export function sanitizeCustomProductInput(input: SaveCustomProductInput) {
     rateHome,
     rateField,
     controls,
+    rotDetails,
     applicationTime,
     description,
     applicationInfo,
@@ -226,6 +245,7 @@ function buildCreatePayload(uid: string, clean: ReturnType<typeof sanitizeCustom
   if (clean.rateHome) payload.rateHome = clean.rateHome;
   if (clean.rateField) payload.rateField = clean.rateField;
   if (clean.controls) payload.controls = clean.controls;
+  if (clean.rotDetails !== undefined) payload.rotDetails = clean.rotDetails;
   if (clean.applicationTime) payload.applicationTime = clean.applicationTime;
   if (clean.description) payload.description = clean.description;
   if (clean.applicationInfo) payload.applicationInfo = clean.applicationInfo;
@@ -251,6 +271,7 @@ function buildUpdatePayload(clean: ReturnType<typeof sanitizeCustomProductInput>
     rateHome: clean.rateHome || deleteField(),
     rateField: clean.rateField || deleteField(),
     controls: clean.controls || deleteField(),
+    rotDetails: clean.rotDetails !== undefined ? clean.rotDetails : deleteField(),
     applicationTime: clean.applicationTime || deleteField(),
     description: clean.description || deleteField(),
     applicationInfo: clean.applicationInfo || deleteField(),
@@ -303,6 +324,10 @@ function mapCustomProductsSnapshot(
       controls:
         data.controls && typeof data.controls === 'object'
           ? (data.controls as ProductControlsMap)
+          : undefined,
+      rotDetails:
+        data.rotDetails && typeof data.rotDetails === 'object'
+          ? sanitizeRotDetails(data.rotDetails as FungicideRotDetails)
           : undefined,
       applicationTime:
         data.applicationTime === 'до' ||

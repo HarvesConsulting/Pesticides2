@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import { AppSection, FarmProfile, UserProfile } from '../types';
+import { ActiveBuilderDraftInfo } from './CollectiveAgronomistPage';
 import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
@@ -46,6 +47,8 @@ interface SidebarProps {
   onOpenProductDb?: () => void;
   onOpenStateRegistryDb?: () => void;
   onOpenEuRegistryDb?: () => void;
+  onOpenChat?: () => void;
+  showChatIntroBeacon?: boolean;
   onShowAbout: () => void;
   onShowHelp: () => void;
   onShowSupport: () => void;
@@ -54,6 +57,7 @@ interface SidebarProps {
   onLogout: () => void;
   isLandscapeMode?: boolean;
   onToggleLandscapeMode?: () => void;
+  activeBuilderDraft?: ActiveBuilderDraftInfo | null;
 }
 
 const DATABASE_SECTIONS: AppSection[] = [
@@ -97,6 +101,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenProductDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
+  onOpenChat,
+  showChatIntroBeacon = false,
   onShowAbout,
   onShowHelp,
   onShowSupport,
@@ -105,8 +111,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   isLandscapeMode = false,
   onToggleLandscapeMode,
+  activeBuilderDraft = null,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const isInDatabase = DATABASE_SECTIONS.includes(activeSection);
   const [isDbGroupOpen, setIsDbGroupOpen] = useState(isInDatabase);
 
@@ -399,6 +406,25 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <BuildIcon />
                     <span className="truncate text-left">{t('landingBtnBuildSystem')}</span>
                   </span>
+                  {activeBuilderDraft && activeSection !== 'builder' && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
+                        activeBuilderDraft.isUnsaved ? 'text-amber-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          activeBuilderDraft.isUnsaved ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {activeBuilderDraft.isUnsaved
+                          ? t('activeDraftNotSavedLabel')
+                          : t('activeDraftSavedLabel')}
+                      </span>
+                    </span>
+                  )}
                 </button>
               </li>
               <li>
@@ -582,6 +608,43 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </ul>
                 )}
               </li>
+              {onOpenChat && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChat();
+                      onClose();
+                    }}
+                    className={itemCls(activeSection === 'chat')}
+                    aria-current={activeSection === 'chat' ? 'page' : undefined}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-5 w-5 mr-3 text-slate-500 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                        />
+                      </svg>
+                      <span className="truncate text-left">{t('menuChat')}</span>
+                    </span>
+                    {showChatIntroBeacon && (
+                      <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
+                        {language === 'uk' ? 'Нове' : 'New'}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 

@@ -17,7 +17,8 @@ interface IntegratedSystemModalProps {
     isPreCare: boolean,
     isAdamaOnly: boolean,
     prioritizeFreeStock: boolean,
-    optionalArea?: string
+    optionalArea?: string,
+    isUaLawOnly?: boolean
   ) => void;
   cropType?: CropType | null;
   plotType?: PlotType | null;
@@ -25,7 +26,7 @@ interface IntegratedSystemModalProps {
   freeStockItems?: ModalFreeStockItem[];
 }
 
-type TooltipId = 'period' | 'area' | 'freeStock' | 'preCare' | 'adama';
+type TooltipId = 'period' | 'area' | 'freeStock' | 'preCare' | 'adama' | 'uaLaw';
 
 interface SettingTooltipProps {
   id: TooltipId;
@@ -111,6 +112,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
   const [period, setPeriod] = useState<string>('90');
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
+  const [isUaLawOnly, setIsUaLawOnly] = useState(false);
   const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
   const [optionalArea, setOptionalArea] = useState(initialArea);
   const [activeTooltip, setActiveTooltip] = useState<TooltipId | null>(null);
@@ -122,6 +124,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
       setPeriod('90');
       setIsPreCare(false);
       setIsAdamaOnly(false);
+      setIsUaLawOnly(false);
       setPrioritizeFreeStock(true);
       setOptionalArea(initialArea);
       setActiveTooltip(null);
@@ -147,7 +150,14 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
     e.preventDefault();
     const numericPeriod = parseInt(period, 10);
     if (!isNaN(numericPeriod) && numericPeriod > 20 && numericPeriod < 365) {
-      onSubmit(numericPeriod, isPreCare, isAdamaOnly, prioritizeFreeStock, optionalArea.trim());
+      onSubmit(
+        numericPeriod,
+        isPreCare,
+        isAdamaOnly,
+        prioritizeFreeStock,
+        optionalArea.trim(),
+        isUaLawOnly
+      );
     }
   };
 
@@ -330,7 +340,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
             </div>
           </div>
 
-          <div className="mb-3.5 p-3 bg-blue-50 rounded-lg border border-blue-100">
+          <div className="mb-2.5 p-3 bg-blue-50 rounded-lg border border-blue-100">
             <div className="flex items-center gap-2">
               <input
                 id="adama-checkbox"
@@ -359,6 +369,57 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
                   </div>
                 }
               />
+            </div>
+          </div>
+
+          <div className="mb-3.5 p-3 bg-amber-50 rounded-lg border border-amber-200">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <input
+                  id="ua-law-checkbox"
+                  type="checkbox"
+                  checked={isUaLawOnly}
+                  onChange={(e) => setIsUaLawOnly(e.target.checked)}
+                  className="h-4.5 w-4.5 text-amber-600 focus:ring-amber-500 border-slate-300 rounded shrink-0"
+                />
+                <label
+                  htmlFor="ua-law-checkbox"
+                  className="text-slate-900 font-semibold select-none cursor-pointer text-sm leading-snug"
+                >
+                  {t('uaLawOnlyTitle')}
+                </label>
+                <SettingTooltip
+                  id="uaLaw"
+                  activeTooltip={activeTooltip}
+                  setActiveTooltip={setActiveTooltip}
+                  ariaLabel={t('settingHintLabel', { setting: t('uaLawOnlyTitle') })}
+                  placement="top"
+                  align="left"
+                  content={
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-300">{t('uaLawOnlyDescription')}</p>
+                      <p>{t('uaLawOnlyTooltip')}</p>
+                    </div>
+                  }
+                />
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-900 whitespace-nowrap shrink-0">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-3.5 w-3.5 text-blue-600 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+                UA
+              </span>
             </div>
           </div>
 
@@ -409,6 +470,10 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
               <div className="pt-1 border-t border-slate-200">
                 <p className="font-semibold text-blue-800">{t('adamaOnlyTitle')}:</p>
                 <p className="mt-0.5">{t('adamaOnlyDescription')}. {t('adamaOnlyTooltip')}</p>
+              </div>
+              <div className="pt-1 border-t border-slate-200">
+                <p className="font-semibold text-amber-800">{t('uaLawOnlyTitle')}:</p>
+                <p className="mt-0.5">{t('uaLawOnlyDescription')}. {t('uaLawOnlyTooltip')}</p>
               </div>
             </div>
           </CollapsibleInfo>

@@ -6,12 +6,39 @@ import { getNumericAmountForArea } from './calculationService';
 import { normalizeProductNameKey } from './priceCalculationService';
 import { FreeStockRemainder, toBaseDimensionAmount } from './systemsAnalyticsService';
 import { DEFAULT_SEEDLING_OFFSET_DAYS, isSeedlingTreatmentStage } from './weeklyScheduleService';
+import {
+    checkProductCropRegistration,
+    extractCropRateFromRegistryScope,
+    StateRegistryEntry,
+} from './stateRegistryService';
 
 export interface FreeStockPrioritizationOptions {
     freeStockMap?: Map<string, FreeStockRemainder>;
     area?: number;
     prioritizeFreeStock?: boolean;
 }
+
+export interface UaLawFilterOptions {
+    isUaLawOnly?: boolean;
+    stateRegistryEntries?: StateRegistryEntry[];
+}
+
+export const isProductRegisteredInUaForCrop = (
+    productName: string,
+    cropType: CropType,
+    stateRegistryEntries: StateRegistryEntry[],
+    activeIngredient?: string
+): boolean => {
+    if (!stateRegistryEntries || stateRegistryEntries.length === 0) return false;
+    return (
+        checkProductCropRegistration(
+            productName,
+            cropType,
+            stateRegistryEntries,
+            activeIngredient
+        ).status === 'registered_active'
+    );
+};
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots'];
 const ALL_INSECTICIDE_TARGETS: (keyof Insecticide['controls'])[] = ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'];
@@ -57,9 +84,11 @@ export const generateLocalProtectionPlan = (
     customInterval?: number,
     compatibilityDb?: TankMixCompatibilityDatabase,
     customCropData?: Record<CropType, CropData>,
-    freeStockOptions?: FreeStockPrioritizationOptions
+    freeStockOptions?: FreeStockPrioritizationOptions,
+    uaLawOptions?: UaLawFilterOptions
 ): Plan[] => {
-    const crop = (customCropData || cropData)[cropType];
+    const allCropData = customCropData || cropData;
+    const crop = allCropData[cropType];
     if (!crop) return [];
 
     const prioritizeFreeStock = freeStockOptions?.prioritizeFreeStock ?? true;
@@ -155,8 +184,87 @@ export const generateLocalProtectionPlan = (
         return [...items].sort((a, b) => getProductFreeStockBonus(b) - getProductFreeStockBonus(a));
     };
 
-    const fungicidesList = isAdamaOnly ? crop.fungicides.filter(f => isAdamaProduct(f.productName)) : crop.fungicides;
-    const insecticidesList = isAdamaOnly ? crop.insecticides.filter(i => isAdamaProduct(i.productName)) : crop.insecticides;
+    const isUaLawOnly = Boolean(uaLawOptions?.isUaLawOnly);
+    const stateRegistryEntries = uaLawOptions?.stateRegistryEntries;
+
+    let fungicidesList: Fungicide[] = crop.fungicides;
+    let insecticidesList: Insecticide[] = crop.insecticides;
+
+    if (isUaLawOnly) {
+        if (!stateRegistryEntries || stateRegistryEntries.length === 0) {
+            return [];
+        }
+
+        const seenFungicides = new Set<string>();
+        const uaFungicides: Fungicide[] = [];
+        for (const f of crop.fungicides) {
+            const key = f.productName.trim().toLowerCase();
+            if (seenFungicides.has(key)) continue;
+            if (isProductRegisteredInUaForCrop(f.productName, cropType, stateRegistryEntries, f.activeIngredient)) {
+                seenFungicides.add(key);
+                uaFungicides.push(f);
+            }
+        }
+        // Supplement with catalog products from other crops that are actively registered in Ukraine for this crop
+        for (const otherData of Object.values(allCropData)) {
+            for (const f of otherData.fungicides) {
+                const key = f.productName.trim().toLowerCase();
+                if (seenFungicides.has(key)) continue;
+                const check = checkProductCropRegistration(f.productName, cropType, stateRegistryEntries, f.activeIngredient);
+                if (check.status === 'registered_active') {
+                    seenFungicides.add(key);
+                    const extracted = check.matchedEntry
+                        ? extractCropRateFromRegistryScope(check.matchedEntry.scope, check.matchedEntry.notes, cropType)
+                        : null;
+                    uaFungicides.push({
+                        ...f,
+                        rateField: extracted?.fieldRate || f.rateField,
+                        rateHome: extracted?.homeRate || f.rateHome,
+                    });
+                }
+            }
+        }
+        fungicidesList = uaFungicides;
+
+        const seenInsecticides = new Set<string>();
+        const uaInsecticides: Insecticide[] = [];
+        for (const ins of crop.insecticides) {
+            const key = ins.productName.trim().toLowerCase();
+            if (seenInsecticides.has(key)) continue;
+            if (isProductRegisteredInUaForCrop(ins.productName, cropType, stateRegistryEntries, ins.activeIngredient)) {
+                seenInsecticides.add(key);
+                uaInsecticides.push(ins);
+            }
+        }
+        for (const otherData of Object.values(allCropData)) {
+            for (const ins of otherData.insecticides) {
+                const key = ins.productName.trim().toLowerCase();
+                if (seenInsecticides.has(key)) continue;
+                const check = checkProductCropRegistration(ins.productName, cropType, stateRegistryEntries, ins.activeIngredient);
+                if (check.status === 'registered_active') {
+                    seenInsecticides.add(key);
+                    const extracted = check.matchedEntry
+                        ? extractCropRateFromRegistryScope(check.matchedEntry.scope, check.matchedEntry.notes, cropType)
+                        : null;
+                    uaInsecticides.push({
+                        ...ins,
+                        rateField: extracted?.fieldRate || ins.rateField,
+                        rateHome: extracted?.homeRate || ins.rateHome,
+                    });
+                }
+            }
+        }
+        insecticidesList = uaInsecticides;
+    }
+
+    if (isAdamaOnly) {
+        fungicidesList = fungicidesList.filter(f => isAdamaProduct(f.productName));
+        insecticidesList = insecticidesList.filter(i => isAdamaProduct(i.productName));
+    }
+
+    if (fungicidesList.length === 0 && insecticidesList.length === 0) {
+        return [];
+    }
 
     const soilFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Юніформ', 'Веранго', 'Селест Топ'];
     const soilInsecticides = ['Верімарк', 'Регент', 'Форс', 'Актара', 'Пірінекс Супер'];
@@ -176,11 +284,10 @@ export const generateLocalProtectionPlan = (
             (!isPreCare || i.preCare)
         ).map(i => ({ ...i, type: 'insecticide' }));
 
-    const effectiveStep = customInterval && customInterval >= 1 ? customInterval : 7;
-    const numTreatments = period > 20
-        ? Math.max(1, Math.floor((period - 20) / effectiveStep))
-        : 0;
-    if (numTreatments === 0) return [];
+    const PRE_HARVEST_STOP_DAYS = 20;
+    const FIRST_FOLIAR_TARGET_DAY = 10;
+    const lastAllowedDay = period - PRE_HARVEST_STOP_DAYS;
+    if (lastAllowedDay <= 0) return [];
 
     const plan: Plan[] = [];
     const productUsage: { [key: string]: number } = {};
@@ -351,7 +458,7 @@ export const generateLocalProtectionPlan = (
 
     // --- 2. Fertigation (Treatment # 0) ---
     const isRootCropForFertigation = cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Potato;
-    if (!isRootCropForFertigation) {
+    if (!isRootCropForFertigation && lastAllowedDay >= 2) {
         const fertigationProducts: Product[] = [];
         const preferredDripFungicides = ['Юніформ', 'Велум'];
         const dripFungicidePool = sortByFreeStockPriority(
@@ -416,6 +523,36 @@ export const generateLocalProtectionPlan = (
             });
         }
     }
+
+    // Calculate exact foliar intervals so that:
+    // 1) First foliar treatment occurs on day 10 after planting (accounting for fertigation offset)
+    // 2) Last treatment strictly stops at least 20 days before harvest (day <= period - 20)
+    const preFoliarDays = plan.reduce(
+        (sum, stage) => (stage.treatmentNumber === -1 ? sum : sum + (stage.interval || 0)),
+        0
+    );
+
+    const foliarIntervals: number[] = [];
+    if (lastAllowedDay > preFoliarDays) {
+        const targetFirstDay = Math.min(FIRST_FOLIAR_TARGET_DAY, lastAllowedDay);
+        const firstFoliarDay = Math.max(preFoliarDays + 1, targetFirstDay);
+        if (firstFoliarDay <= lastAllowedDay) {
+            foliarIntervals.push(firstFoliarDay - preFoliarDays);
+            let currentDay = firstFoliarDay;
+            let foliarIndex = 2;
+            while (true) {
+                const step = customInterval && customInterval >= 1
+                    ? customInterval
+                    : (foliarIndex <= 3 ? 10 : 7);
+                if (currentDay + step > lastAllowedDay) break;
+                foliarIntervals.push(step);
+                currentDay += step;
+                foliarIndex += 1;
+            }
+        }
+    }
+
+    const numTreatments = foliarIntervals.length;
 
     const getFracSeasonalLimit = (code: string, isMixture: boolean): number => {
         if (code === '4') return 1; // FRAC 4 (Metalaxyl/Mefenoxam / Ridomil) max 1 time per season
@@ -907,14 +1044,14 @@ export const generateLocalProtectionPlan = (
         prev2TreatmentIrac = lastTreatmentIrac;
         lastTreatmentIrac = nextIrac;
 
-        // Default intervals: customInterval if specified, otherwise 10 days for first 3 foliar treatments and 7 days after that
-        const defaultInterval = customInterval && customInterval >= 1 ? customInterval : (i <= 3 ? 10 : 7);
+        // Exact precomputed interval ensuring first foliar treatment on day 10 and stopping >= 20 days before harvest
+        const treatmentInterval = foliarIntervals[i - 1];
 
         plan.push({
             treatmentNumber: i,
             products: currentMix,
             uncoveredTargets,
-            interval: defaultInterval
+            interval: treatmentInterval
         });
     }
 

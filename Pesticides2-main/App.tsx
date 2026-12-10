@@ -4,7 +4,12 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
 import AboutProgramPage from './components/AboutProgramPage';
-import CollectiveAgronomistPage, { BuilderNavControls, UnsavedChangesGuard } from './components/CollectiveAgronomistPage';
+import CommunityChatPage from './components/CommunityChatPage';
+import CollectiveAgronomistPage, {
+  ActiveBuilderDraftInfo,
+  BuilderNavControls,
+  UnsavedChangesGuard,
+} from './components/CollectiveAgronomistPage';
 import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
@@ -159,7 +164,7 @@ import {
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
 
-type Page = 'landing' | 'builder' | 'about';
+type Page = 'landing' | 'builder' | 'about' | 'chat';
 
 interface Message {
   role: 'user' | 'model';
@@ -167,6 +172,7 @@ interface Message {
 }
 
 const FIRST_VISIT_HINT_DISMISSED_KEY = 'agro_first_visit_hint_dismissed_v1';
+const CHAT_VISITED_STORAGE_KEY = 'agro_chat_visited_v1';
 
 const App: React.FC = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -182,6 +188,13 @@ const App: React.FC = () => {
   const [isFirstVisitHintDismissed, setIsFirstVisitHintDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(FIRST_VISIT_HINT_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [hasVisitedChat, setHasVisitedChat] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(CHAT_VISITED_STORAGE_KEY) === '1';
     } catch {
       return false;
     }
@@ -258,6 +271,25 @@ const App: React.FC = () => {
   });
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
   const [pageBeforeAbout, setPageBeforeAbout] = useState<'landing' | 'builder'>('landing');
+  const [hasMountedBuilder, setHasMountedBuilder] = useState(false);
+  const [activeBuilderDraft, setActiveBuilderDraft] = useState<ActiveBuilderDraftInfo | null>(null);
+
+  useEffect(() => {
+    if (currentPage === 'builder' && !hasMountedBuilder) {
+      setHasMountedBuilder(true);
+    }
+  }, [currentPage, hasMountedBuilder]);
+
+  useEffect(() => {
+    if (currentPage === 'chat' && !hasVisitedChat) {
+      setHasVisitedChat(true);
+      try {
+        localStorage.setItem(CHAT_VISITED_STORAGE_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [currentPage, hasVisitedChat]);
   const [cloudDataRefreshTick, setCloudDataRefreshTick] = useState(0);
   const hasFetchedTemplatesRef = useRef(false);
   const loadedBuilderDbUidRef = useRef<string | null>(null);
@@ -1361,31 +1393,32 @@ const App: React.FC = () => {
       if (page === 'builder') {
         setLandingForwardSection(null);
         if (currentPage === 'builder' && builderActiveSection === 'builder') {
-          builderNavControlsRef.current?.newCalculation();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
-        runWithUnsavedGuard(() => {
-          setRequestedPlanningLevel('base');
-          setRequestedBuilderSection('builder');
-          setCurrentPage('builder');
-        });
+        setRequestedPlanningLevel('base');
+        setRequestedBuilderSection('builder');
+        setCurrentPage('builder');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       if (page === currentPage) return;
-      runWithUnsavedGuard(() => {
-        if (page === 'about' && (currentPage === 'landing' || currentPage === 'builder')) {
-          setPageBeforeAbout(currentPage);
-        }
+      if ((page === 'about' || page === 'chat') && (currentPage === 'landing' || currentPage === 'builder')) {
+        setPageBeforeAbout(currentPage);
+      }
+      if (page === 'landing' && currentPage === 'builder') {
+        setLandingForwardSection(builderActiveSection);
+      } else {
         setLandingForwardSection(null);
-        setCurrentPage(page);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
+      }
+      setCurrentPage(page);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [currentPage, builderActiveSection, runWithUnsavedGuard]
+    [currentPage, builderActiveSection]
   );
 
   const handleHeaderBack = useCallback(() => {
-    if (currentPage === 'about') {
+    if (currentPage === 'about' || currentPage === 'chat') {
       setCurrentPage(pageBeforeAbout);
       return;
     }
@@ -1410,6 +1443,9 @@ const App: React.FC = () => {
       setRequestedBuilderSection('builder');
     } else if (target === 'about') {
       setCurrentPage('about');
+      return;
+    } else if (target === 'chat') {
+      setCurrentPage('chat');
       return;
     } else if (target !== 'landing') {
       setRequestedPlanningLevel('base');
@@ -2486,103 +2522,82 @@ const App: React.FC = () => {
   );
 
   const handleOpenBaseLevelFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedBuilderSection(null);
-      setRequestedPlanningLevel('base');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('builder');
+    setCurrentPage('builder');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleOpenOperationalLevelFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedBuilderSection(null);
-      setRequestedPlanningLevel('operational');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedBuilderSection(null);
+    setRequestedPlanningLevel('operational');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('compatibilityDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('compatibilityDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenPriceDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('priceDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('priceDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenStockDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('stockDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('stockDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenProductDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('productDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('productDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenStateRegistryDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('stateRegistryDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('stateRegistryDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenEuRegistryDbFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('euRegistryDb');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('euRegistryDb');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenTemplatesFromSidebar = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('templates');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('templates');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenSystemsAnalytics = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('systemsAnalytics');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('systemsAnalytics');
+    setCurrentPage('builder');
+  }, []);
 
   const handleOpenSavedPlans = useCallback(() => {
-    runWithUnsavedGuard(() => {
-      setLandingForwardSection(null);
-      setRequestedPlanningLevel('base');
-      setRequestedBuilderSection('savedSystems');
-      setCurrentPage('builder');
-    });
-  }, [runWithUnsavedGuard]);
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('savedSystems');
+    setCurrentPage('builder');
+  }, []);
 
   const handleRequestedSectionHandled = useCallback(() => {
     setRequestedBuilderSection(null);
@@ -2593,88 +2608,95 @@ const App: React.FC = () => {
   }, []);
 
   const renderCurrentPage = () => {
-    switch (currentPage) {
-      case 'builder':
-        return <CollectiveAgronomistPage 
-                  onBackToLanding={() => {
-                    setLandingForwardSection(builderActiveSection);
-                    setCurrentPage('landing');
-                  }} 
-                  onSavePlan={handleSavePlan}
-                  onUpdatePlan={handleUpdateSavedPlan}
-                  savedPlans={savedPlans}
-                  savedTemplates={savedTemplates}
-                  isTemplatesLoading={isTemplatesLoading}
-                  templatesError={templatesError}
-                  onSaveTemplate={handleSaveTemplate}
-                  onUpdateTemplate={handleUpdateTemplate}
-                  onDeleteTemplate={handleDeleteTemplate}
-                  onImportMultiplePlans={handleImportMultiplePlans}
-                  onShowConsolidated={handleOpenSavedPlans}
-                  loadPlanRequest={loadPlanRequest}
-                  onLoadPlanHandled={onLoadPlanHandled}
-                  onLoadPlan={handleLoadPlan}
-                  onDeletePlan={handleDeletePlan}
-                  onTogglePlanLock={handleTogglePlanLock}
-                  firebaseUser={firebaseUser}
-                  isDbLoading={isDbLoading}
-                  dbError={dbError}
-                  onSignInGoogle={handleSignInWithGoogle}
-                  compatibilityDb={compatibilityDb}
-                  isCompatLoading={isCompatLoading}
-                  compatError={compatError}
-                  onSaveCompatibilityRule={handleSaveCompatibilityRule}
-                  onSeedFormulationMatrix={handleSeedFormulationMatrix}
-                  onSeedActiveIngredientRules={handleSeedActiveIngredientRules}
-                  onImportActiveIngredientCsv={handleImportActiveIngredientCsv}
-                  onDeleteCompatibilityRule={handleDeleteCompatibilityRule}
-                  onSaveProductFormulation={handleSaveProductFormulation}
-                  onDeleteProductFormulation={handleDeleteProductFormulation}
-                  onSaveProductRotationLimit={handleSaveProductRotationLimit}
-                  onDeleteProductRotationLimit={handleDeleteProductRotationLimit}
-                  productPrices={productPrices}
-                  isPricesLoading={isPricesLoading}
-                  pricesError={pricesError}
-                  onSaveProductPrice={handleSaveProductPrice}
-                  onSaveProductPricesBatch={handleSaveProductPricesBatch}
-                  onDeleteProductPrice={handleDeleteProductPrice}
-                  productStock={productStock}
-                  isStockLoading={isStockLoading}
-                  stockError={stockError}
-                  onSaveProductStock={handleSaveProductStock}
-                  onDeleteProductStock={handleDeleteProductStock}
-                  customProducts={customProducts}
-                  isCustomProductsLoading={isCustomProductsLoading}
-                  customProductsError={customProductsError}
-                  onSaveCustomProduct={handleSaveCustomProduct}
-                  onSaveCustomProductsBatch={handleSaveCustomProductsBatch}
-                  onDeleteCustomProduct={handleDeleteCustomProduct}
-                  requestedSection={requestedBuilderSection}
-                  onRequestedSectionHandled={handleRequestedSectionHandled}
-                  requestedPlanningLevel={requestedPlanningLevel}
-                  onRequestedPlanningLevelHandled={handleRequestedPlanningLevelHandled}
-                  onActiveSectionChange={setBuilderActiveSection}
-                  onNavHistoryChange={setNavHistoryState}
-                  navControlsRef={builderNavControlsRef}
-                  operationalPlans={activeOperationalPlans}
-                  isOperationalLoading={isOperationalLoading}
-                  operationalError={operationalError}
-                  onCreateOperationalPlan={handleCreateOperationalPlan}
-                  onUpdateOperationalPlan={handleUpdateOperationalPlan}
-                  onDeleteOperationalPlan={handleDeleteOperationalPlan}
-                  procurementRequests={procurementRequests}
-                  isProcurementLoading={isProcurementLoading}
-                  procurementError={procurementError}
-                  onCreateProcurementRequest={handleCreateProcurementRequest}
-                  onUpdateProcurementRequestStatus={handleUpdateProcurementRequestStatus}
-                  onDeleteProcurementRequest={handleDeleteProcurementRequest}
-                  unsavedGuardRef={unsavedGuardRef}
-                  activeFarmProfile={activeFarmProfile}
-                  farmSwitchRevision={farmSwitchRevision}
-                  onOpenFarmManager={() => setIsFarmModalOpen(true)}
-                />;
-      case 'about':
-        return (
+    const shouldMountBuilder = hasMountedBuilder || currentPage === 'builder';
+
+    return (
+      <>
+        {shouldMountBuilder && (
+          <div className={currentPage === 'builder' ? 'block' : 'hidden'}>
+            <CollectiveAgronomistPage
+              onBackToLanding={() => {
+                setLandingForwardSection(builderActiveSection);
+                setCurrentPage('landing');
+              }}
+              onSavePlan={handleSavePlan}
+              onUpdatePlan={handleUpdateSavedPlan}
+              savedPlans={savedPlans}
+              savedTemplates={savedTemplates}
+              isTemplatesLoading={isTemplatesLoading}
+              templatesError={templatesError}
+              onSaveTemplate={handleSaveTemplate}
+              onUpdateTemplate={handleUpdateTemplate}
+              onDeleteTemplate={handleDeleteTemplate}
+              onImportMultiplePlans={handleImportMultiplePlans}
+              onShowConsolidated={handleOpenSavedPlans}
+              loadPlanRequest={loadPlanRequest}
+              onLoadPlanHandled={onLoadPlanHandled}
+              onLoadPlan={handleLoadPlan}
+              onDeletePlan={handleDeletePlan}
+              onTogglePlanLock={handleTogglePlanLock}
+              firebaseUser={firebaseUser}
+              isDbLoading={isDbLoading}
+              dbError={dbError}
+              onSignInGoogle={handleSignInWithGoogle}
+              compatibilityDb={compatibilityDb}
+              isCompatLoading={isCompatLoading}
+              compatError={compatError}
+              onSaveCompatibilityRule={handleSaveCompatibilityRule}
+              onSeedFormulationMatrix={handleSeedFormulationMatrix}
+              onSeedActiveIngredientRules={handleSeedActiveIngredientRules}
+              onImportActiveIngredientCsv={handleImportActiveIngredientCsv}
+              onDeleteCompatibilityRule={handleDeleteCompatibilityRule}
+              onSaveProductFormulation={handleSaveProductFormulation}
+              onDeleteProductFormulation={handleDeleteProductFormulation}
+              onSaveProductRotationLimit={handleSaveProductRotationLimit}
+              onDeleteProductRotationLimit={handleDeleteProductRotationLimit}
+              productPrices={productPrices}
+              isPricesLoading={isPricesLoading}
+              pricesError={pricesError}
+              onSaveProductPrice={handleSaveProductPrice}
+              onSaveProductPricesBatch={handleSaveProductPricesBatch}
+              onDeleteProductPrice={handleDeleteProductPrice}
+              productStock={productStock}
+              isStockLoading={isStockLoading}
+              stockError={stockError}
+              onSaveProductStock={handleSaveProductStock}
+              onDeleteProductStock={handleDeleteProductStock}
+              customProducts={customProducts}
+              isCustomProductsLoading={isCustomProductsLoading}
+              customProductsError={customProductsError}
+              onSaveCustomProduct={handleSaveCustomProduct}
+              onSaveCustomProductsBatch={handleSaveCustomProductsBatch}
+              onDeleteCustomProduct={handleDeleteCustomProduct}
+              requestedSection={requestedBuilderSection}
+              onRequestedSectionHandled={handleRequestedSectionHandled}
+              requestedPlanningLevel={requestedPlanningLevel}
+              onRequestedPlanningLevelHandled={handleRequestedPlanningLevelHandled}
+              onActiveSectionChange={setBuilderActiveSection}
+              onNavHistoryChange={setNavHistoryState}
+              navControlsRef={builderNavControlsRef}
+              operationalPlans={activeOperationalPlans}
+              isOperationalLoading={isOperationalLoading}
+              operationalError={operationalError}
+              onCreateOperationalPlan={handleCreateOperationalPlan}
+              onUpdateOperationalPlan={handleUpdateOperationalPlan}
+              onDeleteOperationalPlan={handleDeleteOperationalPlan}
+              procurementRequests={procurementRequests}
+              isProcurementLoading={isProcurementLoading}
+              procurementError={procurementError}
+              onCreateProcurementRequest={handleCreateProcurementRequest}
+              onUpdateProcurementRequestStatus={handleUpdateProcurementRequestStatus}
+              onDeleteProcurementRequest={handleDeleteProcurementRequest}
+              unsavedGuardRef={unsavedGuardRef}
+              activeFarmProfile={activeFarmProfile}
+              farmSwitchRevision={farmSwitchRevision}
+              onOpenFarmManager={() => setIsFarmModalOpen(true)}
+              isVisible={currentPage === 'builder'}
+              onActiveDraftChange={setActiveBuilderDraft}
+            />
+          </div>
+        )}
+        {currentPage === 'about' && (
           <AboutProgramPage
             onOpenBuilder={handleOpenBaseLevelFromSidebar}
             onOpenSchedules={handleOpenOperationalLevelFromSidebar}
@@ -2686,10 +2708,19 @@ const App: React.FC = () => {
             onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
             onOpenFarmManager={() => setIsFarmModalOpen(true)}
           />
-        );
-      case 'landing':
-      default:
-        return (
+        )}
+        {currentPage === 'chat' && (
+          <CommunityChatPage
+            firebaseUser={firebaseUser}
+            userProfile={activeUserProfile}
+            activeFarmProfile={activeFarmProfile}
+            isCloudAuthenticated={isCloudAuthenticated}
+            isGoogleSigningIn={isGoogleSigningIn}
+            onSignInGoogle={handleSignInWithGoogle}
+            onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
+          />
+        )}
+        {currentPage === 'landing' && (
           <LandingPage
             onStartBuilder={handleOpenBaseLevelFromSidebar}
             onOpenSavedPlans={handleOpenSavedPlans}
@@ -2713,8 +2744,9 @@ const App: React.FC = () => {
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
           />
-        );
-    }
+        )}
+      </>
+    );
   };
 
   const activeSection: AppSection =
@@ -2722,7 +2754,9 @@ const App: React.FC = () => {
       ? 'landing'
       : currentPage === 'about'
         ? 'about'
-        : builderActiveSection;
+        : currentPage === 'chat'
+          ? 'chat'
+          : builderActiveSection;
 
   return (
     <div
@@ -2733,7 +2767,7 @@ const App: React.FC = () => {
     >
       <Header 
         activeSection={activeSection}
-        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about'}
+        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about' || currentPage === 'chat'}
         canGoForward={
           currentPage === 'builder'
             ? navHistoryState.canGoForward
@@ -2768,6 +2802,8 @@ const App: React.FC = () => {
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
+        onOpenChat={() => handleNavigation('chat')}
+        showChatIntroBeacon={!hasVisitedChat && activeSection !== 'chat'}
         onOpenAbout={() => handleNavigation('about')}
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
@@ -2775,6 +2811,7 @@ const App: React.FC = () => {
         onMenuClick={() => setIsSidebarOpen(true)}
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
+        activeBuilderDraft={activeBuilderDraft}
       />
       <Sidebar 
         isOpen={isSidebarOpen}
@@ -2808,6 +2845,8 @@ const App: React.FC = () => {
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
+        onOpenChat={() => handleNavigation('chat')}
+        showChatIntroBeacon={!hasVisitedChat && activeSection !== 'chat'}
         onShowAbout={() => handleNavigation('about')}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
@@ -2816,8 +2855,74 @@ const App: React.FC = () => {
         onLogout={handleLogout}
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
+        activeBuilderDraft={activeBuilderDraft}
       />
       <main className="flex-grow">
+        {activeBuilderDraft && activeSection !== 'builder' && (
+          <div
+            className={`border-b transition-colors ${
+              activeBuilderDraft.isUnsaved
+                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                : 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm min-w-0">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    activeBuilderDraft.isUnsaved ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="font-medium text-slate-700">
+                  {activeBuilderDraft.isUnsaved
+                    ? t('activeDraftBannerUnsaved')
+                    : t('activeDraftBannerOpen')}
+                </span>
+                <span className="font-bold text-slate-900 truncate max-w-[260px] sm:max-w-none">
+                  {t(activeBuilderDraft.cropType)}
+                  {activeBuilderDraft.fieldName ? ` · ${activeBuilderDraft.fieldName}` : ''}
+                </span>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="text-slate-600 whitespace-nowrap">
+                  {t('activeDraftTreatmentsShort', { count: activeBuilderDraft.treatmentsCount })}
+                </span>
+                <span className="hidden sm:inline text-slate-400" aria-hidden="true">·</span>
+                <span
+                  className={`hidden sm:inline font-semibold whitespace-nowrap ${
+                    activeBuilderDraft.isUnsaved ? 'text-amber-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {activeBuilderDraft.isUnsaved
+                    ? t('activeDraftNotSavedLabel')
+                    : t('activeDraftSavedLabel')}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenBaseLevelFromSidebar}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 shadow-xs ${
+                  activeBuilderDraft.isUnsaved
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                <span>{t('activeDraftReturnBtn')}</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
         {firestoreQuotaExceeded && !isQuotaBannerDismissed && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 text-sm text-amber-950">
             <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

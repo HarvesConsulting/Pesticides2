@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { AppSection, FarmProfile, UserProfile } from '../types';
+import { ActiveBuilderDraftInfo } from './CollectiveAgronomistPage';
 import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -46,6 +47,8 @@ interface HeaderProps {
   onOpenProductDb: () => void;
   onOpenStateRegistryDb: () => void;
   onOpenEuRegistryDb: () => void;
+  onOpenChat: () => void;
+  showChatIntroBeacon?: boolean;
   onOpenAbout: () => void;
   onSignInGoogle: () => Promise<User | null>;
   onOpenProfile: () => void;
@@ -53,6 +56,7 @@ interface HeaderProps {
   onMenuClick: () => void;
   isLandscapeMode?: boolean;
   onToggleLandscapeMode?: () => void;
+  activeBuilderDraft?: ActiveBuilderDraftInfo | null;
 }
 
 const DATABASE_SECTIONS: AppSection[] = [
@@ -97,6 +101,8 @@ const Header: React.FC<HeaderProps> = ({
   onOpenProductDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
+  onOpenChat,
+  showChatIntroBeacon = false,
   onOpenAbout,
   onSignInGoogle,
   onOpenProfile,
@@ -104,6 +110,7 @@ const Header: React.FC<HeaderProps> = ({
   onMenuClick,
   isLandscapeMode = false,
   onToggleLandscapeMode,
+  activeBuilderDraft = null,
 }) => {
   const { t, language } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
@@ -539,6 +546,42 @@ const Header: React.FC<HeaderProps> = ({
 
               <button
                 type="button"
+                onClick={onOpenChat}
+                aria-label={t('menuChat')}
+                title={t('menuChat')}
+                className={`md:hidden relative inline-flex items-center justify-center h-8 w-8 rounded-lg border transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                  activeSection === 'chat'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : showChatIntroBeacon
+                      ? 'border-emerald-300 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {showChatIntroBeacon && (
+                  <span
+                    className="agro-chat-beacon-ring pointer-events-none absolute inset-0 rounded-lg border-2 border-emerald-500"
+                    aria-hidden="true"
+                  />
+                )}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
+                </svg>
+              </button>
+
+              <button
+                type="button"
                 onClick={onMenuClick}
                 className="md:hidden inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors shrink-0"
                 aria-label={t('openMenu')}
@@ -567,10 +610,23 @@ const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenBuilder}
-                className={navTabCls(activeSection === 'builder')}
+                className={`${navTabCls(activeSection === 'builder')} gap-1.5`}
                 aria-current={activeSection === 'builder' ? 'page' : undefined}
+                title={
+                  activeBuilderDraft && activeSection !== 'builder'
+                    ? t('activeDraftTabTooltip', { crop: t(activeBuilderDraft.cropType) })
+                    : undefined
+                }
               >
-                {t('navBuilder')}
+                <span>{t('navBuilder')}</span>
+                {activeBuilderDraft && activeSection !== 'builder' && (
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      activeBuilderDraft.isUnsaved ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
               <button
                 type="button"
@@ -652,6 +708,58 @@ const Header: React.FC<HeaderProps> = ({
                     })}
                   </div>
                 )}
+              </div>
+
+              <div className="relative flex items-center">
+                {showChatIntroBeacon && (
+                  <button
+                    type="button"
+                    onClick={onOpenChat}
+                    aria-label={
+                      language === 'uk'
+                        ? 'Відкрити спільний чат агрономів'
+                        : 'Open Agronomist Community Chat'
+                    }
+                    className="agro-chat-beacon-float absolute bottom-[calc(100%-3px)] left-1/2 z-50 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-md whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3 h-3 shrink-0"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                      />
+                    </svg>
+                    <span>{language === 'uk' ? 'Запитати колег' : 'Ask peers'}</span>
+                    <span
+                      className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-emerald-600"
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenChat}
+                  className={`${navTabCls(activeSection === 'chat')} gap-1.5 ${
+                    showChatIntroBeacon && activeSection !== 'chat' ? 'text-emerald-700 font-semibold' : ''
+                  }`}
+                  aria-current={activeSection === 'chat' ? 'page' : undefined}
+                >
+                  <span>{t('menuChat')}</span>
+                  {showChatIntroBeacon && (
+                    <span className="relative inline-flex w-2 h-2 shrink-0" aria-hidden="true">
+                      <span className="agro-chat-beacon-ring absolute inset-0 rounded-full bg-emerald-500" />
+                      <span className="relative inline-flex rounded-full w-2 h-2 bg-emerald-600" />
+                    </span>
+                  )}
+                </button>
               </div>
 
               <button

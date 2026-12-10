@@ -1,5 +1,9 @@
 import { cropData } from '../data/cropData';
 import { getDefaultFormulation } from '../data/formulations';
+import {
+  getDefaultFungicideRotDetails,
+  mergeRotDetails,
+} from '../data/fungicideRotDetails';
 import { getManufacturer } from '../data/manufacturers';
 import {
   CropData,
@@ -44,6 +48,7 @@ function entryToFungicide(entry: CustomProductEntry): Fungicide {
       rots: Boolean(entry.controls?.rots),
       rootRots: Boolean(entry.controls?.rootRots),
     },
+    ...(entry.rotDetails !== undefined ? { rotDetails: { ...entry.rotDetails } } : {}),
   };
 }
 
@@ -147,7 +152,12 @@ export function getEffectiveCropData(
     const base = cropData[crop];
     merged[crop] = {
       herbicides: [...base.herbicides],
-      fungicides: [...base.fungicides],
+      fungicides: base.fungicides.map((f) => ({
+        ...f,
+        rotDetails: f.rotDetails
+          ? { ...f.rotDetails }
+          : getDefaultFungicideRotDetails(f.productName),
+      })),
       insecticides: [...base.insecticides],
     };
   });
@@ -206,6 +216,10 @@ export function getEffectiveCropData(
                 fracCode: nextItem.fracCode,
                 rateHome: nextItem.rateHome,
                 rateField: nextItem.rateField,
+                rotDetails:
+                  entry.rotDetails !== undefined
+                    ? { ...entry.rotDetails }
+                    : prev.rotDetails,
               }
             : {
                 ...prev,
@@ -216,9 +230,19 @@ export function getEffectiveCropData(
                 fracCode: nextItem.fracCode || prev.fracCode,
                 rateHome: nextItem.rateHome || prev.rateHome,
                 rateField: nextItem.rateField || prev.rateField,
+                rotDetails:
+                  entry.rotDetails !== undefined
+                    ? mergeRotDetails(prev.rotDetails, entry.rotDetails)
+                    : prev.rotDetails,
               };
         } else {
-          target.fungicides.push(nextItem);
+          target.fungicides.push({
+            ...nextItem,
+            rotDetails:
+              entry.rotDetails !== undefined
+                ? { ...entry.rotDetails }
+                : getDefaultFungicideRotDetails(nextItem.productName),
+          });
         }
       } else if (entry.productType === 'insecticide') {
         const nextItem = entryToInsecticide(entry);
@@ -316,6 +340,7 @@ export function getUnifiedCatalogProducts(
         rateField: f.rateField,
         rateHome: f.rateHome,
         controls: f.controls,
+        rotDetails: f.rotDetails,
       };
       if (existing) {
         existing.cropSet.add(crop);
@@ -331,6 +356,7 @@ export function getUnifiedCatalogProducts(
           existing.resistanceCode = f.fracCode;
         }
         existing.controls = mergeControls(existing.controls, f.controls);
+        existing.rotDetails = mergeRotDetails(existing.rotDetails, f.rotDetails);
       } else {
         const mfr = f.manufacturer || getManufacturer(f.productName);
         const form = f.formulation || getDefaultFormulation(f.productName);
@@ -347,6 +373,7 @@ export function getUnifiedCatalogProducts(
           rateHome: f.rateHome,
           rateField: f.rateField,
           controls: { ...f.controls },
+          rotDetails: f.rotDetails ? { ...f.rotDetails } : getDefaultFungicideRotDetails(f.productName),
           crops: [],
           cropSet: new Set([crop]),
           cropDetailMap: new Map([[crop, cropDetail]]),

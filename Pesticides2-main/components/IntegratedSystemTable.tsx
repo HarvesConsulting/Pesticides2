@@ -244,8 +244,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
 
     const activeUniformInterval = useMemo(() => {
       if (foliarTreatments.length === 0) return null;
-      const first = foliarTreatments[0].interval;
-      return foliarTreatments.every((tr) => tr.interval === first) ? first : null;
+      const toCheck = foliarTreatments.length >= 2 ? foliarTreatments.slice(1) : foliarTreatments;
+      const first = toCheck[0].interval;
+      return toCheck.every((tr) => tr.interval === first) ? first : null;
     }, [foliarTreatments]);
 
     const applyBulkInterval = (days: number) => {
@@ -405,6 +406,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       <CollapsibleInfo
         className="mb-3"
         variant="banner"
+        displayMode="accordion"
         tone={
           resistanceReport.issues.length === 0
             ? 'emerald'
@@ -485,6 +487,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       <CollapsibleInfo
         className="mb-3"
         variant="banner"
+        displayMode="accordion"
         tone={
           compatibilityReport.errorCount > 0
             ? 'red'
@@ -552,6 +555,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       <CollapsibleInfo
         className="mb-3"
         variant="banner"
+        displayMode="accordion"
         tone={rotationReport.exceededProducts.length > 0 ? 'red' : 'neutral'}
         title={t('rotationPlanControlTitle')}
         badge={
@@ -603,6 +607,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         <CollapsibleInfo
           className="mb-4"
           variant="banner"
+          displayMode="accordion"
           tone={
             isRegistryLoading
               ? 'neutral'
@@ -771,6 +776,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       <CollapsibleInfo
         className="mb-4"
         variant="banner"
+        displayMode="accordion"
         tone={
           isEuLoading
             ? 'neutral'
@@ -1000,6 +1006,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           <CollapsibleInfo
             className="mt-3"
             variant="subtle"
+            displayMode="accordion"
             tone={costReport.missingPriceProducts.length > 0 ? 'amber' : 'neutral'}
             title={t('additionalInfoLabel')}
             badge={

@@ -8,6 +8,7 @@ interface IntegratedPlanLoaderProps {
   period: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
 }
 
 const IntegratedPlanLoader: React.FC<IntegratedPlanLoaderProps> = ({
@@ -15,6 +16,7 @@ const IntegratedPlanLoader: React.FC<IntegratedPlanLoaderProps> = ({
   period,
   isPreCare = false,
   isAdamaOnly = false,
+  isUaLawOnly = false,
 }) => {
   const { t, language } = useTranslation();
   const [activeStep, setActiveStep] = useState(0);
@@ -85,8 +87,13 @@ const IntegratedPlanLoader: React.FC<IntegratedPlanLoaderProps> = ({
               </span>
             )}
             {isAdamaOnly && (
-              <span className="px-2.5 py-1 rounded-md bg-blue-100 text-blue-800 border border-blue-200">
+              <span className="px-2.5 py-1 rounded-md bg-blue-100 text-blue-800 border border-blue-200 whitespace-nowrap shrink-0">
                 Adama
+              </span>
+            )}
+            {isUaLawOnly && (
+              <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 border border-amber-200 whitespace-nowrap shrink-0">
+                {t('uaLawOnlyBadge')}
               </span>
             )}
           </div>

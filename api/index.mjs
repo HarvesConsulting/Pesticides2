@@ -9268,6 +9268,236 @@ async function findAnalogsOnline(params) {
   };
 }
 
+// server/euPesticidesService.ts
+import fs from "node:fs/promises";
+import path from "node:path";
+var EU_DATASET_PORTAL_URL = "https://data.europa.eu/data/datasets/pesticides?locale=en";
+var EU_ACTIVE_SUBSTANCES_API_URL = "https://api.datalake.sante.service.ec.europa.eu/sante/pesticides/active-substances-download?format=json&api-version=v3.0";
+var CACHE_TTL_MS2 = 12 * 60 * 60 * 1e3;
+var cachedPayload = null;
+var cachedAtMs = 0;
+var inflightPromise = null;
+function stripHtmlClean(raw, maxLen = 220) {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim().slice(0, maxLen);
+}
+function normalizeStatus(raw) {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (s === "Approved") return "Approved";
+  if (s === "Pending") return "Pending";
+  return "Not approved";
+}
+function normalizeStr(raw) {
+  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+}
+function parseConcatenatedJsonObjects(rawText) {
+  const map2 = /* @__PURE__ */ new Map();
+  let i = 0;
+  const len = rawText.length;
+  while (i < len) {
+    while (i < len && rawText[i] !== "{") i++;
+    if (i >= len) break;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    const start = i;
+    for (; i < len; i++) {
+      const ch = rawText[i];
+      if (esc) {
+        esc = false;
+        continue;
+      }
+      if (ch === "\\") {
+        esc = true;
+        continue;
+      }
+      if (ch === '"') {
+        inStr = !inStr;
+        continue;
+      }
+      if (!inStr) {
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) {
+            i++;
+            break;
+          }
+        }
+      }
+    }
+    if (depth !== 0) break;
+    let r;
+    try {
+      r = JSON.parse(rawText.slice(start, i));
+    } catch {
+      continue;
+    }
+    const id = typeof r.substance_id === "number" ? r.substance_id : Number(r.substance_id);
+    const name = normalizeStr(r.substance_name);
+    if (!Number.isFinite(id) || !name) continue;
+    const existing = map2.get(id);
+    if (!existing) {
+      const item = {
+        id,
+        name,
+        status: normalizeStatus(r.substance_status),
+        _res: /* @__PURE__ */ new Set()
+      };
+      const cas = normalizeStr(r.as_cas_number);
+      if (cas && cas !== "No CAS allocated") item.cas = cas;
+      const approvalDate = normalizeStr(r.approval_date);
+      if (approvalDate) item.approvalDate = approvalDate;
+      const expiryDate = normalizeStr(r.expiry_date);
+      if (expiryDate) item.expiryDate = expiryDate;
+      const category = normalizeStr(r.substance_category);
+      if (category) item.category = category;
+      const riskAssessment = normalizeStr(r.risk_assessment);
+      if (riskAssessment) item.riskAssessment = riskAssessment;
+      const rms = normalizeStr(r.rms);
+      if (rms) item.rms = rms;
+      const corms = normalizeStr(r.corms);
+      if (corms) item.corms = corms;
+      const nat = normalizeStr(r.authorisations_at_nat_level);
+      if (nat) {
+        item.countries = nat.split(",").map((c) => c.trim()).filter(Boolean);
+      }
+      const adi = normalizeStr(r.tox_value_adi);
+      if (adi) item.adi = adi;
+      const arfd = normalizeStr(r.tox_value_arfd);
+      if (arfd) item.arfd = arfd;
+      const aoel = normalizeStr(r.tox_value_aoel);
+      if (aoel) item.aoel = aoel;
+      const aaoel = normalizeStr(r.tox_value_aaoel);
+      if (aaoel) item.aaoel = aaoel;
+      const clp = normalizeStr(r.classification_reg_1272);
+      if (clp) item.clp = clp;
+      if (r.basic_substance === "Yes") item.basic = true;
+      if (r.low_risk_active_substance === "Yes") item.lowRisk = true;
+      if (r.candidate_for_substitution === "Yes") item.cfs = true;
+      const cfsType = normalizeStr(r.candidate_for_substitution_type);
+      if (cfsType) item.cfsType = cfsType;
+      if (r.as_micro_org === "Yes") item.micro = true;
+      if (r.as_is_group === "Yes") item.isGroup = true;
+      const legislation = stripHtmlClean(r.legislations_actives, 220);
+      if (legislation) item.legislation = legislation;
+      const remark = stripHtmlClean(r.remark, 220);
+      if (remark) item.remark = remark;
+      const residue = normalizeStr(r.pesticide_residue_linked);
+      if (residue) item._res.add(residue);
+      const mrlUrl = normalizeStr(r.pest_res_mrl_webpage);
+      if (mrlUrl && mrlUrl.startsWith("https://")) item.mrlUrl = mrlUrl;
+      map2.set(id, item);
+    } else {
+      const residue = normalizeStr(r.pesticide_residue_linked);
+      if (residue) existing._res.add(residue);
+      const mrlUrl = normalizeStr(r.pest_res_mrl_webpage);
+      if (!existing.mrlUrl && mrlUrl && mrlUrl.startsWith("https://")) {
+        existing.mrlUrl = mrlUrl;
+      }
+    }
+  }
+  return Array.from(map2.values()).map((entry) => {
+    const { _res, ...rest } = entry;
+    const residues = Array.from(_res).slice(0, 4);
+    if (residues.length > 0) {
+      rest.residues = residues;
+    }
+    return rest;
+  }).sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+async function readSnapshotFallback() {
+  const candidates = [
+    path.resolve(process.cwd(), "public", "assets", "aistudio", "eu_active_substances.json"),
+    path.resolve(process.cwd(), "dist", "assets", "aistudio", "eu_active_substances.json")
+  ];
+  for (const filePath of candidates) {
+    try {
+      const raw = await fs.readFile(filePath, "utf8");
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+        return {
+          sourceUrl: parsed.sourceUrl || EU_DATASET_PORTAL_URL,
+          apiEndpoint: parsed.apiEndpoint || EU_ACTIVE_SUBSTANCES_API_URL,
+          sourceMode: "snapshot",
+          fetchedAt: parsed.fetchedAt || (/* @__PURE__ */ new Date()).toISOString(),
+          count: parsed.items.length,
+          items: parsed.items
+        };
+      }
+    } catch {
+    }
+  }
+  throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u0438\u0439 \u043A\u0435\u0448 \u0431\u0430\u0437\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u0438\u0445 \u0440\u0435\u0447\u043E\u0432\u0438\u043D \u0404\u0421 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0438\u0439.");
+}
+async function fetchLiveFromEuDataLake() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35e3);
+  try {
+    const response = await fetch(EU_ACTIVE_SUBSTANCES_API_URL, {
+      method: "GET",
+      headers: {
+        Accept: "application/x-ndjson, application/json, text/plain",
+        "User-Agent": "AgroAdvisor-EU-Pesticides-Integration/1.0"
+      },
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      throw new Error(`DG SANTE EU API \u043F\u043E\u0432\u0435\u0440\u043D\u0443\u0432 HTTP ${response.status}.`);
+    }
+    const rawText = await response.text();
+    const items = parseConcatenatedJsonObjects(rawText);
+    if (items.length < 100) {
+      throw new Error("\u041E\u0442\u0440\u0438\u043C\u0430\u043D\u043E \u043D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0443 \u0430\u0431\u043E \u043F\u043E\u0440\u043E\u0436\u043D\u044E \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C \u0432\u0456\u0434 EU Pesticides API.");
+    }
+    return {
+      sourceUrl: EU_DATASET_PORTAL_URL,
+      apiEndpoint: EU_ACTIVE_SUBSTANCES_API_URL,
+      sourceMode: "live",
+      fetchedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      count: items.length,
+      items
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function getEuActiveSubstancesDataset(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedPayload && now - cachedAtMs < CACHE_TTL_MS2) {
+    return cachedPayload;
+  }
+  if (inflightPromise && !forceRefresh) {
+    return inflightPromise;
+  }
+  inflightPromise = (async () => {
+    try {
+      const live = await fetchLiveFromEuDataLake();
+      cachedPayload = live;
+      cachedAtMs = Date.now();
+      return live;
+    } catch (liveErr) {
+      if (forceRefresh) {
+        try {
+          const snapshot2 = await readSnapshotFallback();
+          cachedPayload = snapshot2;
+          cachedAtMs = Date.now();
+          return snapshot2;
+        } catch {
+          throw liveErr;
+        }
+      }
+      const snapshot = await readSnapshotFallback();
+      cachedPayload = snapshot;
+      cachedAtMs = Date.now();
+      return snapshot;
+    } finally {
+      inflightPromise = null;
+    }
+  })();
+  return inflightPromise;
+}
+
 // server/apiRoutes.ts
 var ALLOWED_SOURCE_IDS = /* @__PURE__ */ new Set([
   "syngenta",
@@ -9292,15 +9522,35 @@ function isUrlValidationMessage(message) {
 }
 async function dispatchApiRequest(params) {
   const method = params.method.toUpperCase();
-  const path = params.path.replace(/\/+$/, "") || "/";
+  const path2 = params.path.replace(/\/+$/, "") || "/";
+  const queryParams = params.query || {};
   const body = params.body && typeof params.body === "object" && !Array.isArray(params.body) ? params.body : {};
-  if (method === "GET" && path === "/api/health") {
+  if (method === "GET" && path2 === "/api/health") {
     return { status: 200, payload: { ok: true } };
   }
-  if (method === "GET" && path === "/api/prices/sources") {
+  if (method === "GET" && path2 === "/api/eu-pesticides/active-substances") {
+    try {
+      const forceRefresh = queryParams.refresh === "1" || queryParams.refresh === "true";
+      const data2 = await getEuActiveSubstancesDataset(forceRefresh);
+      return { status: 200, payload: data2 };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u0434\u0430\u043D\u0456 \u0430\u043A\u0442\u0438\u0432\u043D\u0438\u0445 \u0440\u0435\u0447\u043E\u0432\u0438\u043D \u0404\u0421 (data.europa.eu).";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path2 === "/api/eu-pesticides/sync") {
+    try {
+      const data2 = await getEuActiveSubstancesDataset(true);
+      return { status: 200, payload: data2 };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0456\u0437\u0443\u0432\u0430\u0442\u0438 \u0440\u0435\u0454\u0441\u0442\u0440 \u0404\u0421 \u0456\u0437 data.europa.eu.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "GET" && path2 === "/api/prices/sources") {
     return { status: 200, payload: { sources: MONITORING_SITES } };
   }
-  if (method === "POST" && path === "/api/prices/scrape-source") {
+  if (method === "POST" && path2 === "/api/prices/scrape-source") {
     try {
       const sourceId = typeof body.sourceId === "string" ? body.sourceId.trim() : "";
       if (!ALLOWED_SOURCE_IDS.has(sourceId)) {
@@ -9326,7 +9576,7 @@ async function dispatchApiRequest(params) {
       return { status: 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/prices/monitor") {
+  if (method === "POST" && path2 === "/api/prices/monitor") {
     try {
       const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 500);
       const productNames = sanitizeStringArray(body.productNames, 500);
@@ -9353,7 +9603,7 @@ async function dispatchApiRequest(params) {
       return { status: 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/prices/parse-url") {
+  if (method === "POST" && path2 === "/api/prices/parse-url") {
     try {
       const url = typeof body.url === "string" ? body.url.trim() : "";
       if (!url || url.length > 600) {
@@ -9377,7 +9627,7 @@ async function dispatchApiRequest(params) {
       return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/products/parse-vegetables") {
+  if (method === "POST" && path2 === "/api/products/parse-vegetables") {
     try {
       const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
       const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
@@ -9405,7 +9655,7 @@ async function dispatchApiRequest(params) {
       return { status: 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/products/parse-detail") {
+  if (method === "POST" && path2 === "/api/products/parse-detail") {
     try {
       const url = typeof body.url === "string" ? body.url.trim() : "";
       if (!url || url.length > 600) {
@@ -9425,7 +9675,7 @@ async function dispatchApiRequest(params) {
       return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/products/parse-url") {
+  if (method === "POST" && path2 === "/api/products/parse-url") {
     try {
       const url = typeof body.url === "string" ? body.url.trim() : "";
       if (!url || url.length > 600) {
@@ -9448,7 +9698,7 @@ async function dispatchApiRequest(params) {
       return { status: isUrlValidationMessage(message) ? 400 : 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/products/parse-by-name") {
+  if (method === "POST" && path2 === "/api/products/parse-by-name") {
     try {
       const catalogProductNames = sanitizeStringArray(body.catalogProductNames, 600);
       const rawSources = Array.isArray(body.sourceIds) ? body.sourceIds : [];
@@ -9488,7 +9738,7 @@ async function dispatchApiRequest(params) {
       return { status: 502, payload: { error: message } };
     }
   }
-  if (method === "POST" && path === "/api/products/find-analogs") {
+  if (method === "POST" && path2 === "/api/products/find-analogs") {
     try {
       const productName = typeof body.productName === "string" ? body.productName.trim().slice(0, 160) : "";
       const activeIngredient = typeof body.activeIngredient === "string" ? body.activeIngredient.trim().slice(0, 300) : "";
@@ -9612,9 +9862,15 @@ async function handler(req, res) {
       }
       parsedBody = bodyResult.body;
     }
+    const parsedUrl = new URL(req.url || "/api/health", "http://localhost");
+    const query = {};
+    parsedUrl.searchParams.forEach((value, key) => {
+      if (key !== "__apiPath") query[key] = value;
+    });
     const result = await dispatchApiRequest({
       method,
       path: apiPath,
+      query,
       body: parsedBody
     });
     sendJson(res, result.status, result.payload);

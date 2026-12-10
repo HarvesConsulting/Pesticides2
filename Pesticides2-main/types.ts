@@ -46,6 +46,20 @@ export interface Herbicide {
   };
 }
 
+export type RotDiseaseKey =
+  | 'alternaria'
+  | 'grayMold'
+  | 'anthracnose'
+  | 'septoria'
+  | 'stemphylium'
+  | 'fusarium'
+  | 'powderyMildew'
+  | 'whiteMold'
+  | 'phoma'
+  | 'cladosporium';
+
+export type FungicideRotDetails = Partial<Record<RotDiseaseKey, boolean>>;
+
 export interface Fungicide {
   productName: string;
   manufacturer?: string;
@@ -63,6 +77,7 @@ export interface Fungicide {
     rots: boolean;
     rootRots: boolean;
   };
+  rotDetails?: FungicideRotDetails;
 }
 
 export type SystemicType = 'системний' | 'контактний' | 'системно-контактний' | 'шлунковий' | 'гормональний' | 'грунтовий';
@@ -121,6 +136,7 @@ export interface SavedPlan {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
   isLocked?: boolean;
 }
 
@@ -181,6 +197,7 @@ export interface ProtectionTemplate {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
   plan: Plan[];
   createdAtMs?: number;
   updatedAtMs?: number;
@@ -319,6 +336,7 @@ export interface CustomProductEntry {
   rateHome?: string;
   rateField?: string;
   controls?: ProductControlsMap;
+  rotDetails?: FungicideRotDetails;
   applicationTime?: 'до' | 'після' | 'до/після';
   description?: string;
   applicationInfo?: string;
@@ -361,6 +379,7 @@ export interface UnifiedCatalogCropDetail {
   rateHome?: string;
   applicationInfo?: string;
   controls?: ProductControlsMap;
+  rotDetails?: FungicideRotDetails;
   description?: string;
 }
 
@@ -389,6 +408,7 @@ export interface UnifiedCatalogProduct {
     resistant: string[];
   };
   controls?: ProductControlsMap;
+  rotDetails?: FungicideRotDetails;
   crops: CropType[];
   cropDetails?: UnifiedCatalogCropDetail[];
   isCustom: boolean;
@@ -488,6 +508,7 @@ export interface OperationalPlan {
   period?: number;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
+  isUaLawOnly?: boolean;
   plan: OperationalTreatment[];
   createdAtMs?: number;
   updatedAtMs?: number;
@@ -539,6 +560,7 @@ export interface ProcurementRequest {
 export type AppSection =
   | 'landing'
   | 'about'
+  | 'chat'
   | 'builder'
   | 'operational'
   | 'weeklySchedules'
@@ -551,6 +573,33 @@ export type AppSection =
   | 'productDb'
   | 'stateRegistryDb'
   | 'euRegistryDb';
+
+export type CommunityChatTopic =
+  | 'diseases'
+  | 'pests'
+  | 'weeds'
+  | 'nutrition'
+  | 'general';
+
+export interface CommunityChatMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRegion?: string;
+  authorPhotoUrl?: string;
+  topic: CommunityChatTopic;
+  cropType?: string;
+  text: string;
+  imageDataUrl?: string;
+  imageDataUrls?: string[];
+  replyToId?: string;
+  replyToAuthor?: string;
+  replyToSnippet?: string;
+  isEdited?: boolean;
+  isDemo?: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
 
 export interface UserProfile {
   uid: string;
