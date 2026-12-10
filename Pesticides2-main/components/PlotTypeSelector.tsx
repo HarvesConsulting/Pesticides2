@@ -30,7 +30,10 @@ const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
   return (
     <div className="agro-landscape-compact-section flex flex-col items-center justify-center py-4 animate-fade-in w-full">
         <h2 className="agro-landscape-compact-title text-xl md:text-2xl font-bold text-gray-800 mb-8 text-center">{t('plotSelectorTitle')}</h2>
-        <div className="agro-landscape-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl">
+        <div
+            data-tour="builder-plot-cards"
+            className="agro-landscape-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl"
+        >
             <div
                 onClick={() => onSelectPlotType('home')}
                 className="agro-landscape-compact-card relative z-10 hover:z-30 focus-within:z-30 p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group min-h-[12rem] cursor-pointer"

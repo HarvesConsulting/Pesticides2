@@ -866,7 +866,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             )}
             <div className="my-5 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200 overflow-hidden">
               {/* Row 1: Editing History, Comparison, Schedules, Templates & Export */}
-              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div
+                data-tour="builder-toolbar-actions"
+                className="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+              >
                 <div className="flex flex-wrap items-center gap-2">
                   {onUndo && onRedo && (
                     <div
@@ -978,7 +981,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               </div>
 
               {/* Row 2: Field Passport Inputs & Save Controls */}
-              <div className="px-4 py-3.5 bg-slate-50/70 flex flex-col xl:flex-row xl:items-end justify-between gap-3">
+              <div
+                data-tour="builder-passport-save"
+                className="px-4 py-3.5 bg-slate-50/70 flex flex-col xl:flex-row xl:items-end justify-between gap-3"
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 min-w-0">
                   <div className="min-w-0">
                     <label htmlFor="field-name-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">

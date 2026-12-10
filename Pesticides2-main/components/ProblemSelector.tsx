@@ -46,6 +46,7 @@ const ProblemSelector: React.FC<ProblemSelectorProps> = ({ selectedCrop, onSelec
             {options.map(option => (
                 <button
                     key={option.type}
+                    data-tour={option.type === ProblemType.Integrated ? 'builder-problem-integrated' : undefined}
                     onClick={() => onSelectProblem(option.type)}
                     disabled={option.disabled}
                     className={`agro-landscape-compact-card relative p-5 sm:p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out transform hover:-translate-y-1 bg-white flex flex-col items-center justify-center text-center group h-28 sm:h-32

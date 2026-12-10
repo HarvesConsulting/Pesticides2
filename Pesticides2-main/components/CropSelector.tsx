@@ -63,7 +63,10 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onSelectCrop,
   return (
     <div className="agro-landscape-compact-section animate-fade-in">
         <h2 className="agro-landscape-compact-title text-xl md:text-2xl font-bold text-gray-800 mb-6 text-center">{t('cropSelectorTitle')}</h2>
-        <div className="agro-landscape-grid-4 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div
+            data-tour="builder-crop-grid"
+            className="agro-landscape-grid-4 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4"
+        >
         {options.map((option) => (
             <button
             key={option.type}

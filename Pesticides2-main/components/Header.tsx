@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { AppSection, FarmProfile, UserProfile } from '../types';
 import { ActiveBuilderDraftInfo } from './CollectiveAgronomistPage';
+import { OnboardingGuideMode } from './OnboardingGuideOverlay';
 import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -57,6 +58,7 @@ interface HeaderProps {
   isLandscapeMode?: boolean;
   onToggleLandscapeMode?: () => void;
   activeBuilderDraft?: ActiveBuilderDraftInfo | null;
+  onStartOnboardingGuide?: (mode: OnboardingGuideMode) => void;
 }
 
 const DATABASE_SECTIONS: AppSection[] = [
@@ -111,23 +113,26 @@ const Header: React.FC<HeaderProps> = ({
   isLandscapeMode = false,
   onToggleLandscapeMode,
   activeBuilderDraft = null,
+  onStartOnboardingGuide,
 }) => {
   const { t, language } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
   const [isFarmMenuOpen, setIsFarmMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isGuideMenuOpen, setIsGuideMenuOpen] = useState(false);
   const [isTickerPaused, setIsTickerPaused] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
   const farmMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const guideMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setAvatarFailed(false);
   }, [userProfile?.photoURL, firebaseUser?.photoURL]);
 
   useEffect(() => {
-    if (!isDbDropdownOpen && !isFarmMenuOpen && !isProfileMenuOpen) return;
+    if (!isDbDropdownOpen && !isFarmMenuOpen && !isProfileMenuOpen && !isGuideMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (dbDropdownRef.current && !dbDropdownRef.current.contains(event.target as Node)) {
         setIsDbDropdownOpen(false);
@@ -138,12 +143,16 @@ const Header: React.FC<HeaderProps> = ({
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
         setIsProfileMenuOpen(false);
       }
+      if (guideMenuRef.current && !guideMenuRef.current.contains(event.target as Node)) {
+        setIsGuideMenuOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsDbDropdownOpen(false);
         setIsFarmMenuOpen(false);
         setIsProfileMenuOpen(false);
+        setIsGuideMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -152,7 +161,7 @@ const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isDbDropdownOpen, isFarmMenuOpen, isProfileMenuOpen]);
+  }, [isDbDropdownOpen, isFarmMenuOpen, isProfileMenuOpen, isGuideMenuOpen]);
 
   const profileName =
     userProfile?.displayName ||
@@ -771,6 +780,132 @@ const Header: React.FC<HeaderProps> = ({
                 {t('menuAbout')}
               </button>
             </nav>
+            {onStartOnboardingGuide && (
+              <div ref={guideMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsGuideMenuOpen((prev) => !prev)}
+                  aria-expanded={isGuideMenuOpen}
+                  aria-haspopup="menu"
+                  title={
+                    language === 'uk'
+                      ? 'Інтерактивні гіди по роботі з програмою'
+                      : 'Interactive walkthrough guides'
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-3.5 h-3.5 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <span>{language === 'uk' ? 'Гід' : 'Guide'}</span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`w-3 h-3 shrink-0 transition-transform ${
+                      isGuideMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {isGuideMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 w-72 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-50"
+                  >
+                    <div className="px-3 py-1 text-[11px] font-semibold text-slate-400">
+                      {language === 'uk' ? 'Оберіть інтерактивний гід' : 'Choose interactive guide'}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsGuideMenuOpen(false);
+                        onStartOnboardingGuide('creation');
+                      }}
+                      className={`w-full px-3 py-2 text-left hover:bg-emerald-50/70 transition-colors flex flex-col gap-0.5 cursor-pointer ${
+                        activeSection === 'landing' || activeSection === 'builder'
+                          ? 'bg-emerald-50/40'
+                          : ''
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-slate-900">
+                        {language === 'uk'
+                          ? 'Створення системи та конструктор'
+                          : 'System creation & builder'}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {language === 'uk'
+                          ? 'Покроковий запуск, таблиця обробок, перевірки'
+                          : 'Wizard, spray table, checks & saving'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsGuideMenuOpen(false);
+                        onStartOnboardingGuide('schedules');
+                      }}
+                      className={`w-full px-3 py-2 text-left hover:bg-emerald-50/70 transition-colors flex flex-col gap-0.5 cursor-pointer ${
+                        isInSchedules ? 'bg-emerald-50/40' : ''
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-slate-900">
+                        {language === 'uk' ? 'Тижневі графіки' : 'Weekly Schedules'}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {language === 'uk'
+                          ? 'Оперативний календар, позапланові, PDF та факт'
+                          : 'Calendar, interim sprays, PDF export & actuals'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsGuideMenuOpen(false);
+                        onStartOnboardingGuide('templates');
+                      }}
+                      className={`w-full px-3 py-2 text-left hover:bg-emerald-50/70 transition-colors flex flex-col gap-0.5 cursor-pointer ${
+                        activeSection === 'templates' ? 'bg-emerald-50/40' : ''
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-slate-900">
+                        {language === 'uk' ? 'Шаблони систем захисту' : 'Protection Templates'}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {language === 'uk'
+                          ? 'Фільтри, перегляд схем і застосування до поля'
+                          : 'Filtering, previewing & applying templates'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </header>

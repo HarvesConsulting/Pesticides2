@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { CropType, OperationalTreatmentStatus } from '../types';
+import { CropType, OperationalTreatmentStatus, TankMixCompatibilityDatabase } from '../types';
 import {
   OperationalWeekScheduleBucket,
   parseLocalDate,
@@ -10,6 +10,7 @@ import {
 import { addCyrillicFont } from './pdfFontService';
 import { formatAmount, localizeRate } from './calculationService';
 import { getProductResistanceSummary } from './resistanceService';
+import { formatCompactMixingOrderLine } from './tankMixCalculatorService';
 import { Language } from '../contexts/LanguageContext';
 
 export interface WeeklyPdfExportOptions {
@@ -17,6 +18,7 @@ export interface WeeklyPdfExportOptions {
   title: string;
   filterSummary?: string;
   filename: string;
+  compatibilityDb?: TankMixCompatibilityDatabase;
   labels: {
     generatedAt: string;
     filterLabel: string;
@@ -361,6 +363,16 @@ export async function exportOperationalWeeksToPdf(
       const productLines = ev.products.map((p) =>
         formatProductLine(p, options.language, options.labels.manualReference)
       );
+      if (ev.products.length >= 2 && !isCancelled) {
+        const mixLine = formatCompactMixingOrderLine(
+          ev.products.map((p) => p.product),
+          options.compatibilityDb,
+          options.language
+        );
+        if (mixLine) {
+          productLines.push(mixLine);
+        }
+      }
       if (ev.actualProductItems.length > 0) {
         productLines.push(`— ${options.labels.actualProductsTitle}:`);
         ev.actualProductItems.forEach((ap) => {
@@ -575,9 +587,20 @@ export async function exportBaseWeeksToPdf(
             : pItem.product.activeIngredientEN || pItem.product.activeIngredient;
           const res = getProductResistanceSummary(pItem.product);
           const aiSub = isUk ? pItem.product.activeIngredient : '';
-          const prodCell = `${displayName}${res.displayBadge ? ` [${res.displayBadge}]` : ''}${
+          let prodCell = `${displayName}${res.displayBadge ? ` [${res.displayBadge}]` : ''}${
             aiSub ? `\n${aiSub}` : ''
           }${pItem.manufacturer ? ` • ${pItem.manufacturer}` : ''}`;
+
+          if (idx === ev.products.length - 1 && ev.products.length >= 2) {
+            const mixLine = formatCompactMixingOrderLine(
+              ev.products.map((p) => p.product),
+              options.compatibilityDb,
+              options.language
+            );
+            if (mixLine) {
+              prodCell += `\n${mixLine}`;
+            }
+          }
 
           eventsBody.push([
             idx === 0 ? sanitizePdfText(dateStr) : '',

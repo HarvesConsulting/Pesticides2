@@ -46,6 +46,12 @@ import {
 } from '../services/euPesticidesService';
 import CollapsibleInfo from './CollapsibleInfo';
 import EuSubstanceInspectorModal from './EuSubstanceInspectorModal';
+import TankMixCalculatorModal from './TankMixCalculatorModal';
+import {
+  evaluatePlanPhiCompliance,
+  loadCustomPhiOverrides,
+  saveCustomPhiOverride,
+} from '../services/phiService';
 
 interface IntegratedSystemTableProps {
   plan: Plan[];
@@ -135,6 +141,18 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     const [isEuLoading, setIsEuLoading] = useState<boolean>(true);
     const [euLoadError, setEuLoadError] = useState<boolean>(false);
     const [euInspectorResult, setEuInspectorResult] = useState<ProductEuRegistrationResult | null>(null);
+    const [tankMixContext, setTankMixContext] = useState<{
+      title: string;
+      subtitle?: string;
+      products: Product[];
+    } | null>(null);
+    const [harvestDateOverride, setHarvestDateOverride] = useState<string>('');
+    const [customPhiOverrides, setCustomPhiOverrides] = useState<Record<string, number>>(() =>
+      loadCustomPhiOverrides()
+    );
+    const [editingPhiProduct, setEditingPhiProduct] = useState<string | null>(null);
+    const [editingPhiInput, setEditingPhiInput] = useState<string>('');
+    const [showPhiCatalogList, setShowPhiCatalogList] = useState<boolean>(false);
 
     useEffect(() => {
       let isCancelled = false;
@@ -201,6 +219,32 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       () => calculatePlanCostReport(plan || [], plotType, area, productPrices),
       [plan, plotType, area, productPrices]
     );
+    const phiReport = useMemo(
+      () =>
+        evaluatePlanPhiCompliance({
+          plan: plan || [],
+          period: growingPeriod,
+          sowingDate,
+          harvestDateOverride: harvestDateOverride || undefined,
+          cropType,
+          customOverrides: customPhiOverrides,
+        }),
+      [plan, growingPeriod, sowingDate, harvestDateOverride, cropType, customPhiOverrides]
+    );
+
+    const handleSaveCustomPhi = (productName: string) => {
+      const trimmed = editingPhiInput.trim();
+      if (!trimmed) {
+        setCustomPhiOverrides(saveCustomPhiOverride(productName, null));
+      } else {
+        const parsed = parseInt(trimmed, 10);
+        if (!isNaN(parsed) && parsed >= 0) {
+          setCustomPhiOverrides(saveCustomPhiOverride(productName, parsed));
+        }
+      }
+      setEditingPhiProduct(null);
+      setEditingPhiInput('');
+    };
     const planProductNames = useMemo(() => {
       const names = new Set<string>();
       (plan || []).forEach((tr) => (tr?.products || []).forEach((p) => names.add(p.productName)));
@@ -403,6 +447,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
 
   return (
     <>
+      <div data-tour="builder-control-checks">
       <CollapsibleInfo
         className="mb-3"
         variant="banner"
@@ -937,6 +982,205 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         ) : null}
       </CollapsibleInfo>
 
+      {/* Pre-Harvest Interval (PHI) Compliance Banner */}
+      <CollapsibleInfo
+        variant="banner"
+        displayMode="accordion"
+        tone={
+          phiReport.violations.length > 0
+            ? 'red'
+            : phiReport.warnings.length > 0
+              ? 'amber'
+              : 'emerald'
+        }
+        title={
+          language === 'uk'
+            ? phiReport.violations.length > 0
+              ? `Строк очікування (PHI): порушення (${phiReport.violations.length})`
+              : phiReport.warnings.length > 0
+                ? `Строк очікування (PHI): близько до збору (${phiReport.warnings.length})`
+                : 'Строк очікування до збору (PHI): у нормі'
+            : phiReport.violations.length > 0
+              ? `Pre-Harvest Interval (PHI): ${phiReport.violations.length} violation(s)`
+              : phiReport.warnings.length > 0
+                ? `Pre-Harvest Interval (PHI): ${phiReport.warnings.length} tight margin(s)`
+                : 'Pre-Harvest Interval (PHI): compliant'
+        }
+        badge={
+          <span className="text-xs font-bold tabular-nums opacity-80">
+            {phiReport.harvestDateISO
+              ? `${language === 'uk' ? 'Збір' : 'Harvest'}: ${new Date(`${phiReport.harvestDateISO}T00:00:00`).toLocaleDateString(language === 'uk' ? 'uk-UA' : 'en-US')}`
+              : `${language === 'uk' ? 'Вегетація' : 'Season'}: ${phiReport.harvestDay} ${language === 'uk' ? 'дн.' : 'd'}`}
+          </span>
+        }
+        summary={
+          phiReport.violations.length > 0
+            ? language === 'uk'
+              ? 'Деякі обробки заплановані занадто близько до збору врожаю. Замініть препарат на варіант із коротшим PHI або перенесіть обробку.'
+              : 'Some sprays are too close to harvest. Replace with shorter-PHI products or shift spray timing.'
+            : phiReport.warnings.length > 0
+              ? language === 'uk'
+                ? 'Запас до збору врожаю становить 3 дні або менше.'
+                : 'Safety margin to harvest is 3 days or less.'
+              : language === 'uk'
+                ? `Перевірено ${phiReport.checkedProductsCount} внесень. Всі препарати безпечно вписуються у строк очікування.`
+                : `Checked ${phiReport.checkedProductsCount} applications. All products comply with PHI.`
+        }
+      >
+        <div className="space-y-3 text-xs">
+          {/* Interactive Harvest Date Control */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white/80 border border-slate-200 rounded-lg px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="font-semibold text-slate-700 whitespace-nowrap">
+                {language === 'uk' ? 'Орієнтовна дата збору:' : 'Estimated harvest date:'}
+              </label>
+              <input
+                type="date"
+                value={harvestDateOverride || phiReport.harvestDateISO || ''}
+                onChange={(e) => setHarvestDateOverride(e.target.value)}
+                className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-800 text-xs font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              {harvestDateOverride && (
+                <button
+                  type="button"
+                  onClick={() => setHarvestDateOverride('')}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline whitespace-nowrap"
+                >
+                  {language === 'uk' ? 'Скинути до вегетації' : 'Reset to season length'}
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPhiCatalogList((prev) => !prev)}
+              className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold whitespace-nowrap transition-colors"
+            >
+              {showPhiCatalogList
+                ? language === 'uk'
+                  ? 'Сховати PHI препаратів'
+                  : 'Hide product PHIs'
+                : language === 'uk'
+                  ? `Налаштувати PHI (${phiReport.allProductPhis.length})`
+                  : `Edit product PHIs (${phiReport.allProductPhis.length})`}
+            </button>
+          </div>
+
+          {phiReport.violations.length > 0 && (
+            <ul className="space-y-1.5 list-disc pl-4 text-red-900">
+              {phiReport.violations.map((v, idx) => (
+                <li key={`phi-v-${idx}`} className="tabular-nums">
+                  <span className="font-bold">
+                    {language === 'uk' ? `Обробка №${v.treatmentNumber}` : `Spray #${v.treatmentNumber}`}
+                  </span>{' '}
+                  — <span className="font-semibold">{v.productName}</span>:{' '}
+                  {language === 'uk'
+                    ? `PHI ${v.phiDays} дн., а до збору залишилось ${v.daysUntilHarvest} дн. (перевищення на ${v.shortfallDays} дн.)`
+                    : `PHI is ${v.phiDays}d, but only ${v.daysUntilHarvest}d left until harvest (${v.shortfallDays}d shortfall)`}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {phiReport.warnings.length > 0 && (
+            <ul className="space-y-1 list-disc pl-4 text-amber-900">
+              {phiReport.warnings.map((w, idx) => (
+                <li key={`phi-w-${idx}`} className="tabular-nums">
+                  <span className="font-bold">
+                    {language === 'uk' ? `Обробка №${w.treatmentNumber}` : `Spray #${w.treatmentNumber}`}
+                  </span>{' '}
+                  — <span className="font-semibold">{w.productName}</span>:{' '}
+                  {language === 'uk'
+                    ? `PHI ${w.phiDays} дн., до збору ${w.daysUntilHarvest} дн. (мінімальний запас)`
+                    : `PHI ${w.phiDays}d, ${w.daysUntilHarvest}d to harvest (tight margin)`}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {phiReport.unknownPhiProducts.length > 0 && (
+            <div className="text-[11px] text-slate-600">
+              {language === 'uk'
+                ? `Немає довідкового PHI для: ${phiReport.unknownPhiProducts.join(', ')}. Ви можете вказати його вручну через «Налаштувати PHI».`
+                : `No built-in PHI data for: ${phiReport.unknownPhiProducts.join(', ')}. You can set it manually via "Edit product PHIs".`}
+            </div>
+          )}
+
+          {showPhiCatalogList && phiReport.allProductPhis.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+              <div className="text-[11px] font-semibold text-slate-500 mb-2">
+                {language === 'uk'
+                  ? 'Натисніть на препарат, щоб уточнити строк очікування (днів) згідно з етикеткою:'
+                  : 'Click a product to override its pre-harvest interval (days) per label:'}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {phiReport.allProductPhis.map((entry) => {
+                  const isEditing = editingPhiProduct === entry.productName;
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={entry.productName}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-emerald-400 bg-emerald-50"
+                      >
+                        <span className="font-semibold text-slate-900">{entry.productName}:</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="120"
+                          value={editingPhiInput}
+                          onChange={(e) => setEditingPhiInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveCustomPhi(entry.productName);
+                            } else if (e.key === 'Escape') {
+                              setEditingPhiProduct(null);
+                            }
+                          }}
+                          className="w-12 px-1 py-0.5 text-xs border border-emerald-300 rounded bg-white tabular-nums focus:outline-none"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveCustomPhi(entry.productName)}
+                          className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[11px]"
+                        >
+                          OK
+                        </button>
+                      </div>
+                    );
+                  }
+                  return (
+                    <button
+                      key={entry.productName}
+                      type="button"
+                      onClick={() => {
+                        setEditingPhiProduct(entry.productName);
+                        setEditingPhiInput(entry.phiDays !== null ? String(entry.phiDays) : '');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors tabular-nums ${
+                        entry.source === 'custom'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : entry.phiDays === null
+                            ? 'bg-amber-50 border-amber-200 text-amber-900'
+                            : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="font-semibold">{entry.productName}</span>
+                      <span className="text-slate-500">
+                        {entry.phiDays !== null
+                          ? `${entry.phiDays} ${language === 'uk' ? 'дн.' : 'd'}`
+                          : '—'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </CollapsibleInfo>
+      </div>
+
       {/* Protection System Cost Evaluation Panel */}
       <div className="mb-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -1115,7 +1359,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div
+        data-tour="builder-plan-table"
+        className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
           <table className="min-w-full bg-white text-sm border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
@@ -1215,6 +1462,36 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                           <span className="text-[11px] font-medium text-emerald-700 normal-case tabular-nums">
                             {t('seedlingDaysBeforePlanting', { days: seedlingOffset })}
                           </span>
+                        )}
+                        {products.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTankMixContext({
+                                title:
+                                  treatment.treatmentNumber > 0
+                                    ? language === 'uk'
+                                      ? `Обробка №${treatment.treatmentNumber}`
+                                      : `Spray #${treatment.treatmentNumber}`
+                                    : language === 'uk'
+                                      ? 'Заправка бака'
+                                      : 'Tank Mix',
+                                subtitle: treatmentDateStr || undefined,
+                                products,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-teal-800 text-[11px] font-semibold whitespace-nowrap transition-colors"
+                            title={
+                              language === 'uk'
+                                ? 'Калькулятор заправки бака та порядок змішування'
+                                : 'Sprayer tank-mix calculator & mixing order'
+                            }
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                            </svg>
+                            <span>{language === 'uk' ? 'Бак' : 'Tank'}</span>
+                          </button>
                         )}
                         {!readOnly && (
                           <button
@@ -2069,6 +2346,17 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
               }
             : undefined
         }
+      />
+
+      <TankMixCalculatorModal
+        isOpen={Boolean(tankMixContext)}
+        onClose={() => setTankMixContext(null)}
+        title={tankMixContext?.title || ''}
+        subtitle={tankMixContext?.subtitle}
+        products={tankMixContext?.products || []}
+        area={area && area > 0 ? area : 1}
+        plotType={plotType}
+        compatibilityDb={compatibilityDb || { version: 1, rules: [], formulations: {}, maxApplications: {} }}
       />
     </>
   );

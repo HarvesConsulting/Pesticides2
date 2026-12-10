@@ -3,11 +3,14 @@ import { User } from 'firebase/auth';
 import {
   CropData,
   CropType,
+  InterimStockDeduction,
   OperationalPlan,
   OperationalTreatment,
   OperationalTreatmentStatus,
+  PlotType,
   ProcurementRequest,
   ProcurementRequestStatus,
+  Product,
   ProductPriceEntry,
   ProductStockEntry,
   SavedPlan,
@@ -27,16 +30,28 @@ import {
   isTreatmentModifiedFromBase,
 } from '../services/operationalPlanDbService';
 import { exportOperationalWeeksToPdf } from '../services/weeklySchedulePdfService';
-import { formatAmount, localizeRate } from '../services/calculationService';
+import { formatAmount, getNumericAmountForArea, localizeRate } from '../services/calculationService';
 import { getProductResistanceSummary } from '../services/resistanceService';
-import { computeWarehouseRestockInputs } from '../services/interimProcurementService';
+import {
+  computeWarehouseDeductionInputs,
+  computeWarehouseRestockInputs,
+  computeWarehouseRestoreInputs,
+  fromBaseDimensionAmount,
+  rawUnitToPackUnit,
+} from '../services/interimProcurementService';
+import {
+  findProductStockEntry,
+  toBaseDimensionAmount,
+} from '../services/systemsAnalyticsService';
+import { evaluateSingleEventPhi } from '../services/phiService';
 import { CreateProcurementRequestInput } from '../services/procurementDbService';
 import { SaveProductStockInput } from '../services/stockDbService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import CollapsibleInfo from './CollapsibleInfo';
 import OperationalTreatmentEditorModal from './OperationalTreatmentEditorModal';
-import OperationalExecutionModal from './OperationalExecutionModal';
+import OperationalExecutionModal, { ExecutionStockSyncPayload } from './OperationalExecutionModal';
 import InterimTreatmentModal from './InterimTreatmentModal';
+import TankMixCalculatorModal from './TankMixCalculatorModal';
 
 interface OperationalLevelViewProps {
   savedPlans: SavedPlan[];
@@ -167,6 +182,14 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     operationalPlan: OperationalPlan;
     treatmentIndex: number;
     scheduledDateISO: string;
+  } | null>(null);
+
+  const [tankMixContext, setTankMixContext] = useState<{
+    title: string;
+    subtitle?: string;
+    products: Product[];
+    area: number;
+    plotType: PlotType;
   } | null>(null);
 
   const [addTargetPlanId, setAddTargetPlanId] = useState<string>('');
@@ -373,6 +396,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         title: t('pdfOpScheduleTitle'),
         filterSummary: filterParts.length > 0 ? filterParts.join(' • ') : undefined,
         filename,
+        compatibilityDb,
         labels: {
           generatedAt: t('pdfGeneratedAtLabel'),
           filterLabel: t('pdfFilterSummaryLabel'),
@@ -448,6 +472,117 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     await onUpdateOperationalPlan(id, rest);
   };
 
+  const syncWarehouseForDeductions = async (
+    prevDeductions: InterimStockDeduction[],
+    nextDeductions: InterimStockDeduction[]
+  ) => {
+    if (prevDeductions.length === 0 && nextDeductions.length === 0) return;
+
+    const workingStock: ProductStockEntry[] = productStock.map((s) => ({ ...s }));
+    const touchedIds = new Set<string>();
+    const newEntriesToCreate: SaveProductStockInput[] = [];
+
+    if (prevDeductions.length > 0) {
+      const restoreUpdates = computeWarehouseRestoreInputs(prevDeductions, workingStock);
+      restoreUpdates.forEach((u) => {
+        if (u.existingId) {
+          const item = workingStock.find((s) => s.id === u.existingId);
+          if (item) {
+            item.quantity = u.input.quantity;
+            touchedIds.add(item.id);
+          }
+        } else {
+          newEntriesToCreate.push(u.input);
+        }
+      });
+    }
+
+    if (nextDeductions.length > 0) {
+      const deductUpdates = computeWarehouseDeductionInputs(nextDeductions, workingStock);
+      deductUpdates.forEach((u) => {
+        const item = workingStock.find((s) => s.id === u.existingId);
+        if (item) {
+          item.quantity = u.input.quantity;
+          touchedIds.add(item.id);
+        }
+      });
+    }
+
+    for (const entryId of touchedIds) {
+      const updated = workingStock.find((s) => s.id === entryId);
+      const original = productStock.find((s) => s.id === entryId);
+      if (!updated || !original) continue;
+      if (Math.abs(updated.quantity - original.quantity) < 0.0001) continue;
+      await onSaveProductStock(
+        {
+          id: updated.id,
+          productName: updated.productName,
+          quantity: updated.quantity,
+          unit: updated.unit,
+          batchNote: updated.batchNote,
+        },
+        updated.id
+      );
+    }
+
+    for (const newInput of newEntriesToCreate) {
+      await onSaveProductStock(newInput);
+    }
+  };
+
+  const handleSaveExecutionFact = async (
+    updatedPlan: OperationalPlan,
+    stockSync?: ExecutionStockSyncPayload
+  ) => {
+    await handleSaveOperationalPlanChange(updatedPlan);
+    if (stockSync) {
+      await syncWarehouseForDeductions(stockSync.prevDeductions, stockSync.nextDeductions);
+    }
+  };
+
+  const computeAutoDeductionsForProducts = (
+    products: Product[],
+    area: number,
+    plotType: PlotType
+  ): InterimStockDeduction[] => {
+    const deductions: InterimStockDeduction[] = [];
+    const runningBaseById = new Map<string, number>();
+
+    (products || []).forEach((prod) => {
+      const rate = (plotType === 'home' ? prod.rateHome : prod.rateField) || '';
+      const numeric = area > 0 ? getNumericAmountForArea(rate, area, plotType) : null;
+      if (!numeric || numeric.value <= 0) return;
+
+      const reqUnit = rawUnitToPackUnit(numeric.unit);
+      const reqBase = toBaseDimensionAmount(numeric.value, reqUnit);
+      if (!reqBase) return;
+
+      const stockEntry = findProductStockEntry(prod.productName, productStock);
+      if (!stockEntry || stockEntry.quantity <= 0) return;
+
+      const stockBase = toBaseDimensionAmount(stockEntry.quantity, stockEntry.unit);
+      if (!stockBase || stockBase.dimension !== reqBase.dimension) return;
+
+      const currentBase = runningBaseById.has(stockEntry.id)
+        ? runningBaseById.get(stockEntry.id)!
+        : stockBase.baseAmount;
+      const takeBase = Math.min(currentBase, reqBase.baseAmount);
+      if (takeBase <= 0.0001) return;
+
+      runningBaseById.set(stockEntry.id, Math.max(0, currentBase - takeBase));
+      const inStockUnit = fromBaseDimensionAmount(takeBase, stockBase.dimension, stockEntry.unit);
+      if (inStockUnit.value > 0.0001) {
+        deductions.push({
+          productName: stockEntry.productName,
+          quantity: inStockUnit.value,
+          unit: inStockUnit.unit,
+        });
+      }
+    });
+
+    return deductions;
+  };
+
   const handleQuickMarkExecutedAsPlanned = async (ev: OperationalWeeklySprayEvent) => {
     const key = `${ev.operationalPlanId}_${ev.treatmentIndex}`;
     setActionBusyId(key);
@@ -466,10 +601,28 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       delete tr.actualProducts;
       delete tr.executionNote;
 
+      // Avoid double-deducting if stock was already deducted when interim treatment was created
+      const hadExistingDeductions = Boolean(tr.stockDeductions && tr.stockDeductions.length > 0);
+      let newlyDeducted: InterimStockDeduction[] = [];
+      if (!hadExistingDeductions) {
+        newlyDeducted = computeAutoDeductionsForProducts(
+          tr.products || [],
+          ev.operationalPlan.area,
+          ev.operationalPlan.plotType
+        );
+        if (newlyDeducted.length > 0) {
+          tr.stockDeductions = newlyDeducted;
+        }
+      }
+
       await handleSaveOperationalPlanChange({
         ...ev.operationalPlan,
         plan: nextTreatments,
       });
+
+      if (newlyDeducted.length > 0) {
+        await syncWarehouseForDeductions([], newlyDeducted);
+      }
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('opSaveError'));
     } finally {
@@ -491,11 +644,17 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       const tr = nextTreatments[treatmentIndex];
       if (!tr) return;
 
+      const prevDeductions = tr.stockDeductions || [];
+      const shouldRestoreStock = prevDeductions.length > 0 && !tr.isInterimTreatment;
+
       delete tr.actualDate;
       delete tr.actualArea;
       delete tr.actualProducts;
       delete tr.executionNote;
       delete tr.executedAtMs;
+      if (shouldRestoreStock) {
+        delete tr.stockDeductions;
+      }
 
       const isMod = isTreatmentModifiedFromBase(
         tr,
@@ -510,6 +669,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         ...opPlan,
         plan: nextTreatments,
       });
+
+      if (shouldRestoreStock) {
+        await syncWarehouseForDeductions(prevDeductions, []);
+      }
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('opSaveError'));
     } finally {
@@ -716,7 +879,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   return (
     <div className="animate-fade-in space-y-6">
       {/* Operational Level Header & KPI Summary */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+      <div
+        data-tour="schedules-header"
+        className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-teal-100 text-teal-700 shrink-0">
@@ -766,7 +932,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
         {/* Sub-tab navigation */}
         <div className="mt-5 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 border border-gray-200 gap-1">
+          <div
+            data-tour="schedules-subtabs"
+            className="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 border border-gray-200 gap-1"
+          >
             <button
               type="button"
               onClick={() => setActiveSubTab('schedules')}
@@ -811,7 +980,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="schedules-actions" className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIsInterimModalOpen(true)}
@@ -895,7 +1064,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
       {/* Create Operational Systems from Base Systems panel */}
       {savedPlans.length > 0 && (
-        <div className="bg-white rounded-2xl shadow-sm border border-teal-200 p-5 space-y-3">
+        <div
+          data-tour="schedules-create-from-base"
+          className="bg-white rounded-2xl shadow-sm border border-teal-200 p-5 space-y-3"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-gray-900">
@@ -978,7 +1150,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       {/* Filters bar */}
       {(operationalPlans.length > 0 ||
         (activeSubTab === 'procurement' && procurementRequests.length > 0)) && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div
+          data-tour="schedules-filters"
+          className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
           <div className="flex flex-wrap items-center gap-2.5 flex-grow">
             {activeSubTab !== 'procurement' ? (
               <>
@@ -1359,7 +1534,10 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
           </div>
         )
       ) : operationalPlans.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4">
+        <div
+          data-tour="schedules-weeks"
+          className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4"
+        >
           <h3 className="text-lg font-bold text-gray-900">{t('opEmptyTitle')}</h3>
           <p className="text-sm text-gray-500 max-w-xl mx-auto">{t('opEmptyDesc')}</p>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1388,11 +1566,12 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            {visibleWeeks.map((week) => {
+            {visibleWeeks.map((week, weekIdx) => {
               const isCollapsed = !!collapsedWeeks[week.weekKey];
               return (
                 <div
                   key={week.weekKey}
+                  data-tour={weekIdx === 0 ? 'schedules-weeks' : undefined}
                   className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
                 >
                   <div className="w-full px-5 py-4 bg-gradient-to-r from-teal-50 via-emerald-50/40 to-white border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1568,6 +1747,20 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                             systemRuleIssues.some((s) => s.severity === 'error');
                           const isExecuted =
                             ev.status === 'executed' || ev.status === 'executed_modified';
+                          const activeEventProducts = (
+                            ev.status === 'executed_modified' && ev.actualProductItems.length > 0
+                              ? ev.actualProductItems
+                              : ev.products
+                          ).map((item) => item.product);
+                          const phiIssues = !isCancelled
+                            ? evaluateSingleEventPhi({
+                                products: activeEventProducts,
+                                eventDateISO: ev.dateISO,
+                                sowingDate: ev.operationalPlan.sowingDate,
+                                period: ev.operationalPlan.period,
+                                treatmentNumber: ev.treatmentNumber,
+                              })
+                            : [];
 
                           return (
                             <div
@@ -1633,6 +1826,31 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
                                 {/* Operational action buttons */}
                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  {!isCancelled && activeEventProducts.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setTankMixContext({
+                                          title: `${ev.fieldName} • ${getStageLabel(ev.cropType, ev.treatmentNumber)}`,
+                                          subtitle: `${formatDayHeader(ev.date)} • ${t(ev.cropType)}`,
+                                          products: activeEventProducts,
+                                          area: ev.treatment.actualArea ?? ev.area,
+                                          plotType: ev.operationalPlan.plotType,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-teal-800 text-xs font-semibold whitespace-nowrap transition-colors"
+                                      title={
+                                        language === 'uk'
+                                          ? 'Калькулятор заправки бака та порядок змішування'
+                                          : 'Sprayer tank-mix calculator & mixing order'
+                                      }
+                                    >
+                                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                                      </svg>
+                                      <span>{language === 'uk' ? 'Заправка бака' : 'Tank mix'}</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={isBusy}
@@ -1782,6 +2000,25 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                       }
                                     >
                                       • {language === 'uk' ? sri.messageUK : sri.messageEN}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Pre-Harvest Interval (PHI) Alert */}
+                              {phiIssues.length > 0 && !isCancelled && (
+                                <div className="mt-2.5 p-2.5 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-900 space-y-1 tabular-nums">
+                                  <div className="font-bold text-rose-950">
+                                    {language === 'uk'
+                                      ? 'Увага: порушення строку очікування до збору (PHI)'
+                                      : 'Warning: Pre-Harvest Interval (PHI) violation'}
+                                  </div>
+                                  {phiIssues.map((phi, pIdx) => (
+                                    <div key={`phi-ev-${pIdx}`}>
+                                      • <span className="font-semibold">{phi.productName}</span>:{' '}
+                                      {language === 'uk'
+                                        ? `потребує ${phi.phiDays} дн. очікування, до збору залишилось ${phi.daysUntilHarvest} дн.`
+                                        : `requires ${phi.phiDays}d PHI, only ${phi.daysUntilHarvest}d left until harvest`}
                                     </div>
                                   ))}
                                 </div>
@@ -2357,8 +2594,9 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         effectiveCropData={effectiveCropData}
         unifiedCatalogProducts={unifiedCatalogProducts}
         compatibilityDb={compatibilityDb}
+        productStock={productStock}
         onClose={() => setExecutionContext(null)}
-        onSave={handleSaveOperationalPlanChange}
+        onSave={handleSaveExecutionFact}
         onResetExecution={
           executionContext && executionContext.treatmentIndex !== null
             ? () =>
@@ -2386,6 +2624,17 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         onSaveProductStock={onSaveProductStock}
         onCreateProcurementRequest={onCreateProcurementRequest}
         onSwitchToProcurementTab={() => setActiveSubTab('procurement')}
+      />
+
+      <TankMixCalculatorModal
+        isOpen={Boolean(tankMixContext)}
+        onClose={() => setTankMixContext(null)}
+        title={tankMixContext?.title || ''}
+        subtitle={tankMixContext?.subtitle}
+        products={tankMixContext?.products || []}
+        area={tankMixContext?.area || 1}
+        plotType={tankMixContext?.plotType || 'field'}
+        compatibilityDb={compatibilityDb}
       />
     </div>
   );

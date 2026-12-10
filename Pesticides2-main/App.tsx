@@ -17,6 +17,10 @@ import SupportModal from './components/SupportModal';
 import UserProfileModal from './components/UserProfileModal';
 import FarmProfileModal from './components/FarmProfileModal';
 import FirstVisitHintModal from './components/FirstVisitHintModal';
+import OnboardingGuideOverlay, {
+  OnboardingBuilderStage,
+  OnboardingGuideMode,
+} from './components/OnboardingGuideOverlay';
 import {
   AppSection,
   CompatibilityRule,
@@ -173,6 +177,11 @@ interface Message {
 
 const FIRST_VISIT_HINT_DISMISSED_KEY = 'agro_first_visit_hint_dismissed_v1';
 const CHAT_VISITED_STORAGE_KEY = 'agro_chat_visited_v1';
+const ONBOARDING_GUIDE_DONE_KEYS: Record<OnboardingGuideMode, string> = {
+  creation: 'agro_onboarding_guide_done_v1',
+  schedules: 'agro_onboarding_schedules_done_v1',
+  templates: 'agro_onboarding_templates_done_v1',
+};
 
 const App: React.FC = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -199,6 +208,23 @@ const App: React.FC = () => {
       return false;
     }
   });
+  const [onboardingDone, setOnboardingDone] = useState<Record<OnboardingGuideMode, boolean>>(() => {
+    const readDone = (key: string): boolean => {
+      try {
+        return localStorage.getItem(key) === '1';
+      } catch {
+        return true;
+      }
+    };
+    return {
+      creation: readDone(ONBOARDING_GUIDE_DONE_KEYS.creation),
+      schedules: readDone(ONBOARDING_GUIDE_DONE_KEYS.schedules),
+      templates: readDone(ONBOARDING_GUIDE_DONE_KEYS.templates),
+    };
+  });
+  const [manualActiveGuide, setManualActiveGuide] = useState<OnboardingGuideMode | null>(null);
+  const [builderOnboardingStage, setBuilderOnboardingStage] =
+    useState<OnboardingBuilderStage>('plot');
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isFarmModalOpen, setIsFarmModalOpen] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(false);
@@ -214,6 +240,16 @@ const App: React.FC = () => {
     setIsFirstVisitHintDismissed(true);
     try {
       localStorage.setItem(FIRST_VISIT_HINT_DISMISSED_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const markOnboardingGuideDone = useCallback((mode: OnboardingGuideMode) => {
+    setManualActiveGuide((prev) => (prev === mode ? null : prev));
+    setOnboardingDone((prev) => (prev[mode] ? prev : { ...prev, [mode]: true }));
+    try {
+      localStorage.setItem(ONBOARDING_GUIDE_DONE_KEYS[mode], '1');
     } catch {
       // ignore storage errors
     }
@@ -2596,6 +2632,44 @@ const App: React.FC = () => {
     setCurrentPage('builder');
   }, []);
 
+  const handleOpenTemplatesFromSidebarDirect = useCallback(() => {
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('templates');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleRestartOnboardingGuide = useCallback(
+    (mode: OnboardingGuideMode) => {
+      setIsSidebarOpen(false);
+      if (mode === 'schedules') {
+        handleOpenOperationalLevelFromSidebar();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setManualActiveGuide('schedules');
+        return;
+      }
+      if (mode === 'templates') {
+        handleOpenTemplatesFromSidebarDirect();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setManualActiveGuide('templates');
+        return;
+      }
+      if (currentPage === 'builder' && builderOnboardingStage === 'results') {
+        setManualActiveGuide('creation');
+        return;
+      }
+      setCurrentPage('landing');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setManualActiveGuide('creation');
+    },
+    [
+      currentPage,
+      builderOnboardingStage,
+      handleOpenOperationalLevelFromSidebar,
+      handleOpenTemplatesFromSidebarDirect,
+    ]
+  );
+
   const handleOpenCompatibilityDbFromSidebar = useCallback(() => {
     setLandingForwardSection(null);
     setRequestedPlanningLevel('base');
@@ -2753,6 +2827,7 @@ const App: React.FC = () => {
               onOpenFarmManager={() => setIsFarmModalOpen(true)}
               isVisible={currentPage === 'builder'}
               onActiveDraftChange={setActiveBuilderDraft}
+              onOnboardingStageChange={setBuilderOnboardingStage}
             />
           </div>
         )}
@@ -2803,6 +2878,11 @@ const App: React.FC = () => {
             customProductsCount={customProducts.length}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
+            operationalPlans={activeOperationalPlans}
+            savedPlans={savedPlans}
+            productStock={productStock}
+            procurementRequests={procurementRequests}
+            compatibilityDb={compatibilityDb}
           />
         )}
       </>
@@ -2817,6 +2897,47 @@ const App: React.FC = () => {
         : currentPage === 'chat'
           ? 'chat'
           : builderActiveSection;
+
+  const canShowOnboardingOverlay =
+    isAuthReady &&
+    !isFirstVisitHintOpen &&
+    !isStartNewPromptOpen &&
+    !isProfileModalOpen &&
+    !isFarmModalOpen &&
+    !isAboutModalOpen &&
+    !isAskModalOpen &&
+    !isSupportModalOpen;
+
+  const effectiveActiveGuide: OnboardingGuideMode | null = useMemo(() => {
+    if (!canShowOnboardingOverlay) return null;
+    if (manualActiveGuide) return manualActiveGuide;
+    if (currentPage === 'builder' && builderOnboardingStage === 'schedules') {
+      return onboardingDone.schedules ? null : 'schedules';
+    }
+    if (currentPage === 'builder' && builderOnboardingStage === 'templates') {
+      return onboardingDone.templates ? null : 'templates';
+    }
+    if (
+      currentPage === 'landing' ||
+      (currentPage === 'builder' &&
+        (builderOnboardingStage === 'plot' ||
+          builderOnboardingStage === 'crop' ||
+          builderOnboardingStage === 'problem' ||
+          builderOnboardingStage === 'modal' ||
+          builderOnboardingStage === 'results'))
+    ) {
+      return onboardingDone.creation ? null : 'creation';
+    }
+    return null;
+  }, [
+    canShowOnboardingOverlay,
+    manualActiveGuide,
+    currentPage,
+    builderOnboardingStage,
+    onboardingDone,
+  ]);
+
+  const isAnyGuideShowing = effectiveActiveGuide !== null;
 
   return (
     <div
@@ -2863,7 +2984,9 @@ const App: React.FC = () => {
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}
-        showChatIntroBeacon={!hasVisitedChat && activeSection !== 'chat'}
+        showChatIntroBeacon={
+          !hasVisitedChat && activeSection !== 'chat' && !isAnyGuideShowing
+        }
         onOpenAbout={() => handleNavigation('about')}
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
@@ -2872,6 +2995,7 @@ const App: React.FC = () => {
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
         activeBuilderDraft={activeBuilderDraft}
+        onStartOnboardingGuide={handleRestartOnboardingGuide}
       />
       <Sidebar 
         isOpen={isSidebarOpen}
@@ -2906,7 +3030,9 @@ const App: React.FC = () => {
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}
-        showChatIntroBeacon={!hasVisitedChat && activeSection !== 'chat'}
+        showChatIntroBeacon={
+          !hasVisitedChat && activeSection !== 'chat' && !isAnyGuideShowing
+        }
         onShowAbout={() => handleNavigation('about')}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
@@ -2916,6 +3042,7 @@ const App: React.FC = () => {
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
         activeBuilderDraft={activeBuilderDraft}
+        onStartOnboardingGuide={handleRestartOnboardingGuide}
       />
       <main className="flex-grow">
         {activeBuilderDraft && activeSection !== 'builder' && (
@@ -3138,6 +3265,14 @@ const App: React.FC = () => {
         googleAuthError={googleAuthError}
         onSignInGoogle={handleSignInWithGoogle}
         onDismiss={handleDismissFirstVisitHint}
+      />
+      <OnboardingGuideOverlay
+        activeGuide={effectiveActiveGuide}
+        currentPage={currentPage}
+        builderStage={builderOnboardingStage}
+        onStartBuilderFromLanding={handleStartBuilderFromLanding}
+        onDismiss={markOnboardingGuideDone}
+        onComplete={markOnboardingGuideDone}
       />
       {isStartNewPromptOpen && activeBuilderDraft && (
         <div

@@ -216,7 +216,10 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
   return (
     <div className="animate-fade-in space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+      <div
+        data-tour="templates-header"
+        className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex-shrink-0">
@@ -324,7 +327,10 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
 
       {/* Filters Bar */}
       {templates.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap">
+        <div
+          data-tour="templates-filters"
+          className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap"
+        >
           {(myTemplatesCount > 0 || effectiveUserId) && (
             <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 shrink-0">
               <button
@@ -404,7 +410,10 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
           <p className="text-gray-600 text-sm font-medium">{t('templatesLoading')}</p>
         </div>
       ) : templates.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4">
+        <div
+          data-tour="templates-list"
+          className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-4"
+        >
           <div className="w-16 h-16 mx-auto rounded-full bg-violet-50 text-violet-600 flex items-center justify-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -436,8 +445,8 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
           <p className="text-gray-600 text-sm">{t('templatesNoMatchFilter')}</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {filteredTemplates.map((tpl) => {
+        <div data-tour="templates-list" className="space-y-4">
+          {filteredTemplates.map((tpl, tplIdx) => {
             const isExpanded = !!expandedIds[tpl.id];
             const isEditing = editingId === tpl.id;
             const totalProducts = (tpl.plan || []).reduce(
@@ -453,6 +462,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
             return (
               <div
                 key={tpl.id}
+                data-tour={tplIdx === 0 ? 'templates-card-first' : undefined}
                 className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden hover:border-violet-200 transition-colors"
               >
                 <div className="p-5">
@@ -559,6 +569,7 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                       <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                         <button
                           type="button"
+                          data-tour={tplIdx === 0 ? 'templates-apply-btn' : undefined}
                           onClick={() => onApplyTemplate(tpl)}
                           className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-bold shadow-sm transition-colors"
                         >

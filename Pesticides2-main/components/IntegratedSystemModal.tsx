@@ -171,6 +171,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
     >
       <div
         ref={modalCardRef}
+        data-tour="integrated-modal-panel"
         className="agro-modal-panel bg-white rounded-xl shadow-xl w-full max-w-md p-5 sm:p-6 relative animate-fade-in-down max-h-[92dvh] overflow-y-auto"
         onClick={(e) => {
           e.stopPropagation();

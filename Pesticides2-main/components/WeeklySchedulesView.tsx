@@ -295,7 +295,10 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
   return (
     <div className="animate-fade-in space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+      <div
+        data-tour="schedules-header"
+        className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
@@ -521,7 +524,10 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
 
       {/* Filters Bar */}
       {savedPlans.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div
+          data-tour="schedules-filters"
+          className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
           <div className="flex flex-wrap items-center gap-3 flex-grow">
             <select
               value={selectedFieldFilter}
@@ -672,11 +678,12 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {visibleWeeks.map((week: WeekScheduleBucket) => {
+          {visibleWeeks.map((week: WeekScheduleBucket, weekIdx: number) => {
             const isCollapsed = !!collapsedWeeks[week.weekKey];
             return (
               <div
                 key={week.weekKey}
+                data-tour={weekIdx === 0 ? 'schedules-weeks' : undefined}
                 className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden"
               >
                 {/* Week Header */}

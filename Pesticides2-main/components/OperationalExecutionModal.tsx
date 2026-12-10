@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CropData,
   CropType,
+  InterimStockDeduction,
   OperationalPlan,
   OperationalTreatment,
   PlotType,
+  PricePackUnit,
   Product,
+  ProductStockEntry,
   TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
 } from '../types';
@@ -18,8 +21,22 @@ import {
   OperationalRuleViolation,
 } from '../services/operationalRulesService';
 import { isExecutionModifiedFromOperational } from '../services/operationalPlanDbService';
+import { getNumericAmountForArea } from '../services/calculationService';
+import {
+  fromBaseDimensionAmount,
+  rawUnitToPackUnit,
+} from '../services/interimProcurementService';
+import {
+  findProductStockEntry,
+  toBaseDimensionAmount,
+} from '../services/systemsAnalyticsService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import { LeafIcon } from './icons';
+
+export interface ExecutionStockSyncPayload {
+  prevDeductions: InterimStockDeduction[];
+  nextDeductions: InterimStockDeduction[];
+}
 
 interface OperationalExecutionModalProps {
   isOpen: boolean;
@@ -29,8 +46,12 @@ interface OperationalExecutionModalProps {
   effectiveCropData: Record<CropType, CropData>;
   unifiedCatalogProducts: UnifiedCatalogProduct[];
   compatibilityDb: TankMixCompatibilityDatabase;
+  productStock?: ProductStockEntry[];
   onClose: () => void;
-  onSave: (updatedPlan: OperationalPlan) => Promise<void> | void;
+  onSave: (
+    updatedPlan: OperationalPlan,
+    stockSync?: ExecutionStockSyncPayload
+  ) => Promise<void> | void;
   onResetExecution?: () => Promise<void> | void;
 }
 
@@ -117,6 +138,7 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
   effectiveCropData,
   unifiedCatalogProducts,
   compatibilityDb,
+  productStock = [],
   onClose,
   onSave,
   onResetExecution,
@@ -131,6 +153,7 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | 'fungicide' | 'insecticide' | 'herbicide'>('all');
   const [showAllCatalog, setShowAllCatalog] = useState<boolean>(false);
   const [acknowledgeRuleViolation, setAcknowledgeRuleViolation] = useState<boolean>(false);
+  const [shouldDeductStock, setShouldDeductStock] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -150,6 +173,9 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
       tr.actualProducts && tr.actualProducts.length > 0 ? tr.actualProducts : tr.products || [];
     setActualProducts(JSON.parse(JSON.stringify(seedProducts)));
     setExecutionNote(tr.executionNote || '');
+    const alreadyExecuted = tr.status === 'executed' || tr.status === 'executed_modified';
+    const hadPrevDeductions = Boolean(tr.stockDeductions && tr.stockDeductions.length > 0);
+    setShouldDeductStock(!alreadyExecuted || hadPrevDeductions);
   }, [isOpen, operationalPlan, treatmentIndex, scheduledDateISO]);
 
   // Reset override checkbox if actual products or date change
@@ -309,6 +335,129 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
     effectiveCropData,
   ]);
 
+  const stockPreview = useMemo(() => {
+    if (!operationalPlan || treatmentIndex === null) {
+      return { rows: [], nextDeductions: [] as InterimStockDeduction[], matchedCount: 0 };
+    }
+    const currentTr = operationalPlan.plan[treatmentIndex];
+    const prevDeductions = currentTr?.stockDeductions || [];
+    const parsedArea = parseFloat(actualArea.replace(',', '.'));
+    const safeArea = Number.isFinite(parsedArea) && parsedArea > 0 ? parsedArea : operationalPlan.area;
+
+    // Build virtual stock with previous deductions from this treatment restored so re-editing shows accurate before/after
+    const virtualStock: ProductStockEntry[] = productStock.map((s) => ({ ...s }));
+    prevDeductions.forEach((ded) => {
+      if (!ded || ded.quantity <= 0.0001) return;
+      const addBase = toBaseDimensionAmount(ded.quantity, ded.unit);
+      if (!addBase) return;
+      const existing = findProductStockEntry(ded.productName, virtualStock);
+      if (existing) {
+        const exBase = toBaseDimensionAmount(existing.quantity, existing.unit);
+        if (exBase && exBase.dimension === addBase.dimension) {
+          const restored = fromBaseDimensionAmount(
+            exBase.baseAmount + addBase.baseAmount,
+            exBase.dimension,
+            existing.unit
+          );
+          existing.quantity = restored.value;
+        }
+      }
+    });
+
+    const runningBaseByStockId = new Map<string, number>();
+    const rows: Array<{
+      productName: string;
+      needValue: number;
+      needUnit: PricePackUnit;
+      beforeValue: number | null;
+      afterValue: number | null;
+      stockUnit: PricePackUnit | null;
+      status: 'ok' | 'partial' | 'missing' | 'mismatch' | 'no_rate';
+    }> = [];
+    const nextDeductions: InterimStockDeduction[] = [];
+
+    actualProducts.forEach((prod) => {
+      const rate = (operationalPlan.plotType === 'home' ? prod.rateHome : prod.rateField) || '';
+      const numeric = safeArea > 0 ? getNumericAmountForArea(rate, safeArea, operationalPlan.plotType) : null;
+      if (!numeric || numeric.value <= 0) {
+        rows.push({
+          productName: prod.productName,
+          needValue: 0,
+          needUnit: 'л',
+          beforeValue: null,
+          afterValue: null,
+          stockUnit: null,
+          status: 'no_rate',
+        });
+        return;
+      }
+
+      const reqUnit = rawUnitToPackUnit(numeric.unit);
+      const reqBase = toBaseDimensionAmount(numeric.value, reqUnit);
+      if (!reqBase) return;
+
+      const stockEntry = findProductStockEntry(prod.productName, virtualStock);
+      if (!stockEntry) {
+        rows.push({
+          productName: prod.productName,
+          needValue: Math.round(numeric.value * 1000) / 1000,
+          needUnit: reqUnit,
+          beforeValue: null,
+          afterValue: null,
+          stockUnit: null,
+          status: 'missing',
+        });
+        return;
+      }
+
+      const stockBase = toBaseDimensionAmount(stockEntry.quantity, stockEntry.unit);
+      if (!stockBase || stockBase.dimension !== reqBase.dimension) {
+        rows.push({
+          productName: prod.productName,
+          needValue: Math.round(numeric.value * 1000) / 1000,
+          needUnit: reqUnit,
+          beforeValue: stockEntry.quantity,
+          afterValue: stockEntry.quantity,
+          stockUnit: stockEntry.unit,
+          status: 'mismatch',
+        });
+        return;
+      }
+
+      const currentBase = runningBaseByStockId.has(stockEntry.id)
+        ? runningBaseByStockId.get(stockEntry.id)!
+        : stockBase.baseAmount;
+      const deductBase = Math.min(currentBase, reqBase.baseAmount);
+      const afterBase = Math.max(0, currentBase - deductBase);
+      runningBaseByStockId.set(stockEntry.id, afterBase);
+
+      const beforeDisplay = fromBaseDimensionAmount(currentBase, stockBase.dimension, stockEntry.unit);
+      const afterDisplay = fromBaseDimensionAmount(afterBase, stockBase.dimension, stockEntry.unit);
+      const deductInStockUnit = fromBaseDimensionAmount(deductBase, stockBase.dimension, stockEntry.unit);
+
+      if (deductInStockUnit.value > 0.0001) {
+        nextDeductions.push({
+          productName: stockEntry.productName,
+          quantity: deductInStockUnit.value,
+          unit: deductInStockUnit.unit,
+        });
+      }
+
+      rows.push({
+        productName: prod.productName,
+        needValue: Math.round(numeric.value * 1000) / 1000,
+        needUnit: reqUnit,
+        beforeValue: beforeDisplay.value,
+        afterValue: afterDisplay.value,
+        stockUnit: stockEntry.unit,
+        status: reqBase.baseAmount > currentBase + 0.0001 ? 'partial' : 'ok',
+      });
+    });
+
+    const matchedCount = rows.filter((r) => r.status === 'ok' || r.status === 'partial').length;
+    return { rows, nextDeductions, matchedCount };
+  }, [operationalPlan, treatmentIndex, actualArea, actualProducts, productStock]);
+
   if (!isOpen || !operationalPlan || treatmentIndex === null) return null;
 
   const plotType: PlotType = operationalPlan.plotType;
@@ -385,11 +534,25 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
         delete draft.actualProducts;
       }
 
+      const prevDeductions = current.stockDeductions || [];
+      const appliedDeductions = shouldDeductStock ? stockPreview.nextDeductions : [];
+      if (appliedDeductions.length > 0) {
+        draft.stockDeductions = appliedDeductions;
+      } else {
+        delete draft.stockDeductions;
+      }
+
       nextTreatments[treatmentIndex] = draft;
-      await onSave({
-        ...operationalPlan,
-        plan: nextTreatments,
-      });
+      await onSave(
+        {
+          ...operationalPlan,
+          plan: nextTreatments,
+        },
+        {
+          prevDeductions,
+          nextDeductions: appliedDeductions,
+        }
+      );
       onClose();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : t('opSaveError'));
@@ -807,6 +970,72 @@ const OperationalExecutionModal: React.FC<OperationalExecutionModalProps> = ({
                 <div className="p-3 text-center text-xs text-gray-500">{t('noResultsFound')}</div>
               )}
             </div>
+          </div>
+
+          {/* Automatic Warehouse Stock Deduction Panel */}
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={shouldDeductStock}
+                onChange={(e) => setShouldDeductStock(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  {language === 'uk'
+                    ? 'Автоматично списати фактично витрачені препарати зі складу'
+                    : 'Automatically deduct actual product usage from warehouse stock'}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  {language === 'uk'
+                    ? 'При скасуванні виконання або редагуванні факту залишки автоматично перерахуються без подвійного списання.'
+                    : 'Resetting or editing execution automatically reconciles stock without double-deduction.'}
+                </div>
+              </div>
+            </label>
+
+            {shouldDeductStock && stockPreview.rows.length > 0 && (
+              <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 text-xs tabular-nums">
+                {stockPreview.rows.map((row, rIdx) => (
+                  <div
+                    key={`stock-prev-${rIdx}`}
+                    className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="font-semibold text-slate-900">{row.productName}</span>
+                    {row.status === 'ok' || row.status === 'partial' ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-500">
+                          -{row.needValue} {row.needUnit}
+                        </span>
+                        <span
+                          className={`font-bold ${
+                            row.status === 'partial' ? 'text-amber-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {row.beforeValue} → {row.afterValue} {row.stockUnit}
+                        </span>
+                        {row.status === 'partial' && (
+                          <span className="text-[10px] font-bold text-amber-700">
+                            ({language === 'uk' ? 'недостатньо, спишеться до 0' : 'shortage, deducts to 0'})
+                          </span>
+                        )}
+                      </div>
+                    ) : row.status === 'missing' ? (
+                      <span className="text-[11px] text-slate-400">
+                        {language === 'uk' ? 'Немає на складі (пропущено)' : 'Not in warehouse (skipped)'}
+                      </span>
+                    ) : row.status === 'mismatch' ? (
+                      <span className="text-[11px] text-amber-700">
+                        {language === 'uk' ? 'Різні одиниці виміру (пропущено)' : 'Unit mismatch (skipped)'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">—</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {saveError && (

@@ -48,6 +48,7 @@ import { CreateProcurementRequestInput } from '../services/procurementDbService'
 import { ParsedCompatibilityCsvRule } from '../data/activeIngredientRules';
 import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../services/compatibilityService';
 import { User } from 'firebase/auth';
+import { OnboardingBuilderStage } from './OnboardingGuideOverlay';
 
 type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
 
@@ -172,6 +173,7 @@ interface CollectiveAgronomistPageProps {
   onOpenFarmManager?: () => void;
   isVisible?: boolean;
   onActiveDraftChange?: (draft: ActiveBuilderDraftInfo | null) => void;
+  onOnboardingStageChange?: (stage: OnboardingBuilderStage) => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -255,6 +257,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   onOpenFarmManager,
   isVisible = true,
   onActiveDraftChange,
+  onOnboardingStageChange,
 }) => {
   const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
     loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
@@ -410,6 +413,40 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isIntegratedModalOpen, setIsIntegratedModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!onOnboardingStageChange) return;
+    let nextStage: OnboardingBuilderStage = 'other';
+    if (planningLevel === 'operational' || step === 'weeklySchedules') {
+      nextStage = 'schedules';
+    } else if (step === 'templates') {
+      nextStage = 'templates';
+    } else if (isIntegratedModalOpen) {
+      nextStage = 'modal';
+    } else if (isLoading) {
+      nextStage = 'loading';
+    } else if (step === 'plot' || step === 'crop' || step === 'problem') {
+      nextStage = step;
+    } else if (
+      step === 'results' &&
+      selectedProblem === ProblemType.Integrated &&
+      integratedPlan &&
+      integratedPlan.length > 0 &&
+      !comparedPlan
+    ) {
+      nextStage = 'results';
+    }
+    onOnboardingStageChange(nextStage);
+  }, [
+    onOnboardingStageChange,
+    planningLevel,
+    isIntegratedModalOpen,
+    isLoading,
+    step,
+    selectedProblem,
+    integratedPlan,
+    comparedPlan,
+  ]);
   
   const [isReplacementModalOpen, setIsReplacementModalOpen] = useState(false);
   const [replacementContext, setReplacementContext] = useState<ReplacementContext | null>(null);

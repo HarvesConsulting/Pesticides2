@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import { AppSection, FarmProfile, UserProfile } from '../types';
 import { ActiveBuilderDraftInfo } from './CollectiveAgronomistPage';
+import { OnboardingGuideMode } from './OnboardingGuideOverlay';
 import { CloseIcon, ConstructorIcon, LogoutIcon } from './icons';
 import { HomeIcon } from './icons/HomeIcon';
 import { BuildIcon } from './icons/BuildIcon';
@@ -58,6 +59,7 @@ interface SidebarProps {
   isLandscapeMode?: boolean;
   onToggleLandscapeMode?: () => void;
   activeBuilderDraft?: ActiveBuilderDraftInfo | null;
+  onStartOnboardingGuide?: (mode: OnboardingGuideMode) => void;
 }
 
 const DATABASE_SECTIONS: AppSection[] = [
@@ -112,10 +114,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   isLandscapeMode = false,
   onToggleLandscapeMode,
   activeBuilderDraft = null,
+  onStartOnboardingGuide,
 }) => {
   const { t, language } = useTranslation();
   const isInDatabase = DATABASE_SECTIONS.includes(activeSection);
   const [isDbGroupOpen, setIsDbGroupOpen] = useState(isInDatabase);
+  const [isGuidesGroupOpen, setIsGuidesGroupOpen] = useState(false);
 
   useEffect(() => {
     if (isInDatabase) {
@@ -703,6 +707,91 @@ const Sidebar: React.FC<SidebarProps> = ({
               {t('navGroupHelp')}
             </div>
             <ul className="space-y-1">
+              {onStartOnboardingGuide && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setIsGuidesGroupOpen((prev) => !prev)}
+                    aria-expanded={isGuidesGroupOpen}
+                    className={itemCls(false)}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-5 w-5 mr-3 text-emerald-600 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+                        />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                      </svg>
+                      <span className="truncate font-semibold text-emerald-800">
+                        {language === 'uk' ? 'Інтерактивні гіди' : 'Interactive Guides'}
+                      </span>
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${
+                        isGuidesGroupOpen ? 'rotate-180' : ''
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  {isGuidesGroupOpen && (
+                    <div className="mt-1 ml-8 pl-2 border-l border-emerald-200 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onStartOnboardingGuide('creation');
+                          onClose();
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
+                      >
+                        {language === 'uk'
+                          ? 'Створення системи та конструктор'
+                          : 'System creation & builder'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onStartOnboardingGuide('schedules');
+                          onClose();
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
+                      >
+                        {language === 'uk' ? 'Тижневі графіки' : 'Weekly Schedules'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onStartOnboardingGuide('templates');
+                          onClose();
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
+                      >
+                        {language === 'uk' ? 'Шаблони систем захисту' : 'Protection Templates'}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )}
               <li>
                 <button type="button" onClick={handleShowHelp} className={itemCls(false)}>
                   <span className="flex items-center min-w-0">

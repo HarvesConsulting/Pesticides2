@@ -437,3 +437,58 @@ export function computeWarehouseRestockInputs(
 
   return updates;
 }
+
+export function computeWarehouseRestoreInputs(
+  deductions: InterimStockDeduction[],
+  productStock: ProductStockEntry[]
+): Array<{ input: SaveProductStockInput; existingId?: string }> {
+  const updates: Array<{ input: SaveProductStockInput; existingId?: string }> = [];
+  const runningById = new Map<string, number>();
+
+  (deductions || []).forEach((ded) => {
+    if (!ded || ded.quantity <= 0.0001) return;
+    const addBase = toBaseDimensionAmount(ded.quantity, ded.unit);
+    if (!addBase) return;
+
+    const existing = findProductStockEntry(ded.productName, productStock);
+    if (existing) {
+      const existingBase = toBaseDimensionAmount(existing.quantity, existing.unit);
+      if (existingBase && existingBase.dimension === addBase.dimension) {
+        const currentBase = runningById.has(existing.id)
+          ? runningById.get(existing.id)!
+          : existingBase.baseAmount;
+        runningById.set(existing.id, currentBase + addBase.baseAmount);
+        return;
+      }
+    }
+
+    updates.push({
+      input: {
+        productName: ded.productName,
+        quantity: Math.round(ded.quantity * 1000) / 1000,
+        unit: ded.unit,
+      },
+    });
+  });
+
+  runningById.forEach((nextBase, entryId) => {
+    const entry = productStock.find((s) => s.id === entryId);
+    if (!entry) return;
+    const entryBase = toBaseDimensionAmount(entry.quantity, entry.unit);
+    if (!entryBase) return;
+    const nextDisplay = fromBaseDimensionAmount(nextBase, entryBase.dimension, entry.unit);
+    updates.push({
+      existingId: entry.id,
+      input: {
+        id: entry.id,
+        productName: entry.productName,
+        quantity: nextDisplay.value,
+        unit: entry.unit,
+        batchNote: entry.batchNote,
+      },
+    });
+  });
+
+  return updates;
+}
+
