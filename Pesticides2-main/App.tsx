@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
+import AboutProgramPage from './components/AboutProgramPage';
 import CollectiveAgronomistPage, { BuilderNavControls, UnsavedChangesGuard } from './components/CollectiveAgronomistPage';
 import Footer from './components/Footer';
 import AboutModal from './components/AboutModal';
@@ -158,7 +159,7 @@ import {
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
 
-type Page = 'landing' | 'builder';
+type Page = 'landing' | 'builder' | 'about';
 
 interface Message {
   role: 'user' | 'model';
@@ -256,6 +257,7 @@ const App: React.FC = () => {
     canGoForward: false,
   });
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
+  const [pageBeforeAbout, setPageBeforeAbout] = useState<'landing' | 'builder'>('landing');
   const [cloudDataRefreshTick, setCloudDataRefreshTick] = useState(0);
   const hasFetchedTemplatesRef = useRef(false);
   const loadedBuilderDbUidRef = useRef<string | null>(null);
@@ -1371,18 +1373,26 @@ const App: React.FC = () => {
       }
       if (page === currentPage) return;
       runWithUnsavedGuard(() => {
+        if (page === 'about' && (currentPage === 'landing' || currentPage === 'builder')) {
+          setPageBeforeAbout(currentPage);
+        }
         setLandingForwardSection(null);
         setCurrentPage(page);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     },
     [currentPage, builderActiveSection, runWithUnsavedGuard]
   );
 
   const handleHeaderBack = useCallback(() => {
+    if (currentPage === 'about') {
+      setCurrentPage(pageBeforeAbout);
+      return;
+    }
     if (currentPage === 'builder') {
       builderNavControlsRef.current?.back();
     }
-  }, [currentPage]);
+  }, [currentPage, pageBeforeAbout]);
 
   const handleHeaderForward = useCallback(() => {
     if (currentPage === 'builder') {
@@ -1398,6 +1408,9 @@ const App: React.FC = () => {
     } else if (target === 'builder') {
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('builder');
+    } else if (target === 'about') {
+      setCurrentPage('about');
+      return;
     } else if (target !== 'landing') {
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection(target);
@@ -2660,6 +2673,20 @@ const App: React.FC = () => {
                   farmSwitchRevision={farmSwitchRevision}
                   onOpenFarmManager={() => setIsFarmModalOpen(true)}
                 />;
+      case 'about':
+        return (
+          <AboutProgramPage
+            onOpenBuilder={handleOpenBaseLevelFromSidebar}
+            onOpenSchedules={handleOpenOperationalLevelFromSidebar}
+            onOpenAnalytics={handleOpenSystemsAnalytics}
+            onOpenTemplates={handleOpenTemplatesFromSidebar}
+            onOpenStockDb={handleOpenStockDbFromSidebar}
+            onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
+            onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
+            onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
+            onOpenFarmManager={() => setIsFarmModalOpen(true)}
+          />
+        );
       case 'landing':
       default:
         return (
@@ -2691,7 +2718,11 @@ const App: React.FC = () => {
   };
 
   const activeSection: AppSection =
-    currentPage === 'landing' ? 'landing' : builderActiveSection;
+    currentPage === 'landing'
+      ? 'landing'
+      : currentPage === 'about'
+        ? 'about'
+        : builderActiveSection;
 
   return (
     <div
@@ -2702,7 +2733,7 @@ const App: React.FC = () => {
     >
       <Header 
         activeSection={activeSection}
-        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : false}
+        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about'}
         canGoForward={
           currentPage === 'builder'
             ? navHistoryState.canGoForward
@@ -2737,6 +2768,7 @@ const App: React.FC = () => {
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
+        onOpenAbout={() => handleNavigation('about')}
         onSignInGoogle={handleSignInWithGoogle}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
@@ -2776,7 +2808,7 @@ const App: React.FC = () => {
         onOpenProductDb={handleOpenProductDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
-        onShowAbout={() => setIsAboutModalOpen(true)}
+        onShowAbout={() => handleNavigation('about')}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
         onSignInGoogle={handleSignInWithGoogle}

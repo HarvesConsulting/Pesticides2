@@ -46,6 +46,7 @@ interface HeaderProps {
   onOpenProductDb: () => void;
   onOpenStateRegistryDb: () => void;
   onOpenEuRegistryDb: () => void;
+  onOpenAbout: () => void;
   onSignInGoogle: () => Promise<User | null>;
   onOpenProfile: () => void;
   onLogout: () => void;
@@ -96,6 +97,7 @@ const Header: React.FC<HeaderProps> = ({
   onOpenProductDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
+  onOpenAbout,
   onSignInGoogle,
   onOpenProfile,
   onLogout,
@@ -651,6 +653,15 @@ const Header: React.FC<HeaderProps> = ({
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenAbout}
+                className={navTabCls(activeSection === 'about')}
+                aria-current={activeSection === 'about' ? 'page' : undefined}
+              >
+                {t('menuAbout')}
+              </button>
             </nav>
           </div>
         </div>

@@ -538,6 +538,7 @@ export interface ProcurementRequest {
 
 export type AppSection =
   | 'landing'
+  | 'about'
   | 'builder'
   | 'operational'
   | 'weeklySchedules'

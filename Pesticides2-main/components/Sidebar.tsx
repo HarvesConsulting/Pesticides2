@@ -657,7 +657,12 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               </li>
               <li>
-                <button type="button" onClick={handleShowAbout} className={itemCls(false)}>
+                <button
+                  type="button"
+                  onClick={handleShowAbout}
+                  className={itemCls(activeSection === 'about')}
+                  aria-current={activeSection === 'about' ? 'page' : undefined}
+                >
                   <span className="flex items-center min-w-0">
                     <InfoIcon />
                     <span className="truncate">{t('menuAbout')}</span>
