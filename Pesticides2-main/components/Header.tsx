@@ -123,9 +123,36 @@ const Header: React.FC<HeaderProps> = ({
   const [isTickerPaused, setIsTickerPaused] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
+  const dbDropdownCloseTimerRef = useRef<number | null>(null);
   const farmMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const guideMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const openDbDropdownOnHover = () => {
+    if (dbDropdownCloseTimerRef.current !== null) {
+      window.clearTimeout(dbDropdownCloseTimerRef.current);
+      dbDropdownCloseTimerRef.current = null;
+    }
+    setIsDbDropdownOpen(true);
+  };
+
+  const closeDbDropdownWithDelay = () => {
+    if (dbDropdownCloseTimerRef.current !== null) {
+      window.clearTimeout(dbDropdownCloseTimerRef.current);
+    }
+    dbDropdownCloseTimerRef.current = window.setTimeout(() => {
+      setIsDbDropdownOpen(false);
+      dbDropdownCloseTimerRef.current = null;
+    }, 140);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (dbDropdownCloseTimerRef.current !== null) {
+        window.clearTimeout(dbDropdownCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -662,7 +689,12 @@ const Header: React.FC<HeaderProps> = ({
                 {t('landingBtnTemplates')}
               </button>
 
-              <div ref={dbDropdownRef} className="relative">
+              <div
+                ref={dbDropdownRef}
+                className="relative"
+                onMouseEnter={openDbDropdownOnHover}
+                onMouseLeave={closeDbDropdownWithDelay}
+              >
                 <button
                   type="button"
                   onClick={() => setIsDbDropdownOpen((prev) => !prev)}
@@ -686,35 +718,37 @@ const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 {isDbDropdownOpen && (
-                  <div
-                    role="menu"
-                    aria-label={t('databasesMenuTitle')}
-                    className="absolute left-0 top-full mt-1.5 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
-                  >
-                    {dbItems.map((item) => {
-                      const active = activeSection === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setIsDbDropdownOpen(false);
-                            item.onClick();
-                          }}
-                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm transition-colors ${
-                            active
-                              ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                              : 'text-slate-700 hover:bg-slate-50 font-medium'
-                          }`}
-                        >
-                          <span className="truncate">{item.label}</span>
-                          <span className="text-xs text-slate-500 tabular-nums shrink-0">
-                            {item.count}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="absolute left-0 top-full pt-1.5 w-72 z-50">
+                    <div
+                      role="menu"
+                      aria-label={t('databasesMenuTitle')}
+                      className="rounded-xl bg-white border border-slate-200 shadow-lg p-1.5"
+                    >
+                      {dbItems.map((item) => {
+                        const active = activeSection === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setIsDbDropdownOpen(false);
+                              item.onClick();
+                            }}
+                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm transition-colors ${
+                              active
+                                ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50 font-medium'
+                            }`}
+                          >
+                            <span className="truncate">{item.label}</span>
+                            <span className="text-xs text-slate-500 tabular-nums shrink-0">
+                              {item.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
