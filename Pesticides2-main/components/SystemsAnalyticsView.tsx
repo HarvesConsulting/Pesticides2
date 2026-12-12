@@ -33,6 +33,7 @@ interface SystemsAnalyticsViewProps {
 
 type AnalyticsTab = 'products' | 'systems';
 type SortField = 'cost' | 'applications' | 'systems' | 'quantity' | 'name';
+type FieldSortField = 'totalCost' | 'costPerArea' | 'area' | 'treatments' | 'field';
 type SortDir = 'asc' | 'desc';
 
 const CATEGORY_LABELS: Record<CustomProductType, { uk: string; en: string; dot: string; tag: string }> = {
@@ -64,14 +65,13 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   onLoadPlan,
   onOpenPriceDb,
   onOpenStockDb,
-  onOpenSavedPlans,
   onCreateNewPlan,
 }) => {
   const { t, language } = useTranslation();
   const isUkrainian = language === 'uk';
 
+  const accountForStock = true;
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('products');
-  const [accountForStock, setAccountForStock] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [cropFilter, setCropFilter] = useState<string>('ALL');
   const [plotFilter, setPlotFilter] = useState<'all' | 'field' | 'home'>('all');
@@ -81,8 +81,11 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   );
   const [isSystemPickerOpen, setIsSystemPickerOpen] = useState(false);
   const [expandedProductKeys, setExpandedProductKeys] = useState<Set<string>>(new Set());
+  const [expandedFieldIds, setExpandedFieldIds] = useState<Set<string>>(new Set());
   const [sortField, setSortField] = useState<SortField>('cost');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [fieldSortField, setFieldSortField] = useState<FieldSortField>('totalCost');
+  const [fieldSortDir, setFieldSortDir] = useState<SortDir>('desc');
 
   // Keep selectedPlanIds synced with additions/deletions in savedPlans
   useEffect(() => {
@@ -165,17 +168,92 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
 
   const visibleSystems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return analytics.systemSummaries
-      .filter((s) => {
-        if (!q) return true;
-        return (
-          t(s.plan.cropType).toLowerCase().includes(q) ||
-          (s.plan.fieldName || '').toLowerCase().includes(q) ||
-          (s.plan.hybridName || '').toLowerCase().includes(q)
-        );
-      })
-      .sort((a, b) => b.primaryTotalCost - a.primaryTotalCost);
-  }, [analytics.systemSummaries, searchQuery, t]);
+    const filtered = analytics.systemSummaries.filter((s) => {
+      if (!q) return true;
+      return (
+        t(s.plan.cropType).toLowerCase().includes(q) ||
+        (s.plan.fieldName || '').toLowerCase().includes(q) ||
+        (s.plan.hybridName || '').toLowerCase().includes(q)
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (fieldSortField === 'totalCost') {
+        cmp = a.primaryTotalCost - b.primaryTotalCost;
+      } else if (fieldSortField === 'costPerArea') {
+        cmp = (a.costPerAreaUnit ?? -1) - (b.costPerAreaUnit ?? -1);
+      } else if (fieldSortField === 'area') {
+        cmp = a.plan.area - b.plan.area;
+      } else if (fieldSortField === 'treatments') {
+        cmp = a.treatmentsCount - b.treatmentsCount;
+      } else {
+        const nameA = (a.plan.fieldName || t(a.plan.cropType)).toLowerCase();
+        const nameB = (b.plan.fieldName || t(b.plan.cropType)).toLowerCase();
+        cmp = nameA.localeCompare(nameB, language);
+      }
+      return fieldSortDir === 'desc' ? -cmp : cmp;
+    });
+  }, [analytics.systemSummaries, searchQuery, t, fieldSortField, fieldSortDir, language]);
+
+  const productsByFieldId = useMemo(() => {
+    const map = new Map<
+      string,
+      Array<{
+        productKey: string;
+        productName: string;
+        productType: CustomProductType;
+        activeIngredient: string;
+        applicationsCount: number;
+        treatmentNumbers: number[];
+        massG: number;
+        volumeMl: number;
+        costByCurrency: Record<PriceCurrency, number>;
+        primaryCost: number;
+      }>
+    >();
+
+    analytics.productRows.forEach((row) => {
+      row.perSystemUsages.forEach((usage) => {
+        const list = map.get(usage.planId) || [];
+        const primaryCost = usage.costByCurrency[analytics.primaryCurrency] || 0;
+        list.push({
+          productKey: row.productKey,
+          productName: row.productName,
+          productType: row.productType,
+          activeIngredient: isUkrainian
+            ? row.activeIngredient
+            : row.activeIngredientEN || row.activeIngredient,
+          applicationsCount: usage.applicationsCount,
+          treatmentNumbers: usage.treatmentNumbers,
+          massG: usage.massG,
+          volumeMl: usage.volumeMl,
+          costByCurrency: usage.costByCurrency,
+          primaryCost,
+        });
+        map.set(usage.planId, list);
+      });
+    });
+
+    map.forEach((list) => {
+      list.sort((a, b) => b.primaryCost - a.primaryCost || b.applicationsCount - a.applicationsCount);
+    });
+    return map;
+  }, [analytics.productRows, analytics.primaryCurrency, isUkrainian]);
+
+  const fieldCostExtremes = useMemo(() => {
+    const pricedWithArea = visibleSystems.filter(
+      (s) => s.costPerAreaUnit !== null && s.costPerAreaUnit > 0
+    );
+    if (pricedWithArea.length === 0) return { highest: null, lowest: null };
+    let highest = pricedWithArea[0];
+    let lowest = pricedWithArea[0];
+    pricedWithArea.forEach((s) => {
+      if ((s.costPerAreaUnit || 0) > (highest.costPerAreaUnit || 0)) highest = s;
+      if ((s.costPerAreaUnit || 0) < (lowest.costPerAreaUnit || 0)) lowest = s;
+    });
+    return { highest, lowest };
+  }, [visibleSystems]);
 
   const handleSortClick = (field: SortField) => {
     if (sortField === field) {
@@ -186,11 +264,29 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
     }
   };
 
+  const handleFieldSortClick = (field: FieldSortField) => {
+    if (fieldSortField === field) {
+      setFieldSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setFieldSortField(field);
+      setFieldSortDir(field === 'field' ? 'asc' : 'desc');
+    }
+  };
+
   const toggleProductExpanded = (productKey: string) => {
     setExpandedProductKeys((prev) => {
       const next = new Set(prev);
       if (next.has(productKey)) next.delete(productKey);
       else next.add(productKey);
+      return next;
+    });
+  };
+
+  const toggleFieldExpanded = (planId: string) => {
+    setExpandedFieldIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(planId)) next.delete(planId);
+      else next.add(planId);
       return next;
     });
   };
@@ -236,6 +332,59 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
   };
 
   const handleExportCsv = () => {
+    const escapeCsv = (val: string | number) => {
+      const s = String(val ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+
+    if (activeTab === 'systems') {
+      if (visibleSystems.length === 0) return;
+      const header = [
+        t('fieldLabel'),
+        t('crop'),
+        isUkrainian ? 'Гібрид' : 'Hybrid',
+        t('areaLabel'),
+        t('analyticsColTreatmentsProducts'),
+        t('analyticsCatFungicides'),
+        t('analyticsCatInsecticides'),
+        t('analyticsCatHerbicides'),
+        t('analyticsColTotalCost'),
+        t('analyticsColCostPerArea'),
+      ];
+      const rows = visibleSystems.map((sys) => {
+        const perAreaStr =
+          sys.costPerAreaUnit !== null
+            ? `${formatMoney(sys.costPerAreaUnit, sys.primaryCurrency, language)}/${sys.plan.areaUnit}`
+            : '—';
+        return [
+          sys.plan.fieldName || (isUkrainian ? 'Без назви поля' : 'Unnamed field'),
+          t(sys.plan.cropType),
+          sys.plan.hybridName || '—',
+          `${sys.plan.area} ${sys.plan.areaUnit}`,
+          `${sys.treatmentsCount} / ${sys.uniqueProductsCount}`,
+          formatCurrencySummary(sys.categoryTotals.fungicide),
+          formatCurrencySummary(sys.categoryTotals.insecticide),
+          formatCurrencySummary(sys.categoryTotals.herbicide),
+          formatCurrencySummary(sys.currencyTotals),
+          perAreaStr,
+        ]
+          .map(escapeCsv)
+          .join(';');
+      });
+
+      const csv = '\uFEFF' + [header.map(escapeCsv).join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fields_cost_analytics_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
     if (visibleProducts.length === 0) return;
     const header = [
       t('analyticsColProduct'),
@@ -263,11 +412,6 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
       'USD',
       'EUR',
     ];
-
-    const escapeCsv = (val: string | number) => {
-      const s = String(val ?? '');
-      return `"${s.replace(/"/g, '""')}"`;
-    };
 
     const rows = visibleProducts.map((row) => {
       const qty =
@@ -580,35 +724,10 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
             </CollapsibleInfo>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer select-none whitespace-nowrap">
-              <input
-                type="checkbox"
-                checked={accountForStock}
-                onChange={(e) => setAccountForStock(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-              />
-              <span>{t('analyticsUseStockToggle')}</span>
-            </label>
-            {onOpenStockDb && (
-              <button
-                type="button"
-                onClick={() => onOpenStockDb()}
-                className="px-3.5 py-2 rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 tabular-nums"
-              >
-                {t('analyticsOpenStockDbBtn')} ({activeStockPositions})
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenSavedPlans}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0"
-            >
-              {t('savedSystemsBlockTitle')}
-            </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              disabled={visibleProducts.length === 0}
+              disabled={activeTab === 'products' ? visibleProducts.length === 0 : visibleSystems.length === 0}
               className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               {t('analyticsExportCsv')}
@@ -622,6 +741,50 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
               {t('analyticsExportReport')}
             </button>
           </div>
+        </div>
+
+        {/* 2-Position Primary Mode Switch: By Products vs By Fields */}
+        <div className="mt-4 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 max-w-xl">
+          <button
+            type="button"
+            onClick={() => setActiveTab('products')}
+            className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap tabular-nums flex items-center justify-center gap-2 ${
+              activeTab === 'products'
+                ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>{isUkrainian ? 'Аналіз по препаратах' : 'Analysis by Products'}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                activeTab === 'products'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-200/80 text-slate-600'
+              }`}
+            >
+              {visibleProducts.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('systems')}
+            className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap tabular-nums flex items-center justify-center gap-2 ${
+              activeTab === 'systems'
+                ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>{isUkrainian ? 'Аналіз по полях' : 'Analysis by Fields'}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                activeTab === 'systems'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-200/80 text-slate-600'
+              }`}
+            >
+              {visibleSystems.length}
+            </span>
+          </button>
         </div>
 
         {/* Filter Bar */}
@@ -767,64 +930,142 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
       </div>
 
       {/* KPI Strip */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${accountForStock ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} bg-white rounded-xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden`}>
-        <div className="p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {t('analyticsKpiSystems')}
+      {activeTab === 'systems' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-white rounded-xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden">
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {isUkrainian ? 'Полів в аналізі' : 'Fields Analyzed'}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+              {visibleSystems.length}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 tabular-nums">
+              {areaParts.length > 0 ? areaParts.join(' + ') : t('analyticsNoAreaSet')}
+            </div>
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
-            {analytics.systemsCount}
+
+          <div className="p-4 bg-emerald-50/40">
+            <div className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+              {isUkrainian ? 'Загальна вартість захисту' : 'Total Protection Cost'}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">
+              {analytics.usedCurrencies.length > 0
+                ? formatMoney(
+                    analytics.currencyTotals[analytics.primaryCurrency],
+                    analytics.primaryCurrency,
+                    language
+                  )
+                : '—'}
+            </div>
+            <div className="mt-1 text-xs text-emerald-800 tabular-nums">
+              {analytics.totalAreaHa > 0 && analytics.usedCurrencies.length > 0 && analytics.totalAreaSotka === 0
+                ? `${isUkrainian ? 'Середня' : 'Avg'}: ${formatMoney(
+                    analytics.currencyTotals[analytics.primaryCurrency] / analytics.totalAreaHa,
+                    analytics.primaryCurrency,
+                    language
+                  )}/${isUkrainian ? 'га' : 'ha'}`
+                : t('analyticsAcrossSelected')}
+            </div>
           </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {areaParts.length > 0 ? areaParts.join(' + ') : t('analyticsNoAreaSet')}
+
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {isUkrainian ? 'Найвища вартість / од. площі' : 'Highest Cost / Area'}
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">
+              {fieldCostExtremes.highest && fieldCostExtremes.highest.costPerAreaUnit !== null
+                ? `${formatMoney(
+                    fieldCostExtremes.highest.costPerAreaUnit,
+                    fieldCostExtremes.highest.primaryCurrency,
+                    language
+                  )}/${fieldCostExtremes.highest.plan.areaUnit}`
+                : '—'}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 truncate">
+              {fieldCostExtremes.highest
+                ? `${fieldCostExtremes.highest.plan.fieldName || t(fieldCostExtremes.highest.plan.cropType)} · ${t(fieldCostExtremes.highest.plan.cropType)}`
+                : '—'}
+            </div>
+          </div>
+
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {isUkrainian ? 'Найнижча вартість / од. площі' : 'Lowest Cost / Area'}
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">
+              {fieldCostExtremes.lowest && fieldCostExtremes.lowest.costPerAreaUnit !== null
+                ? `${formatMoney(
+                    fieldCostExtremes.lowest.costPerAreaUnit,
+                    fieldCostExtremes.lowest.primaryCurrency,
+                    language
+                  )}/${fieldCostExtremes.lowest.plan.areaUnit}`
+                : '—'}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 truncate">
+              {fieldCostExtremes.lowest
+                ? `${fieldCostExtremes.lowest.plan.fieldName || t(fieldCostExtremes.lowest.plan.cropType)} · ${t(fieldCostExtremes.lowest.plan.cropType)}`
+                : '—'}
+            </div>
           </div>
         </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 bg-white rounded-xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden">
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {t('analyticsKpiSystems')}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+              {analytics.systemsCount}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 tabular-nums">
+              {areaParts.length > 0 ? areaParts.join(' + ') : t('analyticsNoAreaSet')}
+            </div>
+          </div>
 
-        <div className="p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {t('analyticsKpiProducts')}
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {t('analyticsKpiProducts')}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+              {analytics.uniqueProductsCount}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 tabular-nums">
+              {t('analyticsApplicationsBreakdown', {
+                apps: analytics.totalApplications,
+                treatments: analytics.totalTreatments,
+              })}
+            </div>
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
-            {analytics.uniqueProductsCount}
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {t('analyticsApplicationsBreakdown', {
-              apps: analytics.totalApplications,
-              treatments: analytics.totalTreatments,
-            })}
-          </div>
-        </div>
 
-        <div className="p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {t('analyticsKpiTotalCost')}
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {t('analyticsKpiTotalCost')}
+            </div>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+              {analytics.usedCurrencies.length > 0
+                ? formatMoney(
+                    analytics.currencyTotals[analytics.primaryCurrency],
+                    analytics.primaryCurrency,
+                    language
+                  )
+                : '—'}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 tabular-nums">
+              {analytics.usedCurrencies.length > 1
+                ? `+ ${analytics.usedCurrencies
+                    .slice(1)
+                    .map((c) => formatMoney(analytics.currencyTotals[c], c, language))
+                    .join(' · ')}`
+                : analytics.totalAreaHa > 0 && analytics.usedCurrencies.length > 0 && analytics.totalAreaSotka === 0
+                ? `≈ ${formatMoney(
+                    analytics.currencyTotals[analytics.primaryCurrency] / analytics.totalAreaHa,
+                    analytics.primaryCurrency,
+                    language
+                  )}/${isUkrainian ? 'га' : 'ha'}`
+                : t('analyticsAcrossSelected')}
+            </div>
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
-            {analytics.usedCurrencies.length > 0
-              ? formatMoney(
-                  analytics.currencyTotals[analytics.primaryCurrency],
-                  analytics.primaryCurrency,
-                  language
-                )
-              : '—'}
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {analytics.usedCurrencies.length > 1
-              ? `+ ${analytics.usedCurrencies
-                  .slice(1)
-                  .map((c) => formatMoney(analytics.currencyTotals[c], c, language))
-                  .join(' · ')}`
-              : analytics.totalAreaHa > 0 && analytics.usedCurrencies.length > 0 && analytics.totalAreaSotka === 0
-              ? `≈ ${formatMoney(
-                  analytics.currencyTotals[analytics.primaryCurrency] / analytics.totalAreaHa,
-                  analytics.primaryCurrency,
-                  language
-                )}/${isUkrainian ? 'га' : 'ha'}`
-              : t('analyticsAcrossSelected')}
-          </div>
-        </div>
 
-        {accountForStock && (
           <div className="p-4 bg-emerald-50/40">
             <div className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
               {t('analyticsKpiNetCost')}
@@ -850,45 +1091,34 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                 : t('analyticsStockPositionsHint', { count: activeStockPositions })}
             </div>
           </div>
-        )}
 
-        <div className="p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {accountForStock ? t('analyticsKpiCoveredByStock') : t('analyticsKpiPriceCoverage')}
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            {accountForStock ? (
+          <div className="p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {t('analyticsKpiCoveredByStock')}
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-slate-900 tabular-nums">
                 {analytics.fullyCoveredProductsCount}/{analytics.uniqueProductsCount}
               </span>
-            ) : (
-              <span className="text-2xl font-bold text-slate-900 tabular-nums">
-                {analytics.pricedProductsCount}/{analytics.uniqueProductsCount}
-              </span>
-            )}
-            {!accountForStock && analytics.uniqueProductsCount > 0 && (
-              <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                ({Math.round((analytics.pricedProductsCount / analytics.uniqueProductsCount) * 100)}%)
-              </span>
-            )}
-          </div>
-          <div className="mt-1">
-            {issueProductsToFix.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => onOpenPriceDb(issueProductsToFix)}
-                className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline text-left"
-              >
-                {t('analyticsFixMissingPrices', { count: issueProductsToFix.length })}
-              </button>
-            ) : (
-              <span className="text-xs font-semibold text-emerald-700">
-                {t('analyticsAllPriced')}
-              </span>
-            )}
+            </div>
+            <div className="mt-1">
+              {issueProductsToFix.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPriceDb(issueProductsToFix)}
+                  className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline text-left"
+                >
+                  {t('analyticsFixMissingPrices', { count: issueProductsToFix.length })}
+                </button>
+              ) : (
+                <span className="text-xs font-semibold text-emerald-700">
+                  {t('analyticsAllPriced')}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Collapsible Category Breakdown & Explanatory Notices */}
       <CollapsibleInfo
@@ -1007,34 +1237,19 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
 
       {/* Main Data Workspace */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        {/* Sub-view Switch & Category Filter */}
+        {/* Section Header & Category Filter */}
         <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('products')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                activeTab === 'products'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              {t('analyticsTabProducts')} ({visibleProducts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('systems')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                activeTab === 'systems'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              {t('analyticsTabSystems')} ({visibleSystems.length})
-            </button>
+          <div className="text-sm font-bold text-slate-900">
+            {activeTab === 'products'
+              ? isUkrainian
+                ? `Аналіз по препаратах (${visibleProducts.length})`
+                : `Analysis by Products (${visibleProducts.length})`
+              : isUkrainian
+                ? `Вартість захисту кожного збереженого поля (${visibleSystems.length})`
+                : `Protection Cost by Saved Field (${visibleSystems.length})`}
           </div>
 
-          {activeTab === 'products' && (
+          {activeTab === 'products' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {(['all', 'fungicide', 'insecticide', 'herbicide'] as const).map((cat) => (
                 <button
@@ -1057,6 +1272,12 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                 </button>
               ))}
             </div>
+          ) : (
+            <span className="text-xs text-slate-500">
+              {isUkrainian
+                ? 'Натисніть на рядок поля, щоб переглянути розкладку вартості по препаратах'
+                : 'Click a field row to inspect its per-product cost breakdown'}
+            </span>
           )}
         </div>
 
@@ -1526,7 +1747,7 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
           </>
         )}
 
-        {/* Tab 2: By-System Cost Comparison */}
+        {/* Tab 2: Analysis by Fields */}
         {activeTab === 'systems' && (
           <div className="overflow-x-auto">
             {visibleSystems.length === 0 ? (
@@ -1543,90 +1764,341 @@ const SystemsAnalyticsView: React.FC<SystemsAnalyticsViewProps> = ({
                 </button>
               </div>
             ) : (
-              <table className="min-w-full text-sm border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3 text-left font-semibold">{t('crop')} / {t('fieldLabel')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('areaLabel')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsColTreatmentsProducts')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsCatFungicides')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsCatInsecticides')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsCatHerbicides')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsColTotalCost')}</th>
-                    <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">{t('analyticsColCostPerArea')}</th>
-                    <th className="px-4 py-3 text-right font-semibold whitespace-nowrap"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {visibleSystems.map((sys) => {
-                    const missingCount =
-                      sys.missingPriceProducts.length + sys.unitMismatchProducts.length;
-                    return (
-                      <tr key={sys.plan.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-3 align-top">
-                          <div className="font-bold text-slate-900">
-                            {t(sys.plan.cropType)}
-                            {sys.plan.hybridName ? ` (${sys.plan.hybridName})` : ''}
-                          </div>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            {sys.plan.fieldName || (sys.plan.plotType === 'field' ? t('plotFieldTitle') : t('plotHomeTitle'))}
-                            {missingCount > 0 && (
-                              <>
-                                {' '}
-                                ·{' '}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onOpenPriceDb([
-                                      ...sys.missingPriceProducts,
-                                      ...sys.unitMismatchProducts,
-                                    ])
-                                  }
-                                  className="text-amber-700 font-semibold hover:underline"
-                                >
-                                  {t('analyticsMissingCountShort', { count: missingCount })}
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-800 font-semibold">
-                          {sys.plan.area} {sys.plan.areaUnit}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
-                          {sys.treatmentsCount} / {sys.uniqueProductsCount}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
-                          {formatCurrencySummary(sys.categoryTotals.fungicide)}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
-                          {formatCurrencySummary(sys.categoryTotals.insecticide)}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
-                          {formatCurrencySummary(sys.categoryTotals.herbicide)}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap font-bold text-emerald-700">
-                          {formatCurrencySummary(sys.currencyTotals)}
-                        </td>
-                        <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
-                          {sys.costPerAreaUnit !== null
-                            ? `${formatMoney(sys.costPerAreaUnit, sys.primaryCurrency, language)}/${sys.plan.areaUnit}`
-                            : '—'}
-                        </td>
-                        <td className="px-4 py-3 text-right align-top whitespace-nowrap">
+              (() => {
+                const maxFieldCost = visibleSystems.reduce(
+                  (max, s) => (s.primaryTotalCost > max ? s.primaryTotalCost : max),
+                  0
+                );
+                const sumFung: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
+                const sumIns: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
+                const sumHerb: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
+                const sumTotal: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
+                let sumTreatments = 0;
+                visibleSystems.forEach((s) => {
+                  sumTreatments += s.treatmentsCount;
+                  (['UAH', 'USD', 'EUR'] as PriceCurrency[]).forEach((c) => {
+                    sumFung[c] += s.categoryTotals.fungicide[c] || 0;
+                    sumIns[c] += s.categoryTotals.insecticide[c] || 0;
+                    sumHerb[c] += s.categoryTotals.herbicide[c] || 0;
+                    sumTotal[c] += s.currencyTotals[c] || 0;
+                  });
+                });
+
+                return (
+                  <table className="min-w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-3 text-left font-semibold">
                           <button
                             type="button"
-                            onClick={() => onLoadPlan(sys.plan)}
-                            className="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors"
+                            onClick={() => handleFieldSortClick('field')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
                           >
-                            {t('openInBuilder')}
+                            <span>{t('fieldLabel')} / {t('crop')}</span>
+                            {fieldSortField === 'field' && (
+                              <span>{fieldSortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
                           </button>
-                        </td>
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleFieldSortClick('area')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
+                          >
+                            <span>{t('areaLabel')}</span>
+                            {fieldSortField === 'area' && (
+                              <span>{fieldSortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
+                          </button>
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleFieldSortClick('treatments')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
+                          >
+                            <span>{t('analyticsColTreatmentsProducts')}</span>
+                            {fieldSortField === 'treatments' && (
+                              <span>{fieldSortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
+                          </button>
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          {t('analyticsCatFungicides')}
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          {t('analyticsCatInsecticides')}
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          {t('analyticsCatHerbicides')}
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleFieldSortClick('totalCost')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
+                          >
+                            <span>{t('analyticsColTotalCost')}</span>
+                            {fieldSortField === 'totalCost' && (
+                              <span>{fieldSortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
+                          </button>
+                        </th>
+                        <th className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleFieldSortClick('costPerArea')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
+                          >
+                            <span>{t('analyticsColCostPerArea')}</span>
+                            {fieldSortField === 'costPerArea' && (
+                              <span>{fieldSortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
+                          </button>
+                        </th>
+                        <th className="px-4 py-3 text-right font-semibold whitespace-nowrap"></th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {visibleSystems.map((sys) => {
+                        const missingCount =
+                          sys.missingPriceProducts.length + sys.unitMismatchProducts.length;
+                        const isExpanded = expandedFieldIds.has(sys.plan.id);
+                        const fieldProducts = productsByFieldId.get(sys.plan.id) || [];
+                        const costBarPct =
+                          maxFieldCost > 0
+                            ? Math.round((sys.primaryTotalCost / maxFieldCost) * 100)
+                            : 0;
+                        const fieldTitle =
+                          (sys.plan.fieldName || '').trim() ||
+                          (isUkrainian ? 'Поле без назви' : 'Unnamed field');
+
+                        return (
+                          <React.Fragment key={sys.plan.id}>
+                            <tr
+                              onClick={() => toggleFieldExpanded(sys.plan.id)}
+                              className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                            >
+                              <td className="px-4 py-3 align-top">
+                                <div className="flex items-start gap-2.5">
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    className={`h-4 w-4 text-slate-400 mt-1 shrink-0 transition-transform ${
+                                      isExpanded ? 'rotate-90 text-slate-700' : ''
+                                    }`}
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      d="M9 5l7 7-7 7"
+                                    />
+                                  </svg>
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-slate-900">{fieldTitle}</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">
+                                      {t(sys.plan.cropType)}
+                                      {sys.plan.hybridName ? ` (${sys.plan.hybridName})` : ''}
+                                      {missingCount > 0 && (
+                                        <>
+                                          {' '}
+                                          ·{' '}
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onOpenPriceDb([
+                                                ...sys.missingPriceProducts,
+                                                ...sys.unitMismatchProducts,
+                                              ]);
+                                            }}
+                                            className="text-amber-700 font-semibold hover:underline"
+                                          >
+                                            {t('analyticsMissingCountShort', { count: missingCount })}
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-800 font-semibold">
+                                {sys.plan.area} {sys.plan.areaUnit}
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
+                                {sys.treatmentsCount} / {sys.uniqueProductsCount}
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
+                                {formatCurrencySummary(sys.categoryTotals.fungicide)}
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
+                                {formatCurrencySummary(sys.categoryTotals.insecticide)}
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap text-slate-700">
+                                {formatCurrencySummary(sys.categoryTotals.herbicide)}
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
+                                <div className="inline-flex flex-col items-end min-w-[96px]">
+                                  <span className="font-bold text-emerald-700">
+                                    {formatCurrencySummary(sys.currencyTotals)}
+                                  </span>
+                                  {sys.primaryTotalCost > 0 && (
+                                    <div className="mt-1 w-24 h-1.5 bg-slate-100 rounded-sm overflow-hidden">
+                                      <div
+                                        className="h-full bg-emerald-600"
+                                        style={{ width: `${Math.min(100, costBarPct)}%` }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap font-semibold text-slate-900">
+                                {sys.costPerAreaUnit !== null
+                                  ? `${formatMoney(sys.costPerAreaUnit, sys.primaryCurrency, language)}/${sys.plan.areaUnit}`
+                                  : '—'}
+                              </td>
+                              <td
+                                className="px-4 py-3 text-right align-top whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => onLoadPlan(sys.plan)}
+                                  className="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors"
+                                >
+                                  {t('openInBuilder')}
+                                </button>
+                              </td>
+                            </tr>
+
+                            {/* Expanded Per-Field Product Cost Breakdown */}
+                            {isExpanded && (
+                              <tr className="bg-slate-50/90">
+                                <td colSpan={9} className="px-6 py-3 border-t border-slate-200">
+                                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    {isUkrainian
+                                      ? `Структура витрат по полю «${fieldTitle}»`
+                                      : `Product Cost Breakdown for "${fieldTitle}"`}
+                                  </div>
+                                  {fieldProducts.length === 0 ? (
+                                    <div className="text-xs text-slate-500 py-2">
+                                      {isUkrainian ? 'Препарати відсутні' : 'No products in this system'}
+                                    </div>
+                                  ) : (
+                                    <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
+                                      <table className="min-w-full text-xs">
+                                        <thead>
+                                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                                            <th className="px-3 py-2 text-left font-semibold">
+                                              {t('analyticsColProduct')}
+                                            </th>
+                                            <th className="px-3 py-2 text-left font-semibold">
+                                              {t('analyticsColType')}
+                                            </th>
+                                            <th className="px-3 py-2 text-left font-semibold">
+                                              {t('analyticsColTreatments')}
+                                            </th>
+                                            <th className="px-3 py-2 text-right font-semibold">
+                                              {t('analyticsColQuantity')}
+                                            </th>
+                                            <th className="px-3 py-2 text-right font-semibold">
+                                              {t('analyticsColTotalCost')}
+                                            </th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                          {fieldProducts.map((fp) => {
+                                            const typeMeta = CATEGORY_LABELS[fp.productType];
+                                            const qtyStr = formatAggregatedProductQuantity(
+                                              fp.massG,
+                                              fp.volumeMl,
+                                              language
+                                            );
+                                            return (
+                                              <tr key={fp.productKey}>
+                                                <td className="px-3 py-2 font-semibold text-slate-800">
+                                                  <div>{fp.productName}</div>
+                                                  <div className="text-[11px] font-normal text-slate-500">
+                                                    {fp.activeIngredient}
+                                                  </div>
+                                                </td>
+                                                <td className="px-3 py-2 whitespace-nowrap">
+                                                  <span
+                                                    className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${typeMeta.tag}`}
+                                                  >
+                                                    {isUkrainian ? typeMeta.uk : typeMeta.en}
+                                                  </span>
+                                                </td>
+                                                <td className="px-3 py-2 text-slate-600 tabular-nums">
+                                                  {fp.treatmentNumbers
+                                                    .map((n) => formatStageBadge(n))
+                                                    .join(', ')}{' '}
+                                                  ({fp.applicationsCount}×)
+                                                </td>
+                                                <td className="px-3 py-2 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                                                  {qtyStr || t('manualReference')}
+                                                </td>
+                                                <td className="px-3 py-2 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+                                                  {formatCurrencySummary(fp.costByCurrency)}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900 tabular-nums">
+                        <td className="px-4 py-3 text-left">
+                          {isUkrainian
+                            ? `Разом (${visibleSystems.length} полів)`
+                            : `Total (${visibleSystems.length} fields)`}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          {areaParts.length > 0 ? areaParts.join(' + ') : '—'}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap">{sumTreatments}</td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          {formatCurrencySummary(sumFung)}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          {formatCurrencySummary(sumIns)}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          {formatCurrencySummary(sumHerb)}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap text-emerald-800">
+                          {formatCurrencySummary(sumTotal)}
+                        </td>
+                        <td className="px-3 py-3 text-right whitespace-nowrap text-slate-700">
+                          {analytics.totalAreaHa > 0 &&
+                          analytics.totalAreaSotka === 0 &&
+                          analytics.usedCurrencies.length > 0
+                            ? `${formatMoney(
+                                (sumTotal[analytics.primaryCurrency] || 0) / analytics.totalAreaHa,
+                                analytics.primaryCurrency,
+                                language
+                              )}/${isUkrainian ? 'га' : 'ha'}`
+                            : '—'}
+                        </td>
+                        <td className="px-4 py-3"></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                );
+              })()
             )}
           </div>
         )}
