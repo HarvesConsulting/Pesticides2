@@ -60,6 +60,14 @@
           "type": "number",
           "description": "Growing period duration in days."
         },
+        "harvestDateOverride": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional custom harvest start date in YYYY-MM-DD format used for PHI checks.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
         "isPreCare": {
           "type": "boolean",
           "description": "Whether bee-safe PreCare filter was enabled."
@@ -675,6 +683,14 @@
           "type": "number",
           "description": "Growing period duration in days."
         },
+        "harvestDateOverride": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional custom harvest start date in YYYY-MM-DD format synchronized from base plan for PHI checks.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
         "isPreCare": {
           "type": "boolean",
           "description": "Whether bee-safe PreCare filter was enabled."
@@ -1021,7 +1037,7 @@
         "imageDataUrl": {
           "type": "string",
           "description": "Optional single compressed JPEG/PNG/WebP data URL of a field photo for disease or pest identification.",
-          "maxLength": 350000
+          "maxLength": 260000
         },
         "imageDataUrls": {
           "type": "array",
@@ -1145,7 +1161,7 @@
       "schema": {
         "$ref": "#/entities/CommunityChatMessage"
       },
-      "description": "Shared real-time community chat messages visible to all users for discussing crop diseases, pests, weeds, and field diagnostics, with creation restricted to verified users and editing/deletion restricted to message authors or moderator."
+      "description": "Shared real-time community chat messages visible to verified signed-in agronomists for discussing crop diseases, pests, weeds, and field diagnostics, with creation restricted to verified users and editing/deletion restricted to message authors or moderator."
     }
   }
 }

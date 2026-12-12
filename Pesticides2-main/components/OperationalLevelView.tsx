@@ -76,6 +76,7 @@ interface OperationalLevelViewProps {
   onDeleteOperationalPlan: (operationalPlanId: string) => Promise<void>;
   onSaveBasePlan?: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
   onSaveProductStock: (input: SaveProductStockInput, existingId?: string) => Promise<void>;
+  onSaveProductStockBatch?: (items: SaveProductStockInput[]) => Promise<void>;
   onCreateProcurementRequest: (
     input: CreateProcurementRequestInput
   ) => Promise<ProcurementRequest>;
@@ -133,6 +134,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   onDeleteOperationalPlan,
   onSaveBasePlan,
   onSaveProductStock,
+  onSaveProductStockBatch,
   onCreateProcurementRequest,
   onUpdateProcurementRequestStatus,
   onDeleteProcurementRequest,
@@ -508,25 +510,35 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       });
     }
 
+    const batchItems: SaveProductStockInput[] = [];
+
     for (const entryId of touchedIds) {
       const updated = workingStock.find((s) => s.id === entryId);
       const original = productStock.find((s) => s.id === entryId);
       if (!updated || !original) continue;
       if (Math.abs(updated.quantity - original.quantity) < 0.0001) continue;
-      await onSaveProductStock(
-        {
-          id: updated.id,
-          productName: updated.productName,
-          quantity: updated.quantity,
-          unit: updated.unit,
-          batchNote: updated.batchNote,
-        },
-        updated.id
-      );
+      batchItems.push({
+        id: updated.id,
+        productName: updated.productName,
+        quantity: updated.quantity,
+        unit: updated.unit,
+        batchNote: updated.batchNote,
+      });
     }
 
     for (const newInput of newEntriesToCreate) {
-      await onSaveProductStock(newInput);
+      batchItems.push(newInput);
+    }
+
+    if (batchItems.length === 0) return;
+
+    if (onSaveProductStockBatch) {
+      await onSaveProductStockBatch(batchItems);
+      return;
+    }
+
+    for (const item of batchItems) {
+      await onSaveProductStock(item, item.id);
     }
   };
 
@@ -715,6 +727,23 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     }
   };
 
+  const collectAllPlanDeductions = (opPlan: OperationalPlan): InterimStockDeduction[] => {
+    const merged = new Map<string, InterimStockDeduction>();
+    (opPlan.plan || []).forEach((tr) => {
+      (tr.stockDeductions || []).forEach((ded) => {
+        if (!ded || !ded.productName || !(ded.quantity > 0)) return;
+        const key = `${ded.productName.trim().toLowerCase()}__${ded.unit}`;
+        const existing = merged.get(key);
+        if (existing) {
+          existing.quantity = Math.round((existing.quantity + ded.quantity) * 1000) / 1000;
+        } else {
+          merged.set(key, { ...ded });
+        }
+      });
+    });
+    return Array.from(merged.values());
+  };
+
   const handleResetSystemToBase = async (opPlan: OperationalPlan) => {
     const liveBase = basePlanMap.get(opPlan.basePlanId);
     const sourcePlanTreatments = liveBase ? liveBase.plan : opPlan.basePlanSnapshot;
@@ -727,6 +756,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
       baseTreatmentNumber: tr.treatmentNumber,
       status: 'planned' as OperationalTreatmentStatus,
     }));
+    const deductionsToRestore = collectAllPlanDeductions(opPlan);
 
     setActionBusyId(opPlan.id);
     setLocalError(null);
@@ -737,10 +767,14 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         area: liveBase?.area ?? opPlan.area,
         areaUnit: liveBase?.areaUnit ?? opPlan.areaUnit,
         sowingDate: liveBase?.sowingDate ?? opPlan.sowingDate,
+        harvestDateOverride: liveBase?.harvestDateOverride ?? opPlan.harvestDateOverride,
         fieldName: liveBase?.fieldName ?? opPlan.fieldName,
         hybridName: liveBase?.hybridName ?? opPlan.hybridName,
         plan: resetTreatments,
       });
+      if (deductionsToRestore.length > 0) {
+        await syncWarehouseForDeductions(deductionsToRestore, []);
+      }
       setConfirmResetOpId(null);
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('opSaveError'));
@@ -750,10 +784,16 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   };
 
   const handleDeleteOperationalSystem = async (opId: string) => {
+    const targetOp = operationalPlans.find((op) => op.id === opId);
+    const deductionsToRestore = targetOp ? collectAllPlanDeductions(targetOp) : [];
+
     setActionBusyId(opId);
     setLocalError(null);
     try {
       await onDeleteOperationalPlan(opId);
+      if (deductionsToRestore.length > 0) {
+        await syncWarehouseForDeductions(deductionsToRestore, []);
+      }
       setConfirmDeleteOpId(null);
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('opSaveError'));
@@ -1758,6 +1798,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                                 eventDateISO: ev.dateISO,
                                 sowingDate: ev.operationalPlan.sowingDate,
                                 period: ev.operationalPlan.period,
+                                harvestDateOverride: ev.operationalPlan.harvestDateOverride,
                                 treatmentNumber: ev.treatmentNumber,
                               })
                             : [];

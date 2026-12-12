@@ -169,6 +169,7 @@ export function buildOperationalPlanFromBase(
     fieldName: (basePlan.fieldName || '').trim() || basePlan.cropType,
     hybridName: basePlan.hybridName,
     period: basePlan.period,
+    harvestDateOverride: basePlan.harvestDateOverride,
     isPreCare: Boolean(basePlan.isPreCare),
     isAdamaOnly: Boolean(basePlan.isAdamaOnly),
     isUaLawOnly: Boolean(basePlan.isUaLawOnly),
@@ -200,6 +201,7 @@ function normalizeComparableBaseFields(planLike: {
   area: number;
   areaUnit: 'соток' | 'га';
   period?: number;
+  harvestDateOverride?: string;
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
@@ -210,6 +212,8 @@ function normalizeComparableBaseFields(planLike: {
   const hybridName = (planLike.hybridName || '').trim().slice(0, 120);
   const rawDate = (planLike.sowingDate || '').trim();
   const sowingDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const rawHarvest = (planLike.harvestDateOverride || '').trim();
+  const harvestDateOverride = /^\d{4}-\d{2}-\d{2}$/.test(rawHarvest) ? rawHarvest : '';
   const area = Number(planLike.area) || 0;
   const areaUnit: 'соток' | 'га' = planLike.areaUnit === 'соток' ? 'соток' : 'га';
   const period =
@@ -223,6 +227,7 @@ function normalizeComparableBaseFields(planLike: {
     fieldName,
     hybridName,
     sowingDate,
+    harvestDateOverride,
     area,
     areaUnit,
     period,
@@ -278,6 +283,10 @@ export function syncOperationalPlanWithBase(
     typeof updatedBase.period === 'number' && Number.isFinite(updatedBase.period)
       ? Math.min(365, Math.max(21, Math.round(updatedBase.period)))
       : undefined;
+  const rawHarvestOverride = (updatedBase.harvestDateOverride || '').trim();
+  const nextHarvestDateOverride = /^\d{4}-\d{2}-\d{2}$/.test(rawHarvestOverride)
+    ? rawHarvestOverride
+    : undefined;
 
   const prevDefaultFieldName = (existingOp.fieldName || '').trim();
   const currentOpName = (existingOp.operationalName || '').trim();
@@ -427,6 +436,7 @@ export function syncOperationalPlanWithBase(
     fieldName: nextFieldName,
     hybridName: nextHybridName,
     period: nextPeriod,
+    harvestDateOverride: nextHarvestDateOverride,
     isPreCare: Boolean(updatedBase.isPreCare),
     isAdamaOnly: Boolean(updatedBase.isAdamaOnly),
     isUaLawOnly: Boolean(updatedBase.isUaLawOnly),
@@ -620,6 +630,11 @@ export function sanitizeOperationalPlanPayload(
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
 
+  const rawHarvestOverride = (input.harvestDateOverride || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawHarvestOverride)) {
+    payload.harvestDateOverride = rawHarvestOverride;
+  }
+
   return payload;
 }
 
@@ -672,6 +687,11 @@ export function subscribeOperationalPlans(
           fieldName: typeof data.fieldName === 'string' ? data.fieldName : undefined,
           hybridName: typeof data.hybridName === 'string' ? data.hybridName : undefined,
           period: typeof data.period === 'number' ? data.period : undefined,
+          harvestDateOverride:
+            typeof data.harvestDateOverride === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(data.harvestDateOverride)
+              ? data.harvestDateOverride
+              : undefined,
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
           isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
@@ -726,6 +746,7 @@ export async function createOperationalPlan(
       fieldName: sanitized.fieldName as string,
       hybridName: sanitized.hybridName as string | undefined,
       period: sanitized.period as number | undefined,
+      harvestDateOverride: sanitized.harvestDateOverride as string | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
@@ -761,6 +782,9 @@ export async function updateOperationalPlan(
     operationalName: sanitized.operationalName ? sanitized.operationalName : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
+    harvestDateOverride: sanitized.harvestDateOverride
+      ? sanitized.harvestDateOverride
+      : deleteField(),
     updatedAt: serverTimestamp(),
   };
 
@@ -781,6 +805,7 @@ export async function updateOperationalPlan(
       fieldName: sanitized.fieldName as string,
       hybridName: sanitized.hybridName as string | undefined,
       period: sanitized.period as number | undefined,
+      harvestDateOverride: sanitized.harvestDateOverride as string | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,

@@ -152,8 +152,15 @@ const CommunityChatPage: React.FC<CommunityChatPageProps> = ({
     return undefined;
   }, [activeFarmProfile?.region, activeFarmProfile?.farmName, userProfile?.region, userProfile?.farmName]);
 
-  // Subscribe to real-time Firestore community messages
+  // Subscribe to real-time Firestore community messages for signed-in verified users
   useEffect(() => {
+    if (!isCloudAuthenticated) {
+      setMessages([]);
+      setIsLoading(false);
+      setLoadError(null);
+      return;
+    }
+
     setIsLoading(true);
     setLoadError(null);
 
@@ -182,7 +189,7 @@ const CommunityChatPage: React.FC<CommunityChatPageProps> = ({
     return () => {
       unsubscribe();
     };
-  }, [subscriptionRevision, isUk, onQuotaExceeded]);
+  }, [isCloudAuthenticated, subscriptionRevision, isUk, onQuotaExceeded]);
 
   // Keyboard navigation for lightbox (Escape, ArrowLeft, ArrowRight)
   useEffect(() => {

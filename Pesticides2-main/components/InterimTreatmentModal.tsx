@@ -463,9 +463,19 @@ const InterimTreatmentModal: React.FC<InterimTreatmentModalProps> = ({
         productStock,
         productPrices,
         savedPlans,
+        operationalPlans,
         useFreeStockOnly,
       }),
-    [products, numericArea, plotType, productStock, productPrices, savedPlans, useFreeStockOnly]
+    [
+      products,
+      numericArea,
+      plotType,
+      productStock,
+      productPrices,
+      savedPlans,
+      operationalPlans,
+      useFreeStockOnly,
+    ]
   );
 
   const procurementSummary = useMemo(

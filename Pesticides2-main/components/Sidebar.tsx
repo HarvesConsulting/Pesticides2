@@ -240,33 +240,8 @@ const Sidebar: React.FC<SidebarProps> = ({
     onClose();
   };
 
-  const handleSowingCalendarClick = () => {
-    window.open('https://sowing-calendar-ouio.vercel.app/', '_blank', 'noopener,noreferrer');
-    onClose();
-  };
-
-  const handleFertilizerCalculatorClick = () => {
-    window.open('https://fertilizer-calculator-swart.vercel.app/', '_blank', 'noopener,noreferrer');
-    onClose();
-  };
-
-  const handleDiseaseForecastingClick = () => {
-    window.open('https://tomato-disease-forecaster.vercel.app/', '_blank', 'noopener,noreferrer');
-    onClose();
-  };
-
-  const handleSmartIrrigationClick = () => {
-    window.open('https://smart-irrigation-gules.vercel.app/', '_blank', 'noopener,noreferrer');
-    onClose();
-  };
-
   const handleLogout = () => {
     onLogout();
-    onClose();
-  };
-
-  const handleIrrigationConstructorClick = () => {
-    window.open('https://drip-craft-lime.vercel.app/', '_blank', 'noopener,noreferrer');
     onClose();
   };
 
@@ -659,44 +634,74 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <ul className="space-y-1">
               <li>
-                <button type="button" onClick={handleFertilizerCalculatorClick} className={itemCls(false)}>
+                <a
+                  href="https://fertilizer-calculator-swart.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={itemCls(false)}
+                >
                   <span className="flex items-center min-w-0">
                     <CalculatorIcon />
                     <span className="truncate">{t('menuFertilizerCalculator')}</span>
                   </span>
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={handleDiseaseForecastingClick} className={itemCls(false)}>
+                <a
+                  href="https://tomato-disease-forecaster.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={itemCls(false)}
+                >
                   <span className="flex items-center min-w-0">
                     <ForecastIcon />
                     <span className="truncate">{t('menuDiseaseForecasting')}</span>
                   </span>
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={handleSmartIrrigationClick} className={itemCls(false)}>
+                <a
+                  href="https://smart-irrigation-gules.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={itemCls(false)}
+                >
                   <span className="flex items-center min-w-0">
                     <SmartIrrigationIcon />
                     <span className="truncate">{t('menuSmartIrrigation')}</span>
                   </span>
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={handleIrrigationConstructorClick} className={itemCls(false)}>
+                <a
+                  href="https://drip-craft-lime.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={itemCls(false)}
+                >
                   <span className="flex items-center min-w-0">
                     <ConstructorIcon className="h-5 w-5 mr-3 text-slate-500 shrink-0" />
                     <span className="truncate">{t('menuIrrigationConstructor')}</span>
                   </span>
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={handleSowingCalendarClick} className={itemCls(false)}>
+                <a
+                  href="https://sowing-calendar-ouio.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={itemCls(false)}
+                >
                   <span className="flex items-center min-w-0">
                     <CalendarIcon />
                     <span className="truncate">{t('menuSowingCalendar')}</span>
                   </span>
-                </button>
+                </a>
               </li>
             </ul>
           </div>

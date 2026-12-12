@@ -73,16 +73,19 @@ interface ResultsDisplayProps {
   initialSowingDate?: string;
   initialFieldName?: string;
   initialHybridName?: string;
+  initialHarvestDateOverride?: string;
   onAreaChange?: (value: string) => void;
   onSowingDateChange?: (value: string) => void;
   onFieldNameChange?: (value: string) => void;
   onHybridNameChange?: (value: string) => void;
+  onHarvestDateOverrideChange?: (value: string) => void;
   onPlanSaved?: (meta: {
     savedPlanId?: string;
     area: string;
     sowingDate: string;
     fieldName: string;
     hybridName: string;
+    harvestDateOverride: string;
     isUpdate: boolean;
   }) => void;
   hasUnsavedChanges?: boolean;
@@ -142,10 +145,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   initialSowingDate = '',
   initialFieldName = '',
   initialHybridName = '',
+  initialHarvestDateOverride = '',
   onAreaChange,
   onSowingDateChange,
   onFieldNameChange,
   onHybridNameChange,
+  onHarvestDateOverrideChange,
   onPlanSaved,
   hasUnsavedChanges = false,
   comparedSystemPlan = null,
@@ -182,6 +187,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [sowingDate, setSowingDate] = useState(initialSowingDate);
   const [fieldName, setFieldName] = useState(initialFieldName);
   const [hybridName, setHybridName] = useState(initialHybridName);
+  const [harvestDateOverride, setHarvestDateOverride] = useState(initialHarvestDateOverride);
   const { t, language } = useTranslation();
 
   useEffect(() => {
@@ -189,7 +195,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setSowingDate(initialSowingDate);
     setFieldName(initialFieldName);
     setHybridName(initialHybridName);
-  }, [initialArea, initialSowingDate, initialFieldName, initialHybridName]);
+    setHarvestDateOverride(initialHarvestDateOverride);
+  }, [initialArea, initialSowingDate, initialFieldName, initialHybridName, initialHarvestDateOverride]);
 
   useEffect(() => {
     setIsCloneSaved(false);
@@ -395,6 +402,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         fieldName: effectiveFieldName,
         hybridName: hybridName.trim() || undefined,
         period: growingPeriod,
+        harvestDateOverride: harvestDateOverride.trim() || undefined,
         isPreCare,
         isAdamaOnly,
         isUaLawOnly,
@@ -415,6 +423,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         sowingDate: effectiveSowingDate,
         fieldName: effectiveFieldName,
         hybridName,
+        harvestDateOverride: harvestDateOverride.trim(),
         isUpdate: false,
       });
       setIsPlanSaved(true);
@@ -461,6 +470,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       fieldName: effectiveFieldName,
       hybridName: hybridName.trim() || undefined,
       period: growingPeriod,
+      harvestDateOverride: harvestDateOverride.trim() || undefined,
       isPreCare,
       isAdamaOnly,
       isUaLawOnly,
@@ -479,6 +489,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         sowingDate: effectiveSowingDate,
         fieldName: effectiveFieldName,
         hybridName,
+        harvestDateOverride: harvestDateOverride.trim(),
         isUpdate: true,
       });
       setIsChangesSaved(true);
@@ -522,6 +533,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       fieldName: effectiveFieldName,
       hybridName: hybridName.trim() || undefined,
       period: growingPeriod,
+      harvestDateOverride: harvestDateOverride.trim() || undefined,
       isPreCare,
       isAdamaOnly,
       isUaLawOnly,
@@ -1249,6 +1261,11 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                   onOpenEuRegistryDb={onOpenEuRegistryDb}
                   onOpenAnalogModal={onOpenAnalogModal}
                   onOpenStateRegistryReplaceModal={onOpenStateRegistryReplaceModal}
+                  harvestDateOverride={harvestDateOverride}
+                  onHarvestDateOverrideChange={(value) => {
+                    setHarvestDateOverride(value);
+                    onHarvestDateOverrideChange?.(value);
+                  }}
                 />
               </>
             )}

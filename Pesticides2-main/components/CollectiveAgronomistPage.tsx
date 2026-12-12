@@ -137,6 +137,7 @@ interface CollectiveAgronomistPageProps {
   isStockLoading: boolean;
   stockError: string | null;
   onSaveProductStock: (input: SaveProductStockInput, existingId?: string) => Promise<void>;
+  onSaveProductStockBatch?: (items: SaveProductStockInput[]) => Promise<number>;
   onDeleteProductStock: (stockId: string) => Promise<void>;
   customProducts: CustomProductEntry[];
   isCustomProductsLoading: boolean;
@@ -225,6 +226,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   isStockLoading,
   stockError,
   onSaveProductStock,
+  onSaveProductStockBatch,
   onDeleteProductStock,
   customProducts,
   isCustomProductsLoading,
@@ -281,6 +283,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [sowingDate, setSowingDateState] = useState('');
   const [fieldName, setFieldNameState] = useState('');
   const [hybridName, setHybridNameState] = useState('');
+  const [harvestDateOverride, setHarvestDateOverrideState] = useState('');
 
   interface PlanHistoryTrack {
     current: Plan[] | null;
@@ -491,6 +494,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     sowingDate: string;
     fieldName: string;
     hybridName: string;
+    harvestDateOverride: string;
     activeTemplateName: string | null;
     loadedPlanId: string | null;
     loadedPlanIsLocked: boolean;
@@ -529,13 +533,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const { t, language } = useTranslation();
 
   const freeStockMapForNewPlan = useMemo(
-    () => computeFreeStockRemainders(productStock, savedPlans),
-    [productStock, savedPlans]
+    () => computeFreeStockRemainders(productStock, savedPlans, undefined, operationalPlans),
+    [productStock, savedPlans, operationalPlans]
   );
 
   const freeStockMapForCurrentPlan = useMemo(
-    () => computeFreeStockRemainders(productStock, savedPlans, loadedPlanId),
-    [productStock, savedPlans, loadedPlanId]
+    () => computeFreeStockRemainders(productStock, savedPlans, loadedPlanId, operationalPlans),
+    [productStock, savedPlans, loadedPlanId, operationalPlans]
   );
 
   const modalFreeStockItems = useMemo((): ModalFreeStockItem[] => {
@@ -563,7 +567,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
 
   const buildSystemSnapshot = (
     plan: Plan[] | null,
-    meta: { area: string; sowingDate: string; fieldName: string; hybridName: string }
+    meta: {
+      area: string;
+      sowingDate: string;
+      fieldName: string;
+      hybridName: string;
+      harvestDateOverride?: string;
+    }
   ): string => {
     if (!plan) return '';
     return JSON.stringify({
@@ -572,6 +582,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       sowingDate: meta.sowingDate.trim(),
       fieldName: meta.fieldName.trim(),
       hybridName: meta.hybridName.trim(),
+      harvestDateOverride: (meta.harvestDateOverride || '').trim(),
     });
   };
 
@@ -582,8 +593,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         sowingDate,
         fieldName,
         hybridName,
+        harvestDateOverride,
       }),
-    [integratedPlan, area, sowingDate, fieldName, hybridName]
+    [integratedPlan, area, sowingDate, fieldName, hybridName, harvestDateOverride]
   );
 
   const isUnsavedNewPlan = Boolean(
@@ -782,11 +794,13 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       const nextSowing = loadPlanRequest.sowingDate || '';
       const nextField = loadPlanRequest.fieldName || '';
       const nextHybrid = loadPlanRequest.hybridName || '';
+      const nextHarvestOverride = loadPlanRequest.harvestDateOverride || '';
 
       setAreaState(nextArea);
       setSowingDateState(nextSowing);
       setFieldNameState(nextField);
       setHybridNameState(nextHybrid);
+      setHarvestDateOverrideState(nextHarvestOverride);
       setActiveTemplateName(null);
       setLoadedPlanId(loadPlanRequest.id);
       setLoadedPlanIsLocked(!!loadPlanRequest.isLocked);
@@ -796,6 +810,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           sowingDate: nextSowing,
           fieldName: nextField,
           hybridName: nextHybrid,
+          harvestDateOverride: nextHarvestOverride,
         })
       );
       
@@ -1186,12 +1201,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           );
         } else {
           setIntegratedPlanFresh(result);
+          setHarvestDateOverrideState('');
           setSavedBaselineSnapshot(
             buildSystemSnapshot(result, {
               area: nextAreaStr,
               sowingDate,
               fieldName,
               hybridName,
+              harvestDateOverride: '',
             })
           );
         }
@@ -1713,6 +1730,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setSowingDateState('');
       setFieldNameState('');
       setHybridNameState('');
+      setHarvestDateOverrideState('');
       setActiveTemplateName(template.templateName);
       setLoadedPlanId(null);
       setLoadedPlanIsLocked(false);
@@ -1722,6 +1740,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           sowingDate: '',
           fieldName: '',
           hybridName: '',
+          harvestDateOverride: '',
         })
       );
       setEnteredViaDirectSection(false);
@@ -1737,6 +1756,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     sowingDate: string;
     fieldName: string;
     hybridName: string;
+    harvestDateOverride: string;
     isUpdate: boolean;
   }) => {
     if (meta.savedPlanId && !loadedPlanId) {
@@ -1746,12 +1766,14 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSowingDateState(meta.sowingDate);
     setFieldNameState(meta.fieldName);
     setHybridNameState(meta.hybridName);
+    setHarvestDateOverrideState(meta.harvestDateOverride);
     setSavedBaselineSnapshot(
       buildSystemSnapshot(integratedPlan, {
         area: meta.area,
         sowingDate: meta.sowingDate,
         fieldName: meta.fieldName,
         hybridName: meta.hybridName,
+        harvestDateOverride: meta.harvestDateOverride,
       })
     );
   };
@@ -1783,6 +1805,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           fieldName: `${effectiveFieldName} ${cloneSuffix}`,
           hybridName: hybridName.trim() || undefined,
           period: growingPeriod,
+          harvestDateOverride: harvestDateOverride.trim() || undefined,
           isPreCare,
           isAdamaOnly,
           isUaLawOnly,
@@ -1799,6 +1822,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           fieldName: effectiveFieldName,
           hybridName: hybridName.trim() || undefined,
           period: growingPeriod,
+          harvestDateOverride: harvestDateOverride.trim() || undefined,
           isPreCare,
           isAdamaOnly,
           isUaLawOnly,
@@ -1822,6 +1846,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             sowingDate: effectiveSowingDate,
             fieldName: effectiveFieldName,
             hybridName,
+            harvestDateOverride,
           })
         );
       }
@@ -1931,6 +1956,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     sowingDate,
     fieldName,
     hybridName,
+    harvestDateOverride,
     activeTemplateName,
     loadedPlanId,
     loadedPlanIsLocked,
@@ -2161,6 +2187,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setSowingDateState(target.sowingDate);
         setFieldNameState(target.fieldName);
         setHybridNameState(target.hybridName);
+        setHarvestDateOverrideState(target.harvestDateOverride || '');
         setActiveTemplateName(target.activeTemplateName);
         setLoadedPlanId(target.loadedPlanId);
         setLoadedPlanIsLocked(target.loadedPlanIsLocked);
@@ -2213,6 +2240,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSowingDateState('');
     setFieldNameState('');
     setHybridNameState('');
+    setHarvestDateOverrideState('');
     setActiveTemplateName(null);
     setLoadedPlanId(null);
     setLoadedPlanIsLocked(false);
@@ -2242,6 +2270,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSowingDateState('');
     setFieldNameState('');
     setHybridNameState('');
+    setHarvestDateOverrideState('');
     setActiveTemplateName(null);
     setLoadedPlanId(null);
     setLoadedPlanIsLocked(false);
@@ -2327,6 +2356,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
            const nextSowing = planToLoad.sowingDate || '';
            const nextField = planToLoad.fieldName || '';
            const nextHybrid = planToLoad.hybridName || '';
+           const nextHarvestOverride = planToLoad.harvestDateOverride || '';
 
            const applyImportedPlan = () => {
              setSelectedCrop(planToLoad.cropType);
@@ -2342,6 +2372,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
              setSowingDateState(nextSowing);
              setFieldNameState(nextField);
              setHybridNameState(nextHybrid);
+             setHarvestDateOverrideState(nextHarvestOverride);
              setLoadedPlanId(null);
              setLoadedPlanIsLocked(false);
              setSavedBaselineSnapshot(
@@ -2350,6 +2381,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                  sowingDate: nextSowing,
                  fieldName: nextField,
                  hybridName: nextHybrid,
+                 harvestDateOverride: nextHarvestOverride,
                })
              );
              setEnteredViaDirectSection(false);
@@ -2381,6 +2413,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         return (
           <SystemsAnalyticsView
             savedPlans={savedPlans}
+            operationalPlans={operationalPlans}
             productPrices={productPrices}
             stockEntries={productStock}
             firebaseUser={firebaseUser}
@@ -2392,7 +2425,6 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onOpenStockDb={(highlightProducts) =>
               handleOpenStockDbView(highlightProducts || [], 'systemsAnalytics')
             }
-            onOpenSavedPlans={() => handleOpenSavedSystemsView('systemsAnalytics')}
             onCreateNewPlan={() => {
               setEnteredViaDirectSection(false);
               setStep('plot');
@@ -2626,9 +2658,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               activeTemplateName={activeTemplateName}
               onShowConsolidated={onShowConsolidated}
               onOpenWeeklySchedules={() => {
-                setSecondaryReturnStep('results');
-                setForwardStack([]);
-                setStep('weeklySchedules');
+                handleSwitchPlanningLevel('operational');
               }}
               compatibilityDb={compatibilityDb}
               onOpenCompatibilityDb={() => {
@@ -2674,10 +2704,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}
               initialHybridName={hybridName}
+              initialHarvestDateOverride={harvestDateOverride}
               onAreaChange={setAreaState}
               onSowingDateChange={setSowingDateState}
               onFieldNameChange={setFieldNameState}
               onHybridNameChange={setHybridNameState}
+              onHarvestDateOverrideChange={setHarvestDateOverrideState}
               onPlanSaved={handlePlanSaved}
               hasUnsavedChanges={hasUnsavedIntegratedChanges}
               comparedSystemPlan={comparedPlan}
@@ -2725,6 +2757,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setSowingDateState('');
     setFieldNameState('');
     setHybridNameState('');
+    setHarvestDateOverrideState('');
     setAnalogContext(null);
     setStateRegistryReplaceContext(null);
     setIsReplacementModalOpen(false);
@@ -2804,6 +2837,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onDeleteOperationalPlan={onDeleteOperationalPlan}
           onSaveBasePlan={onSavePlan}
           onSaveProductStock={onSaveProductStock}
+          onSaveProductStockBatch={onSaveProductStockBatch}
           onCreateProcurementRequest={onCreateProcurementRequest}
           onUpdateProcurementRequestStatus={onUpdateProcurementRequestStatus}
           onDeleteProcurementRequest={onDeleteProcurementRequest}

@@ -21,7 +21,7 @@ const COMMUNITY_MESSAGES_COLLECTION = 'community_messages';
 const MAX_MESSAGES_LIMIT = 120;
 export const MAX_CHAT_PHOTOS = 3;
 const MAX_SINGLE_PHOTO_DATA_URL_LENGTH = 230000;
-const MAX_RULE_IMAGE_DATA_URL_LENGTH = 350000;
+const MAX_RULE_IMAGE_DATA_URL_LENGTH = 260000;
 const VALID_IMAGE_DATA_URL_REGEX = /^data:image\/(jpeg|png|webp);base64,/;
 
 export const COMMUNITY_CHAT_TOPICS: Array<{

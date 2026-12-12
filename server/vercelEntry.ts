@@ -111,11 +111,28 @@ export default async function handler(
       if (key !== '__apiPath') query[key] = value;
     });
 
+    const forwardedFor = req.headers['x-forwarded-for'];
+    const clientIp =
+      typeof forwardedFor === 'string'
+        ? forwardedFor.split(',')[0]?.trim()
+        : Array.isArray(forwardedFor)
+          ? forwardedFor[0]?.split(',')[0]?.trim()
+          : req.socket?.remoteAddress || 'unknown';
+
     const result = await dispatchApiRequest({
       method,
       path: apiPath,
       query,
       body: parsedBody,
+      clientIp: clientIp || 'unknown',
+      headers: {
+        origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        host: typeof req.headers.host === 'string' ? req.headers.host : undefined,
+        forwardedHost:
+          typeof req.headers['x-forwarded-host'] === 'string'
+            ? req.headers['x-forwarded-host']
+            : undefined,
+      },
     });
     sendJson(res, result.status, result.payload);
   } catch {

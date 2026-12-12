@@ -225,7 +225,11 @@ export function calculatePlanCostReport(
 
   const currencyTotals: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
   const currencyTotalsPerUnitArea: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
-  const categoryTotals = { fungicide: 0, insecticide: 0, herbicide: 0 };
+  const categoryCurrencyTotals: Record<'fungicide' | 'insecticide' | 'herbicide', Record<PriceCurrency, number>> = {
+    fungicide: { UAH: 0, USD: 0, EUR: 0 },
+    insecticide: { UAH: 0, USD: 0, EUR: 0 },
+    herbicide: { UAH: 0, USD: 0, EUR: 0 },
+  };
   const missingPriceSet = new Set<string>();
   const nonAreaSet = new Set<string>();
   const uniqueProducts = new Set<string>();
@@ -234,10 +238,10 @@ export function calculatePlanCostReport(
   let pricedApplications = 0;
   let totalApplications = 0;
 
-  const treatmentCosts: TreatmentCostSummary[] = (plan || []).map((treatment, treatmentIndex) => {
+  const rawTreatmentCosts = (plan || []).map((treatment, treatmentIndex) => {
     const products = treatment?.products || [];
-    let treatmentTotal = 0;
-    let treatmentPerUnit = 0;
+    const trCurrencyTotals: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
+    const trCurrencyPerUnit: Record<PriceCurrency, number> = { UAH: 0, USD: 0, EUR: 0 };
     let trPriced = 0;
 
     const items: ProductCostItem[] = products.map((prod) => {
@@ -260,11 +264,11 @@ export function calculatePlanCostReport(
       if (item.cost !== null && item.costPerUnitArea !== null) {
         pricedApplications += 1;
         trPriced += 1;
-        treatmentTotal += item.cost;
-        treatmentPerUnit += item.costPerUnitArea;
+        trCurrencyTotals[item.currency] += item.cost;
+        trCurrencyPerUnit[item.currency] += item.costPerUnitArea;
         currencyTotals[item.currency] += item.cost;
         currencyTotalsPerUnitArea[item.currency] += item.costPerUnitArea;
-        categoryTotals[prod.type] += item.cost;
+        categoryCurrencyTotals[prod.type][item.currency] += item.cost;
       }
 
       return item;
@@ -273,8 +277,16 @@ export function calculatePlanCostReport(
     return {
       treatmentIndex,
       treatmentNumber: treatment?.treatmentNumber ?? treatmentIndex + 1,
-      totalCost: Math.round(treatmentTotal * 100) / 100,
-      totalCostPerUnitArea: Math.round(treatmentPerUnit * 100) / 100,
+      currencyTotals: {
+        UAH: Math.round(trCurrencyTotals.UAH * 100) / 100,
+        USD: Math.round(trCurrencyTotals.USD * 100) / 100,
+        EUR: Math.round(trCurrencyTotals.EUR * 100) / 100,
+      },
+      currencyTotalsPerUnitArea: {
+        UAH: Math.round(trCurrencyPerUnit.UAH * 100) / 100,
+        USD: Math.round(trCurrencyPerUnit.USD * 100) / 100,
+        EUR: Math.round(trCurrencyPerUnit.EUR * 100) / 100,
+      },
       pricedCount: trPriced,
       totalCount: products.length,
       items,
@@ -287,6 +299,30 @@ export function calculatePlanCostReport(
   const primaryCurrency: PriceCurrency = usedCurrencies[0] || 'UAH';
   const mixedCurrencies = usedCurrencies.length > 1;
 
+  const treatmentCosts: TreatmentCostSummary[] = rawTreatmentCosts.map((tr) => ({
+    ...tr,
+    totalCost: tr.currencyTotals[primaryCurrency],
+    totalCostPerUnitArea: tr.currencyTotalsPerUnitArea[primaryCurrency],
+  }));
+
+  const roundedCategoryCurrencyTotals = {
+    fungicide: {
+      UAH: Math.round(categoryCurrencyTotals.fungicide.UAH * 100) / 100,
+      USD: Math.round(categoryCurrencyTotals.fungicide.USD * 100) / 100,
+      EUR: Math.round(categoryCurrencyTotals.fungicide.EUR * 100) / 100,
+    },
+    insecticide: {
+      UAH: Math.round(categoryCurrencyTotals.insecticide.UAH * 100) / 100,
+      USD: Math.round(categoryCurrencyTotals.insecticide.USD * 100) / 100,
+      EUR: Math.round(categoryCurrencyTotals.insecticide.EUR * 100) / 100,
+    },
+    herbicide: {
+      UAH: Math.round(categoryCurrencyTotals.herbicide.UAH * 100) / 100,
+      USD: Math.round(categoryCurrencyTotals.herbicide.USD * 100) / 100,
+      EUR: Math.round(categoryCurrencyTotals.herbicide.EUR * 100) / 100,
+    },
+  };
+
   return {
     hasArea,
     area: effectiveArea,
@@ -298,10 +334,11 @@ export function calculatePlanCostReport(
     totalCost: Math.round(currencyTotals[primaryCurrency] * 100) / 100,
     totalCostPerUnitArea: Math.round(currencyTotalsPerUnitArea[primaryCurrency] * 100) / 100,
     categoryTotals: {
-      fungicide: Math.round(categoryTotals.fungicide * 100) / 100,
-      insecticide: Math.round(categoryTotals.insecticide * 100) / 100,
-      herbicide: Math.round(categoryTotals.herbicide * 100) / 100,
+      fungicide: roundedCategoryCurrencyTotals.fungicide[primaryCurrency],
+      insecticide: roundedCategoryCurrencyTotals.insecticide[primaryCurrency],
+      herbicide: roundedCategoryCurrencyTotals.herbicide[primaryCurrency],
     },
+    categoryCurrencyTotals: roundedCategoryCurrencyTotals,
     pricedApplications,
     totalApplications,
     uniquePricedProducts: uniquePriced.size,

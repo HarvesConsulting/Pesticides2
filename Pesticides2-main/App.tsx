@@ -42,7 +42,6 @@ import {
   UserProfile,
 } from './types';
 import { useTranslation } from './contexts/LanguageContext';
-import { GoogleGenAI, Chat } from '@google/genai';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   auth,
@@ -106,6 +105,7 @@ import {
   fetchProductStock,
   sanitizeProductStockInput,
   saveProductStock,
+  saveProductStockBatch,
   SaveProductStockInput,
 } from './services/stockDbService';
 import {
@@ -235,6 +235,7 @@ const App: React.FC = () => {
   const isFirstVisitHintOpen = isAuthReady && !isCloudAuthenticated && !isFirstVisitHintDismissed;
   const [firestoreQuotaExceeded, setFirestoreQuotaExceeded] = useState(false);
   const [isQuotaBannerDismissed, setIsQuotaBannerDismissed] = useState(false);
+  const [localStorageQuotaWarning, setLocalStorageQuotaWarning] = useState<string | null>(null);
 
   const handleDismissFirstVisitHint = useCallback(() => {
     setIsFirstVisitHintDismissed(true);
@@ -545,36 +546,15 @@ const App: React.FC = () => {
     }
   }, [isLandscapeMode]);
 
-  // AI Chat State
-  const [chatSession, setChatSession] = useState<Chat | null>(null);
+  // AI Chat State (proxied via server-side /api/ai/chat)
   const [conversation, setConversation] = useState<Message[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = language;
-    
-    try {
-      const apiKey = process.env.API_KEY || '';
-      if (!apiKey) {
-        console.warn('Gemini API key is missing');
-        setAiError(t('aiErrorInit'));
-        return;
-      }
-      const ai = new GoogleGenAI({ apiKey });
-      const chat = ai.chats.create({
-        model: 'gemini-3-flash-preview',
-        config: {
-          systemInstruction: t('aiSystemInstruction'),
-        },
-      });
-      setChatSession(chat);
-      setConversation([{ role: 'model', text: t('aiWelcome') }]);
-      setAiError(null);
-    } catch (e) {
-      console.error('AI Init Error:', e);
-      setAiError(t('aiErrorInit'));
-    }
+    setConversation([{ role: 'model', text: t('aiWelcome') }]);
+    setAiError(null);
   }, [language, t]);
 
   useEffect(() => {
@@ -641,9 +621,12 @@ const App: React.FC = () => {
 
   // Persist workspace mutations to active browser-local profile when offline/guest
   useEffect(() => {
-    if (isCloudAuthenticated) return;
+    if (isCloudAuthenticated) {
+      setLocalStorageQuotaWarning(null);
+      return;
+    }
     if (hydratedLocalProfileIdRef.current !== activeLocalProfileId) return;
-    saveLocalWorkspaceData(activeLocalProfileId, {
+    const result = saveLocalWorkspaceData(activeLocalProfileId, {
       savedPlans: allSavedPlans,
       savedTemplates: localTemplates,
       compatibilityRules,
@@ -655,6 +638,15 @@ const App: React.FC = () => {
       operationalPlans: allOperationalPlans,
       procurementRequests: allProcurementRequests,
     });
+    if (!result.ok) {
+      setLocalStorageQuotaWarning(
+        result.quotaExceeded
+          ? 'Перевищено ліміт локального сховища браузера (localStorage). Останні зміни можуть не зберегтися — експортуйте резервну копію профілю або увійдіть через Google для хмарного збереження.'
+          : 'Не вдалося зберегти локальні дані у сховище браузера. Перевірте налаштування браузера або увійдіть через Google.'
+      );
+    } else {
+      setLocalStorageQuotaWarning(null);
+    }
   }, [
     isCloudAuthenticated,
     activeLocalProfileId,
@@ -1184,7 +1176,14 @@ const App: React.FC = () => {
       defaultAreaUnit: bundle.profile.defaultAreaUnit,
       defaultPlotType: bundle.profile.defaultPlotType,
     });
-    saveLocalWorkspaceData(createdProfile.uid, bundle.workspace);
+    const saveResult = saveLocalWorkspaceData(createdProfile.uid, bundle.workspace);
+    if (!saveResult.ok) {
+      setLocalStorageQuotaWarning(
+        saveResult.quotaExceeded
+          ? 'Резервна копія завелика для локального сховища браузера. Увійдіть через Google для хмарного збереження.'
+          : 'Не вдалося зберегти імпортований профіль у локальне сховище браузера.'
+      );
+    }
     setLocalProfiles(getLocalProfiles());
     hydratedLocalProfileIdRef.current = null;
     setActiveLocalProfileIdState(createdProfile.uid);
@@ -1428,19 +1427,39 @@ const App: React.FC = () => {
   }, [runWithUnsavedGuard]);
 
   const handleAskAi = async (question: string) => {
-    if (!chatSession || aiError) return;
-    
-    setConversation(prev => [...prev, { role: 'user', text: question }]);
+    const trimmed = question.trim();
+    if (!trimmed || isAiLoading) return;
+
+    const historySnapshot = conversation.slice(-20);
+    setConversation((prev) => [...prev, { role: 'user', text: trimmed }]);
     setIsAiLoading(true);
+    setAiError(null);
 
     try {
-        const response = await chatSession.sendMessage({ message: question });
-        setConversation(prev => [...prev, { role: 'model', text: response.text }]);
-    } catch(e) {
-        console.error('AI Response Error:', e);
-        setAiError(t('aiErrorResponse'));
+      const response = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          question: trimmed,
+          history: historySnapshot,
+          systemInstruction: t('aiSystemInstruction'),
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        reply?: string;
+        error?: string;
+      };
+      if (!response.ok || typeof payload.reply !== 'string' || !payload.reply.trim()) {
+        throw new Error(payload.error || t('aiErrorResponse'));
+      }
+      setConversation((prev) => [...prev, { role: 'model', text: payload.reply! }]);
+    } catch (e) {
+      console.error('AI Response Error:', e);
+      setAiError(e instanceof Error && e.message ? e.message : t('aiErrorResponse'));
     } finally {
-        setIsAiLoading(false);
+      setIsAiLoading(false);
     }
   };
 
@@ -2317,6 +2336,59 @@ const App: React.FC = () => {
     [firebaseUser, productStock, activeFarmScopeId, activeFarmProfile]
   );
 
+  const handleSaveProductStockBatch = useCallback(
+    async (items: SaveProductStockInput[]): Promise<number> => {
+      if (items.length === 0) return 0;
+      const scopedItems = items.map((item) => ({
+        ...item,
+        farmId: item.farmId ?? activeFarmScopeId,
+      }));
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        const written = await saveProductStockBatch(activeUser.uid, scopedItems, productStock);
+        const refreshed = await fetchProductStock(activeUser.uid);
+        setAllProductStock(refreshed);
+        return written;
+      }
+
+      let writtenCount = 0;
+      setAllProductStock((prev) => {
+        const nextList = [...prev];
+        scopedItems.forEach((rawItem) => {
+          const clean = sanitizeProductStockInput(rawItem);
+          const key = clean.productName.trim().toLowerCase();
+          const existingIdx = nextList.findIndex(
+            (s) =>
+              (rawItem.id && s.id === rawItem.id) ||
+              (doesRecordBelongToFarm(s.farmId, activeFarmProfile) &&
+                s.productName.trim().toLowerCase() === key)
+          );
+          const nextEntry: ProductStockEntry = {
+            id:
+              existingIdx >= 0
+                ? nextList[existingIdx].id
+                : `local_ps_${Date.now()}_${writtenCount}_${Math.random().toString(36).slice(2, 6)}`,
+            farmId: clean.farmId,
+            productName: clean.productName,
+            quantity: clean.quantity,
+            unit: clean.unit,
+            batchNote: clean.batchNote,
+            updatedAtMs: Date.now(),
+          };
+          if (existingIdx >= 0) {
+            nextList[existingIdx] = nextEntry;
+          } else {
+            nextList.push(nextEntry);
+          }
+          writtenCount += 1;
+        });
+        return nextList.sort((a, b) => a.productName.localeCompare(b.productName, 'uk'));
+      });
+      return writtenCount;
+    },
+    [firebaseUser, productStock, activeFarmScopeId, activeFarmProfile]
+  );
+
   const handleDeleteProductStock = useCallback(
     async (stockId: string) => {
       const activeUser = firebaseUser || auth.currentUser;
@@ -2795,6 +2867,7 @@ const App: React.FC = () => {
               isStockLoading={isStockLoading}
               stockError={stockError}
               onSaveProductStock={handleSaveProductStock}
+              onSaveProductStockBatch={handleSaveProductStockBatch}
               onDeleteProductStock={handleDeleteProductStock}
               customProducts={customProducts}
               isCustomProductsLoading={isCustomProductsLoading}
@@ -2858,9 +2931,7 @@ const App: React.FC = () => {
         {currentPage === 'landing' && (
           <LandingPage
             onStartBuilder={handleStartBuilderFromLanding}
-            onOpenSavedPlans={handleOpenSavedPlans}
             onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
-            onOpenTemplates={handleOpenTemplatesFromSidebar}
             onOpenWeeklySchedules={handleOpenOperationalLevelFromSidebar}
             onOpenStockDb={handleOpenStockDbFromSidebar}
             onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
@@ -2870,7 +2941,6 @@ const App: React.FC = () => {
             onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
             savedPlansCount={savedPlans.length}
             operationalPlansCount={activeOperationalPlans.length}
-            templatesCount={savedTemplates.length}
             compatibilityRulesCount={effectiveCompatibilityRulesCount}
             pricedProductsCount={productPrices.length}
             stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
@@ -2878,11 +2948,6 @@ const App: React.FC = () => {
             customProductsCount={customProducts.length}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
-            operationalPlans={activeOperationalPlans}
-            savedPlans={savedPlans}
-            productStock={productStock}
-            procurementRequests={procurementRequests}
-            compatibilityDb={compatibilityDb}
           />
         )}
       </>
@@ -3195,6 +3260,23 @@ const App: React.FC = () => {
                 type="button"
                 onClick={() => setIsQuotaBannerDismissed(true)}
                 className="self-start sm:self-center shrink-0 px-3 py-1 rounded-md border border-amber-300 bg-white text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors"
+              >
+                Закрити
+              </button>
+            </div>
+          </div>
+        )}
+        {localStorageQuotaWarning && (
+          <div
+            role="alert"
+            className="bg-red-50 border-b border-red-200 px-4 py-3 text-sm text-red-950"
+          >
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <p className="text-xs sm:text-sm font-medium">{localStorageQuotaWarning}</p>
+              <button
+                type="button"
+                onClick={() => setLocalStorageQuotaWarning(null)}
+                className="self-start sm:self-center shrink-0 px-3 py-1 rounded-md border border-red-300 bg-white text-xs font-medium text-red-900 hover:bg-red-100 transition-colors"
               >
                 Закрити
               </button>

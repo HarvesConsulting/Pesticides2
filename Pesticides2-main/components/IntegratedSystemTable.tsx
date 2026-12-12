@@ -90,6 +90,8 @@ interface IntegratedSystemTableProps {
   redoCount?: number;
   onUndo?: () => void;
   onRedo?: () => void;
+  harvestDateOverride?: string;
+  onHarvestDateOverrideChange?: (value: string) => void;
 }
 
 const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({ 
@@ -123,7 +125,9 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     undoCount = 0,
     redoCount = 0,
     onUndo,
-    onRedo
+    onRedo,
+    harvestDateOverride: controlledHarvestDateOverride,
+    onHarvestDateOverrideChange
 }) => {
     const { t, language } = useTranslation();
     const showDateColumn = !!sowingDate;
@@ -146,7 +150,18 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
       subtitle?: string;
       products: Product[];
     } | null>(null);
-    const [harvestDateOverride, setHarvestDateOverride] = useState<string>('');
+    const [internalHarvestDateOverride, setInternalHarvestDateOverride] = useState<string>('');
+    const harvestDateOverride =
+      controlledHarvestDateOverride !== undefined
+        ? controlledHarvestDateOverride
+        : internalHarvestDateOverride;
+    const setHarvestDateOverride = (value: string) => {
+      if (onHarvestDateOverrideChange) {
+        onHarvestDateOverrideChange(value);
+      } else {
+        setInternalHarvestDateOverride(value);
+      }
+    };
     const [customPhiOverrides, setCustomPhiOverrides] = useState<Record<string, number>>(() =>
       loadCustomPhiOverrides()
     );

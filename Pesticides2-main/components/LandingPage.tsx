@@ -1,19 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  OperationalPlan,
-  ProcurementRequest,
-  ProductStockEntry,
-  SavedPlan,
-  TankMixCompatibilityDatabase,
-} from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import { MenuIcon } from './icons/MenuIcon';
 
 interface LandingPageProps {
   onStartBuilder: () => void;
-  onOpenSavedPlans: () => void;
   onOpenSystemsAnalytics: () => void;
-  onOpenTemplates: () => void;
   onOpenWeeklySchedules: () => void;
   onOpenStockDb: () => void;
   onOpenCompatibilityDb: () => void;
@@ -23,7 +14,6 @@ interface LandingPageProps {
   onOpenEuRegistryDb: () => void;
   savedPlansCount?: number;
   operationalPlansCount?: number;
-  templatesCount?: number;
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   stockPositionsCount?: number;
@@ -31,11 +21,6 @@ interface LandingPageProps {
   customProductsCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
-  operationalPlans?: OperationalPlan[];
-  savedPlans?: SavedPlan[];
-  productStock?: ProductStockEntry[];
-  procurementRequests?: ProcurementRequest[];
-  compatibilityDb?: TankMixCompatibilityDatabase;
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({

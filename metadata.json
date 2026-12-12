@@ -1,5 +1,8 @@
 {
   "name": "Система захисту овочів",
   "description": "An application to help farmers and gardeners find information on crop protection products and create effective protection plans.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

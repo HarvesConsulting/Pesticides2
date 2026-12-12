@@ -19,20 +19,41 @@ export interface ParseUrlResponse {
 }
 
 async function readJsonOrThrow<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const errMsg =
-      payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
-        ? (payload as { error: string }).error
-        : `HTTP ${response.status}`;
-    throw new Error(errMsg);
+  const rawText = await response.text().catch(() => '');
+  let payload: unknown = null;
+  let parsedJson = false;
+  if (rawText.trim()) {
+    try {
+      payload = JSON.parse(rawText);
+      parsedJson = true;
+    } catch {
+      parsedJson = false;
+    }
   }
+
+  const errFromPayload =
+    payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
+      ? (payload as { error: string }).error
+      : null;
+
+  if (!response.ok) {
+    throw new Error(errFromPayload || `HTTP ${response.status}`);
+  }
+
+  if (!parsedJson || !payload || typeof payload !== 'object') {
+    throw new Error('Сервер повернув некоректну відповідь. Оновіть сторінку та спробуйте ще раз.');
+  }
+
+  if (errFromPayload) {
+    throw new Error(errFromPayload);
+  }
+
   return payload as T;
 }
 
 export async function fetchMonitoringSources(): Promise<MonitoringSiteInfo[]> {
   const res = await fetch('/api/prices/sources');
-  const data = await readJsonOrThrow<{ sources: MonitoringSiteInfo[] }>(res);
+  const data = await readJsonOrThrow<{ sources?: MonitoringSiteInfo[] }>(res);
   return Array.isArray(data.sources) ? data.sources : [];
 }
 
@@ -50,7 +71,12 @@ export async function scrapeSourcePrices(
       catalogProductNames,
     }),
   });
-  return readJsonOrThrow<ScrapeSourceResponse>(res);
+  const data = await readJsonOrThrow<Partial<ScrapeSourceResponse>>(res);
+  return {
+    sourceId: typeof data.sourceId === 'string' ? data.sourceId : sourceId,
+    offers: Array.isArray(data.offers) ? data.offers : [],
+    scrapedAt: typeof data.scrapedAt === 'string' ? data.scrapedAt : new Date().toISOString(),
+  };
 }
 
 export async function monitorAllSites(
@@ -67,7 +93,12 @@ export async function monitorAllSites(
       sourceIds,
     }),
   });
-  return readJsonOrThrow<MonitorResponse>(res);
+  const data = await readJsonOrThrow<Partial<MonitorResponse>>(res);
+  return {
+    offers: Array.isArray(data.offers) ? data.offers : [],
+    siteStats: Array.isArray(data.siteStats) ? data.siteStats : [],
+    scrapedAt: typeof data.scrapedAt === 'string' ? data.scrapedAt : new Date().toISOString(),
+  };
 }
 
 export async function parseCustomPriceUrl(
@@ -82,5 +113,10 @@ export async function parseCustomPriceUrl(
       catalogProductNames,
     }),
   });
-  return readJsonOrThrow<ParseUrlResponse>(res);
+  const data = await readJsonOrThrow<Partial<ParseUrlResponse>>(res);
+  return {
+    offers: Array.isArray(data.offers) ? data.offers : [],
+    finalUrl: typeof data.finalUrl === 'string' ? data.finalUrl : url,
+    scrapedAt: typeof data.scrapedAt === 'string' ? data.scrapedAt : new Date().toISOString(),
+  };
 }

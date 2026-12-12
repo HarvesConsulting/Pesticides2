@@ -131,6 +131,7 @@ export interface SavedPlan {
   areaUnit: 'соток' | 'га';
   plan: Plan[];
   sowingDate?: string;
+  harvestDateOverride?: string;
   fieldName?: string;
   hybridName?: string;
   period?: number;
@@ -233,7 +234,7 @@ export interface ProductStockEntry {
 }
 
 export interface MonitoringSiteInfo {
-  id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter';
+  id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter' | 'hectare';
   name: string;
   baseUrl: string;
   catalogUrl: string;
@@ -276,6 +277,8 @@ export interface TreatmentCostSummary {
   treatmentNumber: number;
   totalCost: number;
   totalCostPerUnitArea: number;
+  currencyTotals: Record<PriceCurrency, number>;
+  currencyTotalsPerUnitArea: Record<PriceCurrency, number>;
   pricedCount: number;
   totalCount: number;
   items: ProductCostItem[];
@@ -295,6 +298,11 @@ export interface SystemCostReport {
     fungicide: number;
     insecticide: number;
     herbicide: number;
+  };
+  categoryCurrencyTotals: {
+    fungicide: Record<PriceCurrency, number>;
+    insecticide: Record<PriceCurrency, number>;
+    herbicide: Record<PriceCurrency, number>;
   };
   pricedApplications: number;
   totalApplications: number;
@@ -503,6 +511,7 @@ export interface OperationalPlan {
   area: number;
   areaUnit: 'соток' | 'га';
   sowingDate?: string;
+  harvestDateOverride?: string;
   fieldName?: string;
   hybridName?: string;
   period?: number;

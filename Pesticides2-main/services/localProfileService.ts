@@ -280,11 +280,22 @@ export function loadLocalWorkspaceData(profileUid: string): LocalWorkspaceData {
   }
 }
 
-export function saveLocalWorkspaceData(profileUid: string, data: LocalWorkspaceData): void {
+export function saveLocalWorkspaceData(
+  profileUid: string,
+  data: LocalWorkspaceData
+): { ok: boolean; quotaExceeded?: boolean } {
   try {
     localStorage.setItem(`${WORKSPACE_STORAGE_PREFIX}${profileUid}`, JSON.stringify(data));
+    return { ok: true };
   } catch (err) {
+    const quotaExceeded =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22 ||
+        err.code === 1014);
     console.error('Failed to save local workspace data:', err);
+    return { ok: false, quotaExceeded };
   }
 }
 

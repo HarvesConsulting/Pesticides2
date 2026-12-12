@@ -33,7 +33,7 @@ service cloud.firestore {
     }
 
     function isValidChatImageDataUrl(url) {
-      return url is string && url.size() <= 350000 && url.matches('^data:image/(jpeg|png|webp);base64,.*');
+      return url is string && url.size() <= 260000 && url.matches('^data:image/(jpeg|png|webp);base64,.*');
     }
 
     function isValidCommunityMessage(data) {
@@ -79,7 +79,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
+          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -92,6 +92,7 @@ service cloud.firestore {
         && (data.area is int || data.area is float) && data.area > 0 && data.area <= 1000000
         && data.areaUnit in ['соток', 'га']
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
+        && (!('harvestDateOverride' in data) || (data.harvestDateOverride is string && data.harvestDateOverride.size() == 10 && data.harvestDateOverride.matches('^\\d{4}-\\d{2}-\\d{2}$')))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
         && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
@@ -260,7 +261,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
-          'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
+          'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
           'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
@@ -277,6 +278,7 @@ service cloud.firestore {
         && (data.area is int || data.area is float) && data.area > 0 && data.area <= 1000000
         && data.areaUnit in ['соток', 'га']
         && (!('period' in data) || ((data.period is int || data.period is float) && data.period >= 21 && data.period <= 365))
+        && (!('harvestDateOverride' in data) || (data.harvestDateOverride is string && data.harvestDateOverride.size() == 10 && data.harvestDateOverride.matches('^\\d{4}-\\d{2}-\\d{2}$')))
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
         && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
@@ -435,7 +437,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'updatedAt'
+          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(planId)
@@ -628,7 +630,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
-          'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period',
+          'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
           'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'updatedAt'
         ]);
 
@@ -664,8 +666,8 @@ service cloud.firestore {
     }
 
     match /community_messages/{messageId} {
-      allow get: if isValidId(messageId) && existing().text is string;
-      allow list: if request.query.limit != null && request.query.limit <= 150;
+      allow get: if isValidId(messageId) && isSignedIn() && existing().text is string;
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 150;
 
       allow create: if isValidId(messageId)
         && isSignedIn()

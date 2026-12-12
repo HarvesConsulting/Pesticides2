@@ -13,12 +13,67 @@ import {
 } from './productScraper.ts';
 import { findAnalogsOnline } from './analogScraper.ts';
 import { getEuActiveSubstancesDataset } from './euPesticidesService.ts';
+import { generateAgronomistChatReply, type AiChatHistoryItem } from './geminiService.ts';
+
+const RATE_WINDOW_MS = 60_000;
+const rateBuckets = new Map<string, number[]>();
+
+function checkRateLimit(clientIp: string, bucketKey: string, maxRequests: number): boolean {
+  const now = Date.now();
+  const key = `${bucketKey}:${clientIp || 'unknown'}`;
+  const existing = rateBuckets.get(key) || [];
+  const recent = existing.filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (recent.length >= maxRequests) {
+    rateBuckets.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+
+  if (rateBuckets.size > 2000) {
+    for (const [k, list] of rateBuckets.entries()) {
+      const alive = list.filter((ts) => now - ts < RATE_WINDOW_MS);
+      if (alive.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, alive);
+    }
+  }
+  return true;
+}
+
+function isAllowedSameOrigin(headers?: {
+  origin?: string;
+  host?: string;
+  forwardedHost?: string;
+}): boolean {
+  if (!headers?.origin) return true;
+  let originHost: string;
+  try {
+    originHost = new URL(headers.origin).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  const expectedHosts = [headers.forwardedHost, headers.host]
+    .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+    .flatMap((h) => h.split(',').map((part) => part.trim().toLowerCase()));
+
+  if (expectedHosts.length === 0) return true;
+  if (expectedHosts.includes(originHost)) return true;
+  // Allow localhost / 127.0.0.1 dev pairings
+  if (
+    (originHost.startsWith('localhost:') || originHost.startsWith('127.0.0.1:')) &&
+    expectedHosts.some((h) => h.startsWith('localhost:') || h.startsWith('127.0.0.1:') || h.startsWith('0.0.0.0:'))
+  ) {
+    return true;
+  }
+  return false;
+}
 
 const ALLOWED_SOURCE_IDS = new Set<MonitoringSiteInfo['id']>([
   'syngenta',
   'agro-trade',
   'agriks',
   'fermercenter',
+  'hectare',
 ]);
 
 function sanitizeStringArray(input: unknown, maxItems = 400): string[] {
@@ -55,6 +110,12 @@ export async function dispatchApiRequest(params: {
   path: string;
   query?: Record<string, string>;
   body?: unknown;
+  clientIp?: string;
+  headers?: {
+    origin?: string;
+    host?: string;
+    forwardedHost?: string;
+  };
 }): Promise<ApiDispatchResult> {
   const method = params.method.toUpperCase();
   const path = params.path.replace(/\/+$/, '') || '/';
@@ -63,9 +124,77 @@ export async function dispatchApiRequest(params: {
     params.body && typeof params.body === 'object' && !Array.isArray(params.body)
       ? (params.body as Record<string, unknown>)
       : {};
+  const clientIp = params.clientIp || 'unknown';
 
   if (method === 'GET' && path === '/api/health') {
     return { status: 200, payload: { ok: true } };
+  }
+
+  if (method !== 'GET' && method !== 'HEAD' && !isAllowedSameOrigin(params.headers)) {
+    return {
+      status: 403,
+      payload: { error: 'Заборонений крос-доменний запит.' },
+    };
+  }
+
+  const isAiRoute = path === '/api/ai/chat';
+  const isHeavyRoute =
+    method === 'POST' &&
+    (path.startsWith('/api/prices/') ||
+      path.startsWith('/api/products/') ||
+      path === '/api/eu-pesticides/sync');
+  const bucketKey = isAiRoute ? 'ai' : isHeavyRoute ? 'heavy' : 'read';
+  const limitPerMin = isAiRoute ? 15 : isHeavyRoute ? 25 : 90;
+  if (!checkRateLimit(clientIp, bucketKey, limitPerMin)) {
+    return {
+      status: 429,
+      payload: {
+        error: 'Забагато запитів. Зачекайте хвилину та повторіть спробу.',
+      },
+    };
+  }
+
+  if (method === 'POST' && path === '/api/ai/chat') {
+    try {
+      const question = typeof body.question === 'string' ? body.question.trim() : '';
+      if (!question || question.length > 2000) {
+        return {
+          status: 400,
+          payload: { error: 'Введіть запитання (до 2000 символів).' },
+        };
+      }
+      const rawHistory = Array.isArray(body.history) ? body.history : [];
+      const history: AiChatHistoryItem[] = rawHistory
+        .filter(
+          (item): item is AiChatHistoryItem =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            ((item as { role?: unknown }).role === 'user' ||
+              (item as { role?: unknown }).role === 'model') &&
+            typeof (item as { text?: unknown }).text === 'string'
+        )
+        .slice(-24)
+        .map((item) => ({
+          role: item.role,
+          text: item.text.trim().slice(0, 2500),
+        }));
+      const systemInstruction =
+        typeof body.systemInstruction === 'string'
+          ? body.systemInstruction.trim().slice(0, 2000)
+          : undefined;
+
+      const text = await generateAgronomistChatReply({
+        question,
+        history,
+        systemInstruction,
+      });
+      return { status: 200, payload: { text } };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Помилка отримання відповіді від ШІ-консультанта.';
+      const status = message.includes('API-ключ') ? 503 : 502;
+      return { status, payload: { error: message } };
+    }
   }
 
   if (method === 'GET' && path === '/api/eu-pesticides/active-substances') {
@@ -128,7 +257,15 @@ export async function dispatchApiRequest(params: {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Помилка завантаження прайсу з сайту.';
-      return { status: 502, payload: { error: message } };
+      return {
+        status: 200,
+        payload: {
+          sourceId: typeof body.sourceId === 'string' ? body.sourceId.trim() : '',
+          offers: [],
+          error: message,
+          scrapedAt: new Date().toISOString(),
+        },
+      };
     }
   }
 
@@ -145,7 +282,7 @@ export async function dispatchApiRequest(params: {
       const effectiveSources: MonitoringSiteInfo['id'][] =
         sourceIds.length > 0
           ? sourceIds
-          : ['syngenta', 'agro-trade', 'agriks', 'fermercenter'];
+          : ['syngenta', 'agro-trade', 'agriks', 'fermercenter', 'hectare'];
 
       const result = await monitorProductsAcrossSites(
         productNames.length > 0 ? productNames : catalogProductNames,

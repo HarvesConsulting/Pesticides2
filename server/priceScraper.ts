@@ -5,7 +5,7 @@ import net from 'node:net';
 export type PackUnit = 'л' | 'кг' | 'г' | 'мл';
 
 export interface MonitoringSiteInfo {
-  id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter';
+  id: 'syngenta' | 'agro-trade' | 'agriks' | 'fermercenter' | 'hectare';
   name: string;
   baseUrl: string;
   catalogUrl: string;
@@ -75,6 +75,19 @@ export const MONITORING_SITES: MonitoringSiteInfo[] = [
     descriptionUK: 'Агромагазин із широким асортиментом оригінальних препаратів для овочівництва.',
     descriptionEN: 'Agricultural store with wide coverage of original vegetable protection products.',
     brandsCovered: ['BAYER', 'BASF', 'SYNGENTA', 'ADAMA', 'CORTEVA', 'FMC', 'NUFARM'],
+    supportsBulkCatalog: true,
+    supportsDirectSearch: true,
+  },
+  {
+    id: 'hectare',
+    name: 'Hectare (Гектар)',
+    baseUrl: 'https://hectare.ua',
+    catalogUrl: 'https://hectare.ua/internet-magazin/zasobi-zakhistu-roslin',
+    descriptionUK:
+      'Всеукраїнський агромаркетплейс ЗЗР — фунгіциди, інсектициди, гербіциди провідних світових і вітчизняних брендів.',
+    descriptionEN:
+      'Ukrainian agricultural marketplace for fungicides, insecticides, and herbicides from leading brands.',
+    brandsCovered: ['SYNGENTA', 'BAYER', 'BASF', 'ADAMA', 'CORTEVA', 'FMC', 'ALFA SMART AGRO', 'UKRAVIT'],
     supportsBulkCatalog: true,
     supportsDirectSearch: true,
   },
@@ -177,6 +190,13 @@ export async function fetchSafeHtml(rawUrl: string): Promise<{ html: string; fin
       }
 
       if (!res.ok) {
+        const cfMitigated = (res.headers.get('cf-mitigated') || '').toLowerCase();
+        const serverHeader = (res.headers.get('server') || '').toLowerCase();
+        if (res.status === 403 && (cfMitigated === 'challenge' || serverHeader.includes('cloudflare'))) {
+          throw new Error(
+            `Сайт ${currentUrl.hostname} захищено Cloudflare (HTTP 403) — автоматичний серверний запит заблоковано.`
+          );
+        }
         throw new Error(`HTTP ${res.status} (${currentUrl.hostname})`);
       }
 
@@ -185,12 +205,41 @@ export async function fetchSafeHtml(rawUrl: string): Promise<{ html: string; fin
         throw new Error('Відповідь сайту перевищує допустимий ліміт розміру.');
       }
 
-      const buffer = await res.arrayBuffer();
-      if (buffer.byteLength > MAX_RESPONSE_BYTES) {
-        throw new Error('Відповідь сайту перевищує допустимий ліміт розміру.');
+      let bytes: Uint8Array;
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+            totalBytes += value.byteLength;
+            if (totalBytes > MAX_RESPONSE_BYTES) {
+              await reader.cancel().catch(() => {});
+              throw new Error('Відповідь сайту перевищує допустимий ліміт розміру.');
+            }
+            chunks.push(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        bytes = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+      } else {
+        const buffer = await res.arrayBuffer();
+        if (buffer.byteLength > MAX_RESPONSE_BYTES) {
+          throw new Error('Відповідь сайту перевищує допустимий ліміт розміру.');
+        }
+        bytes = new Uint8Array(buffer);
       }
 
-      const html = new TextDecoder('utf-8').decode(buffer);
+      const html = new TextDecoder('utf-8').decode(bytes);
       return { html, finalUrl: currentUrl.toString() };
     } finally {
       clearTimeout(timer);
@@ -631,11 +680,20 @@ export async function scrapeAgriks(
   ];
   const results = await Promise.allSettled(urls.map((u) => fetchSafeHtml(u)));
   const merged = new Map<string, ScrapedPriceOffer>();
+  let firstError: unknown = null;
+  let fulfilledCount = 0;
   for (const r of results) {
-    if (r.status !== 'fulfilled') continue;
+    if (r.status !== 'fulfilled') {
+      if (!firstError) firstError = r.reason;
+      continue;
+    }
+    fulfilledCount++;
     for (const o of parseAgriksHtml(r.value.html, catalogProductNames)) {
       if (!merged.has(o.sourceUrl)) merged.set(o.sourceUrl, o);
     }
+  }
+  if (fulfilledCount === 0 && firstError) {
+    throw firstError instanceof Error ? firstError : new Error(String(firstError));
   }
   return Array.from(merged.values());
 }
@@ -717,6 +775,216 @@ export async function scrapeFermerCenter(
   return Array.from(merged.values());
 }
 
+function parseHectareHtml(
+  html: string,
+  catalogProductNames: string[],
+  pageUrl = 'https://hectare.ua/internet-magazin/zasobi-zakhistu-roslin'
+): ScrapedPriceOffer[] {
+  const $ = cheerio.load(html);
+  const offers: ScrapedPriceOffer[] = [];
+  const seen = new Set<string>();
+
+  const pushOffer = (params: {
+    title: string;
+    price: number;
+    href: string;
+    extraText?: string;
+    inStock?: boolean;
+  }) => {
+    const cleanTitle = params.title.replace(/\s+/g, ' ').trim();
+    if (!cleanTitle || !params.price || params.price <= 0) return;
+    let fullUrl = pageUrl;
+    try {
+      fullUrl = new URL(params.href || pageUrl, 'https://hectare.ua').toString();
+    } catch {
+      fullUrl = pageUrl;
+    }
+    const dedupeKey = `${fullUrl}::${cleanTitle.toLowerCase()}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+
+    const { packAmount, packUnit, explicitPackFound } = parsePackFromText(
+      cleanTitle,
+      fullUrl,
+      params.extraText
+    );
+    offers.push(
+      buildOffer({
+        rawTitle: cleanTitle,
+        price: params.price,
+        packAmount,
+        packUnit,
+        sourceId: 'hectare',
+        sourceName: 'Hectare (Гектар)',
+        sourceUrl: fullUrl,
+        inStock: params.inStock ?? true,
+        catalogProductNames,
+        packInferred: !explicitPackFound,
+      })
+    );
+  };
+
+  // 1. Parse JSON-LD structured Product / ItemList data if present
+  $('script[type="application/ld+json"]').each((_, el) => {
+    const rawJson = $(el).html();
+    if (!rawJson) return;
+    try {
+      const parsed = JSON.parse(rawJson);
+      const nodes: Record<string, unknown>[] = [];
+      const collect = (node: unknown) => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) {
+          node.forEach(collect);
+          return;
+        }
+        const rec = node as Record<string, unknown>;
+        if (rec['@type'] === 'Product') {
+          nodes.push(rec);
+        } else if (rec['@type'] === 'ItemList' && Array.isArray(rec.itemListElement)) {
+          for (const entry of rec.itemListElement) {
+            if (entry && typeof entry === 'object') {
+              const entryRec = entry as Record<string, unknown>;
+              collect(entryRec.item || entryRec);
+            }
+          }
+        } else if (Array.isArray(rec['@graph'])) {
+          collect(rec['@graph']);
+        }
+      };
+      collect(parsed);
+
+      for (const item of nodes) {
+        const title = typeof item.name === 'string' ? item.name : '';
+        const rawOffers = item.offers;
+        const offerObj = (Array.isArray(rawOffers) ? rawOffers[0] : rawOffers) as
+          | Record<string, unknown>
+          | undefined;
+        const price = parsePriceNumber(String(offerObj?.price ?? offerObj?.lowPrice ?? ''));
+        if (!title || !price) continue;
+        const href =
+          (typeof offerObj?.url === 'string' && offerObj.url) ||
+          (typeof item.url === 'string' && item.url) ||
+          pageUrl;
+        const availability = String(offerObj?.availability || '');
+        const inStock = !/OutOfStock|Discontinued/i.test(availability);
+        pushOffer({
+          title,
+          price,
+          href,
+          extraText: typeof item.description === 'string' ? item.description : undefined,
+          inStock,
+        });
+      }
+    } catch {
+      // ignore invalid JSON-LD blocks
+    }
+  });
+
+  // 2. Parse catalog product cards
+  const cardSelectors = [
+    '[itemtype*="schema.org/Product"]',
+    '.product-card',
+    '.product-item',
+    '.catalog-item',
+    '.goods-item',
+    '.card-product',
+    '.item-product',
+    '.products-list .item',
+    '.catalog-products .item',
+  ].join(', ');
+
+  $(cardSelectors).each((_, el) => {
+    const card = $(el);
+    const link = card
+      .find(
+        'a.product-title, a.product-name, .product-title a, .product-name a, .title a, .name a, h3 a, h4 a, a[href*="/internet-magazin/"]'
+      )
+      .filter((__, aEl) => $(aEl).text().trim().length >= 2)
+      .first();
+    const title =
+      link.text().trim() ||
+      card.find('[itemprop="name"]').first().text().trim() ||
+      card.find('img').first().attr('alt')?.trim() ||
+      '';
+    const href =
+      link.attr('href') ||
+      card.find('a[href*="/internet-magazin/"]').first().attr('href') ||
+      card.find('a').first().attr('href') ||
+      '';
+
+    const priceNode = card
+      .find('.price-new, .new-price, .current-price, .product-price, [itemprop="price"], .price')
+      .first()
+      .clone();
+    priceNode.find('del, s, .old-price, .price-old').remove();
+    const priceRaw =
+      priceNode.attr('content') ||
+      card.find('[itemprop="price"]').first().attr('content') ||
+      priceNode.text().trim();
+    const price = parsePriceNumber(priceRaw);
+    if (!title || !price || !href) return;
+
+    const cardText = card.text().replace(/\s+/g, ' ').trim();
+    const outOfStock =
+      card.find('.out-of-stock, .not-available, .unavailable').length > 0 ||
+      /немає\s+в\s+наявності|нет\s+в\s+наличии|відсутній/i.test(cardText);
+
+    pushOffer({
+      title,
+      price,
+      href,
+      extraText: cardText,
+      inStock: !outOfStock,
+    });
+  });
+
+  return offers;
+}
+
+export async function scrapeHectare(
+  query?: string,
+  catalogProductNames: string[] = []
+): Promise<ScrapedPriceOffer[]> {
+  if (query && query.trim()) {
+    const searchUrl = `https://hectare.ua/internet-magazin?search=${encodeURIComponent(
+      query.trim()
+    )}`;
+    const { html, finalUrl } = await fetchSafeHtml(searchUrl);
+    return parseHectareHtml(html, catalogProductNames, finalUrl);
+  }
+
+  const urls = [
+    'https://hectare.ua/internet-magazin/fungitsidi',
+    'https://hectare.ua/internet-magazin/fungitsidi/2',
+    'https://hectare.ua/internet-magazin/insektitsidi',
+    'https://hectare.ua/internet-magazin/insektitsidi/2',
+    'https://hectare.ua/internet-magazin/gerbitsidi',
+    'https://hectare.ua/internet-magazin/gerbitsidi/2',
+    'https://hectare.ua/internet-magazin/zasobi-zakhistu-roslin',
+  ];
+  const results = await Promise.allSettled(urls.map((u) => fetchSafeHtml(u)));
+  const merged = new Map<string, ScrapedPriceOffer>();
+  let firstError: unknown = null;
+  let fulfilledCount = 0;
+
+  for (const r of results) {
+    if (r.status !== 'fulfilled') {
+      if (!firstError) firstError = r.reason;
+      continue;
+    }
+    fulfilledCount++;
+    for (const o of parseHectareHtml(r.value.html, catalogProductNames, r.value.finalUrl)) {
+      if (!merged.has(o.sourceUrl)) merged.set(o.sourceUrl, o);
+    }
+  }
+
+  if (fulfilledCount === 0 && firstError) {
+    throw firstError instanceof Error ? firstError : new Error(String(firstError));
+  }
+
+  return Array.from(merged.values());
+}
+
 export async function scrapeMonitoringSource(
   sourceId: MonitoringSiteInfo['id'],
   query?: string,
@@ -735,6 +1003,9 @@ export async function scrapeMonitoringSource(
       break;
     case 'fermercenter':
       offers = await scrapeFermerCenter(query, catalogProductNames);
+      break;
+    case 'hectare':
+      offers = await scrapeHectare(query, catalogProductNames);
       break;
     default:
       throw new Error('Невідомий сайт для парсингу.');
@@ -793,6 +1064,10 @@ export async function scrapeCustomHttpsUrl(
   }
   if (hostname.includes('fermercenter.com')) {
     const listOffers = parseFermerCenterHtml(html, catalogProductNames);
+    if (listOffers.length > 0) return listOffers;
+  }
+  if (hostname.includes('hectare.ua')) {
+    const listOffers = parseHectareHtml(html, catalogProductNames, finalUrl);
     if (listOffers.length > 0) return listOffers;
   }
 
@@ -943,7 +1218,7 @@ async function enrichMatchedOfferPacks(offers: ScrapedPriceOffer[]): Promise<voi
 
 export async function monitorProductsAcrossSites(
   productNames: string[],
-  sourceIds: MonitoringSiteInfo['id'][] = ['syngenta', 'agro-trade', 'agriks', 'fermercenter'],
+  sourceIds: MonitoringSiteInfo['id'][] = ['syngenta', 'agro-trade', 'agriks', 'fermercenter', 'hectare'],
   catalogProductNames: string[] = []
 ): Promise<{
   offers: ScrapedPriceOffer[];
@@ -952,6 +1227,7 @@ export async function monitorProductsAcrossSites(
   const safeCatalog = catalogProductNames.length > 0 ? catalogProductNames : productNames;
   const siteStats: Array<{ sourceId: string; sourceName: string; count: number; error?: string }> = [];
   const allOffers: ScrapedPriceOffer[] = [];
+  const failedBulkSources = new Set<MonitoringSiteInfo['id']>();
 
   // Step 1: Run bulk catalog crawls across selected sources in parallel
   const bulkJobs = sourceIds.map(async (sourceId) => {
@@ -965,6 +1241,7 @@ export async function monitorProductsAcrossSites(
       });
       allOffers.push(...list);
     } catch (err) {
+      failedBulkSources.add(sourceId);
       siteStats.push({
         sourceId,
         sourceName: meta?.name || sourceId,
@@ -975,13 +1252,17 @@ export async function monitorProductsAcrossSites(
   });
   await Promise.all(bulkJobs);
 
-  // Step 2: For requested products not yet matched in bulk catalogs, run targeted search queries on search-capable sites
+  // Step 2: For requested products not yet matched in bulk catalogs, run targeted search queries on healthy search-capable sites
   const matchedSet = new Set(
     allOffers.map((o) => o.matchedProductName).filter((x): x is string => Boolean(x))
   );
   const missingNames = productNames.filter((n) => !matchedSet.has(n)).slice(0, 75);
 
-  const searchSites = sourceIds.filter((id) => id === 'agro-trade' || id === 'agriks' || id === 'fermercenter');
+  const searchSites = sourceIds.filter(
+    (id) =>
+      !failedBulkSources.has(id) &&
+      (id === 'agro-trade' || id === 'agriks' || id === 'fermercenter' || id === 'hectare')
+  );
   if (missingNames.length > 0 && searchSites.length > 0) {
     const CONCURRENCY = 6;
     for (let i = 0; i < missingNames.length; i += CONCURRENCY) {

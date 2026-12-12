@@ -272,23 +272,21 @@ const Header: React.FC<HeaderProps> = ({
     { name: 'Міравіс® Нео', activeIngredientEN: 'azoxystrobin + pydiflumetofen + propiconazole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700', url: 'https://www.syngenta.ua/sites/g/files/kgtney1466/files/media/document/2023/12/22/%D0%BA%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3_%D0%BD%D0%BE%D0%B2%D0%B8%D0%BD%D0%BE%D0%BA_%D0%BA.pdf' },
   ];
 
-  const handleFindPrice = (product: TopProductItem) => {
-    if (product.url) {
-      window.open(product.url, '_blank', 'noopener,noreferrer');
-    } else {
-      const query = encodeURIComponent(`${product.name} ціна купити`);
-      window.open(`https://www.google.com/search?q=${query}`, '_blank', 'noopener,noreferrer');
-    }
+  const getProductSearchUrl = (product: TopProductItem): string => {
+    if (product.url) return product.url;
+    const query = encodeURIComponent(`${product.name} ціна купити`);
+    return `https://www.google.com/search?q=${query}`;
   };
 
   const renderTickerSet = (keyPrefix: string) =>
     topProducts.map((product) => {
       const displayName = language === 'uk' ? product.name : product.activeIngredientEN;
       return (
-        <button
+        <a
           key={`${keyPrefix}-${product.name}`}
-          type="button"
-          onClick={() => handleFindPrice(product)}
+          href={getProductSearchUrl(product)}
+          target="_blank"
+          rel="noopener noreferrer"
           title={`${product.categoryLabel}: ${displayName} — ${t('findPrice')}`}
           className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-slate-700 hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
         >
@@ -298,7 +296,7 @@ const Header: React.FC<HeaderProps> = ({
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span className="font-semibold text-slate-800 hover:text-emerald-700">{displayName}</span>
           <span className="text-[11px] text-slate-400">↗</span>
-        </button>
+        </a>
       );
     });
 

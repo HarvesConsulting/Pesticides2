@@ -1,5 +1,6 @@
 import {
   CustomProductType,
+  OperationalPlan,
   PlotType,
   PriceCurrency,
   ProductPriceEntry,
@@ -68,6 +69,10 @@ export interface ProductAnalyticsRow {
   stockMassG: number;
   stockVolumeMl: number;
   stockUnitMismatch: boolean;
+  executedMassG: number;
+  executedVolumeMl: number;
+  remainingMassG: number;
+  remainingVolumeMl: number;
   netMassG: number;
   netVolumeMl: number;
   surplusMassG: number;
@@ -94,6 +99,7 @@ export interface SystemAnalyticsSummary {
   primaryCurrency: PriceCurrency;
   primaryTotalCost: number;
   costPerAreaUnit: number | null;
+  costPerAreaByCurrency: Record<PriceCurrency, number>;
   categoryTotals: Record<CustomProductType, Record<PriceCurrency, number>>;
 }
 
@@ -162,13 +168,39 @@ export interface FreeStockRemainder {
   unitMismatch: boolean;
 }
 
+function buildCompletedTreatmentIndicesMap(
+  operationalPlans: OperationalPlan[] = []
+): Map<string, Set<number>> {
+  const completedByBasePlanId = new Map<string, Set<number>>();
+  for (const op of operationalPlans || []) {
+    if (!op || !op.basePlanId) continue;
+    let set = completedByBasePlanId.get(op.basePlanId);
+    if (!set) {
+      set = new Set<number>();
+      completedByBasePlanId.set(op.basePlanId, set);
+    }
+    (op.plan || []).forEach((tr) => {
+      if (!tr) return;
+      const isDoneOrCancelled =
+        tr.status === 'executed' || tr.status === 'executed_modified' || Boolean(tr.isCancelled);
+      if (isDoneOrCancelled && typeof tr.baseTreatmentIndex === 'number' && tr.baseTreatmentIndex >= 0) {
+        set!.add(tr.baseTreatmentIndex);
+      }
+    });
+  }
+  return completedByBasePlanId;
+}
+
 export function computeFreeStockRemainders(
   stockEntries: ProductStockEntry[],
   savedPlans: SavedPlan[],
-  excludePlanId?: string | null
+  excludePlanId?: string | null,
+  operationalPlans: OperationalPlan[] = []
 ): Map<string, FreeStockRemainder> {
   const result = new Map<string, FreeStockRemainder>();
   if (!stockEntries || stockEntries.length === 0) return result;
+
+  const completedByBasePlanId = buildCompletedTreatmentIndicesMap(operationalPlans);
 
   for (const entry of stockEntries) {
     if (!entry || entry.quantity <= 0 || !entry.productName) continue;
@@ -203,7 +235,14 @@ export function computeFreeStockRemainders(
     if (!savedPlan || (excludePlanId && savedPlan.id === excludePlanId)) continue;
     if (!savedPlan.area || savedPlan.area <= 0) continue;
 
-    for (const treatment of savedPlan.plan || []) {
+    const completedIndices = completedByBasePlanId.get(savedPlan.id);
+
+    for (let tIdx = 0; tIdx < (savedPlan.plan || []).length; tIdx += 1) {
+      if (completedIndices && completedIndices.has(tIdx)) {
+        // Already executed (deducted from warehouse) or cancelled operationally — do not reserve again
+        continue;
+      }
+      const treatment = savedPlan.plan[tIdx];
       if (!treatment) continue;
       for (const prod of treatment.products || []) {
         if (!prod || !prod.productName) continue;
@@ -281,8 +320,10 @@ export function getActiveCurrencies(totals: Record<PriceCurrency, number>): Pric
 export function buildSystemsAnalytics(
   plans: SavedPlan[],
   prices: ProductPriceEntry[],
-  stockEntries: ProductStockEntry[] = []
+  stockEntries: ProductStockEntry[] = [],
+  operationalPlans: OperationalPlan[] = []
 ): SystemsAnalyticsReport {
+  const completedByBasePlanId = buildCompletedTreatmentIndicesMap(operationalPlans);
   const globalCurrencyTotals = emptyCurrencyRecord();
   const globalNetCurrencyTotals = emptyCurrencyRecord();
   const globalStockSavedCurrencyTotals = emptyCurrencyRecord();
@@ -309,6 +350,8 @@ export function buildSystemsAnalytics(
     applicationsCount: number;
     totalMassG: number;
     totalVolumeMl: number;
+    executedMassG: number;
+    executedVolumeMl: number;
     nonAreaOccurrences: number;
     pricedCount: number;
     mismatchCount: number;
@@ -394,9 +437,12 @@ export function buildSystemsAnalytics(
     let sysApplications = 0;
     let sysPricedApplications = 0;
 
+    const completedIndices = completedByBasePlanId.get(savedPlan.id);
+
     for (let tIdx = 0; tIdx < treatments.length; tIdx += 1) {
       const treatment = treatments[tIdx];
       if (!treatment) continue;
+      const isTreatmentCompleted = Boolean(completedIndices && completedIndices.has(tIdx));
       const products = treatment.products || [];
       const tNum = treatment.treatmentNumber ?? tIdx + 1;
 
@@ -430,6 +476,8 @@ export function buildSystemsAnalytics(
             applicationsCount: 0,
             totalMassG: 0,
             totalVolumeMl: 0,
+            executedMassG: 0,
+            executedVolumeMl: 0,
             nonAreaOccurrences: 0,
             pricedCount: 0,
             mismatchCount: 0,
@@ -465,9 +513,11 @@ export function buildSystemsAnalytics(
           if (base?.dimension === 'mass') {
             massG = base.baseAmount;
             acc.totalMassG += massG;
+            if (isTreatmentCompleted) acc.executedMassG += massG;
           } else if (base?.dimension === 'volume') {
             volumeMl = base.baseAmount;
             acc.totalVolumeMl += volumeMl;
+            if (isTreatmentCompleted) acc.executedVolumeMl += volumeMl;
           } else {
             isNonArea = true;
             acc.nonAreaOccurrences += 1;
@@ -561,6 +611,14 @@ export function buildSystemsAnalytics(
         savedPlan.area > 0 && sysPrimaryTotalCost > 0
           ? roundMoney(sysPrimaryTotalCost / savedPlan.area)
           : null,
+      costPerAreaByCurrency:
+        savedPlan.area > 0
+          ? {
+              UAH: roundMoney(roundedSysCurrency.UAH / savedPlan.area),
+              USD: roundMoney(roundedSysCurrency.USD / savedPlan.area),
+              EUR: roundMoney(roundedSysCurrency.EUR / savedPlan.area),
+            }
+          : emptyCurrencyRecord(),
       categoryTotals: {
         fungicide: {
           UAH: roundMoney(sysCategoryTotals.fungicide.UAH),
@@ -620,12 +678,17 @@ export function buildSystemsAnalytics(
       stockUnitMismatchSet.add(acc.productName);
     }
 
-    const netMassG = stockUnitMismatch ? acc.totalMassG : Math.max(0, acc.totalMassG - stockMassG);
+    // Remaining seasonal need excludes treatments already executed/cancelled operationally,
+    // avoiding double-counting when warehouse stock was already deducted upon execution.
+    const remainingMassG = Math.max(0, acc.totalMassG - acc.executedMassG);
+    const remainingVolumeMl = Math.max(0, acc.totalVolumeMl - acc.executedVolumeMl);
+
+    const netMassG = stockUnitMismatch ? remainingMassG : Math.max(0, remainingMassG - stockMassG);
     const netVolumeMl = stockUnitMismatch
-      ? acc.totalVolumeMl
-      : Math.max(0, acc.totalVolumeMl - stockVolumeMl);
-    const surplusMassG = stockUnitMismatch ? 0 : Math.max(0, stockMassG - acc.totalMassG);
-    const surplusVolumeMl = stockUnitMismatch ? 0 : Math.max(0, stockVolumeMl - acc.totalVolumeMl);
+      ? remainingVolumeMl
+      : Math.max(0, remainingVolumeMl - stockVolumeMl);
+    const surplusMassG = stockUnitMismatch ? 0 : Math.max(0, stockMassG - remainingMassG);
+    const surplusVolumeMl = stockUnitMismatch ? 0 : Math.max(0, stockVolumeMl - remainingVolumeMl);
 
     const hasGrossNeed = acc.totalMassG > 0.0001 || acc.totalVolumeMl > 0.0001;
     const isCoveredByStock =
@@ -760,6 +823,10 @@ export function buildSystemsAnalytics(
       stockMassG,
       stockVolumeMl,
       stockUnitMismatch,
+      executedMassG: acc.executedMassG,
+      executedVolumeMl: acc.executedVolumeMl,
+      remainingMassG,
+      remainingVolumeMl,
       netMassG,
       netVolumeMl,
       surplusMassG,

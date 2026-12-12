@@ -89,6 +89,19 @@ const DEFAULT_MONITORING_SITES: MonitoringSiteInfo[] = [
     supportsBulkCatalog: true,
     supportsDirectSearch: true,
   },
+  {
+    id: 'hectare',
+    name: 'Hectare (Гектар)',
+    baseUrl: 'https://hectare.ua',
+    catalogUrl: 'https://hectare.ua/internet-magazin/zasobi-zakhistu-roslin',
+    descriptionUK:
+      'Всеукраїнський агромаркетплейс ЗЗР — фунгіциди, інсектициди, гербіциди провідних світових і вітчизняних брендів.',
+    descriptionEN:
+      'Ukrainian agricultural marketplace for fungicides, insecticides, and herbicides from leading brands.',
+    brandsCovered: ['SYNGENTA', 'BAYER', 'BASF', 'ADAMA', 'CORTEVA', 'FMC', 'ALFA SMART AGRO', 'UKRAVIT'],
+    supportsBulkCatalog: true,
+    supportsDirectSearch: true,
+  },
 ];
 
 interface ParsedOfferSelection {
@@ -378,26 +391,32 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
       }
 
       const result = await monitorAllSites(targetNames, catalogNames);
+      const offers = Array.isArray(result?.offers) ? result.offers : [];
+      const siteStats = Array.isArray(result?.siteStats) ? result.siteStats : [];
+      const updatedAtLabel = new Date(result?.scrapedAt || Date.now()).toLocaleTimeString(
+        isUk ? 'uk-UA' : 'en-US',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+        }
+      );
       const nextStats: Record<string, { count: number; error?: string; updatedAt?: string }> = {};
-      result.siteStats.forEach((st) => {
+      siteStats.forEach((st) => {
         nextStats[st.sourceId] = {
           count: st.count,
           error: st.error,
-          updatedAt: new Date(result.scrapedAt).toLocaleTimeString(isUk ? 'uk-UA' : 'en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          updatedAt: updatedAtLabel,
         };
       });
       setSiteStatsMap((prev) => ({ ...prev, ...nextStats }));
-      hydrateParsedOffers(result.offers);
+      hydrateParsedOffers(offers);
       const matchedCount = new Set(
-        result.offers.map((o) => o.matchedProductName).filter(Boolean)
+        offers.map((o) => o.matchedProductName).filter(Boolean)
       ).size;
       setScrapeNotice(
         isUk
-          ? `Знайдено ${result.offers.length} товарних пропозицій; зіставлено з ${matchedCount} препаратами каталогу.`
-          : `Found ${result.offers.length} listings matched to ${matchedCount} catalog products.`
+          ? `Знайдено ${offers.length} товарних пропозицій; зіставлено з ${matchedCount} препаратами каталогу.`
+          : `Found ${offers.length} listings matched to ${matchedCount} catalog products.`
       );
     } catch (err) {
       setScrapeError(err instanceof Error ? err.message : 'Помилка моніторингу сайтів.');
@@ -412,24 +431,30 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     setScrapeNotice(null);
     try {
       const result = await scrapeSourcePrices(sourceId, catalogNames);
+      const offers = Array.isArray(result?.offers) ? result.offers : [];
+      const updatedAt = new Date(result?.scrapedAt || Date.now()).toLocaleTimeString(
+        isUk ? 'uk-UA' : 'en-US',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+        }
+      );
+      const offersCount = offers.length;
       setSiteStatsMap((prev) => ({
         ...prev,
         [sourceId]: {
-          count: result.offers.length,
-          updatedAt: new Date(result.scrapedAt).toLocaleTimeString(isUk ? 'uk-UA' : 'en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          count: offersCount,
+          updatedAt,
         },
       }));
-      hydrateParsedOffers(result.offers);
+      hydrateParsedOffers(offers);
       const matchedCount = new Set(
-        result.offers.map((o) => o.matchedProductName).filter(Boolean)
+        offers.map((o) => o.matchedProductName).filter(Boolean)
       ).size;
       setScrapeNotice(
         isUk
-          ? `Отримано ${result.offers.length} позицій; зіставлено з ${matchedCount} препаратами каталогу.`
-          : `Loaded ${result.offers.length} listings (${matchedCount} matched).`
+          ? `Отримано ${offersCount} позицій; зіставлено з ${matchedCount} препаратами каталогу.`
+          : `Loaded ${offersCount} listings (${matchedCount} matched).`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Помилка парсингу сайту.';
@@ -448,18 +473,19 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     setScrapeNotice(null);
     try {
       const res = await parseCustomPriceUrl(customUrl.trim(), catalogNames);
-      if (res.offers.length === 0) {
+      const offers = Array.isArray(res?.offers) ? res.offers : [];
+      if (offers.length === 0) {
         setScrapeError(
           isUk
             ? 'На вказаній сторінці не вдалося автоматично розпізнати ціну товару.'
             : 'Could not extract structured product pricing from this URL.'
         );
       } else {
-        hydrateParsedOffers(res.offers);
+        hydrateParsedOffers(offers);
         setScrapeNotice(
           isUk
-            ? `Розпізнано ${res.offers.length} позицій зі сторінки.`
-            : `Extracted ${res.offers.length} offers from URL.`
+            ? `Розпізнано ${offers.length} позицій зі сторінки.`
+            : `Extracted ${offers.length} offers from URL.`
         );
       }
     } catch (err) {
@@ -478,13 +504,14 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
     setProductLookupOffers(null);
     try {
       const result = await monitorAllSites([productName], [productName]);
+      const offers = Array.isArray(result?.offers) ? result.offers : [];
       const queryTokens = productName
         .toLowerCase()
         .replace(/[®™©]/g, '')
         .split(/[\s,]+/)
         .filter((w) => w.length >= 4);
       const expectedForProduct = expectedUnitMap.get(productName.trim().toLowerCase()) || null;
-      const relevant = result.offers
+      const relevant = offers
         .filter((o) => {
           if (o.matchedProductName) return true;
           const tLower = o.rawTitle.toLowerCase();
@@ -961,8 +988,8 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
             <CollapsibleInfo variant="inline" className="mt-1">
               <p className="text-xs text-slate-500">
                 {isUk
-                  ? 'Прямий парсинг каталогів 4 перевірених українських агромагазинів, що охоплюють усі бренди бази даних.'
-                  : 'Direct catalog scraping across 4 Ukrainian crop-protection stores covering all catalog manufacturers.'}
+                  ? `Прямий парсинг каталогів ${sites.length} перевірених українських агромагазинів, що охоплюють усі бренди бази даних.`
+                  : `Direct catalog scraping across ${sites.length} Ukrainian crop-protection stores covering all catalog manufacturers.`}
               </p>
             </CollapsibleInfo>
           </div>

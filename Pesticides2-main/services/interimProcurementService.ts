@@ -1,5 +1,6 @@
 import {
   InterimStockDeduction,
+  OperationalPlan,
   PlotType,
   PriceCurrency,
   PricePackUnit,
@@ -87,6 +88,7 @@ export function evaluateInterimProductDemands(params: {
   productStock: ProductStockEntry[];
   productPrices: ProductPriceEntry[];
   savedPlans: SavedPlan[];
+  operationalPlans?: OperationalPlan[];
   useFreeStockOnly: boolean;
 }): InterimProductDemandEvaluation[] {
   const {
@@ -96,10 +98,11 @@ export function evaluateInterimProductDemands(params: {
     productStock,
     productPrices,
     savedPlans,
+    operationalPlans = [],
     useFreeStockOnly,
   } = params;
 
-  const freeRemainders = computeFreeStockRemainders(productStock, savedPlans);
+  const freeRemainders = computeFreeStockRemainders(productStock, savedPlans, undefined, operationalPlans);
 
   return (products || []).map((product) => {
     const rate = (plotType === 'home' ? product.rateHome : product.rateField) || '';

@@ -472,17 +472,29 @@ export function evaluateSingleEventPhi(params: {
   eventDateISO: string;
   sowingDate?: string;
   period?: number;
+  harvestDateOverride?: string;
   treatmentNumber: number;
   customOverrides?: Record<string, number>;
 }): Array<{ productName: string; phiDays: number; daysUntilHarvest: number; shortfallDays: number }> {
-  const { products, eventDateISO, sowingDate, period, treatmentNumber, customOverrides } = params;
+  const {
+    products,
+    eventDateISO,
+    sowingDate,
+    period,
+    harvestDateOverride,
+    treatmentNumber,
+    customOverrides,
+  } = params;
   if (treatmentNumber < 0) return [];
-  const parsedSowing = parseLocalDate(sowingDate);
   const parsedEvent = parseLocalDate(eventDateISO);
-  if (!parsedSowing || !parsedEvent) return [];
+  if (!parsedEvent) return [];
+
+  const parsedHarvestOverride = parseLocalDate(harvestDateOverride);
+  const parsedSowing = parseLocalDate(sowingDate);
+  if (!parsedHarvestOverride && !parsedSowing) return [];
 
   const safePeriod = Number.isFinite(period) && (period || 0) > 0 ? Math.round(period!) : 90;
-  const harvestDate = addDays(parsedSowing, safePeriod);
+  const harvestDate = parsedHarvestOverride || addDays(parsedSowing!, safePeriod);
   const daysUntilHarvest = Math.round(
     (harvestDate.getTime() - parsedEvent.getTime()) / (24 * 60 * 60 * 1000)
   );

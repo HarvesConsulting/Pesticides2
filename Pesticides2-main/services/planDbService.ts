@@ -102,6 +102,11 @@ function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
 
+  const rawHarvestOverride = (input.harvestDateOverride || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawHarvestOverride)) {
+    payload.harvestDateOverride = rawHarvestOverride;
+  }
+
   return payload;
 }
 
@@ -143,6 +148,11 @@ export function subscribeProtectionPlans(
           fieldName: typeof data.fieldName === 'string' ? data.fieldName : undefined,
           hybridName: typeof data.hybridName === 'string' ? data.hybridName : undefined,
           period: typeof data.period === 'number' ? data.period : undefined,
+          harvestDateOverride:
+            typeof data.harvestDateOverride === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(data.harvestDateOverride)
+              ? data.harvestDateOverride
+              : undefined,
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
           isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
@@ -196,6 +206,7 @@ export async function createProtectionPlan(
       fieldName: sanitized.fieldName as string,
       hybridName: sanitized.hybridName as string | undefined,
       period: sanitized.period as number | undefined,
+      harvestDateOverride: sanitized.harvestDateOverride as string | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
@@ -229,6 +240,9 @@ export async function updateProtectionPlan(
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
+    harvestDateOverride: sanitized.harvestDateOverride
+      ? sanitized.harvestDateOverride
+      : deleteField(),
     updatedAt: serverTimestamp(),
   };
 
@@ -246,6 +260,7 @@ export async function updateProtectionPlan(
       fieldName: sanitized.fieldName as string,
       hybridName: sanitized.hybridName as string | undefined,
       period: sanitized.period as number | undefined,
+      harvestDateOverride: sanitized.harvestDateOverride as string | undefined,
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
