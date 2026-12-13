@@ -84,6 +84,8 @@ interface IntegratedSystemTableProps {
     checkResult?: ProductRegistryCheckResult
   ) => void;
   readOnly?: boolean;
+  compactView?: boolean;
+  onSwitchToEditMode?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
   undoCount?: number;
@@ -120,6 +122,8 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
     onOpenAnalogModal,
     onOpenStateRegistryReplaceModal,
     readOnly = false,
+    compactView = false,
+    onSwitchToEditMode,
     canUndo = false,
     canRedo = false,
     undoCount = 0,
@@ -419,11 +423,12 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
             );
         }
 
-        const isCustomActive = activeUniformInterval !== null && ![5, 7, 10].includes(activeUniformInterval);
+        const presetIntervals = [5, 7, 10, 14];
+        const isCustomActive = activeUniformInterval !== null && !presetIntervals.includes(activeUniformInterval);
 
         return (
             <div className="flex flex-wrap items-center gap-1 normal-case font-medium">
-                {[5, 7, 10].map((days) => {
+                {presetIntervals.map((days) => {
                     const isActive = activeUniformInterval === days;
                     return (
                         <button
@@ -459,6 +464,292 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
             </div>
         );
     };
+
+    if (compactView) {
+      const hasAnyPricedProduct = costReport.uniquePricedProducts > 0;
+      const totalCheckIssues =
+        (resistanceReport?.issues?.length ?? 0) +
+        (compatibilityReport?.allIssues?.length ?? 0) +
+        (rotationReport?.exceededProducts?.length ?? 0) +
+        (phiReport?.violations?.length ?? 0) +
+        (registryReport?.issueCount ?? 0);
+
+      const formattedTotalCost = !hasAnyPricedProduct
+        ? null
+        : costReport.mixedCurrencies
+          ? (['UAH', 'USD', 'EUR'] as PriceCurrency[])
+              .filter((c) => costReport.currencyTotals[c] > 0)
+              .map((c) => formatMoney(costReport.currencyTotals[c], c, language))
+              .join(' + ')
+          : formatMoney(costReport.totalCost, costReport.primaryCurrency, language);
+
+      const formattedCostPerUnit = !hasAnyPricedProduct
+        ? null
+        : costReport.mixedCurrencies
+          ? (['UAH', 'USD', 'EUR'] as PriceCurrency[])
+              .filter((c) => costReport.currencyTotalsPerUnitArea[c] > 0)
+              .map((c) => formatMoney(costReport.currencyTotalsPerUnitArea[c], c, language))
+              .join(' + ')
+          : formatMoney(costReport.totalCostPerUnitArea, costReport.primaryCurrency, language);
+
+      const getCompactStageLabel = (treatmentNumber: number): string => {
+        if (treatmentNumber > 0) return `${treatmentNumber}`;
+        if (treatmentNumber === -1) {
+          if (cropType === CropType.Beet || cropType === CropType.Carrot || cropType === CropType.Corn) {
+            return t('stageSoilApplication');
+          }
+          if (cropType === CropType.Potato) return t('stageTuberTreatment');
+          return t('stageSeedling');
+        }
+        if (treatmentNumber === 0) return t('stageFertigation');
+        if (treatmentNumber === -2) return t('stageSoilHerbicide');
+        if (treatmentNumber === -3) return t('stagePostEmergenceHerbicide');
+        if (treatmentNumber === -4) return t('stageSoilInsecticide');
+        return `${treatmentNumber}`;
+      };
+
+      return (
+        <div className="space-y-2.5">
+          {/* Slim inline status & cost strip (zero badge clutter) */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-1 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {totalCheckIssues === 0 ? (
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <span>{language === 'uk' ? 'Перевірки пройдено' : 'All checks passed'}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 font-medium text-amber-800">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {language === 'uk'
+                      ? `Зауважень у перевірках: ${totalCheckIssues}`
+                      : `Check notices: ${totalCheckIssues}`}
+                  </span>
+                  {onSwitchToEditMode && (
+                    <button
+                      type="button"
+                      onClick={onSwitchToEditMode}
+                      className="text-emerald-700 hover:text-emerald-900 font-semibold underline underline-offset-2 ml-1 cursor-pointer"
+                    >
+                      {language === 'uk' ? 'Детальніше' : 'Inspect'}
+                    </button>
+                  )}
+                </span>
+              )}
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="tabular-nums text-slate-500">
+                {language === 'uk'
+                  ? `Обробок: ${plan.length}`
+                  : `Stages: ${plan.length}`}
+              </span>
+              {growingPeriod && (
+                <>
+                  <span className="text-slate-300" aria-hidden="true">·</span>
+                  <span className="tabular-nums text-slate-500">
+                    {language === 'uk' ? `Вегетація: ${growingPeriod} дн.` : `Season: ${growingPeriod} d`}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {formattedTotalCost && (
+              <div className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
+                <span className="text-slate-500">
+                  {costReport.hasArea
+                    ? `${language === 'uk' ? 'Вартість' : 'Total'} (${costReport.area} ${costReport.areaUnit}):`
+                    : `${language === 'uk' ? 'Вартість на' : 'Cost per'} 1 ${plotType === 'field' ? (language === 'uk' ? 'га' : 'ha') : (language === 'uk' ? 'сот.' : 'are')}:`}
+                </span>
+                <span className="font-bold text-emerald-800">{formattedTotalCost}</span>
+                {costReport.hasArea && formattedCostPerUnit && (
+                  <>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="text-slate-500">
+                      {formattedCostPerUnit}/{plotType === 'field' ? (language === 'uk' ? 'га' : 'ha') : (language === 'uk' ? 'сот.' : 'are')}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Clean, compact scannable table */}
+          <div
+            data-tour="builder-plan-table"
+            className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs"
+          >
+            <table className="min-w-full bg-white text-sm border-collapse">
+              <thead className="bg-slate-50/90 border-b border-slate-200">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs w-24 whitespace-nowrap">
+                    №
+                  </th>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs w-36 whitespace-nowrap">
+                    {showDateColumn
+                      ? (language === 'uk' ? 'Дата / Інтервал' : 'Date / Interval')
+                      : (language === 'uk' ? 'Інтервал' : 'Interval')}
+                  </th>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs">
+                    {t('products')}
+                  </th>
+                  <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                    {language === 'uk' ? 'Норма' : 'Rate'}
+                  </th>
+                  {area && area > 0 && (
+                    <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                      {t('amountPerArea')}
+                    </th>
+                  )}
+                  {hasAnyPricedProduct && (
+                    <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                      {t('systemCostColHeader')}
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/90">
+                {plan.map((treatment, treatmentIndex) => {
+                  if (!treatment) return null;
+                  const products = treatment.products || [];
+                  const isSeedlingRow = isSeedlingTreatmentStage(cropType, treatment.treatmentNumber);
+                  const seedlingOffset = isSeedlingRow ? getSeedlingOffsetDays(treatment, cropType) : 0;
+                  const treatmentDateStr = showDateColumn
+                    ? calculateCumulativeDate(sowingDate || new Date().toISOString(), treatmentIndex)
+                    : '';
+                  const intervalText = isSeedlingRow
+                    ? t('seedlingDaysBeforePlanting', { days: seedlingOffset })
+                    : treatment.treatmentNumber >= 0 && (treatment.interval || 0) > 0
+                      ? `+${treatment.interval} ${language === 'uk' ? 'дн.' : 'd'}`
+                      : '—';
+
+                  const trCost = costReport.treatmentCosts[treatmentIndex];
+                  const trItems = trCost?.items || [];
+                  const rowSpan = Math.max(1, products.length);
+
+                  if (products.length === 0) {
+                    return (
+                      <tr key={treatmentIndex} className="hover:bg-slate-50/60">
+                        <td className="px-3 py-2.5 align-top font-semibold text-slate-800 text-xs whitespace-nowrap tabular-nums">
+                          {getCompactStageLabel(treatment.treatmentNumber)}
+                        </td>
+                        <td className="px-3 py-2.5 align-top text-xs text-slate-600 whitespace-nowrap tabular-nums">
+                          {showDateColumn ? (
+                            <span>
+                              <span className="font-semibold text-slate-900">{treatmentDateStr}</span>
+                              {intervalText !== '—' && (
+                                <span className="text-slate-400"> · {intervalText}</span>
+                              )}
+                            </span>
+                          ) : (
+                            <span>{intervalText}</span>
+                          )}
+                        </td>
+                        <td
+                          colSpan={2 + (area && area > 0 ? 1 : 0) + (hasAnyPricedProduct ? 1 : 0)}
+                          className="px-3 py-2.5 text-xs text-slate-400 italic"
+                        >
+                          {language === 'uk' ? 'Препарати не додано' : 'No products added'}
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  return products.map((p, productIndex) => {
+                    const rate = (plotType === 'home' ? p.rateHome : p.rateField) || '';
+                    const localizedRate = localizeRate(rate, language);
+                    const calculatedAmount =
+                      area && area > 0 ? calculateAmountForArea(rate, area, plotType, language) : '';
+                    const costItem = trItems[productIndex];
+                    const displayName = language === 'en' && p.productNameEN ? p.productNameEN : p.productName;
+                    const displayIngredient =
+                      language === 'en' && p.activeIngredientEN ? p.activeIngredientEN : p.activeIngredient;
+
+                    return (
+                      <tr
+                        key={`${treatmentIndex}-${productIndex}`}
+                        className={`hover:bg-slate-50/70 transition-colors ${
+                          productIndex > 0 ? 'border-t border-slate-100' : ''
+                        }`}
+                      >
+                        {productIndex === 0 && (
+                          <td
+                            rowSpan={rowSpan}
+                            className="px-3 py-2 align-top font-semibold text-slate-800 text-xs whitespace-nowrap tabular-nums bg-white"
+                          >
+                            {getCompactStageLabel(treatment.treatmentNumber)}
+                          </td>
+                        )}
+                        {productIndex === 0 && (
+                          <td
+                            rowSpan={rowSpan}
+                            className="px-3 py-2 align-top text-xs text-slate-600 whitespace-nowrap tabular-nums bg-white"
+                          >
+                            {showDateColumn ? (
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-slate-900">{treatmentDateStr}</span>
+                                {intervalText !== '—' && (
+                                  <span className="text-[11px] text-slate-500">{intervalText}</span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="font-medium text-slate-700">{intervalText}</span>
+                            )}
+                          </td>
+                        )}
+                        <td className="px-3 py-2 align-middle">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="font-semibold text-slate-900 text-[13.5px] leading-snug">
+                              {displayName}
+                            </span>
+                            {displayIngredient && (
+                              <span className="text-xs text-slate-500 leading-snug">
+                                {displayIngredient}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums">
+                          {localizedRate || '—'}
+                        </td>
+                        {area && area > 0 && (
+                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-slate-900 tabular-nums">
+                            {calculatedAmount || '—'}
+                          </td>
+                        )}
+                        {hasAnyPricedProduct && (
+                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-emerald-800 tabular-nums">
+                            {costItem && costItem.cost !== null
+                              ? formatMoney(costItem.cost, costItem.currency, language)
+                              : <span className="text-slate-300 font-normal">—</span>}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  });
+                })}
+              </tbody>
+              {formattedTotalCost && (
+                <tfoot className="bg-slate-50/90 border-t border-slate-200">
+                  <tr>
+                    <td
+                      colSpan={3 + (area && area > 0 ? 1 : 0) + 1}
+                      className="px-3 py-2 text-right text-xs font-semibold text-slate-600"
+                    >
+                      {costReport.hasArea
+                        ? `${language === 'uk' ? 'Разом за систему' : 'System total'} (${costReport.area} ${costReport.areaUnit})`
+                        : `${language === 'uk' ? 'Разом на 1' : 'Total per 1'} ${plotType === 'field' ? (language === 'uk' ? 'га' : 'ha') : (language === 'uk' ? 'сот.' : 'are')}`}
+                    </td>
+                    <td className="px-3 py-2 text-right text-xs font-bold text-emerald-900 whitespace-nowrap tabular-nums">
+                      {formattedTotalCost}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      );
+    }
 
   return (
     <>

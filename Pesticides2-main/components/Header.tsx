@@ -124,7 +124,8 @@ const Header: React.FC<HeaderProps> = ({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
   const dbDropdownCloseTimerRef = useRef<number | null>(null);
-  const farmMenuRef = useRef<HTMLDivElement | null>(null);
+  const desktopFarmMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileFarmMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const guideMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -164,7 +165,10 @@ const Header: React.FC<HeaderProps> = ({
       if (dbDropdownRef.current && !dbDropdownRef.current.contains(event.target as Node)) {
         setIsDbDropdownOpen(false);
       }
-      if (farmMenuRef.current && !farmMenuRef.current.contains(event.target as Node)) {
+      const clickedInsideFarmMenu =
+        (desktopFarmMenuRef.current && desktopFarmMenuRef.current.contains(event.target as Node)) ||
+        (mobileFarmMenuRef.current && mobileFarmMenuRef.current.contains(event.target as Node));
+      if (!clickedInsideFarmMenu) {
         setIsFarmMenuOpen(false);
       }
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
@@ -631,7 +635,7 @@ const Header: React.FC<HeaderProps> = ({
           <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
             <nav
               aria-label={t('navGroupMain')}
-              className="flex items-center gap-6"
+              className="flex items-center gap-3.5 lg:gap-5 min-w-0"
             >
               <button
                 type="button"
@@ -641,6 +645,140 @@ const Header: React.FC<HeaderProps> = ({
               >
                 {t('menuHome')}
               </button>
+
+              {(activeFarmProfile || onOpenFarmManager) && (
+                <div ref={desktopFarmMenuRef} className="relative shrink-0 flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setIsFarmMenuOpen((prev) => !prev)}
+                    aria-expanded={isFarmMenuOpen}
+                    aria-haspopup="menu"
+                    title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      isFarmMenuOpen
+                        ? 'border-emerald-300 bg-emerald-50/80 text-emerald-900'
+                        : 'border-slate-200/90 bg-slate-50/80 hover:bg-slate-100 hover:border-slate-300 text-slate-800'
+                    }`}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5 text-emerald-600 shrink-0"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
+                      />
+                    </svg>
+                    <span className="font-semibold text-slate-900 max-w-[130px] lg:max-w-[175px] truncate">
+                      {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
+                        isFarmMenuOpen ? 'rotate-180 text-emerald-700' : ''
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {isFarmMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t('farmProfilesTitle')}
+                      className="absolute left-0 top-full mt-1.5 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50"
+                    >
+                      <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-500">
+                          {t('farmProfilesTitle')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                          {farmProfiles.length}
+                        </span>
+                      </div>
+
+                      <div className="max-h-60 overflow-y-auto space-y-0.5">
+                        {farmProfiles.map((farm) => {
+                          const isActive = activeFarmProfile?.id === farm.id;
+                          return (
+                            <button
+                              key={farm.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsFarmMenuOpen(false);
+                                onSelectFarmProfile?.(farm.id);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-sm transition-colors ${
+                                isActive
+                                  ? 'bg-emerald-50 text-emerald-900 font-semibold'
+                                  : 'text-slate-700 hover:bg-slate-50 font-medium'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate">{farm.farmName}</div>
+                                {(farm.region || typeof farm.totalAreaHa === 'number') && (
+                                  <div className="text-[11px] text-slate-500 truncate">
+                                    {[
+                                      farm.region,
+                                      typeof farm.totalAreaHa === 'number' ? `${farm.totalAreaHa} га` : null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </div>
+                                )}
+                              </div>
+                              {isActive && (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="w-4 h-4 text-emerald-600 shrink-0"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                >
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                    clipRule="evenodd"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {onOpenFarmManager && (
+                        <>
+                          <div className="my-1 border-t border-slate-100" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setIsFarmMenuOpen(false);
+                              onOpenFarmManager();
+                            }}
+                            className="w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] rounded-lg text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                          >
+                            <span>{t('farmSwitcherManage')}</span>
+                            <span aria-hidden="true">+</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={onOpenBuilder}
@@ -942,12 +1080,12 @@ const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {/* ROW 3: Contextual Farm Switcher + Running TOP Products Ticker */}
+      {/* ROW 3: Mobile Farm Switcher + Desktop Running TOP Products Ticker */}
       <div className="w-full bg-slate-50/75 border-b border-slate-200 relative z-30">
         <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 h-9 sm:h-10 flex items-center gap-2 sm:gap-3">
-          {/* Left: Clean Inline Farm Selector */}
+          {/* Mobile-only Inline Farm Selector (on md+ it lives in the top menu right after Home) */}
           {(activeFarmProfile || onOpenFarmManager) && (
-            <div ref={farmMenuRef} className="relative shrink-0">
+            <div ref={mobileFarmMenuRef} className="relative shrink-0 md:hidden">
               <button
                 type="button"
                 onClick={() => setIsFarmMenuOpen((prev) => !prev)}
@@ -1079,13 +1217,9 @@ const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
-          {/* Hairline Vertical Separator + Running TOP Products Ticker */}
+          {/* Running TOP Products Ticker */}
           <div className="hidden md:flex items-center flex-1 min-w-0 gap-2">
-            {(activeFarmProfile || onOpenFarmManager) && (
-              <span className="h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
-            )}
-
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0 pl-1 pr-2">
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0 pr-2">
               {t('landingTopProductsLabel')}
             </span>
 

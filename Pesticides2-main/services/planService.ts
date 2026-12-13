@@ -526,7 +526,9 @@ export const generateLocalProtectionPlan = (
 
     // Calculate exact foliar intervals so that:
     // 1) First foliar treatment occurs on day 10 after planting (accounting for fertigation offset)
-    // 2) Last treatment strictly stops at least 20 days before harvest (day <= period - 20)
+    // 2) Home gardens ('home') default to 14 days between treatments
+    // 3) Field integrated systems ('field') default to 10 days between 1st→2nd and 2nd→3rd, then 7 days
+    // 4) Last treatment strictly stops at least 20 days before harvest (day <= period - 20)
     const preFoliarDays = plan.reduce(
         (sum, stage) => (stage.treatmentNumber === -1 ? sum : sum + (stage.interval || 0)),
         0
@@ -541,9 +543,10 @@ export const generateLocalProtectionPlan = (
             let currentDay = firstFoliarDay;
             let foliarIndex = 2;
             while (true) {
+                const defaultStep = plotType === 'home' ? 14 : (foliarIndex <= 3 ? 10 : 7);
                 const step = customInterval && customInterval >= 1
                     ? customInterval
-                    : (foliarIndex <= 3 ? 10 : 7);
+                    : defaultStep;
                 if (currentDay + step > lastAllowedDay) break;
                 foliarIntervals.push(step);
                 currentDay += step;

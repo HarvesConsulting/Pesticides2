@@ -3285,7 +3285,7 @@ const App: React.FC = () => {
         )}
         {renderCurrentPage()}
       </main>
-      <Footer />
+      <Footer isLandingPage={currentPage === 'landing'} />
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />
       <AskModal
         isOpen={isAskModalOpen}

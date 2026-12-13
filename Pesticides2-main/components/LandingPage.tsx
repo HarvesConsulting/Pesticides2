@@ -43,7 +43,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [isDbMenuOpen, setIsDbMenuOpen] = useState(false);
   const dbMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -280,6 +280,76 @@ const LandingPage: React.FC<LandingPageProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Companion App Banner: Frai Nutrition Calculator */}
+        <div className="pt-2">
+          <div className="rounded-xl bg-white border border-slate-200 hover:border-emerald-300/90 transition-colors p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 sm:gap-6">
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 shrink-0 mt-0.5">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-6 h-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M9 7h6m-6 4h6m-6 4h4M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"
+                  />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-emerald-700">
+                  <span>{language === 'uk' ? 'Супутній додаток' : 'Companion App'}</span>
+                  <span className="text-slate-300" aria-hidden="true">·</span>
+                  <span className="text-slate-500">
+                    {language === 'uk' ? 'Живлення овочевих культур' : 'Vegetable Crop Nutrition'}
+                  </span>
+                </div>
+                <h2 className="mt-1 text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                  {language === 'uk'
+                    ? 'Калькулятор системи живлення овочевих культур Frai'
+                    : 'Frai Vegetable Crop Nutrition System Calculator'}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                  {language === 'uk'
+                    ? 'Розраховуйте збалансовані норми добрив, схеми фертигації та позакореневих підживлень овочевих культур у єдиному зручному інструменті.'
+                    : 'Calculate balanced fertilizer rates, fertigation programs, and foliar feeding schedules for vegetable crops in one dedicated tool.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center shrink-0">
+              <a
+                href="https://fertilizer-calculator-swart.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+              >
+                <span>{language === 'uk' ? 'Відкрити Frai' : 'Open Frai'}</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                  />
+                </svg>
+              </a>
+            </div>
           </div>
         </div>
       </div>

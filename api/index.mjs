@@ -59739,7 +59739,15 @@ async function dispatchApiRequest(params) {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "\u041F\u043E\u043C\u0438\u043B\u043A\u0430 \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0435\u043D\u043D\u044F \u043F\u0440\u0430\u0439\u0441\u0443 \u0437 \u0441\u0430\u0439\u0442\u0443.";
-      return { status: 502, payload: { error: message } };
+      return {
+        status: 200,
+        payload: {
+          sourceId: typeof body.sourceId === "string" ? body.sourceId.trim() : "",
+          offers: [],
+          error: message,
+          scrapedAt: (/* @__PURE__ */ new Date()).toISOString()
+        }
+      };
     }
   }
   if (method === "POST" && path3 === "/api/prices/monitor") {

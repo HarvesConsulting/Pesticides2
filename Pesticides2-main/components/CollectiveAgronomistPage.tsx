@@ -1627,6 +1627,11 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         treatmentNumber = foliarTreatments.length > 0 
             ? Math.max(...foliarTreatments.map(t => t.treatmentNumber)) + 1 
             : 1;
+        if (selectedPlotType === 'home') {
+            interval = treatmentNumber === 1 ? 10 : 14;
+        } else {
+            interval = treatmentNumber <= 3 ? 10 : 7;
+        }
     } else if (type === 'soilHerbicide') {
         treatmentNumber = -2;
         interval = 0;
