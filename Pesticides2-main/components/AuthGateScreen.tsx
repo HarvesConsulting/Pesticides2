@@ -1,21 +1,70 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import { useTranslation } from '../contexts/LanguageContext';
+
+export interface RememberedGoogleAccountHint {
+  email: string;
+  displayName?: string;
+  photoURL?: string;
+}
+
+export interface GoogleSignInOptions {
+  forceAccountPicker?: boolean;
+  loginHint?: string;
+}
 
 interface AuthGateScreenProps {
   isAuthReady: boolean;
   firebaseUser: User | null;
+  rememberedAccount: RememberedGoogleAccountHint | null;
   isGoogleSigningIn: boolean;
   authError: string | null;
   isDarkMode: boolean;
   onToggleThemeMode: () => void;
-  onSignInGoogle: () => Promise<User | null>;
+  onSignInGoogle: (options?: GoogleSignInOptions) => Promise<User | null>;
   onLogout: () => void;
 }
+
+function getSafeAvatarUrl(url?: string): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getAccountInitial(account: RememberedGoogleAccountHint): string {
+  const source = (account.displayName || account.email || 'G').trim();
+  return source.charAt(0).toUpperCase() || 'G';
+}
+
+const GoogleLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.29 14.29A7.22 7.22 0 014.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"
+    />
+  </svg>
+);
 
 const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   isAuthReady,
   firebaseUser,
+  rememberedAccount,
   isGoogleSigningIn,
   authError,
   isDarkMode,
@@ -26,6 +75,10 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const { language, setLanguage } = useTranslation();
   const isUk = language === 'uk';
   const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const safeAvatarUrl =
+    rememberedAccount && !avatarFailed ? getSafeAvatarUrl(rememberedAccount.photoURL) : null;
 
   return (
     <div className="min-h-screen min-h-dvh flex flex-col bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 transition-colors duration-150">
@@ -91,7 +144,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
           <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
             <div className="w-8 h-8 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
             <span className="text-sm font-medium">
-              {isUk ? 'Перевірка авторизації…' : 'Checking authentication…'}
+              {isUk ? 'Відновлення сесії браузера…' : 'Restoring browser session…'}
             </span>
           </div>
         ) : (
@@ -110,17 +163,17 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
                   />
                 </svg>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {isUk ? 'Вхід у програму' : 'Sign in to continue'}
+                {isUk ? 'Швидкий вхід через Google' : 'Quick sign-in with Google'}
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 {isUk
-                  ? 'Для роботи з конструктором систем захисту, графіками обробок, базами ЗЗР та хмарним збереженням увійдіть через акаунт Google.'
-                  : 'Sign in with your Google account to access the protection system builder, spray schedules, pesticide databases, and cloud sync.'}
+                  ? 'Без введення логіна та пароля — використовується акаунт Google, вже збережений у вашому браузері.'
+                  : 'No username or password required — uses the Google account already saved in your browser.'}
               </p>
             </div>
 
@@ -147,43 +200,95 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => void onSignInGoogle()}
-              disabled={isGoogleSigningIn}
-              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
-            >
-              {isGoogleSigningIn ? (
+            <div className="space-y-3">
+              {rememberedAccount ? (
                 <>
-                  <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                  <span>{isUk ? 'Виконується вхід…' : 'Signing in…'}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onSignInGoogle({
+                        loginHint: rememberedAccount.email,
+                        forceAccountPicker: false,
+                      })
+                    }
+                    disabled={isGoogleSigningIn}
+                    className="w-full min-h-[54px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 shadow-xs transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                  >
+                    {isGoogleSigningIn ? (
+                      <div className="w-full flex items-center justify-center gap-2.5 py-1">
+                        <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
+                        <span className="font-semibold text-sm text-slate-800">
+                          {isUk ? 'Виконується вхід…' : 'Signing in…'}
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3 min-w-0 text-left">
+                          {safeAvatarUrl ? (
+                            <img
+                              src={safeAvatarUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              onError={() => setAvatarFailed(true)}
+                              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <span className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                              {getAccountInitial(rememberedAccount)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-slate-900 truncate">
+                              {isUk
+                                ? `Продовжити як ${rememberedAccount.displayName || rememberedAccount.email.split('@')[0]}`
+                                : `Continue as ${rememberedAccount.displayName || rememberedAccount.email.split('@')[0]}`}
+                            </div>
+                            <div className="text-xs text-slate-500 truncate">
+                              {rememberedAccount.email}
+                            </div>
+                          </div>
+                        </div>
+                        <GoogleLogoIcon className="w-5 h-5 shrink-0" />
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void onSignInGoogle({ forceAccountPicker: true })}
+                    disabled={isGoogleSigningIn}
+                    className="w-full py-2 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors disabled:opacity-50"
+                  >
+                    {isUk ? 'Увійти через інший акаунт Google' : 'Use another Google account'}
+                  </button>
                 </>
               ) : (
-                <>
-                  <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.29 14.29A7.22 7.22 0 014.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"
-                      />
-                    </svg>
-                  </span>
-                  <span>{isUk ? 'Увійти через Google' : 'Sign in with Google'}</span>
-                </>
+                <button
+                  type="button"
+                  onClick={() => void onSignInGoogle({ forceAccountPicker: false })}
+                  disabled={isGoogleSigningIn}
+                  className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                >
+                  {isGoogleSigningIn ? (
+                    <>
+                      <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
+                      <span>{isUk ? 'Виконується вхід…' : 'Signing in…'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <GoogleLogoIcon className="w-5 h-5 shrink-0" />
+                      <span>{isUk ? 'Увійти з Google' : 'Sign in with Google'}</span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+
+              <p className="text-center text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                {isUk
+                  ? 'Після першого входу браузер запам’ятає ваш профіль — повторно входити не знадобиться.'
+                  : 'After your first sign-in, your browser keeps you signed in automatically.'}
+              </p>
+            </div>
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-400">
               <div className="flex items-center gap-2">

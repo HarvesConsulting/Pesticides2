@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  setPersistence,
+} from 'firebase/auth';
 import {
   doc,
   Firestore,
@@ -31,8 +37,46 @@ function createFirestoreInstance(): Firestore {
 
 export const db = createFirestoreInstance();
 export const auth = getAuth(app);
+
+// Keep the user's Google session saved in the browser across reloads and restarts.
+let persistenceReadyPromise: Promise<void> | null = null;
+export function ensureBrowserAuthPersistence(): Promise<void> {
+  if (!persistenceReadyPromise) {
+    persistenceReadyPromise = (async () => {
+      try {
+        await setPersistence(auth, indexedDBLocalPersistence);
+      } catch {
+        try {
+          await setPersistence(auth, browserLocalPersistence);
+        } catch {
+          // Fallback to Firebase Auth default persistence if browser storage is restricted
+        }
+      }
+    })();
+  }
+  return persistenceReadyPromise;
+}
+
+void ensureBrowserAuthPersistence();
+
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function createGoogleAuthProvider(options?: {
+  loginHint?: string;
+  forceAccountPicker?: boolean;
+}): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = {};
+  if (options?.forceAccountPicker) {
+    params.prompt = 'select_account';
+  } else if (options?.loginHint && options.loginHint.trim()) {
+    params.login_hint = options.loginHint.trim();
+  }
+  if (Object.keys(params).length > 0) {
+    provider.setCustomParameters(params);
+  }
+  return provider;
+}
 
 export const FIRESTORE_DATABASE_CONSOLE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
 

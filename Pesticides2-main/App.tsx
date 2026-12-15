@@ -46,9 +46,10 @@ import { useTranslation } from './contexts/LanguageContext';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   auth,
+  createGoogleAuthProvider,
+  ensureBrowserAuthPersistence,
   FIRESTORE_DATABASE_CONSOLE_URL,
   formatFirestoreUiError,
-  googleProvider,
   isFirestoreQuotaError,
 } from './firebase';
 import {
@@ -181,14 +182,65 @@ interface Message {
 
 const FIRST_VISIT_HINT_DISMISSED_KEY = 'agro_first_visit_hint_dismissed_v1';
 const CHAT_VISITED_STORAGE_KEY = 'agro_chat_visited_v1';
+const REMEMBERED_GOOGLE_ACCOUNT_KEY = 'agro_last_google_account_hint_v1';
 const ONBOARDING_GUIDE_DONE_KEYS: Record<OnboardingGuideMode, string> = {
   creation: 'agro_onboarding_guide_done_v1',
   schedules: 'agro_onboarding_schedules_done_v1',
   templates: 'agro_onboarding_templates_done_v1',
 };
 
+function readRememberedGoogleAccount(): {
+  email: string;
+  displayName?: string;
+  photoURL?: string;
+} | null {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_GOOGLE_ACCOUNT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      email?: unknown;
+      displayName?: unknown;
+      photoURL?: unknown;
+    };
+    const email = typeof parsed.email === 'string' ? parsed.email.trim() : '';
+    if (!email) return null;
+    return {
+      email,
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName.trim() || undefined : undefined,
+      photoURL: typeof parsed.photoURL === 'string' ? parsed.photoURL.trim() || undefined : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveRememberedGoogleAccount(user: User): {
+  email: string;
+  displayName?: string;
+  photoURL?: string;
+} | null {
+  const email = user.email?.trim() || '';
+  if (!email) return null;
+  const hint = {
+    email,
+    displayName: user.displayName?.trim() || undefined,
+    photoURL: user.photoURL?.trim() || undefined,
+  };
+  try {
+    localStorage.setItem(REMEMBERED_GOOGLE_ACCOUNT_KEY, JSON.stringify(hint));
+  } catch {
+    // ignore storage errors
+  }
+  return hint;
+}
+
 const App: React.FC = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [rememberedGoogleAccount, setRememberedGoogleAccount] = useState<{
+    email: string;
+    displayName?: string;
+    photoURL?: string;
+  } | null>(() => readRememberedGoogleAccount());
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
@@ -590,6 +642,12 @@ const App: React.FC = () => {
     localStorage.removeItem('is_auth');
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
+      if (user && user.emailVerified) {
+        const savedHint = saveRememberedGoogleAccount(user);
+        if (savedHint) {
+          setRememberedGoogleAccount(savedHint);
+        }
+      }
       setIsAuthReady(true);
     });
     return () => unsubscribe();
@@ -1130,50 +1188,67 @@ const App: React.FC = () => {
     allSavedPlanById,
   ]);
 
-  const handleSignInWithGoogle = useCallback(async (): Promise<User | null> => {
-    setIsGoogleSigningIn(true);
-    setGoogleAuthError(null);
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      setFirebaseUser(result.user);
-      if (result.user.emailVerified) {
-        ensuredProfileUidRef.current = result.user.uid;
-        try {
-          const profile = await ensureUserProfile(result.user);
-          setUserProfile(profile);
-        } catch (profileErr) {
-          if (isFirestoreQuotaError(profileErr)) {
-            setFirestoreQuotaExceeded(true);
-          } else {
-            console.error('Failed to ensure user profile on sign-in:', profileErr);
+  const handleSignInWithGoogle = useCallback(
+    async (options?: {
+      forceAccountPicker?: boolean;
+      loginHint?: string;
+    }): Promise<User | null> => {
+      setIsGoogleSigningIn(true);
+      setGoogleAuthError(null);
+      try {
+        await ensureBrowserAuthPersistence();
+        const provider = createGoogleAuthProvider({
+          forceAccountPicker: Boolean(options?.forceAccountPicker),
+          loginHint: options?.forceAccountPicker
+            ? undefined
+            : options?.loginHint || rememberedGoogleAccount?.email,
+        });
+        const result = await signInWithPopup(auth, provider);
+        setFirebaseUser(result.user);
+        if (result.user.emailVerified) {
+          const savedHint = saveRememberedGoogleAccount(result.user);
+          if (savedHint) {
+            setRememberedGoogleAccount(savedHint);
+          }
+          ensuredProfileUidRef.current = result.user.uid;
+          try {
+            const profile = await ensureUserProfile(result.user);
+            setUserProfile(profile);
+          } catch (profileErr) {
+            if (isFirestoreQuotaError(profileErr)) {
+              setFirestoreQuotaExceeded(true);
+            } else {
+              console.error('Failed to ensure user profile on sign-in:', profileErr);
+            }
           }
         }
-      }
-      return result.user;
-    } catch (err: unknown) {
-      const authCode =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      if (
-        authCode === 'auth/popup-closed-by-user' ||
-        authCode === 'auth/cancelled-popup-request'
-      ) {
-        setGoogleAuthError(null);
+        return result.user;
+      } catch (err: unknown) {
+        const authCode =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (
+          authCode === 'auth/popup-closed-by-user' ||
+          authCode === 'auth/cancelled-popup-request'
+        ) {
+          setGoogleAuthError(null);
+          return null;
+        }
+        const message =
+          authCode === 'auth/popup-blocked'
+            ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна для цього сайту та спробуйте ще раз.'
+            : err instanceof Error
+            ? err.message
+            : 'Не вдалося увійти через Google.';
+        setGoogleAuthError(message);
         return null;
+      } finally {
+        setIsGoogleSigningIn(false);
       }
-      const message =
-        authCode === 'auth/popup-blocked'
-          ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна для цього сайту та спробуйте ще раз.'
-          : err instanceof Error
-          ? err.message
-          : 'Не вдалося увійти через Google.';
-      setGoogleAuthError(message);
-      return null;
-    } finally {
-      setIsGoogleSigningIn(false);
-    }
-  }, []);
+    },
+    [rememberedGoogleAccount]
+  );
 
   const handleSaveUserProfile = useCallback(
     async (input: UpdateUserProfileInput): Promise<void> => {
@@ -3242,6 +3317,7 @@ const App: React.FC = () => {
       <AuthGateScreen
         isAuthReady={isAuthReady}
         firebaseUser={firebaseUser}
+        rememberedAccount={rememberedGoogleAccount}
         isGoogleSigningIn={isGoogleSigningIn}
         authError={googleAuthError}
         isDarkMode={themeMode === 'dark'}
