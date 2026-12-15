@@ -25,6 +25,7 @@ import { saveProductStock } from './stockDbService';
 import { saveCustomProductsBatch } from './productDbService';
 import { createOperationalPlan } from './operationalPlanDbService';
 import { createProcurementRequest } from './procurementDbService';
+import { getSafeExternalHref } from '../utils/safeUrl';
 import {
   createFarmProfile,
   DEFAULT_LOCAL_FARM_ID,
@@ -380,9 +381,21 @@ export function parseLocalProfileImportBundle(rawJson: string): LocalProfileExpo
       productRotationLimits: Array.isArray(w.productRotationLimits)
         ? w.productRotationLimits
         : [],
-      productPrices: Array.isArray(w.productPrices) ? w.productPrices : [],
+      productPrices: Array.isArray(w.productPrices)
+        ? w.productPrices.map((p) =>
+            p && typeof p === 'object'
+              ? { ...p, sourceUrl: getSafeExternalHref(p.sourceUrl) || undefined }
+              : p
+          )
+        : [],
       productStock: Array.isArray(w.productStock) ? w.productStock : [],
-      customProducts: Array.isArray(w.customProducts) ? w.customProducts : [],
+      customProducts: Array.isArray(w.customProducts)
+        ? w.customProducts.map((c) =>
+            c && typeof c === 'object'
+              ? { ...c, sourceUrl: getSafeExternalHref(c.sourceUrl) || undefined }
+              : c
+          )
+        : [],
       operationalPlans: Array.isArray(w.operationalPlans) ? w.operationalPlans : [],
       procurementRequests: Array.isArray(w.procurementRequests) ? w.procurementRequests : [],
     },

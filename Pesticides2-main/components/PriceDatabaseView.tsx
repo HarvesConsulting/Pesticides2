@@ -28,6 +28,7 @@ import {
   scrapeSourcePrices,
 } from '../services/priceMonitoringApi';
 import CollapsibleInfo from './CollapsibleInfo';
+import { getSafeExternalHref } from '../utils/safeUrl';
 
 interface PriceDatabaseViewProps {
   productPrices: ProductPriceEntry[];
@@ -1014,14 +1015,18 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <a
-                      href={site.catalogUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-sm text-slate-900 hover:text-emerald-700 underline decoration-slate-300 underline-offset-2"
-                    >
-                      {site.name} ↗
-                    </a>
+                    {getSafeExternalHref(site.catalogUrl) ? (
+                      <a
+                        href={getSafeExternalHref(site.catalogUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-sm text-slate-900 hover:text-emerald-700 underline decoration-slate-300 underline-offset-2"
+                      >
+                        {site.name} ↗
+                      </a>
+                    ) : (
+                      <span className="font-bold text-sm text-slate-900">{site.name}</span>
+                    )}
                   </div>
                   <CollapsibleInfo variant="inline" className="mt-2">
                     <p className="text-xs text-slate-600 leading-relaxed">
@@ -1232,14 +1237,18 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                       {sel.offer.standardUnit}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <a
-                        href={sel.offer.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-emerald-700 hover:underline font-medium"
-                      >
-                        {sel.offer.sourceName} ↗
-                      </a>
+                      {getSafeExternalHref(sel.offer.sourceUrl) ? (
+                        <a
+                          href={getSafeExternalHref(sel.offer.sourceUrl)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emerald-700 hover:underline font-medium"
+                        >
+                          {sel.offer.sourceName} ↗
+                        </a>
+                      ) : (
+                        <span className="text-slate-600 font-medium">{sel.offer.sourceName}</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -1517,10 +1526,10 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                                   : t('priceDbSourceManual')}
                               </span>
                               {entry.sourceName && ` · ${entry.sourceName}`}
-                              {entry.sourceUrl && (
+                              {getSafeExternalHref(entry.sourceUrl) && (
                                 <div>
                                   <a
-                                    href={entry.sourceUrl}
+                                    href={getSafeExternalHref(entry.sourceUrl)!}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-emerald-700 hover:underline"
@@ -1603,14 +1612,20 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
                                         {offer.rawTitle}
                                       </div>
                                       <div className="text-slate-500">
-                                        <a
-                                          href={offer.sourceUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="text-emerald-700 hover:underline font-medium"
-                                        >
-                                          {offer.sourceName} ↗
-                                        </a>
+                                        {getSafeExternalHref(offer.sourceUrl) ? (
+                                          <a
+                                            href={getSafeExternalHref(offer.sourceUrl)!}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-emerald-700 hover:underline font-medium"
+                                          >
+                                            {offer.sourceName} ↗
+                                          </a>
+                                        ) : (
+                                          <span className="text-slate-600 font-medium">
+                                            {offer.sourceName}
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-3 shrink-0 tabular-nums">

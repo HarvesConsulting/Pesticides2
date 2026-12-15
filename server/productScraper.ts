@@ -5,6 +5,7 @@ import {
   type MonitoringSiteInfo,
   MONITORING_SITES,
   normalizeForMatch,
+  resolveSafeHttpUrl,
 } from './priceScraper.ts';
 
 export type ProductCategoryType = 'fungicide' | 'insecticide' | 'herbicide';
@@ -672,8 +673,8 @@ async function scrapeSyngentaCatalogCandidates(
           (qTokens.length > 0 && qTokens.every((tok) => hay.includes(tok)));
         if (!matchesQuery) return;
       }
-      const fullUrl = new URL(href, 'https://store.syngenta.ua').toString();
-      if (isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://store.syngenta.ua');
+      if (!fullUrl || isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${desc}`, fullUrl, 'fungicide');
       list.push(
         buildListingCandidate({
@@ -726,8 +727,8 @@ async function scrapeAgroTradeCatalogCandidates(
       const title = link.text().trim();
       const href = link.attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://agro-trade.com.ua').toString();
-      if (isLikelyNonPesticide(title, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://agro-trade.com.ua');
+      if (!fullUrl || isLikelyNonPesticide(title, fullUrl)) return;
       const productType = detectProductType(title, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -781,8 +782,8 @@ async function scrapeAgriksCatalogCandidates(
       const title = link.text().trim() || imgAlt.trim();
       const href = link.attr('href') || card.find('a.product_icon_lnk').attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://agriks.com.ua').toString();
-      if (isLikelyNonPesticide(`${title} ${imgAlt}`, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://agriks.com.ua');
+      if (!fullUrl || isLikelyNonPesticide(`${title} ${imgAlt}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${imgAlt}`, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -834,8 +835,8 @@ async function scrapeFermerCenterCatalogCandidates(
       const title = link.text().trim();
       const href = link.attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://fermercenter.com').toString();
-      if (isLikelyNonPesticide(title, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://fermercenter.com');
+      if (!fullUrl || isLikelyNonPesticide(title, fullUrl)) return;
       const productType = detectProductType(title, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -869,7 +870,8 @@ export async function parseCustomVegetableProductsUrl(
       const href = link.attr('href') || '';
       const desc = $(el).find('.product__desc').text().trim();
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://store.syngenta.ua').toString();
+      const fullUrl = resolveSafeHttpUrl(href, 'https://store.syngenta.ua');
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -888,7 +890,8 @@ export async function parseCustomVegetableProductsUrl(
       const title = link.text().trim();
       const href = link.attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://agro-trade.com.ua').toString();
+      const fullUrl = resolveSafeHttpUrl(href, 'https://agro-trade.com.ua');
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -907,7 +910,8 @@ export async function parseCustomVegetableProductsUrl(
       const title = link.text().trim() || imgAlt.trim();
       const href = link.attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://agriks.com.ua').toString();
+      const fullUrl = resolveSafeHttpUrl(href, 'https://agriks.com.ua');
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -926,7 +930,8 @@ export async function parseCustomVegetableProductsUrl(
       const title = link.text().trim();
       const href = link.attr('href') || '';
       if (!title || !href) return;
-      const fullUrl = new URL(href, 'https://fermercenter.com').toString();
+      const fullUrl = resolveSafeHttpUrl(href, 'https://fermercenter.com');
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,

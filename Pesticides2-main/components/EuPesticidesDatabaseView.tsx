@@ -11,6 +11,7 @@ import {
   matchesEuSearchQuery,
 } from '../services/euPesticidesService';
 import CollapsibleInfo from './CollapsibleInfo';
+import { getSafeExternalHref } from '../utils/safeUrl';
 
 interface EuPesticidesDatabaseViewProps {
   initialSearchQuery?: string;
@@ -395,9 +396,9 @@ const EuPesticidesDatabaseView: React.FC<EuPesticidesDatabaseViewProps> = ({
             )}
 
             <div className="flex flex-wrap items-center gap-4 pt-1">
-              {s.mrlUrl && (
+              {getSafeExternalHref(s.mrlUrl) && (
                 <a
-                  href={s.mrlUrl}
+                  href={getSafeExternalHref(s.mrlUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"

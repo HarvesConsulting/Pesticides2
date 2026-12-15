@@ -1,18 +1,39 @@
 import {
+  collection,
   deleteField,
   doc,
+  getCountFromServer,
   getDoc,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { PlotType, UpdateUserProfileInput, UserProfile } from '../types';
 
 const COLLECTION_NAME = 'users';
+
+export const ADMIN_EMAIL = 'lashyn.aleksandr@gmail.com';
+
+export function isAdminFirebaseUser(user: User | null | undefined): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      typeof user.email === 'string' &&
+      user.email.trim().toLowerCase() === ADMIN_EMAIL
+  );
+}
+
+export interface AdminUniqueUsersStats {
+  totalUniqueUsers: number;
+  activeLast30Days: number;
+  fetchedAtMs: number;
+}
 
 function getTimestampMillis(ts: unknown): number {
   if (ts instanceof Timestamp) {
@@ -198,5 +219,25 @@ export async function updateUserProfile(
     await updateDoc(docRef, updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+}
+
+export async function fetchAdminUniqueUsersStats(): Promise<AdminUniqueUsersStats> {
+  const usersRef = collection(db, COLLECTION_NAME);
+  const thirtyDaysAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const activeQuery = query(usersRef, where('lastLoginAt', '>=', thirtyDaysAgo));
+
+  try {
+    const [totalSnap, activeSnap] = await Promise.all([
+      getCountFromServer(usersRef),
+      getCountFromServer(activeQuery),
+    ]);
+    return {
+      totalUniqueUsers: totalSnap.data().count,
+      activeLast30Days: activeSnap.data().count,
+      fetchedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, COLLECTION_NAME);
   }
 }

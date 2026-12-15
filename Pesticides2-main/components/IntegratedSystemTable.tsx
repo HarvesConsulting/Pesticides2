@@ -576,38 +576,38 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
           {/* Clean, compact scannable table */}
           <div
             data-tour="builder-plan-table"
-            className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs"
+            className="overflow-x-auto rounded-xl border border-emerald-200/80 dark:border-slate-700/80 bg-white dark:bg-[#11192b] shadow-xs"
           >
-            <table className="min-w-full bg-white text-sm border-collapse">
-              <thead className="bg-slate-50/90 border-b border-slate-200">
+            <table className="min-w-full bg-white dark:bg-[#11192b] text-sm border-collapse">
+              <thead className="bg-emerald-50/90 dark:bg-[#0e1526] border-b border-emerald-200/80 dark:border-slate-700/80">
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs w-24 whitespace-nowrap">
+                  <th className="px-3 py-2 text-left font-semibold text-emerald-900/75 dark:text-slate-300 text-xs w-24 whitespace-nowrap">
                     №
                   </th>
-                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs w-36 whitespace-nowrap">
+                  <th className="px-3 py-2 text-left font-semibold text-emerald-900/75 dark:text-slate-300 text-xs w-36 whitespace-nowrap">
                     {showDateColumn
                       ? (language === 'uk' ? 'Дата / Інтервал' : 'Date / Interval')
                       : (language === 'uk' ? 'Інтервал' : 'Interval')}
                   </th>
-                  <th className="px-3 py-2 text-left font-semibold text-slate-500 text-xs">
+                  <th className="px-3 py-2 text-left font-semibold text-emerald-900/75 dark:text-slate-300 text-xs">
                     {t('products')}
                   </th>
-                  <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                  <th className="px-3 py-2 text-right font-semibold text-emerald-900/75 dark:text-slate-300 text-xs w-28 whitespace-nowrap">
                     {language === 'uk' ? 'Норма' : 'Rate'}
                   </th>
                   {area && area > 0 && (
-                    <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                    <th className="px-3 py-2 text-right font-semibold text-emerald-900/75 dark:text-slate-300 text-xs w-28 whitespace-nowrap">
                       {t('amountPerArea')}
                     </th>
                   )}
                   {hasAnyPricedProduct && (
-                    <th className="px-3 py-2 text-right font-semibold text-slate-500 text-xs w-28 whitespace-nowrap">
+                    <th className="px-3 py-2 text-right font-semibold text-emerald-900/75 dark:text-slate-300 text-xs w-28 whitespace-nowrap">
                       {t('systemCostColHeader')}
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/90">
+              <tbody>
                 {plan.map((treatment, treatmentIndex) => {
                   if (!treatment) return null;
                   const products = treatment.products || [];
@@ -625,19 +625,40 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                   const trCost = costReport.treatmentCosts[treatmentIndex];
                   const trItems = trCost?.items || [];
                   const rowSpan = Math.max(1, products.length);
+                  const isEvenTreatment = treatmentIndex % 2 === 0;
+                  const treatmentFillCls = isEvenTreatment
+                    ? 'bg-[#f2fbf6] dark:bg-[#0d1d1c]'
+                    : 'bg-[#dcf3e6] dark:bg-[#122a27]';
+                  const treatmentHoverCls = isEvenTreatment
+                    ? 'hover:bg-[#e7f8ef] dark:hover:bg-[#112624]'
+                    : 'hover:bg-[#d0edd9] dark:hover:bg-[#173531]';
+                  const treatmentAccentBorderCls = isEvenTreatment
+                    ? 'border-l-[3px] border-l-emerald-400/90 dark:border-l-emerald-500/75'
+                    : 'border-l-[3px] border-l-emerald-600/85 dark:border-l-emerald-400/85';
+                  const treatmentTopBorderCls =
+                    treatmentIndex > 0
+                      ? 'border-t-2 border-emerald-200/90 dark:border-emerald-800/60'
+                      : '';
 
                   if (products.length === 0) {
                     return (
-                      <tr key={treatmentIndex} className="hover:bg-slate-50/60">
-                        <td className="px-3 py-2.5 align-top font-semibold text-slate-800 text-xs whitespace-nowrap tabular-nums">
+                      <tr
+                        key={treatmentIndex}
+                        className={`${treatmentFillCls} ${treatmentHoverCls} ${treatmentTopBorderCls} transition-colors`}
+                      >
+                        <td
+                          className={`px-3 py-2.5 align-top font-semibold text-slate-800 dark:text-slate-100 text-xs whitespace-nowrap tabular-nums ${treatmentFillCls} ${treatmentAccentBorderCls}`}
+                        >
                           {getCompactStageLabel(treatment.treatmentNumber)}
                         </td>
-                        <td className="px-3 py-2.5 align-top text-xs text-slate-600 whitespace-nowrap tabular-nums">
+                        <td
+                          className={`px-3 py-2.5 align-top text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums ${treatmentFillCls}`}
+                        >
                           {showDateColumn ? (
                             <span>
-                              <span className="font-semibold text-slate-900">{treatmentDateStr}</span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100">{treatmentDateStr}</span>
                               {intervalText !== '—' && (
-                                <span className="text-slate-400"> · {intervalText}</span>
+                                <span className="text-slate-400 dark:text-slate-400"> · {intervalText}</span>
                               )}
                             </span>
                           ) : (
@@ -646,7 +667,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                         </td>
                         <td
                           colSpan={2 + (area && area > 0 ? 1 : 0) + (hasAnyPricedProduct ? 1 : 0)}
-                          className="px-3 py-2.5 text-xs text-slate-400 italic"
+                          className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400 italic"
                         >
                           {language === 'uk' ? 'Препарати не додано' : 'No products added'}
                         </td>
@@ -667,14 +688,16 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                     return (
                       <tr
                         key={`${treatmentIndex}-${productIndex}`}
-                        className={`hover:bg-slate-50/70 transition-colors ${
-                          productIndex > 0 ? 'border-t border-slate-100' : ''
+                        className={`${treatmentFillCls} ${treatmentHoverCls} transition-colors ${
+                          productIndex === 0
+                            ? treatmentTopBorderCls
+                            : 'border-t border-emerald-900/10 dark:border-emerald-400/10'
                         }`}
                       >
                         {productIndex === 0 && (
                           <td
                             rowSpan={rowSpan}
-                            className="px-3 py-2 align-top font-semibold text-slate-800 text-xs whitespace-nowrap tabular-nums bg-white"
+                            className={`px-3 py-2 align-top font-semibold text-slate-800 dark:text-slate-100 text-xs whitespace-nowrap tabular-nums ${treatmentFillCls} ${treatmentAccentBorderCls}`}
                           >
                             {getCompactStageLabel(treatment.treatmentNumber)}
                           </td>
@@ -682,45 +705,45 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                         {productIndex === 0 && (
                           <td
                             rowSpan={rowSpan}
-                            className="px-3 py-2 align-top text-xs text-slate-600 whitespace-nowrap tabular-nums bg-white"
+                            className={`px-3 py-2 align-top text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums ${treatmentFillCls}`}
                           >
                             {showDateColumn ? (
                               <div className="flex flex-col">
-                                <span className="font-semibold text-slate-900">{treatmentDateStr}</span>
+                                <span className="font-semibold text-slate-900 dark:text-slate-100">{treatmentDateStr}</span>
                                 {intervalText !== '—' && (
-                                  <span className="text-[11px] text-slate-500">{intervalText}</span>
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">{intervalText}</span>
                                 )}
                               </div>
                             ) : (
-                              <span className="font-medium text-slate-700">{intervalText}</span>
+                              <span className="font-medium text-slate-700 dark:text-slate-200">{intervalText}</span>
                             )}
                           </td>
                         )}
                         <td className="px-3 py-2 align-middle">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="font-semibold text-slate-900 text-[13.5px] leading-snug">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 text-[13.5px] leading-snug">
                               {displayName}
                             </span>
                             {displayIngredient && (
-                              <span className="text-xs text-slate-500 leading-snug">
+                              <span className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
                                 {displayIngredient}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums">
+                        <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums">
                           {localizedRate || '—'}
                         </td>
                         {area && area > 0 && (
-                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-slate-900 tabular-nums">
+                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                             {calculatedAmount || '—'}
                           </td>
                         )}
                         {hasAnyPricedProduct && (
-                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-emerald-800 tabular-nums">
+                          <td className="px-3 py-2 align-middle text-right whitespace-nowrap text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
                             {costItem && costItem.cost !== null
                               ? formatMoney(costItem.cost, costItem.currency, language)
-                              : <span className="text-slate-300 font-normal">—</span>}
+                              : <span className="text-slate-400 dark:text-slate-500 font-normal">—</span>}
                           </td>
                         )}
                       </tr>
@@ -729,17 +752,17 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                 })}
               </tbody>
               {formattedTotalCost && (
-                <tfoot className="bg-slate-50/90 border-t border-slate-200">
+                <tfoot className="bg-emerald-50/90 dark:bg-[#0e1526] border-t border-emerald-200/80 dark:border-slate-700/80">
                   <tr>
                     <td
                       colSpan={3 + (area && area > 0 ? 1 : 0) + 1}
-                      className="px-3 py-2 text-right text-xs font-semibold text-slate-600"
+                      className="px-3 py-2 text-right text-xs font-semibold text-slate-700 dark:text-slate-300"
                     >
                       {costReport.hasArea
                         ? `${language === 'uk' ? 'Разом за систему' : 'System total'} (${costReport.area} ${costReport.areaUnit})`
                         : `${language === 'uk' ? 'Разом на 1' : 'Total per 1'} ${plotType === 'field' ? (language === 'uk' ? 'га' : 'ha') : (language === 'uk' ? 'сот.' : 'are')}`}
                     </td>
-                    <td className="px-3 py-2 text-right text-xs font-bold text-emerald-900 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2 text-right text-xs font-bold text-emerald-900 dark:text-emerald-300 whitespace-nowrap tabular-nums">
                       {formattedTotalCost}
                     </td>
                   </tr>
@@ -1759,9 +1782,19 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                   const canAddProduct = !readOnly && products.length < 4;
                   const hasFooterRow = products.length > 0 && (canAddProduct || hasCostSubtotal);
                   const totalRows = products.length === 0 ? 1 : products.length + (hasFooterRow ? 1 : 0);
+                  const isEvenEditTreatment = treatmentIndex % 2 === 0;
+                  const editTreatmentFillCls = isEvenEditTreatment
+                    ? 'bg-[#f2fbf6] dark:bg-[#0d1d1c]'
+                    : 'bg-[#dcf3e6] dark:bg-[#122a27]';
+                  const editTreatmentHoverCls = isEvenEditTreatment
+                    ? 'hover:bg-[#e7f8ef] dark:hover:bg-[#112624]'
+                    : 'hover:bg-[#d0edd9] dark:hover:bg-[#173531]';
+                  const editTreatmentAccentBorderCls = isEvenEditTreatment
+                    ? 'border-l-[3px] border-l-emerald-400/90 dark:border-l-emerald-500/75'
+                    : 'border-l-[3px] border-l-emerald-600/85 dark:border-l-emerald-400/85';
 
                   const stageCell = (
-                    <td rowSpan={totalRows} className="px-3 py-3.5 align-top font-bold text-slate-800 border-r border-slate-100 bg-white">
+                    <td rowSpan={totalRows} className={`px-3 py-3.5 align-top font-bold text-slate-800 dark:text-slate-100 border-r border-emerald-200/60 dark:border-emerald-800/40 ${editTreatmentFillCls} ${editTreatmentAccentBorderCls}`}>
                       <div className="flex flex-col items-center gap-1.5 text-center">
                         <span>{treatmentLabel}</span>
                         {isSeedlingRow && !showDateColumn && (
@@ -1813,7 +1846,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                   );
 
                   const dateCell = showDateColumn ? (
-                    <td rowSpan={totalRows} className="px-3 py-3.5 align-top text-slate-800 font-medium whitespace-nowrap border-r border-slate-100 bg-white">
+                    <td rowSpan={totalRows} className={`px-3 py-3.5 align-top text-slate-800 dark:text-slate-100 font-medium whitespace-nowrap border-r border-emerald-200/60 dark:border-emerald-800/40 ${editTreatmentFillCls}`}>
                       <div className="flex flex-col">
                         <span className="text-[13px] font-bold text-slate-900 tabular-nums">{treatmentDateStr}</span>
                         {treatmentIndex >= 0 && (treatment.treatmentNumber > -1 || isSeedlingRow) && (
@@ -1860,7 +1893,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                   ) : null;
 
                   const targetsCell = (
-                    <td rowSpan={totalRows} className="px-3.5 py-3.5 align-top border-l border-slate-100 bg-white">
+                    <td rowSpan={totalRows} className={`px-3.5 py-3.5 align-top border-l border-emerald-200/60 dark:border-emerald-800/40 ${editTreatmentFillCls}`}>
                       {coveredTargets.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {coveredTargets.map(target => (
@@ -1936,10 +1969,10 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                   return (
                     <tbody
                       key={treatmentIndex}
-                      className={`bg-white ${treatmentIndex > 0 ? 'border-t-2 border-slate-200' : ''}`}
+                      className={`${editTreatmentFillCls} ${treatmentIndex > 0 ? 'border-t-2 border-emerald-200/90 dark:border-emerald-800/60' : ''}`}
                     >
                       {products.length === 0 ? (
-                        <tr className={treatmentIndex > 0 ? 'border-t-2 border-slate-200' : ''}>
+                        <tr className={`${editTreatmentFillCls} ${editTreatmentHoverCls} ${treatmentIndex > 0 ? 'border-t-2 border-emerald-200/90 dark:border-emerald-800/60' : ''}`}>
                           {stageCell}
                           {dateCell}
                           <td colSpan={area ? 4 : 3} className="px-4 py-4 align-middle text-slate-400 text-xs">
@@ -2300,11 +2333,11 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                             return (
                               <tr
                                 key={`${p.productName}-${productIndex}`}
-                                className={`group/row hover:bg-slate-50/80 transition-colors ${
+                                className={`group/row ${editTreatmentFillCls} ${editTreatmentHoverCls} transition-colors ${
                                   productIndex > 0
-                                    ? 'border-t border-slate-100'
+                                    ? 'border-t border-emerald-900/10 dark:border-emerald-400/10'
                                     : treatmentIndex > 0
-                                      ? 'border-t-2 border-slate-200'
+                                      ? 'border-t-2 border-emerald-200/90 dark:border-emerald-800/60'
                                       : ''
                                 }`}
                               >
@@ -2562,7 +2595,7 @@ const IntegratedSystemTable: React.FC<IntegratedSystemTableProps> = ({
                           })}
 
                           {hasFooterRow && (
-                            <tr className="border-t border-slate-100 bg-slate-50/60">
+                            <tr className={`border-t border-emerald-900/10 dark:border-emerald-400/10 ${editTreatmentFillCls}`}>
                               <td colSpan={area ? 3 : 2} className="px-4 py-2 align-middle">
                                 {canAddProduct && (
                                   <button

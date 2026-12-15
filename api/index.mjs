@@ -28930,28 +28930,55 @@ var DEFAULT_HEADERS = {
 };
 var MAX_RESPONSE_BYTES = 3 * 1024 * 1024;
 var FETCH_TIMEOUT_MS = 8500;
-function isPrivateIpAddress(ip) {
+function isPrivateIpAddress(rawIp) {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, "");
   if (net.isIPv4(ip)) {
     const parts = ip.split(".").map(Number);
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
     const [a, b] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
     if (a >= 224) return true;
     return false;
   }
   if (net.isIPv6(ip)) {
     const lower2 = ip.toLowerCase();
-    if (lower2 === "::" || lower2 === "::1") return true;
-    if (lower2.startsWith("fe80:") || lower2.startsWith("fc") || lower2.startsWith("fd")) return true;
+    if (lower2 === "::" || lower2 === "::1" || /^0{1,4}(?::0{1,4}){6}:0{0,3}[01]$/.test(lower2)) {
+      return true;
+    }
+    if (lower2.startsWith("fe80:") || /^fe[89ab]/.test(lower2) || // Link-local fe80::/10
+    /^fe[c-f]/.test(lower2) || // Site-local fec0::/10
+    lower2.startsWith("fc") || lower2.startsWith("fd") || // Unique local fc00::/7
+    lower2.startsWith("ff") || // Multicast ff00::/8
+    lower2.startsWith("100::") || // Discard prefix
+    lower2.startsWith("2001:db8:")) {
+      return true;
+    }
     if (lower2.startsWith("::ffff:")) {
       return isPrivateIpAddress(lower2.slice(7));
     }
     return false;
   }
   return true;
+}
+function resolveSafeHttpUrl(rawHref, baseUrl) {
+  if (!rawHref || typeof rawHref !== "string") return null;
+  try {
+    const parsed = new URL(rawHref.trim(), baseUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 async function assertSafePublicHttpsUrl(rawUrl) {
   let parsed;
@@ -28969,7 +28996,7 @@ async function assertSafePublicHttpsUrl(rawUrl) {
   if (parsed.port && parsed.port !== "443") {
     throw new Error("\u0414\u043E\u0437\u0432\u043E\u043B\u0435\u043D\u043E \u043B\u0438\u0448\u0435 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u0438\u0439 HTTPS-\u043F\u043E\u0440\u0442.");
   }
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
     throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u0456 \u0442\u0430 \u0432\u043D\u0443\u0442\u0440\u0456\u0448\u043D\u0456 \u0430\u0434\u0440\u0435\u0441\u0438 \u0437\u0430\u0431\u043E\u0440\u043E\u043D\u0435\u043D\u0456.");
   }
@@ -29288,8 +29315,8 @@ async function scrapeSyngentaStore(query, catalogProductNames = []) {
       const priceText = card.find(".product__basket_sum").first().text().trim();
       const price = parsePriceNumber(priceText);
       if (!title || !price || !href) return;
-      const fullUrl = new URL(href, "https://store.syngenta.ua").toString();
-      if (seenUrls.has(fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://store.syngenta.ua");
+      if (!fullUrl || seenUrls.has(fullUrl)) return;
       seenUrls.add(fullUrl);
       if (qNorm) {
         const desc2 = card.find(".product__desc").text().trim();
@@ -29329,8 +29356,8 @@ function parseAgroTradeHtml(html3, catalogProductNames) {
     const price = parsePriceNumber(priceText);
     const stockText = card.find(".pr-stock-sticker").first().text().trim().toLowerCase();
     if (!title || !price || !href) return;
-    const fullUrl = new URL(href, "https://agro-trade.com.ua").toString();
-    if (seenUrls.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, "https://agro-trade.com.ua");
+    if (!fullUrl || seenUrls.has(fullUrl)) return;
     seenUrls.add(fullUrl);
     const cardExtraText = card.find(".pr-module-attributes-item, .pr-module-item-desc, .caption").text().replace(/\s+/g, " ").trim();
     const { packAmount, packUnit, explicitPackFound } = parsePackFromText(
@@ -29394,8 +29421,8 @@ function parseAgriksHtml(html3, catalogProductNames) {
     const priceText = card.find(".ty-price-num").first().text().trim();
     const price = parsePriceNumber(priceText);
     if (!title || !price || !href) return;
-    const fullUrl = new URL(href, "https://agriks.com.ua").toString();
-    if (seen.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, "https://agriks.com.ua");
+    if (!fullUrl || seen.has(fullUrl)) return;
     seen.add(fullUrl);
     const { packAmount, packUnit, explicitPackFound } = parsePackFromText(`${title} ${imgAlt}`, href);
     offers.push(
@@ -29461,8 +29488,8 @@ function parseFermerCenterHtml(html3, catalogProductNames) {
     const priceText = priceNode.text().trim();
     const price = parsePriceNumber(priceText);
     if (!title || !price || !href) return;
-    const fullUrl = new URL(href, "https://fermercenter.com").toString();
-    if (seen.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, "https://fermercenter.com");
+    if (!fullUrl || seen.has(fullUrl)) return;
     seen.add(fullUrl);
     const { packAmount, packUnit, explicitPackFound } = parsePackFromText(title, href, card.text());
     offers.push(
@@ -29518,12 +29545,7 @@ function parseHectareHtml(html3, catalogProductNames, pageUrl = "https://hectare
   const pushOffer = (params) => {
     const cleanTitle = params.title.replace(/\s+/g, " ").trim();
     if (!cleanTitle || !params.price || params.price <= 0) return;
-    let fullUrl = pageUrl;
-    try {
-      fullUrl = new URL(params.href || pageUrl, "https://hectare.ua").toString();
-    } catch {
-      fullUrl = pageUrl;
-    }
+    const fullUrl = resolveSafeHttpUrl(params.href || pageUrl, "https://hectare.ua") || pageUrl;
     const dedupeKey = `${fullUrl}::${cleanTitle.toLowerCase()}`;
     if (seen.has(dedupeKey)) return;
     seen.add(dedupeKey);
@@ -29705,7 +29727,8 @@ async function scrapeCustomHttpsUrl(rawUrl, catalogProductNames = []) {
         const href = link.attr("href") || finalUrl;
         const price = parsePriceNumber(card.find(".product__basket_sum").first().text());
         if (!title || !price) return;
-        const fullUrl = new URL(href, "https://store.syngenta.ua").toString();
+        const fullUrl = resolveSafeHttpUrl(href, "https://store.syngenta.ua");
+        if (!fullUrl) return;
         const { packAmount, packUnit } = parsePackFromText(title, fullUrl);
         offers2.push(
           buildOffer({
@@ -30397,8 +30420,8 @@ async function scrapeSyngentaCatalogCandidates(query, catalogProductNames = []) 
         const matchesQuery = hay.includes(qNorm) || qTokens.length > 0 && qTokens.every((tok) => hay.includes(tok));
         if (!matchesQuery) return;
       }
-      const fullUrl = new URL(href, "https://store.syngenta.ua").toString();
-      if (isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://store.syngenta.ua");
+      if (!fullUrl || isLikelyNonPesticide(`${title} ${desc}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${desc}`, fullUrl, "fungicide");
       list.push(
         buildListingCandidate({
@@ -30442,8 +30465,8 @@ async function scrapeAgroTradeCatalogCandidates(query, catalogProductNames = [])
       const title = link.text().trim();
       const href = link.attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://agro-trade.com.ua").toString();
-      if (isLikelyNonPesticide(title, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://agro-trade.com.ua");
+      if (!fullUrl || isLikelyNonPesticide(title, fullUrl)) return;
       const productType = detectProductType(title, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -30487,8 +30510,8 @@ async function scrapeAgriksCatalogCandidates(query, catalogProductNames = []) {
       const title = link.text().trim() || imgAlt.trim();
       const href = link.attr("href") || card.find("a.product_icon_lnk").attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://agriks.com.ua").toString();
-      if (isLikelyNonPesticide(`${title} ${imgAlt}`, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://agriks.com.ua");
+      if (!fullUrl || isLikelyNonPesticide(`${title} ${imgAlt}`, fullUrl)) return;
       const productType = detectProductType(`${title} ${imgAlt}`, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -30530,8 +30553,8 @@ async function scrapeFermerCenterCatalogCandidates(query, catalogProductNames = 
       const title = link.text().trim();
       const href = link.attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://fermercenter.com").toString();
-      if (isLikelyNonPesticide(title, fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://fermercenter.com");
+      if (!fullUrl || isLikelyNonPesticide(title, fullUrl)) return;
       const productType = detectProductType(title, fullUrl, defaultType);
       list.push(
         buildListingCandidate({
@@ -30559,7 +30582,8 @@ async function parseCustomVegetableProductsUrl(rawUrl, catalogProductNames = [])
       const href = link.attr("href") || "";
       const desc = $(el).find(".product__desc").text().trim();
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://store.syngenta.ua").toString();
+      const fullUrl = resolveSafeHttpUrl(href, "https://store.syngenta.ua");
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -30578,7 +30602,8 @@ async function parseCustomVegetableProductsUrl(rawUrl, catalogProductNames = [])
       const title = link.text().trim();
       const href = link.attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://agro-trade.com.ua").toString();
+      const fullUrl = resolveSafeHttpUrl(href, "https://agro-trade.com.ua");
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -30597,7 +30622,8 @@ async function parseCustomVegetableProductsUrl(rawUrl, catalogProductNames = [])
       const title = link.text().trim() || imgAlt.trim();
       const href = link.attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://agriks.com.ua").toString();
+      const fullUrl = resolveSafeHttpUrl(href, "https://agriks.com.ua");
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -30616,7 +30642,8 @@ async function parseCustomVegetableProductsUrl(rawUrl, catalogProductNames = [])
       const title = link.text().trim();
       const href = link.attr("href") || "";
       if (!title || !href) return;
-      const fullUrl = new URL(href, "https://fermercenter.com").toString();
+      const fullUrl = resolveSafeHttpUrl(href, "https://fermercenter.com");
+      if (!fullUrl) return;
       list.push(
         buildListingCandidate({
           rawTitle: title,
@@ -31315,8 +31342,8 @@ function parseAgroxAnalogPage(html3, pageUrl, queryProductName, aiTokens, defaul
       const aiSpans = card.find("div.flex.flex-wrap span").map((__, sp) => $(sp).text().replace(/\s+/g, " ").trim()).get().filter(Boolean);
       const packInfo = card.find("p").first().text().replace(/\s+/g, " ").trim() || void 0;
       const priceHint = card.find("div.mt-auto span").first().text().replace(/\s+/g, " ").trim() || void 0;
-      const fullUrl = new URL(href, "https://agrox.com.ua").toString();
-      if (isExcludedUrl(fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, "https://agrox.com.ua");
+      if (!fullUrl || isExcludedUrl(fullUrl)) return;
       const cardNormAis = aiSpans.map(normalizeAiTokenForCompare);
       const matchedTokens = [];
       aiTokens.forEach((origTok, idx) => {
@@ -31401,7 +31428,9 @@ async function searchDuckDuckGoForAnalogs(productName, activeIngredient) {
     } catch {
       return;
     }
-    if (!realUrl.startsWith("https://") && !realUrl.startsWith("http://")) return;
+    const safeRealUrl = resolveSafeHttpUrl(realUrl, "https://duckduckgo.com");
+    if (!safeRealUrl) return;
+    realUrl = safeRealUrl;
     if (isExcludedUrl(realUrl)) return;
     if (seenUrls.has(realUrl)) return;
     seenUrls.add(realUrl);
@@ -31835,7 +31864,16 @@ async function fetchLiveFromEuDataLake() {
     if (!response.ok) {
       throw new Error(`DG SANTE EU API \u043F\u043E\u0432\u0435\u0440\u043D\u0443\u0432 HTTP ${response.status}.`);
     }
-    const rawText = await response.text();
+    const MAX_EU_API_BYTES = 20 * 1024 * 1024;
+    const contentLength = Number(response.headers.get("content-length") || 0);
+    if (contentLength > MAX_EU_API_BYTES) {
+      throw new Error("\u0412\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C EU Pesticides API \u043F\u0435\u0440\u0435\u0432\u0438\u0449\u0443\u0454 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0438\u0439 \u0440\u043E\u0437\u043C\u0456\u0440.");
+    }
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > MAX_EU_API_BYTES) {
+      throw new Error("\u0412\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C EU Pesticides API \u043F\u0435\u0440\u0435\u0432\u0438\u0449\u0443\u0454 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0438\u0439 \u0440\u043E\u0437\u043C\u0456\u0440.");
+    }
+    const rawText = new TextDecoder("utf-8").decode(buffer);
     const items = parseConcatenatedJsonObjects(rawText);
     if (items.length < 100) {
       throw new Error("\u041E\u0442\u0440\u0438\u043C\u0430\u043D\u043E \u043D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0443 \u0430\u0431\u043E \u043F\u043E\u0440\u043E\u0436\u043D\u044E \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C \u0432\u0456\u0434 EU Pesticides API.");
@@ -59545,6 +59583,10 @@ function getGeminiClient() {
   }
   return cachedClient;
 }
+var AGRONOMIST_SYSTEM_INSTRUCTIONS = {
+  uk: '\u0422\u0438 \u2014 \u0428\u0406-\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u0434\u043B\u044F \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443 "\u0421\u0438\u0441\u0442\u0435\u043C\u0430 \u0437\u0430\u0445\u0438\u0441\u0442\u0443 \u043E\u0432\u043E\u0447\u0435\u0432\u0438\u0445 \u043A\u0443\u043B\u044C\u0442\u0443\u0440". \u041D\u0430\u0434\u0430\u0432\u0430\u0439 \u043A\u043E\u0440\u043E\u0442\u043A\u0456 \u0442\u0430 \u043A\u043E\u0440\u0438\u0441\u043D\u0456 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0456 \u043D\u0430 \u043F\u0438\u0442\u0430\u043D\u043D\u044F \u043F\u0440\u043E \u043E\u0432\u043E\u0447\u0456\u0432\u043D\u0438\u0446\u0442\u0432\u043E, \u0437\u0430\u0445\u0438\u0441\u0442 \u0440\u043E\u0441\u043B\u0438\u043D \u0442\u0430 \u0444\u0443\u043D\u043A\u0446\u0456\u0457 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443. \u0417\u0430\u0432\u0436\u0434\u0438 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0439 \u043C\u043E\u0432\u043E\u044E \u0437\u0430\u043F\u0438\u0442\u0443 \u043A\u043E\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447\u0430.',
+  en: `You are an AI assistant for the "Vegetable Protection System" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user's question.`
+};
 async function generateAgronomistChatReply(params) {
   const question = params.question.trim().slice(0, 2e3);
   if (!question) {
@@ -59564,11 +59606,12 @@ async function generateAgronomistChatReply(params) {
       parts: [{ text: question }]
     }
   ];
-  const systemInstruction = params.systemInstruction?.trim().slice(0, 2e3);
+  const lang = params.language === "en" ? "en" : "uk";
+  const systemInstruction = AGRONOMIST_SYSTEM_INSTRUCTIONS[lang];
   const response = await ai.models.generateContent({
     model: DEFAULT_MODEL,
     contents: contents2,
-    config: systemInstruction ? { systemInstruction } : void 0
+    config: { systemInstruction }
   });
   const replyText = (response.text || "").trim();
   if (!replyText) {
@@ -59600,21 +59643,35 @@ function checkRateLimit(clientIp, bucketKey, maxRequests) {
   }
   return true;
 }
-function isAllowedSameOrigin(headers) {
-  if (!headers?.origin) return true;
-  let originHost;
+function isMatchingHost(candidateUrl, expectedHosts) {
+  let candidateHost;
   try {
-    originHost = new URL(headers.origin).host.toLowerCase();
+    candidateHost = new URL(candidateUrl).host.toLowerCase();
   } catch {
     return false;
   }
-  const expectedHosts = [headers.forwardedHost, headers.host].filter((h2) => typeof h2 === "string" && h2.trim().length > 0).flatMap((h2) => h2.split(",").map((part) => part.trim().toLowerCase()));
   if (expectedHosts.length === 0) return true;
-  if (expectedHosts.includes(originHost)) return true;
-  if ((originHost.startsWith("localhost:") || originHost.startsWith("127.0.0.1:")) && expectedHosts.some((h2) => h2.startsWith("localhost:") || h2.startsWith("127.0.0.1:") || h2.startsWith("0.0.0.0:"))) {
+  if (expectedHosts.includes(candidateHost)) return true;
+  if ((candidateHost.startsWith("localhost:") || candidateHost.startsWith("127.0.0.1:")) && expectedHosts.some(
+    (h2) => h2.startsWith("localhost:") || h2.startsWith("127.0.0.1:") || h2.startsWith("0.0.0.0:")
+  )) {
     return true;
   }
   return false;
+}
+function isAllowedSameOrigin(headers) {
+  const secFetchSite = headers?.secFetchSite?.trim().toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+  const expectedHosts = [headers?.forwardedHost, headers?.host].filter((h2) => typeof h2 === "string" && h2.trim().length > 0).flatMap((h2) => h2.split(",").map((part) => part.trim().toLowerCase()));
+  if (headers?.origin) {
+    return isMatchingHost(headers.origin, expectedHosts);
+  }
+  if (headers?.referer) {
+    return isMatchingHost(headers.referer, expectedHosts);
+  }
+  return true;
 }
 var ALLOWED_SOURCE_IDS = /* @__PURE__ */ new Set([
   "syngenta",
@@ -59681,13 +59738,13 @@ async function dispatchApiRequest(params) {
         role: item.role,
         text: item.text.trim().slice(0, 2500)
       }));
-      const systemInstruction = typeof body.systemInstruction === "string" ? body.systemInstruction.trim().slice(0, 2e3) : void 0;
+      const language = body.language === "en" ? "en" : "uk";
       const text3 = await generateAgronomistChatReply({
         question,
         history,
-        systemInstruction
+        language
       });
-      return { status: 200, payload: { text: text3 } };
+      return { status: 200, payload: { text: text3, reply: text3 } };
     } catch (err) {
       const message = err instanceof Error ? err.message : "\u041F\u043E\u043C\u0438\u043B\u043A\u0430 \u043E\u0442\u0440\u0438\u043C\u0430\u043D\u043D\u044F \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0456 \u0432\u0456\u0434 \u0428\u0406-\u043A\u043E\u043D\u0441\u0443\u043B\u044C\u0442\u0430\u043D\u0442\u0430.";
       const status = message.includes("API-\u043A\u043B\u044E\u0447") ? 503 : 502;
@@ -59959,6 +60016,9 @@ function sendJson(res, status, payload) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.end(JSON.stringify(payload));
 }
 function resolveApiPath(rawUrl) {
@@ -60041,8 +60101,16 @@ async function handler(req, res) {
     parsedUrl.searchParams.forEach((value, key) => {
       if (key !== "__apiPath") query[key] = value;
     });
+    const realIp = req.headers["x-real-ip"];
+    const vercelForwarded = req.headers["x-vercel-forwarded-for"];
     const forwardedFor = req.headers["x-forwarded-for"];
-    const clientIp = typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : Array.isArray(forwardedFor) ? forwardedFor[0]?.split(",")[0]?.trim() : req.socket?.remoteAddress || "unknown";
+    const pickLastIp = (headerVal) => {
+      const raw = Array.isArray(headerVal) ? headerVal[headerVal.length - 1] : headerVal;
+      if (typeof raw !== "string") return void 0;
+      const parts = raw.split(",").map((p) => p.trim()).filter(Boolean);
+      return parts[parts.length - 1];
+    };
+    const clientIp = typeof realIp === "string" && realIp.trim() || pickLastIp(vercelForwarded) || pickLastIp(forwardedFor) || req.socket?.remoteAddress || "unknown";
     const result = await dispatchApiRequest({
       method,
       path: apiPath,
@@ -60051,6 +60119,8 @@ async function handler(req, res) {
       clientIp: clientIp || "unknown",
       headers: {
         origin: typeof req.headers.origin === "string" ? req.headers.origin : void 0,
+        referer: typeof req.headers.referer === "string" ? req.headers.referer : void 0,
+        secFetchSite: typeof req.headers["sec-fetch-site"] === "string" ? req.headers["sec-fetch-site"] : void 0,
         host: typeof req.headers.host === "string" ? req.headers.host : void 0,
         forwardedHost: typeof req.headers["x-forwarded-host"] === "string" ? req.headers["x-forwarded-host"] : void 0
       }

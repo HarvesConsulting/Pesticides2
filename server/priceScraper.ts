@@ -103,28 +103,64 @@ const DEFAULT_HEADERS: Record<string, string> = {
 const MAX_RESPONSE_BYTES = 3 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 8500;
 
-function isPrivateIpAddress(ip: string): boolean {
+function isPrivateIpAddress(rawIp: string): boolean {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, '');
   if (net.isIPv4(ip)) {
     const parts = ip.split('.').map(Number);
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
     const [a, b] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+    if (a === 169 && b === 254) return true; // Link-local / cloud metadata
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
-    if (a >= 224) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true; // Benchmark 198.18.0.0/15
+    if (a >= 224) return true; // Multicast & reserved
     return false;
   }
   if (net.isIPv6(ip)) {
     const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1') return true;
-    if (lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) return true;
+    if (
+      lower === '::' ||
+      lower === '::1' ||
+      /^0{1,4}(?::0{1,4}){6}:0{0,3}[01]$/.test(lower)
+    ) {
+      return true;
+    }
+    if (
+      lower.startsWith('fe80:') ||
+      /^fe[89ab]/.test(lower) || // Link-local fe80::/10
+      /^fe[c-f]/.test(lower) || // Site-local fec0::/10
+      lower.startsWith('fc') ||
+      lower.startsWith('fd') || // Unique local fc00::/7
+      lower.startsWith('ff') || // Multicast ff00::/8
+      lower.startsWith('100::') || // Discard prefix
+      lower.startsWith('2001:db8:') // Documentation prefix
+    ) {
+      return true;
+    }
     if (lower.startsWith('::ffff:')) {
       return isPrivateIpAddress(lower.slice(7));
     }
     return false;
   }
   return true;
+}
+
+export function resolveSafeHttpUrl(rawHref: string, baseUrl: string): string | null {
+  if (!rawHref || typeof rawHref !== 'string') return null;
+  try {
+    const parsed = new URL(rawHref.trim(), baseUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 export async function assertSafePublicHttpsUrl(rawUrl: string): Promise<URL> {
@@ -145,7 +181,7 @@ export async function assertSafePublicHttpsUrl(rawUrl: string): Promise<URL> {
     throw new Error('Дозволено лише стандартний HTTPS-порт.');
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
     throw new Error('Локальні та внутрішні адреси заборонені.');
   }
@@ -507,8 +543,8 @@ export async function scrapeSyngentaStore(
       const price = parsePriceNumber(priceText);
       if (!title || !price || !href) return;
 
-      const fullUrl = new URL(href, 'https://store.syngenta.ua').toString();
-      if (seenUrls.has(fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://store.syngenta.ua');
+      if (!fullUrl || seenUrls.has(fullUrl)) return;
       seenUrls.add(fullUrl);
 
       if (qNorm) {
@@ -557,8 +593,8 @@ function parseAgroTradeHtml(
     const stockText = card.find('.pr-stock-sticker').first().text().trim().toLowerCase();
 
     if (!title || !price || !href) return;
-    const fullUrl = new URL(href, 'https://agro-trade.com.ua').toString();
-    if (seenUrls.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, 'https://agro-trade.com.ua');
+    if (!fullUrl || seenUrls.has(fullUrl)) return;
     seenUrls.add(fullUrl);
 
     const cardExtraText = card.find('.pr-module-attributes-item, .pr-module-item-desc, .caption').text().replace(/\s+/g, ' ').trim();
@@ -637,8 +673,8 @@ function parseAgriksHtml(
     const price = parsePriceNumber(priceText);
     if (!title || !price || !href) return;
 
-    const fullUrl = new URL(href, 'https://agriks.com.ua').toString();
-    if (seen.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, 'https://agriks.com.ua');
+    if (!fullUrl || seen.has(fullUrl)) return;
     seen.add(fullUrl);
 
     const { packAmount, packUnit, explicitPackFound } = parsePackFromText(`${title} ${imgAlt}`, href);
@@ -717,8 +753,8 @@ function parseFermerCenterHtml(
     const price = parsePriceNumber(priceText);
     if (!title || !price || !href) return;
 
-    const fullUrl = new URL(href, 'https://fermercenter.com').toString();
-    if (seen.has(fullUrl)) return;
+    const fullUrl = resolveSafeHttpUrl(href, 'https://fermercenter.com');
+    if (!fullUrl || seen.has(fullUrl)) return;
     seen.add(fullUrl);
 
     const { packAmount, packUnit, explicitPackFound } = parsePackFromText(title, href, card.text());
@@ -793,12 +829,7 @@ function parseHectareHtml(
   }) => {
     const cleanTitle = params.title.replace(/\s+/g, ' ').trim();
     if (!cleanTitle || !params.price || params.price <= 0) return;
-    let fullUrl = pageUrl;
-    try {
-      fullUrl = new URL(params.href || pageUrl, 'https://hectare.ua').toString();
-    } catch {
-      fullUrl = pageUrl;
-    }
+    const fullUrl = resolveSafeHttpUrl(params.href || pageUrl, 'https://hectare.ua') || pageUrl;
     const dedupeKey = `${fullUrl}::${cleanTitle.toLowerCase()}`;
     if (seen.has(dedupeKey)) return;
     seen.add(dedupeKey);
@@ -1034,7 +1065,8 @@ export async function scrapeCustomHttpsUrl(
         const href = link.attr('href') || finalUrl;
         const price = parsePriceNumber(card.find('.product__basket_sum').first().text());
         if (!title || !price) return;
-        const fullUrl = new URL(href, 'https://store.syngenta.ua').toString();
+        const fullUrl = resolveSafeHttpUrl(href, 'https://store.syngenta.ua');
+        if (!fullUrl) return;
         const { packAmount, packUnit } = parsePackFromText(title, fullUrl);
         offers.push(
           buildOffer({

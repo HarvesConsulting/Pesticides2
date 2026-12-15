@@ -1,0 +1,225 @@
+import React from 'react';
+import { User } from 'firebase/auth';
+import { useTranslation } from '../contexts/LanguageContext';
+
+interface AuthGateScreenProps {
+  isAuthReady: boolean;
+  firebaseUser: User | null;
+  isGoogleSigningIn: boolean;
+  authError: string | null;
+  isDarkMode: boolean;
+  onToggleThemeMode: () => void;
+  onSignInGoogle: () => Promise<User | null>;
+  onLogout: () => void;
+}
+
+const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
+  isAuthReady,
+  firebaseUser,
+  isGoogleSigningIn,
+  authError,
+  isDarkMode,
+  onToggleThemeMode,
+  onSignInGoogle,
+  onLogout,
+}) => {
+  const { language, setLanguage } = useTranslation();
+  const isUk = language === 'uk';
+  const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
+
+  return (
+    <div className="min-h-screen min-h-dvh flex flex-col bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 transition-colors duration-150">
+      {/* Top Bar */}
+      <header className="w-full border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#0d1424]/90 backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-5 h-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                />
+              </svg>
+            </div>
+            <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+              {isUk ? 'Система захисту овочевих культур' : 'Vegetable Protection System'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleThemeMode}
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#19243b] transition-colors"
+              aria-label={isDarkMode ? (isUk ? 'Денний режим' : 'Light mode') : (isUk ? 'Нічний режим' : 'Dark mode')}
+              title={isDarkMode ? (isUk ? 'Денний режим' : 'Light mode') : (isUk ? 'Нічний режим' : 'Dark mode')}
+            >
+              {isDarkMode ? (
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLanguage(isUk ? 'en' : 'uk')}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#19243b] transition-colors"
+            >
+              {isUk ? 'EN' : 'UA'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Centered Auth Card */}
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
+        {!isAuthReady ? (
+          <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+            <div className="w-8 h-8 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
+            <span className="text-sm font-medium">
+              {isUk ? 'Перевірка авторизації…' : 'Checking authentication…'}
+            </span>
+          </div>
+        ) : (
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-6">
+            <div className="text-center space-y-2.5">
+              <div className="mx-auto w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-500/30">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-6 h-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                  />
+                </svg>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                {isUk ? 'Вхід у програму' : 'Sign in to continue'}
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                {isUk
+                  ? 'Для роботи з конструктором систем захисту, графіками обробок, базами ЗЗР та хмарним збереженням увійдіть через акаунт Google.'
+                  : 'Sign in with your Google account to access the protection system builder, spray schedules, pesticide databases, and cloud sync.'}
+              </p>
+            </div>
+
+            {isUnverifiedAccount && (
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-3.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200 space-y-2">
+                <p>
+                  {isUk
+                    ? 'Електронну пошту цього облікового запису не підтверджено. Будь ласка, увійдіть через підтверджений акаунт Google.'
+                    : 'This account email is not verified. Please sign in with a verified Google account.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="text-xs font-semibold underline hover:text-amber-700 dark:hover:text-amber-100"
+                >
+                  {isUk ? 'Вийти та обрати інший акаунт' : 'Sign out and choose another account'}
+                </button>
+              </div>
+            )}
+
+            {authError && (
+              <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-xs sm:text-sm text-rose-800 dark:text-rose-200">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void onSignInGoogle()}
+              disabled={isGoogleSigningIn}
+              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+            >
+              {isGoogleSigningIn ? (
+                <>
+                  <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                  <span>{isUk ? 'Виконується вхід…' : 'Signing in…'}</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.29 14.29A7.22 7.22 0 014.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"
+                      />
+                    </svg>
+                  </span>
+                  <span>{isUk ? 'Увійти через Google' : 'Sign in with Google'}</span>
+                </>
+              )}
+            </button>
+
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-400">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span>
+                  {isUk
+                    ? 'Особисте хмарне збереження господарств, планів і складів'
+                    : 'Private cloud storage for your farms, plans, and warehouse stock'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span>
+                  {isUk
+                    ? 'Доступ із комп’ютера та смартфона без втрати даних'
+                    : 'Seamless sync across desktop and mobile without losing data'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span>
+                  {isUk
+                    ? 'Бази ЗЗР, моніторинг цін, реєстри України й ЄС та чат агрономів'
+                    : 'Pesticide databases, price monitoring, UA/EU registries & agronomist chat'}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+        © {new Date().getFullYear()} {isUk ? 'Всі права захищені' : 'All rights reserved'}
+      </footer>
+    </div>
+  );
+};
+
+export default AuthGateScreen;

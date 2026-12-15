@@ -3,6 +3,7 @@ import {
   fetchSafeHtml,
   type MonitoringSiteInfo,
   normalizeForMatch,
+  resolveSafeHttpUrl,
 } from './priceScraper.ts';
 import {
   parseVegetableProductsAcrossSites,
@@ -368,8 +369,8 @@ function parseAgroxAnalogPage(
           .replace(/\s+/g, ' ')
           .trim() || undefined;
 
-      const fullUrl = new URL(href, 'https://agrox.com.ua').toString();
-      if (isExcludedUrl(fullUrl)) return;
+      const fullUrl = resolveSafeHttpUrl(href, 'https://agrox.com.ua');
+      if (!fullUrl || isExcludedUrl(fullUrl)) return;
 
       const cardNormAis = aiSpans.map(normalizeAiTokenForCompare);
       const matchedTokens: string[] = [];
@@ -506,7 +507,9 @@ async function searchDuckDuckGoForAnalogs(
       return;
     }
 
-    if (!realUrl.startsWith('https://') && !realUrl.startsWith('http://')) return;
+    const safeRealUrl = resolveSafeHttpUrl(realUrl, 'https://duckduckgo.com');
+    if (!safeRealUrl) return;
+    realUrl = safeRealUrl;
     if (isExcludedUrl(realUrl)) return;
     if (seenUrls.has(realUrl)) return;
     seenUrls.add(realUrl);

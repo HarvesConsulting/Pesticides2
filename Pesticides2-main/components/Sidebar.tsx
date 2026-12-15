@@ -58,6 +58,8 @@ interface SidebarProps {
   onLogout: () => void;
   isLandscapeMode?: boolean;
   onToggleLandscapeMode?: () => void;
+  isDarkMode?: boolean;
+  onToggleThemeMode?: () => void;
   activeBuilderDraft?: ActiveBuilderDraftInfo | null;
   onStartOnboardingGuide?: (mode: OnboardingGuideMode) => void;
 }
@@ -113,6 +115,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   isLandscapeMode = false,
   onToggleLandscapeMode,
+  isDarkMode = false,
+  onToggleThemeMode,
   activeBuilderDraft = null,
   onStartOnboardingGuide,
 }) => {
@@ -860,6 +864,40 @@ const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       {isLandscapeMode ? t('landscapeModeActiveShort') : t('landscapeModeShort')}
+                    </span>
+                  </button>
+                </li>
+              )}
+              {onToggleThemeMode && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onToggleThemeMode}
+                    aria-pressed={isDarkMode}
+                    className={itemCls(isDarkMode)}
+                  >
+                    <span className="flex items-center min-w-0">
+                      {isDarkMode ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                        </svg>
+                      )}
+                      <span className="truncate text-left">
+                        {language === 'uk' ? 'Нічний режим' : 'Dark mode'}
+                      </span>
+                    </span>
+                    <span
+                      className={`text-xs font-semibold shrink-0 ${
+                        isDarkMode ? 'text-emerald-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {isDarkMode
+                        ? (language === 'uk' ? 'Увімк.' : 'On')
+                        : (language === 'uk' ? 'Вимк.' : 'Off')}
                     </span>
                   </button>
                 </li>

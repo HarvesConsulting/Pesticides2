@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
+import AuthGateScreen from './components/AuthGateScreen';
 import AboutProgramPage from './components/AboutProgramPage';
 import CommunityChatPage from './components/CommunityChatPage';
 import CollectiveAgronomistPage, {
@@ -133,7 +134,10 @@ import {
   updateProcurementRequestStatus,
 } from './services/procurementDbService';
 import {
+  AdminUniqueUsersStats,
   ensureUserProfile,
+  fetchAdminUniqueUsersStats,
+  isAdminFirebaseUser,
   updateUserProfile,
 } from './services/userProfileDbService';
 import {
@@ -232,7 +236,7 @@ const App: React.FC = () => {
 
   const cloudUserUid = firebaseUser && firebaseUser.emailVerified ? firebaseUser.uid : null;
   const isCloudAuthenticated = Boolean(cloudUserUid);
-  const isFirstVisitHintOpen = isAuthReady && !isCloudAuthenticated && !isFirstVisitHintDismissed;
+  const isFirstVisitHintOpen = false;
   const [firestoreQuotaExceeded, setFirestoreQuotaExceeded] = useState(false);
   const [isQuotaBannerDismissed, setIsQuotaBannerDismissed] = useState(false);
   const [localStorageQuotaWarning, setLocalStorageQuotaWarning] = useState<string | null>(null);
@@ -308,10 +312,35 @@ const App: React.FC = () => {
   });
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
   const [pageBeforeAbout, setPageBeforeAbout] = useState<'landing' | 'builder'>('landing');
+  const [adminUsersStats, setAdminUsersStats] = useState<AdminUniqueUsersStats | null>(null);
+  const [isLoadingAdminStats, setIsLoadingAdminStats] = useState(false);
+  const [adminStatsError, setAdminStatsError] = useState<string | null>(null);
+  const hasLoadedAdminStatsRef = useRef(false);
   const [hasMountedBuilder, setHasMountedBuilder] = useState(false);
   const [activeBuilderDraft, setActiveBuilderDraft] = useState<ActiveBuilderDraftInfo | null>(null);
   const [confirmDiscardDraft, setConfirmDiscardDraft] = useState(false);
   const [isStartNewPromptOpen, setIsStartNewPromptOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('agro_theme_mode') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    const isDark = themeMode === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('agro_theme_mode', themeMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [themeMode]);
+
+  const handleToggleThemeMode = useCallback(() => {
+    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   useEffect(() => {
     if (currentPage === 'builder' && !hasMountedBuilder) {
@@ -566,6 +595,45 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
+  const isAdminUser = useMemo(() => isAdminFirebaseUser(firebaseUser), [firebaseUser]);
+
+  const loadAdminUsersStats = useCallback(async () => {
+    if (!isAdminUser) return;
+    setIsLoadingAdminStats(true);
+    setAdminStatsError(null);
+    try {
+      const stats = await fetchAdminUniqueUsersStats();
+      setAdminUsersStats(stats);
+      hasLoadedAdminStatsRef.current = true;
+    } catch (error) {
+      if (isFirestoreQuotaError(error)) {
+        setFirestoreQuotaExceeded(true);
+      }
+      setAdminStatsError(
+        formatFirestoreUiError(
+          error,
+          language === 'uk'
+            ? 'Не вдалося завантажити лічильник користувачів.'
+            : 'Failed to load user counter.'
+        )
+      );
+    } finally {
+      setIsLoadingAdminStats(false);
+    }
+  }, [isAdminUser, language]);
+
+  useEffect(() => {
+    if (!isAuthReady || !isAdminUser) {
+      hasLoadedAdminStatsRef.current = false;
+      setAdminUsersStats(null);
+      setAdminStatsError(null);
+      return;
+    }
+    if (currentPage === 'landing' && !hasLoadedAdminStatsRef.current) {
+      void loadAdminUsersStats();
+    }
+  }, [isAuthReady, isAdminUser, currentPage, loadAdminUsersStats]);
+
   // Hydrate workspace from active browser-local profile whenever not signed in with Google
   useEffect(() => {
     if (isCloudAuthenticated) {
@@ -676,9 +744,14 @@ const App: React.FC = () => {
     []
   );
 
-  // Fetch shared templates once when entering builder (avoids eager 100-doc reads on landing page)
+  // Fetch shared templates once when entering builder (requires verified auth; avoids eager reads on landing page)
   useEffect(() => {
-    if (!isAuthReady || currentPage !== 'builder' || hasFetchedTemplatesRef.current || firestoreQuotaExceeded) {
+    if (!isAuthReady || !isCloudAuthenticated) {
+      hasFetchedTemplatesRef.current = false;
+      setSharedCloudTemplates([]);
+      return;
+    }
+    if (currentPage !== 'builder' || hasFetchedTemplatesRef.current || firestoreQuotaExceeded) {
       return;
     }
     hasFetchedTemplatesRef.current = true;
@@ -704,7 +777,14 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isAuthReady, currentPage, firestoreQuotaExceeded, cloudDataRefreshTick, handleCloudReadError]);
+  }, [
+    isAuthReady,
+    isCloudAuthenticated,
+    currentPage,
+    firestoreQuotaExceeded,
+    cloudDataRefreshTick,
+    handleCloudReadError,
+  ]);
 
   // Core active cloud subscriptions (only when authenticated with verified email, keyed by primitive UID)
   useEffect(() => {
@@ -1084,7 +1164,7 @@ const App: React.FC = () => {
       }
       const message =
         authCode === 'auth/popup-blocked'
-          ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна або продовжуйте роботу у локальному профілі.'
+          ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна для цього сайту та спробуйте ще раз.'
           : err instanceof Error
           ? err.message
           : 'Не вдалося увійти через Google.';
@@ -1097,15 +1177,17 @@ const App: React.FC = () => {
 
   const handleSaveUserProfile = useCallback(
     async (input: UpdateUserProfileInput): Promise<void> => {
+      const trimmedFarmName = input.farmName?.trim().slice(0, 140) || '';
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified) {
+        const previousProfileFarmName = userProfile?.farmName?.trim() || '';
         await updateUserProfile(activeUser.uid, input);
         setUserProfile((prev) =>
           prev
             ? {
                 ...prev,
                 displayName: input.displayName.trim().slice(0, 120),
-                farmName: input.farmName?.trim().slice(0, 140) || undefined,
+                farmName: trimmedFarmName || undefined,
                 roleTitle: input.roleTitle?.trim().slice(0, 100) || undefined,
                 region: input.region?.trim().slice(0, 100) || undefined,
                 phone: input.phone?.trim().slice(0, 40) || undefined,
@@ -1115,15 +1197,75 @@ const App: React.FC = () => {
               }
             : prev
         );
+
+        // Keep default farm name in sync when user updates farm name in profile settings
+        if (trimmedFarmName) {
+          const defaultFarm = cloudFarmProfiles.find((f) => f.isDefault) || cloudFarmProfiles[0];
+          const defaultFarmId = defaultFarm?.id || `farm_default_${activeUser.uid}`;
+          const currentDefaultName = defaultFarm?.farmName?.trim() || 'Основне господарство';
+          const shouldSyncDefaultFarm =
+            currentDefaultName === 'Основне господарство' ||
+            (previousProfileFarmName && currentDefaultName === previousProfileFarmName);
+
+          if (shouldSyncDefaultFarm && currentDefaultName !== trimmedFarmName) {
+            try {
+              if (!defaultFarm) {
+                await ensureDefaultFarmProfile(activeUser.uid, {
+                  farmName: trimmedFarmName,
+                  region: input.region?.trim() || undefined,
+                  defaultPlotType: input.defaultPlotType === 'home' ? 'home' : 'field',
+                  defaultAreaUnit: input.defaultAreaUnit === 'соток' ? 'соток' : 'га',
+                });
+              } else {
+                await updateFarmProfile(defaultFarmId, {
+                  farmName: trimmedFarmName,
+                  region: defaultFarm.region,
+                  totalAreaHa: defaultFarm.totalAreaHa,
+                  defaultPlotType: defaultFarm.defaultPlotType === 'home' ? 'home' : 'field',
+                  defaultAreaUnit: defaultFarm.defaultAreaUnit === 'соток' ? 'соток' : 'га',
+                  notes: defaultFarm.notes,
+                  isDefault: true,
+                });
+              }
+            } catch (syncErr) {
+              console.warn('Could not sync default farm name from profile:', syncErr);
+            }
+          }
+        }
         return;
       }
+
+      const previousLocalFarmName = activeLocalProfile?.farmName?.trim() || '';
       const updated = updateLocalProfile(activeLocalProfileId, input);
       setLocalProfiles(getLocalProfiles());
       if (updated.uid !== activeLocalProfileId) {
         setActiveLocalProfileIdState(updated.uid);
       }
+
+      if (trimmedFarmName) {
+        const localFarms = getLocalFarmProfiles(updated.uid);
+        const defaultLocalFarm = localFarms.find((f) => f.isDefault) || localFarms[0];
+        if (defaultLocalFarm) {
+          const currentDefaultName = defaultLocalFarm.farmName.trim();
+          const shouldSyncLocalDefault =
+            currentDefaultName === 'Основне господарство' ||
+            (previousLocalFarmName && currentDefaultName === previousLocalFarmName);
+          if (shouldSyncLocalDefault && currentDefaultName !== trimmedFarmName) {
+            updateLocalFarmProfile(updated.uid, defaultLocalFarm.id, {
+              farmName: trimmedFarmName,
+              region: defaultLocalFarm.region,
+              totalAreaHa: defaultLocalFarm.totalAreaHa,
+              defaultPlotType: defaultLocalFarm.defaultPlotType === 'home' ? 'home' : 'field',
+              defaultAreaUnit: defaultLocalFarm.defaultAreaUnit === 'соток' ? 'соток' : 'га',
+              notes: defaultLocalFarm.notes,
+              isDefault: true,
+            });
+            setLocalFarmProfiles(getLocalFarmProfiles(updated.uid));
+          }
+        }
+      }
     },
-    [firebaseUser, activeLocalProfileId]
+    [firebaseUser, activeLocalProfileId, userProfile, cloudFarmProfiles, activeLocalProfile]
   );
 
   const handleSelectLocalProfile = useCallback((uid: string) => {
@@ -1269,19 +1411,97 @@ const App: React.FC = () => {
 
   const handleUpdateFarmProfile = useCallback(
     async (farmId: string, input: SaveFarmProfileInput): Promise<void> => {
+      const trimmedName = input.farmName.trim().slice(0, 140);
       const activeUser = firebaseUser || auth.currentUser;
       if (activeUser && activeUser.emailVerified && !farmId.startsWith('local_')) {
         const existing = cloudFarmProfiles.find((f) => f.id === farmId);
-        await updateFarmProfile(farmId, {
+        const isDefaultFarm =
+          Boolean(existing?.isDefault) || farmId === `farm_default_${activeUser.uid}`;
+
+        // Ensure the Firestore default farm document exists before updating it
+        if (!existing && farmId === `farm_default_${activeUser.uid}`) {
+          await ensureDefaultFarmProfile(activeUser.uid, {
+            farmName: trimmedName,
+            region: input.region,
+            defaultPlotType: input.defaultPlotType,
+            defaultAreaUnit: input.defaultAreaUnit,
+          });
+        }
+
+        const updatedFarm = await updateFarmProfile(farmId, {
           ...input,
-          isDefault: existing?.isDefault,
+          farmName: trimmedName,
+          isDefault: existing ? existing.isDefault : isDefaultFarm ? true : undefined,
         });
+
+        setCloudFarmProfiles((prev) => {
+          const existsInList = prev.some((f) => f.id === farmId);
+          if (existsInList) {
+            return prev.map((f) => (f.id === farmId ? { ...f, ...updatedFarm } : f));
+          }
+          return [updatedFarm, ...prev];
+        });
+
+        if (isDefaultFarm && userProfile && userProfile.farmName !== trimmedName) {
+          setUserProfile((prev) =>
+            prev ? { ...prev, farmName: trimmedName, updatedAtMs: Date.now() } : prev
+          );
+          try {
+            await updateUserProfile(activeUser.uid, {
+              displayName: userProfile.displayName,
+              farmName: trimmedName,
+              roleTitle: userProfile.roleTitle,
+              region: userProfile.region,
+              phone: userProfile.phone,
+              defaultAreaUnit: userProfile.defaultAreaUnit,
+              defaultPlotType: userProfile.defaultPlotType,
+            });
+          } catch (syncErr) {
+            console.warn('Could not sync userProfile.farmName after renaming default farm:', syncErr);
+          }
+        }
         return;
       }
-      updateLocalFarmProfile(activeLocalProfileId, farmId, input);
+
+      const existingLocal = localFarmProfiles.find((f) => f.id === farmId);
+      const isDefaultLocal = Boolean(existingLocal?.isDefault) || farmId === 'local_farm_default';
+      updateLocalFarmProfile(activeLocalProfileId, farmId, {
+        ...input,
+        farmName: trimmedName,
+      });
       setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
+
+      if (isDefaultLocal && activeLocalProfile && activeLocalProfile.farmName !== trimmedName) {
+        updateLocalProfile(activeLocalProfileId, {
+          displayName: activeLocalProfile.displayName,
+          farmName: trimmedName,
+          roleTitle: activeLocalProfile.roleTitle,
+          region: activeLocalProfile.region,
+          phone: activeLocalProfile.phone,
+          defaultAreaUnit: activeLocalProfile.defaultAreaUnit,
+          defaultPlotType: activeLocalProfile.defaultPlotType,
+        });
+        setLocalProfiles(getLocalProfiles());
+      }
     },
-    [firebaseUser, cloudFarmProfiles, activeLocalProfileId]
+    [firebaseUser, cloudFarmProfiles, userProfile, localFarmProfiles, activeLocalProfileId, activeLocalProfile]
+  );
+
+  const handleRenameFarmProfile = useCallback(
+    async (farm: FarmProfile, newName: string): Promise<void> => {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      await handleUpdateFarmProfile(farm.id, {
+        farmName: trimmed,
+        region: farm.region,
+        totalAreaHa: farm.totalAreaHa,
+        defaultPlotType: farm.defaultPlotType === 'home' ? 'home' : 'field',
+        defaultAreaUnit: farm.defaultAreaUnit === 'соток' ? 'соток' : 'га',
+        notes: farm.notes,
+        isDefault: farm.isDefault,
+      });
+    },
+    [handleUpdateFarmProfile]
   );
 
   const handleDeleteFarmProfile = useCallback(
@@ -1444,17 +1664,24 @@ const App: React.FC = () => {
         body: JSON.stringify({
           question: trimmed,
           history: historySnapshot,
-          systemInstruction: t('aiSystemInstruction'),
+          language,
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         reply?: string;
+        text?: string;
         error?: string;
       };
-      if (!response.ok || typeof payload.reply !== 'string' || !payload.reply.trim()) {
+      const replyText =
+        typeof payload.reply === 'string' && payload.reply.trim()
+          ? payload.reply.trim()
+          : typeof payload.text === 'string' && payload.text.trim()
+            ? payload.text.trim()
+            : '';
+      if (!response.ok || !replyText) {
         throw new Error(payload.error || t('aiErrorResponse'));
       }
-      setConversation((prev) => [...prev, { role: 'model', text: payload.reply! }]);
+      setConversation((prev) => [...prev, { role: 'model', text: replyText }]);
     } catch (e) {
       console.error('AI Response Error:', e);
       setAiError(e instanceof Error && e.message ? e.message : t('aiErrorResponse'));
@@ -2948,6 +3175,12 @@ const App: React.FC = () => {
             customProductsCount={customProducts.length}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
+            isAdmin={isAdminUser}
+            adminUniqueUsersCount={adminUsersStats?.totalUniqueUsers ?? null}
+            adminActiveUsers30dCount={adminUsersStats?.activeLast30Days ?? null}
+            isLoadingAdminStats={isLoadingAdminStats}
+            adminStatsError={adminStatsError}
+            onRefreshAdminStats={loadAdminUsersStats}
           />
         )}
       </>
@@ -3004,10 +3237,25 @@ const App: React.FC = () => {
 
   const isAnyGuideShowing = effectiveActiveGuide !== null;
 
+  if (!isAuthReady || !isCloudAuthenticated) {
+    return (
+      <AuthGateScreen
+        isAuthReady={isAuthReady}
+        firebaseUser={firebaseUser}
+        isGoogleSigningIn={isGoogleSigningIn}
+        authError={googleAuthError}
+        isDarkMode={themeMode === 'dark'}
+        onToggleThemeMode={handleToggleThemeMode}
+        onSignInGoogle={handleSignInWithGoogle}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
   return (
     <div
       id="agro-viewport-shell"
-      className={`flex flex-col min-h-screen min-h-dvh bg-gray-50 ${
+      className={`flex flex-col min-h-screen min-h-dvh bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 transition-colors duration-150 ${
         isVirtualLandscape ? 'agro-virtual-landscape' : ''
       }`}
     >
@@ -3029,6 +3277,7 @@ const App: React.FC = () => {
         farmProfiles={farmProfiles}
         activeFarmProfile={activeFarmProfile}
         onSelectFarmProfile={handleSelectFarmProfile}
+        onRenameFarmProfile={handleRenameFarmProfile}
         onOpenFarmManager={() => setIsFarmModalOpen(true)}
         userProfile={activeUserProfile}
         firebaseUser={firebaseUser}
@@ -3059,6 +3308,8 @@ const App: React.FC = () => {
         onMenuClick={() => setIsSidebarOpen(true)}
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
+        isDarkMode={themeMode === 'dark'}
+        onToggleThemeMode={handleToggleThemeMode}
         activeBuilderDraft={activeBuilderDraft}
         onStartOnboardingGuide={handleRestartOnboardingGuide}
       />
@@ -3106,6 +3357,8 @@ const App: React.FC = () => {
         onLogout={handleLogout}
         isLandscapeMode={isLandscapeMode}
         onToggleLandscapeMode={handleToggleLandscapeMode}
+        isDarkMode={themeMode === 'dark'}
+        onToggleThemeMode={handleToggleThemeMode}
         activeBuilderDraft={activeBuilderDraft}
         onStartOnboardingGuide={handleRestartOnboardingGuide}
       />

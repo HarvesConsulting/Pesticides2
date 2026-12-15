@@ -302,7 +302,17 @@ async function fetchLiveFromEuDataLake(): Promise<EuActiveSubstancesPayload> {
       throw new Error(`DG SANTE EU API повернув HTTP ${response.status}.`);
     }
 
-    const rawText = await response.text();
+    const MAX_EU_API_BYTES = 20 * 1024 * 1024;
+    const contentLength = Number(response.headers.get('content-length') || 0);
+    if (contentLength > MAX_EU_API_BYTES) {
+      throw new Error('Відповідь EU Pesticides API перевищує допустимий розмір.');
+    }
+
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > MAX_EU_API_BYTES) {
+      throw new Error('Відповідь EU Pesticides API перевищує допустимий розмір.');
+    }
+    const rawText = new TextDecoder('utf-8').decode(buffer);
     const items = parseConcatenatedJsonObjects(rawText);
     if (items.length < 100) {
       throw new Error('Отримано некоректну або порожню відповідь від EU Pesticides API.');

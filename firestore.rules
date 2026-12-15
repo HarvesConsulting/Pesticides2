@@ -28,8 +28,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == ownerId;
     }
 
-    function isCommunityModerator() {
+    function isAdmin() {
       return isSignedIn() && request.auth.token.email == 'lashyn.aleksandr@gmail.com';
+    }
+
+    function isCommunityModerator() {
+      return isAdmin();
     }
 
     function isValidChatImageDataUrl(url) {
@@ -367,7 +371,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow list: if isAdmin();
 
       allow create: if isValidId(userId)
         && isOwner(userId)
@@ -515,8 +519,8 @@ service cloud.firestore {
     }
 
     match /protection_templates/{templateId} {
-      allow get: if isValidId(templateId) && existing().templateName is string;
-      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow get: if isValidId(templateId) && isSignedIn() && existing().templateName is string;
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 200;
 
       allow create: if isValidId(templateId)
         && isSignedIn()

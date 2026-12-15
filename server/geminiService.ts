@@ -29,10 +29,15 @@ function getGeminiClient(): GoogleGenAI {
   return cachedClient;
 }
 
+const AGRONOMIST_SYSTEM_INSTRUCTIONS: Record<'uk' | 'en', string> = {
+  uk: 'Ти — ШІ-асистент для застосунку "Система захисту овочевих культур". Надавай короткі та корисні відповіді на питання про овочівництво, захист рослин та функції застосунку. Завжди відповідай мовою запиту користувача.',
+  en: 'You are an AI assistant for the "Vegetable Protection System" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user\'s question.',
+};
+
 export async function generateAgronomistChatReply(params: {
   question: string;
   history?: AiChatHistoryItem[];
-  systemInstruction?: string;
+  language?: 'uk' | 'en';
 }): Promise<string> {
   const question = params.question.trim().slice(0, 2000);
   if (!question) {
@@ -63,12 +68,13 @@ export async function generateAgronomistChatReply(params: {
     },
   ];
 
-  const systemInstruction = params.systemInstruction?.trim().slice(0, 2000);
+  const lang: 'uk' | 'en' = params.language === 'en' ? 'en' : 'uk';
+  const systemInstruction = AGRONOMIST_SYSTEM_INSTRUCTIONS[lang];
 
   const response = await ai.models.generateContent({
     model: DEFAULT_MODEL,
     contents,
-    config: systemInstruction ? { systemInstruction } : undefined,
+    config: { systemInstruction },
   });
 
   const replyText = (response.text || '').trim();

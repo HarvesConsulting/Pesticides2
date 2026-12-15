@@ -28,6 +28,7 @@ import {
   isBuiltInCatalogProduct,
 } from '../services/productCatalogService';
 import { SaveCustomProductInput } from '../services/productDbService';
+import { getSafeExternalHref } from '../utils/safeUrl';
 import {
   parseCustomProductsUrl,
   parseProductDetailFromUrl,
@@ -1798,12 +1799,12 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                       {isUk ? `${maxApps}× за систему захисту` : `${maxApps}× per protection plan`}
                                     </dd>
 
-                                    {item.sourceUrl && (
+                                    {getSafeExternalHref(item.sourceUrl) && (
                                       <>
                                         <dt className="text-slate-500">{isUk ? 'Джерело:' : 'Source URL:'}</dt>
                                         <dd>
                                           <a
-                                            href={item.sourceUrl}
+                                            href={getSafeExternalHref(item.sourceUrl)!}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-emerald-700 hover:underline break-all"
@@ -2586,14 +2587,16 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                               <span aria-hidden="true">·</span>
                             </>
                           )}
-                          <a
-                            href={item.candidate.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline font-medium"
-                          >
-                            {isUk ? 'Сторінка ↗' : 'Page ↗'}
-                          </a>
+                          {getSafeExternalHref(item.candidate.sourceUrl) && (
+                            <a
+                              href={getSafeExternalHref(item.candidate.sourceUrl)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline font-medium"
+                            >
+                              {isUk ? 'Сторінка ↗' : 'Page ↗'}
+                            </a>
+                          )}
                           <button
                             type="button"
                             disabled={enrichingKey === key || isBatchEnriching}

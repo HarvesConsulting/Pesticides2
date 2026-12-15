@@ -40,32 +40,51 @@ function checkRateLimit(clientIp: string, bucketKey: string, maxRequests: number
   return true;
 }
 
-function isAllowedSameOrigin(headers?: {
-  origin?: string;
-  host?: string;
-  forwardedHost?: string;
-}): boolean {
-  if (!headers?.origin) return true;
-  let originHost: string;
+function isMatchingHost(candidateUrl: string, expectedHosts: string[]): boolean {
+  let candidateHost: string;
   try {
-    originHost = new URL(headers.origin).host.toLowerCase();
+    candidateHost = new URL(candidateUrl).host.toLowerCase();
   } catch {
     return false;
   }
-  const expectedHosts = [headers.forwardedHost, headers.host]
-    .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
-    .flatMap((h) => h.split(',').map((part) => part.trim().toLowerCase()));
-
   if (expectedHosts.length === 0) return true;
-  if (expectedHosts.includes(originHost)) return true;
+  if (expectedHosts.includes(candidateHost)) return true;
   // Allow localhost / 127.0.0.1 dev pairings
   if (
-    (originHost.startsWith('localhost:') || originHost.startsWith('127.0.0.1:')) &&
-    expectedHosts.some((h) => h.startsWith('localhost:') || h.startsWith('127.0.0.1:') || h.startsWith('0.0.0.0:'))
+    (candidateHost.startsWith('localhost:') || candidateHost.startsWith('127.0.0.1:')) &&
+    expectedHosts.some(
+      (h) =>
+        h.startsWith('localhost:') || h.startsWith('127.0.0.1:') || h.startsWith('0.0.0.0:')
+    )
   ) {
     return true;
   }
   return false;
+}
+
+function isAllowedSameOrigin(headers?: {
+  origin?: string;
+  referer?: string;
+  secFetchSite?: string;
+  host?: string;
+  forwardedHost?: string;
+}): boolean {
+  const secFetchSite = headers?.secFetchSite?.trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    return false;
+  }
+
+  const expectedHosts = [headers?.forwardedHost, headers?.host]
+    .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+    .flatMap((h) => h.split(',').map((part) => part.trim().toLowerCase()));
+
+  if (headers?.origin) {
+    return isMatchingHost(headers.origin, expectedHosts);
+  }
+  if (headers?.referer) {
+    return isMatchingHost(headers.referer, expectedHosts);
+  }
+  return true;
 }
 
 const ALLOWED_SOURCE_IDS = new Set<MonitoringSiteInfo['id']>([
@@ -113,6 +132,8 @@ export async function dispatchApiRequest(params: {
   clientIp?: string;
   headers?: {
     origin?: string;
+    referer?: string;
+    secFetchSite?: string;
     host?: string;
     forwardedHost?: string;
   };
@@ -178,17 +199,14 @@ export async function dispatchApiRequest(params: {
           role: item.role,
           text: item.text.trim().slice(0, 2500),
         }));
-      const systemInstruction =
-        typeof body.systemInstruction === 'string'
-          ? body.systemInstruction.trim().slice(0, 2000)
-          : undefined;
+      const language: 'uk' | 'en' = body.language === 'en' ? 'en' : 'uk';
 
       const text = await generateAgronomistChatReply({
         question,
         history,
-        systemInstruction,
+        language,
       });
-      return { status: 200, payload: { text } };
+      return { status: 200, payload: { text, reply: text } };
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Помилка отримання відповіді від ШІ-консультанта.';

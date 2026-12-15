@@ -517,23 +517,27 @@ const AnalogFinderModal: React.FC<AnalogFinderModalProps> = ({
                 {t('analogWebRefsHeading')}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {webReferences.map((ref, rIdx) => (
-                  <a
-                    key={`${ref.url}-${rIdx}`}
-                    href={ref.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 transition-colors block"
-                  >
-                    <div className="text-xs font-semibold text-blue-700 hover:underline line-clamp-1">
-                      {ref.title}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{ref.domain}</div>
-                    {ref.snippet && (
-                      <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">{ref.snippet}</p>
-                    )}
-                  </a>
-                ))}
+                {webReferences.map((ref, rIdx) => {
+                  const safeRefUrl = isSafeHttpUrl(ref.url) ? ref.url : null;
+                  if (!safeRefUrl) return null;
+                  return (
+                    <a
+                      key={`${safeRefUrl}-${rIdx}`}
+                      href={safeRefUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 transition-colors block"
+                    >
+                      <div className="text-xs font-semibold text-blue-700 hover:underline line-clamp-1">
+                        {ref.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{ref.domain}</div>
+                      {ref.snippet && (
+                        <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">{ref.snippet}</p>
+                      )}
+                    </a>
+                  );
+                })}
               </div>
             </div>
           )}

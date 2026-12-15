@@ -302,6 +302,7 @@ const FarmProfileModal: React.FC<FarmProfileModalProps> = ({
                   <input
                     type="text"
                     required
+                    autoFocus
                     maxLength={140}
                     value={farmName}
                     onChange={(e) => setFarmName(e.target.value)}

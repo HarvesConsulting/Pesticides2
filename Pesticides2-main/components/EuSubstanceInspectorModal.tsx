@@ -6,6 +6,7 @@ import {
   ProductEuCheckStatus,
   ProductEuRegistrationResult,
 } from '../services/euPesticidesService';
+import { getSafeExternalHref } from '../utils/safeUrl';
 
 interface EuSubstanceInspectorModalProps {
   isOpen: boolean;
@@ -197,9 +198,9 @@ const EuSubstanceInspectorModal: React.FC<EuSubstanceInspectorModalProps> = ({
             )}
 
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              {sub.mrlUrl ? (
+              {getSafeExternalHref(sub.mrlUrl) ? (
                 <a
-                  href={sub.mrlUrl}
+                  href={getSafeExternalHref(sub.mrlUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap"

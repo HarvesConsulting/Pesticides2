@@ -11,6 +11,9 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.end(JSON.stringify(payload));
 }
 
@@ -111,13 +114,24 @@ export default async function handler(
       if (key !== '__apiPath') query[key] = value;
     });
 
+    const realIp = req.headers['x-real-ip'];
+    const vercelForwarded = req.headers['x-vercel-forwarded-for'];
     const forwardedFor = req.headers['x-forwarded-for'];
+    const pickLastIp = (headerVal: string | string[] | undefined): string | undefined => {
+      const raw = Array.isArray(headerVal) ? headerVal[headerVal.length - 1] : headerVal;
+      if (typeof raw !== 'string') return undefined;
+      const parts = raw
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      return parts[parts.length - 1];
+    };
     const clientIp =
-      typeof forwardedFor === 'string'
-        ? forwardedFor.split(',')[0]?.trim()
-        : Array.isArray(forwardedFor)
-          ? forwardedFor[0]?.split(',')[0]?.trim()
-          : req.socket?.remoteAddress || 'unknown';
+      (typeof realIp === 'string' && realIp.trim()) ||
+      pickLastIp(vercelForwarded) ||
+      pickLastIp(forwardedFor) ||
+      req.socket?.remoteAddress ||
+      'unknown';
 
     const result = await dispatchApiRequest({
       method,
@@ -127,6 +141,11 @@ export default async function handler(
       clientIp: clientIp || 'unknown',
       headers: {
         origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        referer: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
+        secFetchSite:
+          typeof req.headers['sec-fetch-site'] === 'string'
+            ? req.headers['sec-fetch-site']
+            : undefined,
         host: typeof req.headers.host === 'string' ? req.headers.host : undefined,
         forwardedHost:
           typeof req.headers['x-forwarded-host'] === 'string'

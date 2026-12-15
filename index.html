@@ -12,6 +12,20 @@
     <meta name="twitter:description" content="Система захисту овочів — інтелектуальний помічник агронома для планування систем захисту овочевих культур, графіків обприскувань, обліку ЗЗР та аналітики витрат." />
     <title>Система захисту овочів</title>
     <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+      };
+    </script>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('agro_theme_mode') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
 <style>
   .marquee {
     display: inline-block;
@@ -290,9 +304,294 @@
       overflow-y: auto !important;
     }
   }
+  /* Dark Mode — Midnight Navy Theme (matching Frai aesthetic) */
+  html.dark {
+    color-scheme: dark;
+    background-color: #080d1a;
+    color: #f1f5f9;
+  }
+
+  html.dark body,
+  html.dark .agro-virtual-landscape {
+    background-color: #080d1a;
+    color: #f1f5f9;
+  }
+
+  /* Structural neutral surfaces (only when component has no explicit dark:bg-*) */
+  html.dark .bg-white:not([class*="dark:bg-"]),
+  html.dark .bg-white\/95:not([class*="dark:bg-"]),
+  html.dark .bg-white\/90:not([class*="dark:bg-"]),
+  html.dark .bg-white\/80:not([class*="dark:bg-"]) {
+    background-color: #11192b;
+  }
+
+  html.dark .bg-gray-50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/90:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/80:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/75:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/70:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/60:not([class*="dark:bg-"]) {
+    background-color: #0d1424;
+  }
+
+  html.dark .bg-gray-100:not([class*="dark:bg-"]),
+  html.dark .bg-slate-100:not([class*="dark:bg-"]) {
+    background-color: #162033;
+  }
+
+  html.dark .bg-gray-200:not([class*="dark:bg-"]),
+  html.dark .bg-slate-200:not([class*="dark:bg-"]) {
+    background-color: #1e2a42;
+  }
+
+  /* Subtle semantic tinted surfaces */
+  html.dark .bg-emerald-50:not([class*="dark:bg-"]),
+  html.dark .bg-emerald-50\/90:not([class*="dark:bg-"]),
+  html.dark .bg-emerald-50\/80:not([class*="dark:bg-"]),
+  html.dark .bg-emerald-50\/70:not([class*="dark:bg-"]),
+  html.dark .bg-emerald-50\/40:not([class*="dark:bg-"]),
+  html.dark .bg-green-50:not([class*="dark:bg-"]),
+  html.dark .bg-teal-50:not([class*="dark:bg-"]),
+  html.dark .bg-teal-50\/70:not([class*="dark:bg-"]) {
+    background-color: rgba(16, 185, 129, 0.13);
+  }
+
+  html.dark .bg-emerald-100:not([class*="dark:bg-"]),
+  html.dark .bg-green-100:not([class*="dark:bg-"]),
+  html.dark .bg-teal-100:not([class*="dark:bg-"]) {
+    background-color: rgba(16, 185, 129, 0.2);
+  }
+
+  html.dark .bg-amber-50:not([class*="dark:bg-"]),
+  html.dark .bg-yellow-50:not([class*="dark:bg-"]),
+  html.dark .bg-orange-50:not([class*="dark:bg-"]) {
+    background-color: rgba(245, 158, 11, 0.13);
+  }
+
+  html.dark .bg-amber-100:not([class*="dark:bg-"]),
+  html.dark .bg-yellow-100:not([class*="dark:bg-"]),
+  html.dark .bg-orange-100:not([class*="dark:bg-"]) {
+    background-color: rgba(245, 158, 11, 0.2);
+  }
+
+  html.dark .bg-red-50:not([class*="dark:bg-"]),
+  html.dark .bg-rose-50:not([class*="dark:bg-"]),
+  html.dark .bg-rose-50\/80:not([class*="dark:bg-"]) {
+    background-color: rgba(244, 63, 94, 0.13);
+  }
+
+  html.dark .bg-red-100:not([class*="dark:bg-"]),
+  html.dark .bg-rose-100:not([class*="dark:bg-"]) {
+    background-color: rgba(244, 63, 94, 0.2);
+  }
+
+  html.dark .bg-blue-50:not([class*="dark:bg-"]),
+  html.dark .bg-sky-50:not([class*="dark:bg-"]),
+  html.dark .bg-indigo-50:not([class*="dark:bg-"]) {
+    background-color: rgba(56, 189, 248, 0.13);
+  }
+
+  html.dark .bg-blue-100:not([class*="dark:bg-"]),
+  html.dark .bg-sky-100:not([class*="dark:bg-"]),
+  html.dark .bg-indigo-100:not([class*="dark:bg-"]) {
+    background-color: rgba(56, 189, 248, 0.2);
+  }
+
+  html.dark .bg-violet-50:not([class*="dark:bg-"]),
+  html.dark .bg-purple-50:not([class*="dark:bg-"]) {
+    background-color: rgba(139, 92, 246, 0.14);
+  }
+
+  html.dark .bg-violet-100:not([class*="dark:bg-"]),
+  html.dark .bg-purple-100:not([class*="dark:bg-"]) {
+    background-color: rgba(139, 92, 246, 0.22);
+  }
+
+  /* Hover surfaces */
+  html.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-slate-50\/60:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-slate-50\/70:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-gray-50:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-gray-100:not([class*="dark:hover:bg-"]):hover {
+    background-color: #19243b;
+  }
+
+  html.dark .hover\:bg-emerald-50:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-emerald-50\/70:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-emerald-100:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-green-50:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-teal-100:not([class*="dark:hover:bg-"]):hover {
+    background-color: rgba(16, 185, 129, 0.22);
+  }
+
+  html.dark .hover\:bg-red-50:not([class*="dark:hover:bg-"]):hover,
+  html.dark .hover\:bg-rose-50:not([class*="dark:hover:bg-"]):hover {
+    background-color: rgba(244, 63, 94, 0.22);
+  }
+
+  /* Borders & dividers */
+  html.dark .border-slate-100:not([class*="dark:border-"]),
+  html.dark .border-gray-100:not([class*="dark:border-"]) {
+    border-color: #1a2438;
+  }
+
+  html.dark .border-slate-200:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/90:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/80:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/70:not([class*="dark:border-"]),
+  html.dark .border-gray-200:not([class*="dark:border-"]) {
+    border-color: #1f2b42;
+  }
+
+  html.dark .border-slate-300:not([class*="dark:border-"]),
+  html.dark .border-gray-300:not([class*="dark:border-"]) {
+    border-color: #334155;
+  }
+
+  html.dark .border-emerald-200:not([class*="dark:border-"]),
+  html.dark .border-emerald-300:not([class*="dark:border-"]),
+  html.dark .border-green-200:not([class*="dark:border-"]),
+  html.dark .border-teal-200:not([class*="dark:border-"]) {
+    border-color: rgba(16, 185, 129, 0.35);
+  }
+
+  html.dark .border-amber-200:not([class*="dark:border-"]),
+  html.dark .border-amber-300:not([class*="dark:border-"]),
+  html.dark .border-orange-200:not([class*="dark:border-"]) {
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  html.dark .border-red-200:not([class*="dark:border-"]),
+  html.dark .border-rose-200:not([class*="dark:border-"]),
+  html.dark .border-rose-300:not([class*="dark:border-"]) {
+    border-color: rgba(244, 63, 94, 0.35);
+  }
+
+  html.dark .border-blue-200:not([class*="dark:border-"]),
+  html.dark .border-sky-200:not([class*="dark:border-"]),
+  html.dark .border-indigo-200:not([class*="dark:border-"]) {
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+
+  html.dark .border-violet-200:not([class*="dark:border-"]) {
+    border-color: rgba(139, 92, 246, 0.35);
+  }
+
+  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+  html.dark .divide-slate-200\/90 > :not([hidden]) ~ :not([hidden]),
+  html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1f2b42;
+  }
+
+  /* Typography colors (preserves .text-white on solid colored buttons) */
+  html.dark .text-slate-900:not([class*="dark:text-"]),
+  html.dark .text-gray-900:not([class*="dark:text-"]),
+  html.dark .text-slate-800:not([class*="dark:text-"]),
+  html.dark .text-gray-800:not([class*="dark:text-"]) {
+    color: #f1f5f9;
+  }
+
+  html.dark .text-slate-700:not([class*="dark:text-"]),
+  html.dark .text-gray-700:not([class*="dark:text-"]) {
+    color: #cbd5e1;
+  }
+
+  html.dark .text-slate-600:not([class*="dark:text-"]),
+  html.dark .text-gray-600:not([class*="dark:text-"]),
+  html.dark .text-slate-500:not([class*="dark:text-"]),
+  html.dark .text-gray-500:not([class*="dark:text-"]) {
+    color: #94a3b8;
+  }
+
+  html.dark .text-slate-400:not([class*="dark:text-"]),
+  html.dark .text-gray-400:not([class*="dark:text-"]) {
+    color: #64748b;
+  }
+
+  html.dark .text-slate-300:not([class*="dark:text-"]) {
+    color: #334155;
+  }
+
+  html.dark .hover\:text-slate-900:not([class*="dark:hover:text-"]):hover,
+  html.dark .hover\:text-slate-800:not([class*="dark:hover:text-"]):hover {
+    color: #ffffff;
+  }
+
+  /* Semantic dark-mode readable accent inks */
+  html.dark .text-emerald-700:not([class*="dark:text-"]),
+  html.dark .text-emerald-800:not([class*="dark:text-"]),
+  html.dark .text-emerald-900:not([class*="dark:text-"]),
+  html.dark .text-emerald-950:not([class*="dark:text-"]),
+  html.dark .text-green-700:not([class*="dark:text-"]),
+  html.dark .text-green-800:not([class*="dark:text-"]),
+  html.dark .text-green-900:not([class*="dark:text-"]) {
+    color: #34d399;
+  }
+
+  html.dark .text-teal-700:not([class*="dark:text-"]),
+  html.dark .text-teal-800:not([class*="dark:text-"]),
+  html.dark .text-teal-900:not([class*="dark:text-"]) {
+    color: #2dd4bf;
+  }
+
+  html.dark .text-amber-700:not([class*="dark:text-"]),
+  html.dark .text-amber-800:not([class*="dark:text-"]),
+  html.dark .text-amber-900:not([class*="dark:text-"]),
+  html.dark .text-amber-950:not([class*="dark:text-"]),
+  html.dark .text-orange-700:not([class*="dark:text-"]) {
+    color: #fbbf24;
+  }
+
+  html.dark .text-red-600:not([class*="dark:text-"]),
+  html.dark .text-red-700:not([class*="dark:text-"]),
+  html.dark .text-red-800:not([class*="dark:text-"]),
+  html.dark .text-red-900:not([class*="dark:text-"]),
+  html.dark .text-red-950:not([class*="dark:text-"]),
+  html.dark .text-rose-600:not([class*="dark:text-"]),
+  html.dark .text-rose-700:not([class*="dark:text-"]),
+  html.dark .text-rose-800:not([class*="dark:text-"]) {
+    color: #fb7185;
+  }
+
+  html.dark .text-blue-700:not([class*="dark:text-"]),
+  html.dark .text-blue-800:not([class*="dark:text-"]),
+  html.dark .text-sky-700:not([class*="dark:text-"]),
+  html.dark .text-sky-800:not([class*="dark:text-"]),
+  html.dark .text-indigo-700:not([class*="dark:text-"]),
+  html.dark .text-indigo-800:not([class*="dark:text-"]),
+  html.dark .text-indigo-900:not([class*="dark:text-"]) {
+    color: #60a5fa;
+  }
+
+  html.dark .text-violet-700:not([class*="dark:text-"]),
+  html.dark .text-violet-800:not([class*="dark:text-"]) {
+    color: #a78bfa;
+  }
+
+  /* Form controls in dark mode */
+  html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #0b1222;
+    border-color: #26344d;
+    color: #f1f5f9;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #64748b;
+  }
+
+  html.dark option {
+    background-color: #0f172a;
+    color: #f1f5f9;
+  }
 </style>
 </head>
-<body class="bg-gray-50">
+<body class="bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
 </body>
