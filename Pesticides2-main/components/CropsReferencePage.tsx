@@ -47,7 +47,7 @@ interface EditorState {
   mode: 'create' | 'edit';
   category: CropThreatCategory;
   entry: ResolvedCropThreatEntry | null;
-  focusSection: 'general' | 'activeIngredients';
+  focusSection: 'general' | 'activeIngredients' | 'photos';
 }
 
 function renderCropIcon(crop: CropType): React.ReactNode {
@@ -111,6 +111,7 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null);
 
   const [editorState, setEditorState] = useState<EditorState>({
     isOpen: false,
@@ -119,6 +120,15 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
     entry: null,
     focusSection: 'general',
   });
+
+  useEffect(() => {
+    if (!lightboxPhotoUrl) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxPhotoUrl(null);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxPhotoUrl]);
 
   useEffect(() => {
     if (!cloudUserUid) return;
@@ -256,7 +266,10 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   );
 
   const openEditModal = useCallback(
-    (entry: ResolvedCropThreatEntry, focusSection: 'general' | 'activeIngredients' = 'general') => {
+    (
+      entry: ResolvedCropThreatEntry,
+      focusSection: 'general' | 'activeIngredients' | 'photos' = 'general'
+    ) => {
       setSaveError(null);
       setEditorState({
         isOpen: true,
@@ -559,16 +572,36 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
 
             <div className="flex flex-wrap items-center gap-2">
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => openEditModal(selectedThreat, 'general')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                  </svg>
-                  <span>{isUk ? 'Редагувати' : 'Edit'}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedThreat, 'photos')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>
+                      {selectedThreat.imageDataUrls && selectedThreat.imageDataUrls.length > 0
+                        ? isUk
+                          ? `Фото (${selectedThreat.imageDataUrls.length})`
+                          : `Photos (${selectedThreat.imageDataUrls.length})`
+                        : isUk
+                        ? 'Додати фото'
+                        : 'Add photo'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedThreat, 'general')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                    <span>{isUk ? 'Редагувати' : 'Edit'}</span>
+                  </button>
+                </>
               )}
 
               <div className="flex items-center gap-1.5">
@@ -649,6 +682,51 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
             </div>
 
             <div className="p-5 sm:p-7 space-y-7">
+              {/* Field Reference Photos Gallery */}
+              {selectedThreat.imageDataUrls && selectedThreat.imageDataUrls.length > 0 && (
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      {isUk ? 'Фото симптомів' : 'Reference photos'}
+                    </h2>
+                    <span className="text-xs text-slate-400 dark:text-slate-500">
+                      {isUk ? 'Натисніть на фото, щоб збільшити' : 'Click photo to enlarge'}
+                    </span>
+                  </div>
+                  <div
+                    className={`grid gap-3 ${
+                      selectedThreat.imageDataUrls.length === 1
+                        ? 'grid-cols-1'
+                        : selectedThreat.imageDataUrls.length === 2
+                        ? 'grid-cols-1 sm:grid-cols-2'
+                        : 'grid-cols-1 sm:grid-cols-3'
+                    }`}
+                  >
+                    {selectedThreat.imageDataUrls.map((photoUrl, idx) => (
+                      <button
+                        key={`${idx}-${photoUrl.slice(-16)}`}
+                        type="button"
+                        onClick={() => setLightboxPhotoUrl(photoUrl)}
+                        className="group relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0d1424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                      >
+                        <img
+                          src={photoUrl}
+                          alt={`${isUk ? selectedThreat.nameUk : selectedThreat.nameEn} — ${idx + 1}`}
+                          className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+                            selectedThreat.imageDataUrls!.length === 1
+                              ? 'max-h-80 sm:max-h-96'
+                              : 'h-48 sm:h-52'
+                          }`}
+                        />
+                        <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-950/65 text-white text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                          {isUk ? 'Збільшити' : 'Zoom'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* 1. Description */}
               <section className="space-y-2.5">
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -983,20 +1061,32 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
                           )}
                         </div>
 
-                        <div>
-                          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
-                            {isUk ? item.nameUk : item.nameEn}
-                          </h2>
-                          {item.latinName && (
-                            <p className="text-xs italic text-slate-400 dark:text-slate-500">
-                              {item.latinName}
+                        <div className="flex items-start gap-3">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div>
+                              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
+                                {isUk ? item.nameUk : item.nameEn}
+                              </h2>
+                              {item.latinName && (
+                                <p className="text-xs italic text-slate-400 dark:text-slate-500">
+                                  {item.latinName}
+                                </p>
+                              )}
+                            </div>
+
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                              {isUk ? item.descriptionUk : item.descriptionEn}
                             </p>
+                          </div>
+
+                          {item.imageDataUrls && item.imageDataUrls.length > 0 && (
+                            <img
+                              src={item.imageDataUrls[0]}
+                              alt={isUk ? item.nameUk : item.nameEn}
+                              className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            />
                           )}
                         </div>
-
-                        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                          {isUk ? item.descriptionUk : item.descriptionEn}
-                        </p>
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
@@ -1014,6 +1104,25 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
 
                     {isAdmin && (
                       <div className="px-5 pb-3.5 -mt-1 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditModal(item, 'photos');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1526] text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <span>
+                            {item.imageDataUrls && item.imageDataUrls.length > 0
+                              ? `${isUk ? 'Фото' : 'Photos'} (${item.imageDataUrls.length})`
+                              : isUk
+                              ? '+ Фото'
+                              : '+ Photo'}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1363,6 +1472,33 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
           onResetToDefault={handleResetToDefault}
           onDeleteEntry={handleDeleteEntry}
         />
+      )}
+
+      {lightboxPhotoUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxPhotoUrl(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={isUk ? 'Перегляд фото' : 'Photo preview'}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhotoUrl(null)}
+            aria-label={isUk ? 'Закрити' : 'Close'}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          <img
+            src={lightboxPhotoUrl}
+            alt={isUk ? 'Збільшене фото' : 'Enlarged photo'}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] rounded-2xl shadow-2xl object-contain"
+          />
+        </div>
       )}
     </>
   );

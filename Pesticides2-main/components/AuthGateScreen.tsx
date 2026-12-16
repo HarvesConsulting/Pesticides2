@@ -1,7 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { useTranslation } from '../contexts/LanguageContext';
-import { copyCurrentLinkToClipboard, detectInAppBrowser } from '../utils/inAppBrowser';
+import {
+  attemptAutoRedirectToExternalBrowser,
+  consumeAutoAuthQueryParam,
+  copyCurrentLinkToClipboard,
+  detectInAppBrowser,
+  wasExplicitLogoutInSession,
+} from '../utils/inAppBrowser';
 
 export interface RememberedGoogleAccountHint {
   email: string;
@@ -12,6 +18,7 @@ export interface RememberedGoogleAccountHint {
 export interface GoogleSignInOptions {
   forceAccountPicker?: boolean;
   loginHint?: string;
+  silentIfBlocked?: boolean;
 }
 
 interface AuthGateScreenProps {
@@ -78,14 +85,68 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [isAutoRedirectingToBrowser, setIsAutoRedirectingToBrowser] = useState(false);
+  const [arrivedFromExternalRedirect, setArrivedFromExternalRedirect] = useState(false);
+  const hasTriggeredAutoAuthRef = useRef(false);
 
   const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
+
+  // Step 1: On first open inside Android in-app browsers (TikTok, Instagram, Facebook, etc.),
+  // automatically redirect once into the external Chrome browser where the user's Google profile is saved.
+  useEffect(() => {
+    if (!isAuthReady || firebaseUser) return;
+    if (!inAppBrowser.isInAppBrowser || !inAppBrowser.isAndroid || !inAppBrowser.androidBrowserIntentUrl) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const started = attemptAutoRedirectToExternalBrowser(inAppBrowser);
+      if (started) {
+        setIsAutoRedirectingToBrowser(true);
+        window.setTimeout(() => setIsAutoRedirectingToBrowser(false), 3500);
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [isAuthReady, firebaseUser, inAppBrowser]);
+
+  // Step 2: Once opened in the regular browser (after redirect or with a saved browser profile),
+  // attempt seamless sign-in using the browser's saved Google profile without asking for login/password.
+  useEffect(() => {
+    if (!isAuthReady || firebaseUser || isGoogleSigningIn) return;
+    if (inAppBrowser.isInAppBrowser) return;
+    if (hasTriggeredAutoAuthRef.current) return;
+
+    const fromRedirect = consumeAutoAuthQueryParam();
+    if (fromRedirect) {
+      setArrivedFromExternalRedirect(true);
+    }
+
+    const shouldAutoPrompt =
+      fromRedirect || (Boolean(rememberedAccount?.email) && !wasExplicitLogoutInSession());
+
+    if (!shouldAutoPrompt) return;
+    hasTriggeredAutoAuthRef.current = true;
+
+    void onSignInGoogle({
+      forceAccountPicker: false,
+      loginHint: rememberedAccount?.email,
+      silentIfBlocked: true,
+    });
+  }, [
+    isAuthReady,
+    firebaseUser,
+    isGoogleSigningIn,
+    inAppBrowser.isInAppBrowser,
+    rememberedAccount,
+    onSignInGoogle,
+  ]);
 
   const safeAvatarUrl =
     rememberedAccount && !avatarFailed ? getSafeAvatarUrl(rememberedAccount.photoURL) : null;
 
   const handleCopyLink = async () => {
-    const ok = await copyCurrentLinkToClipboard(inAppBrowser.currentUrl || window.location.href);
+    const ok = await copyCurrentLinkToClipboard(
+      inAppBrowser.externalBrowserUrl || inAppBrowser.currentUrl || window.location.href
+    );
     if (ok) {
       setLinkCopied(true);
       window.setTimeout(() => setLinkCopied(false), 3000);
@@ -243,6 +304,17 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   </div>
                 </div>
 
+                {isAutoRedirectingToBrowser && (
+                  <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                    <span>
+                      {isUk
+                        ? 'Перенаправляємо у браузер Chrome… Якщо перехід не спрацював, натисніть кнопку нижче.'
+                        : 'Redirecting to Chrome browser… If it did not open, tap the button below.'}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-2">
                   {inAppBrowser.isAndroid && inAppBrowser.androidBrowserIntentUrl && (
                     <a
@@ -265,6 +337,39 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                         />
                       </svg>
                       <span>{isUk ? 'Відкрити у браузері (Chrome)' : 'Open in Chrome browser'}</span>
+                    </a>
+                  )}
+
+                  {inAppBrowser.isAndroid && inAppBrowser.androidGenericIntentUrl && (
+                    <a
+                      href={inAppBrowser.androidGenericIntentUrl}
+                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-[#152036] hover:bg-emerald-50/70 dark:hover:bg-[#1b2944] text-emerald-800 dark:text-emerald-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 text-center"
+                    >
+                      <span>{isUk ? 'Відкрити в іншому браузері' : 'Open in default browser'}</span>
+                    </a>
+                  )}
+
+                  {inAppBrowser.isIOS && inAppBrowser.iosSafariUrl && (
+                    <a
+                      href={inAppBrowser.iosSafariUrl}
+                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 text-center"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        />
+                      </svg>
+                      <span>{isUk ? 'Відкрити у Safari' : 'Open in Safari'}</span>
                     </a>
                   )}
 
@@ -298,6 +403,14 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                     )}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {arrivedFromExternalRedirect && !inAppBrowser.isInAppBrowser && !authError && (
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
+                {isUk
+                  ? 'Чудово — сайт відкрито у браузері! Натисніть кнопку нижче, щоб миттєво увійти через збережений профіль Google.'
+                  : 'Great — opened in your browser! Tap below to sign in instantly with your saved Google profile.'}
               </div>
             )}
 

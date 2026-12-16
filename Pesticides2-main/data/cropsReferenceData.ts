@@ -28,6 +28,7 @@ export interface CropThreatEntry {
   differentialTipUk: string;
   differentialTipEn: string;
   activeIngredients: ActiveIngredientGuide[];
+  imageDataUrls?: string[];
   // Optional hooks to cross-reference live products in cropData[crop]
   fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
   rotDetailKey?: RotDiseaseKey;

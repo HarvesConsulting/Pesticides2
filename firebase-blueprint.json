@@ -1192,6 +1192,10 @@
           "type": "array",
           "description": "Optional list of herbicide spectrum keywords (up to 20 strings)."
         },
+        "imageDataUrls": {
+          "type": "array",
+          "description": "Optional list of up to 3 compressed JPEG/PNG/WebP field reference photos (each <= 260000 chars) uploaded by the administrator."
+        },
         "updatedByUid": {
           "type": "string",
           "description": "Firebase Auth UID of the verified administrator who last saved this entry.",

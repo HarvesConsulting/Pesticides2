@@ -142,7 +142,11 @@ import {
   isAdminFirebaseUser,
   updateUserProfile,
 } from './services/userProfileDbService';
-import { detectInAppBrowser } from './utils/inAppBrowser';
+import {
+  clearExplicitLogoutInSession,
+  detectInAppBrowser,
+  markExplicitLogoutInSession,
+} from './utils/inAppBrowser';
 import {
   buildLocalProfileExportBundle,
   clearLocalWorkspaceData,
@@ -1194,6 +1198,7 @@ const App: React.FC = () => {
     async (options?: {
       forceAccountPicker?: boolean;
       loginHint?: string;
+      silentIfBlocked?: boolean;
     }): Promise<User | null> => {
       setIsGoogleSigningIn(true);
       setGoogleAuthError(null);
@@ -1206,6 +1211,7 @@ const App: React.FC = () => {
             : options?.loginHint || rememberedGoogleAccount?.email,
         });
         const result = await signInWithPopup(auth, provider);
+        clearExplicitLogoutInSession();
         setFirebaseUser(result.user);
         if (result.user.emailVerified) {
           const savedHint = saveRememberedGoogleAccount(result.user);
@@ -1232,7 +1238,8 @@ const App: React.FC = () => {
             : '';
         if (
           authCode === 'auth/popup-closed-by-user' ||
-          authCode === 'auth/cancelled-popup-request'
+          authCode === 'auth/cancelled-popup-request' ||
+          (options?.silentIfBlocked && authCode === 'auth/popup-blocked')
         ) {
           setGoogleAuthError(null);
           return null;
@@ -1715,6 +1722,7 @@ const App: React.FC = () => {
         } catch (e) {
           console.error('Sign out error:', e);
         }
+        markExplicitLogoutInSession();
         setFirebaseUser(null);
         setUserProfile(null);
         setCloudFarmProfiles([]);

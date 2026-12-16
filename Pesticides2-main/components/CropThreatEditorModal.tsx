@@ -7,7 +7,11 @@ import {
   CropThreatCategory,
   ResolvedCropThreatEntry,
 } from '../data/cropsReferenceData';
-import { SaveCropReferenceEntryInput } from '../services/cropsReferenceDbService';
+import {
+  MAX_REFERENCE_PHOTOS,
+  SaveCropReferenceEntryInput,
+} from '../services/cropsReferenceDbService';
+import { compressChatImageFile } from '../services/communityChatDbService';
 
 interface CropThreatEditorModalProps {
   isOpen: boolean;
@@ -15,7 +19,7 @@ interface CropThreatEditorModalProps {
   initialCategory: CropThreatCategory;
   initialCrop: CropType | null;
   initialEntry?: ResolvedCropThreatEntry | null;
-  focusSection?: 'general' | 'activeIngredients';
+  focusSection?: 'general' | 'activeIngredients' | 'photos';
   isSaving: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -68,11 +72,15 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   const [differentialTipEn, setDifferentialTipEn] = useState('');
   const [crops, setCrops] = useState<CropType[]>([]);
   const [activeIngredients, setActiveIngredients] = useState<ActiveIngredientGuide[]>([]);
+  const [imageDataUrls, setImageDataUrls] = useState<string[]>([]);
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
   const [showEnglishFields, setShowEnglishFields] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'reset' | null>(null);
 
   const activeIngredientsSectionRef = useRef<HTMLDivElement | null>(null);
+  const photosSectionRef = useRef<HTMLDivElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,6 +117,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
         baseAi.push({ nameUk: '', nameEn: '', groupCode: '', noteUk: '', noteEn: '' });
       }
       setActiveIngredients(baseAi);
+      setImageDataUrls(Array.isArray(initialEntry.imageDataUrls) ? [...initialEntry.imageDataUrls] : []);
       setShowEnglishFields(false);
     } else {
       setCategory(initialCategory);
@@ -126,14 +135,22 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       setDifferentialTipEn('');
       setCrops(initialCrop ? [initialCrop] : []);
       setActiveIngredients([{ nameUk: '', nameEn: '', groupCode: '', noteUk: '', noteEn: '' }]);
+      setImageDataUrls([]);
       setShowEnglishFields(false);
     }
   }, [isOpen, mode, initialCategory, initialCrop, initialEntry, focusSection]);
 
   useEffect(() => {
-    if (isOpen && focusSection === 'activeIngredients') {
+    if (!isOpen) return;
+    if (focusSection === 'activeIngredients') {
       const timer = window.setTimeout(() => {
         activeIngredientsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+      return () => window.clearTimeout(timer);
+    }
+    if (focusSection === 'photos') {
+      const timer = window.setTimeout(() => {
+        photosSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
       return () => window.clearTimeout(timer);
     }
@@ -183,6 +200,54 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
 
   const handleRemoveAi = (index: number) => {
     setActiveIngredients((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handlePhotoFilesSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const remainingSlots = MAX_REFERENCE_PHOTOS - imageDataUrls.length;
+    if (remainingSlots <= 0) {
+      setLocalError(
+        isUk
+          ? `Можна додати максимум ${MAX_REFERENCE_PHOTOS} фото.`
+          : `You can attach up to ${MAX_REFERENCE_PHOTOS} photos.`
+      );
+      event.target.value = '';
+      return;
+    }
+
+    setLocalError(null);
+    setIsCompressingPhoto(true);
+    try {
+      const filesToProcess: File[] = (Array.from(fileList) as File[]).slice(0, remainingSlots);
+      const compressed: string[] = [];
+      for (const file of filesToProcess) {
+        const dataUrl = await compressChatImageFile(file);
+        compressed.push(dataUrl);
+      }
+      setImageDataUrls((prev) => [...prev, ...compressed].slice(0, MAX_REFERENCE_PHOTOS));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLocalError(msg || (isUk ? 'Не вдалося обробити фото.' : 'Failed to process photo.'));
+    } finally {
+      setIsCompressingPhoto(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleRemovePhoto = (index: number) => {
+    setImageDataUrls((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleMakePrimaryPhoto = (index: number) => {
+    if (index <= 0 || index >= imageDataUrls.length) return;
+    setImageDataUrls((prev) => {
+      const next = [...prev];
+      const [chosen] = next.splice(index, 1);
+      next.unshift(chosen);
+      return next;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -256,6 +321,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       differentialTipUk: differentialTipUk.trim(),
       differentialTipEn: differentialTipEn.trim() || differentialTipUk.trim(),
       activeIngredients: cleanedActiveIngredients,
+      imageDataUrls,
       isCustom: mode === 'create' ? true : Boolean(initialEntry?.isCustom),
       ...(mode === 'edit' && initialEntry?.fungicideControlKey
         ? { fungicideControlKey: initialEntry.fungicideControlKey }
@@ -496,6 +562,99 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          {/* Photos Upload Section */}
+          <div
+            ref={photosSectionRef}
+            className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d1424] p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  {isUk
+                    ? `Фотографії для ідентифікації (${imageDataUrls.length}/${MAX_REFERENCE_PHOTOS})`
+                    : `Identification photos (${imageDataUrls.length}/${MAX_REFERENCE_PHOTOS})`}
+                </h3>
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                  {isUk
+                    ? 'Додайте до 3 реальних фото симптомів — зображення автоматично стискаються для швидкого завантаження.'
+                    : 'Upload up to 3 real photos — images are compressed automatically.'}
+                </p>
+              </div>
+              <div>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={handlePhotoFilesSelected}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={isCompressingPhoto || imageDataUrls.length >= MAX_REFERENCE_PHOTOS}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  {isCompressingPhoto ? (
+                    <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  )}
+                  <span>
+                    {isCompressingPhoto
+                      ? isUk
+                        ? 'Обробка…'
+                        : 'Processing…'
+                      : isUk
+                      ? 'Додати фото'
+                      : 'Add photo'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {imageDataUrls.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                {imageDataUrls.map((src, idx) => (
+                  <div
+                    key={`${idx}-${src.slice(-16)}`}
+                    className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b]"
+                  >
+                    <img
+                      src={src}
+                      alt={isUk ? `Фото ${idx + 1}` : `Photo ${idx + 1}`}
+                      className="w-full h-32 object-cover"
+                    />
+                    <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-white/95 dark:bg-[#11192b]/95 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                      {idx === 0 ? (
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          {isUk ? 'Головне фото' : 'Primary'}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleMakePrimaryPhoto(idx)}
+                          className="font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400"
+                        >
+                          {isUk ? 'Зробити головним' : 'Set primary'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(idx)}
+                        className="font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                      >
+                        {isUk ? 'Видалити' : 'Remove'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Description */}

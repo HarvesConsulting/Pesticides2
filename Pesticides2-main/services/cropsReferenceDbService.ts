@@ -21,6 +21,21 @@ import {
 
 const COLLECTION_NAME = 'crop_reference_entries';
 const FETCH_LIMIT = 300;
+export const MAX_REFERENCE_PHOTOS = 3;
+const MAX_SINGLE_PHOTO_DATA_URL_LENGTH = 260000;
+const VALID_IMAGE_DATA_URL_REGEX = /^data:image\/(jpeg|png|webp);base64,/;
+
+function sanitizeImageDataUrls(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is string =>
+        typeof item === 'string' &&
+        item.length <= MAX_SINGLE_PHOTO_DATA_URL_LENGTH &&
+        VALID_IMAGE_DATA_URL_REGEX.test(item)
+    )
+    .slice(0, MAX_REFERENCE_PHOTOS);
+}
 
 const VALID_CROPS = new Set<string>(Object.values(CropType));
 const VALID_CATEGORIES = new Set<CropThreatCategory>(['diseases', 'pests', 'weeds']);
@@ -155,6 +170,9 @@ function mapDocToEntry(id: string, data: DocumentData): CloudCropReferenceEntry 
             .slice(0, 20),
         }
       : {}),
+    ...(sanitizeImageDataUrls(data.imageDataUrls).length > 0
+      ? { imageDataUrls: sanitizeImageDataUrls(data.imageDataUrls) }
+      : {}),
     updatedByUid: typeof data.updatedByUid === 'string' ? data.updatedByUid : undefined,
     updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
   };
@@ -202,6 +220,7 @@ export interface SaveCropReferenceEntryInput {
   rotDetailKey?: RotDiseaseKey;
   insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
   weedKeywords?: string[];
+  imageDataUrls?: string[];
 }
 
 export async function saveCropReferenceEntry(
@@ -307,6 +326,11 @@ export async function saveCropReferenceEntry(
       .slice(0, 20);
   }
 
+  const imageDataUrls = sanitizeImageDataUrls(input.imageDataUrls);
+  if (imageDataUrls.length > 0 || existsInCloud) {
+    basePayload.imageDataUrls = imageDataUrls;
+  }
+
   const docRef = doc(db, COLLECTION_NAME, entryId);
   try {
     if (existsInCloud) {
@@ -354,6 +378,7 @@ export async function saveCropReferenceEntry(
     ...(Array.isArray(input.weedKeywords) && input.weedKeywords.length > 0
       ? { weedKeywords: input.weedKeywords }
       : {}),
+    ...(imageDataUrls.length > 0 ? { imageDataUrls } : {}),
     updatedByUid: adminUid,
     updatedAtMs: Date.now(),
   };
