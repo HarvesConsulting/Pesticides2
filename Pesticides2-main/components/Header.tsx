@@ -38,6 +38,7 @@ interface HeaderProps {
   onBackClick?: () => void;
   onForwardClick?: () => void;
   onHomeClick: () => void;
+  onOpenCrops: () => void;
   onOpenBuilder: () => void;
   onOpenSchedules: () => void;
   onOpenAnalytics: () => void;
@@ -62,6 +63,12 @@ interface HeaderProps {
   onToggleThemeMode?: () => void;
   activeBuilderDraft?: ActiveBuilderDraftInfo | null;
   onStartOnboardingGuide?: (mode: OnboardingGuideMode) => void;
+  isAdmin?: boolean;
+  adminUniqueUsersCount?: number | null;
+  adminActiveUsers30dCount?: number | null;
+  isLoadingAdminStats?: boolean;
+  adminStatsError?: string | null;
+  onRefreshAdminStats?: () => void;
 }
 
 const DATABASE_SECTIONS: AppSection[] = [
@@ -96,6 +103,7 @@ const Header: React.FC<HeaderProps> = ({
   onBackClick,
   onForwardClick,
   onHomeClick,
+  onOpenCrops,
   onOpenBuilder,
   onOpenSchedules,
   onOpenAnalytics,
@@ -120,6 +128,12 @@ const Header: React.FC<HeaderProps> = ({
   onToggleThemeMode,
   activeBuilderDraft = null,
   onStartOnboardingGuide,
+  isAdmin = false,
+  adminUniqueUsersCount = null,
+  adminActiveUsers30dCount = null,
+  isLoadingAdminStats = false,
+  adminStatsError = null,
+  onRefreshAdminStats,
 }) => {
   const { t, language } = useTranslation();
   const [isDbDropdownOpen, setIsDbDropdownOpen] = useState(false);
@@ -644,6 +658,74 @@ const Header: React.FC<HeaderProps> = ({
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">{savedPlansCount}</span>
               </button>
 
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={onRefreshAdminStats}
+                  disabled={isLoadingAdminStats}
+                  title={
+                    adminStatsError
+                      ? adminStatsError
+                      : language === 'uk'
+                        ? `Унікальних користувачів: ${
+                            adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
+                          }${
+                            adminActiveUsers30dCount !== null
+                              ? ` · Активних за 30 днів: ${adminActiveUsers30dCount}`
+                              : ''
+                          } (натисніть, щоб оновити)`
+                        : `Unique users: ${
+                            adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
+                          }${
+                            adminActiveUsers30dCount !== null
+                              ? ` · Active (30d): ${adminActiveUsers30dCount}`
+                              : ''
+                          } (click to refresh)`
+                  }
+                  aria-label={
+                    language === 'uk'
+                      ? `Унікальних користувачів: ${
+                          adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
+                        }`
+                      : `Unique users: ${
+                          adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
+                        }`
+                  }
+                  className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50/60 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 tabular-nums disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ${
+                      isLoadingAdminStats ? 'animate-pulse' : ''
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                  <span className="hidden xl:inline text-slate-600 dark:text-slate-300">
+                    {language === 'uk' ? 'Користувачі' : 'Users'}
+                  </span>
+                  <span className="hidden xl:inline text-slate-300 dark:text-slate-600" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                    {isLoadingAdminStats && adminUniqueUsersCount === null
+                      ? '…'
+                      : adminUniqueUsersCount !== null
+                        ? adminUniqueUsersCount.toLocaleString(language === 'uk' ? 'uk-UA' : 'en-US')
+                        : '—'}
+                  </span>
+                </button>
+              )}
+
               {/* Cloud / Account Status Pill & Dropdown */}
               <div ref={profileMenuRef} className="relative">
                 <button
@@ -1031,6 +1113,14 @@ const Header: React.FC<HeaderProps> = ({
                   )}
                 </div>
               )}
+              <button
+                type="button"
+                onClick={onOpenCrops}
+                className={navTabCls(activeSection === 'crops')}
+                aria-current={activeSection === 'crops' ? 'page' : undefined}
+              >
+                {language === 'uk' ? 'Культури' : 'Crops'}
+              </button>
               <button
                 type="button"
                 onClick={onOpenBuilder}

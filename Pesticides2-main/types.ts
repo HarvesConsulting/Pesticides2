@@ -568,6 +568,7 @@ export interface ProcurementRequest {
 
 export type AppSection =
   | 'landing'
+  | 'crops'
   | 'about'
   | 'chat'
   | 'builder'

@@ -694,5 +694,91 @@ service cloud.firestore {
 
       allow delete: if isValidId(messageId) && (isOwner(existing().authorId) || isCommunityModerator());
     }
+
+    function isValidCropReferenceEntry(data) {
+      return data.keys().hasAll([
+          'category', 'crops', 'nameUk', 'nameEn', 'latinName',
+          'subTypeUk', 'subTypeEn', 'riskLevel',
+          'descriptionUk', 'descriptionEn',
+          'identificationUk', 'identificationEn',
+          'differentialTipUk', 'differentialTipEn',
+          'activeIngredients', 'isCustom', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'crops', 'nameUk', 'nameEn', 'latinName',
+          'subTypeUk', 'subTypeEn', 'riskLevel',
+          'descriptionUk', 'descriptionEn',
+          'identificationUk', 'identificationEn',
+          'differentialTipUk', 'differentialTipEn',
+          'activeIngredients', 'isCustom', 'isDeleted',
+          'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.category in ['diseases', 'pests', 'weeds']
+        && data.crops is list
+        && data.crops.size() <= 20
+        && (data.crops.size() == 0 || data.crops[0] is string)
+        && data.nameUk is string && data.nameUk.size() >= 1 && data.nameUk.size() <= 140
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140
+        && data.latinName is string && data.latinName.size() <= 160
+        && data.subTypeUk is string && data.subTypeUk.size() >= 1 && data.subTypeUk.size() <= 80
+        && data.subTypeEn is string && data.subTypeEn.size() >= 1 && data.subTypeEn.size() <= 80
+        && data.riskLevel in ['high', 'medium']
+        && data.descriptionUk is string && data.descriptionUk.size() >= 1 && data.descriptionUk.size() <= 2500
+        && data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 2500
+        && data.identificationUk is list
+        && data.identificationUk.size() >= 1
+        && data.identificationUk.size() <= 20
+        && data.identificationUk[0] is string
+        && data.identificationEn is list
+        && data.identificationEn.size() >= 1
+        && data.identificationEn.size() <= 20
+        && data.identificationEn[0] is string
+        && data.differentialTipUk is string && data.differentialTipUk.size() <= 800
+        && data.differentialTipEn is string && data.differentialTipEn.size() <= 800
+        && data.activeIngredients is list
+        && data.activeIngredients.size() <= 30
+        && (data.activeIngredients.size() == 0 || data.activeIngredients[0] is map)
+        && data.isCustom is bool
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('fungicideControlKey' in data) || data.fungicideControlKey in ['bacteriosis', 'phytophthora', 'rots', 'rootRots'])
+        && (!('rotDetailKey' in data) || (data.rotDetailKey is string && data.rotDetailKey.size() >= 1 && data.rotDetailKey.size() <= 60))
+        && (!('insecticideControlKey' in data) || data.insecticideControlKey in ['aphids', 'thrips', 'whiteflies', 'mites', 'lepidoptera', 'coleoptera'])
+        && (!('weedKeywords' in data) || (data.weedKeywords is list && data.weedKeywords.size() <= 20 && (data.weedKeywords.size() == 0 || data.weedKeywords[0] is string)))
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /crop_reference_entries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && existing().nameUk is string;
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 300;
+
+      allow create: if isValidId(entryId)
+        && isAdmin()
+        && isValidCropReferenceEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(entryId)
+        && isAdmin()
+        && isValidCropReferenceEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'crops', 'nameUk', 'nameEn', 'latinName',
+          'subTypeUk', 'subTypeEn', 'riskLevel',
+          'descriptionUk', 'descriptionEn',
+          'identificationUk', 'identificationEn',
+          'differentialTipUk', 'differentialTipEn',
+          'activeIngredients', 'isCustom', 'isDeleted',
+          'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
+          'updatedByUid', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
   }
 }

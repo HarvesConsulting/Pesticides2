@@ -1082,6 +1082,154 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CropReferenceEntry": {
+      "title": "CropReferenceEntry",
+      "description": "Admin-managed crop reference encyclopedia entry (custom addition or override of a built-in disease, pest, or weed) including identification guide and effective active ingredients.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Threat category in the Crops encyclopedia.",
+          "enum": ["diseases", "pests", "weeds"]
+        },
+        "crops": {
+          "type": "array",
+          "description": "List of CropType Ukrainian names this threat applies to (up to 20)."
+        },
+        "nameUk": {
+          "type": "string",
+          "description": "Ukrainian display name of the disease, pest, or weed.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "English display name (falls back to Ukrainian if omitted in editor).",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "latinName": {
+          "type": "string",
+          "description": "Scientific/Latin name of the pathogen, pest, or weed.",
+          "maxLength": 160
+        },
+        "subTypeUk": {
+          "type": "string",
+          "description": "Ukrainian subtype label (e.g. Ооміцети, Сисні шкідники).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subTypeEn": {
+          "type": "string",
+          "description": "English subtype label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "riskLevel": {
+          "type": "string",
+          "description": "Yield loss risk level.",
+          "enum": ["high", "medium"]
+        },
+        "descriptionUk": {
+          "type": "string",
+          "description": "Detailed Ukrainian agronomic description.",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "descriptionEn": {
+          "type": "string",
+          "description": "Detailed English agronomic description.",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "identificationUk": {
+          "type": "array",
+          "description": "List of Ukrainian field identification signs (1-20 strings)."
+        },
+        "identificationEn": {
+          "type": "array",
+          "description": "List of English field identification signs (1-20 strings)."
+        },
+        "differentialTipUk": {
+          "type": "string",
+          "description": "Optional Ukrainian diagnostic tip.",
+          "maxLength": 800
+        },
+        "differentialTipEn": {
+          "type": "string",
+          "description": "Optional English diagnostic tip.",
+          "maxLength": 800
+        },
+        "activeIngredients": {
+          "type": "array",
+          "description": "List of effective active ingredients (up to 30 objects with nameUk, nameEn, optional groupCode, noteUk, noteEn)."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "True if created by administrator; false if overriding a built-in reference item."
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Optional tombstone flag allowing administrator to hide a built-in entry."
+        },
+        "fungicideControlKey": {
+          "type": "string",
+          "description": "Optional cross-reference key into cropData fungicides.",
+          "enum": ["bacteriosis", "phytophthora", "rots", "rootRots"]
+        },
+        "rotDetailKey": {
+          "type": "string",
+          "description": "Optional rot detail key for catalog matching.",
+          "maxLength": 60
+        },
+        "insecticideControlKey": {
+          "type": "string",
+          "description": "Optional cross-reference key into cropData insecticides.",
+          "enum": ["aphids", "thrips", "whiteflies", "mites", "lepidoptera", "coleoptera"]
+        },
+        "weedKeywords": {
+          "type": "array",
+          "description": "Optional list of herbicide spectrum keywords (up to 20 strings)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verified administrator who last saved this entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "category",
+        "crops",
+        "nameUk",
+        "nameEn",
+        "latinName",
+        "subTypeUk",
+        "subTypeEn",
+        "riskLevel",
+        "descriptionUk",
+        "descriptionEn",
+        "identificationUk",
+        "identificationEn",
+        "differentialTipUk",
+        "differentialTipEn",
+        "activeIngredients",
+        "isCustom",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1162,6 +1310,12 @@
         "$ref": "#/entities/CommunityChatMessage"
       },
       "description": "Shared real-time community chat messages visible to verified signed-in agronomists for discussing crop diseases, pests, weeds, and field diagnostics, with creation restricted to verified users and editing/deletion restricted to message authors or moderator."
+    },
+    "/crop_reference_entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/CropReferenceEntry"
+      },
+      "description": "Shared encyclopedia of vegetable crop diseases, pests, weeds, identification guides, and effective active ingredients readable by all signed-in users and writable strictly by the verified administrator."
     }
   }
 }

@@ -21,12 +21,6 @@ interface LandingPageProps {
   customProductsCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
-  isAdmin?: boolean;
-  adminUniqueUsersCount?: number | null;
-  adminActiveUsers30dCount?: number | null;
-  isLoadingAdminStats?: boolean;
-  adminStatsError?: string | null;
-  onRefreshAdminStats?: () => void;
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({
@@ -48,12 +42,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
   customProductsCount = 0,
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
-  isAdmin = false,
-  adminUniqueUsersCount = null,
-  adminActiveUsers30dCount = null,
-  isLoadingAdminStats = false,
-  adminStatsError = null,
-  onRefreshAdminStats,
 }) => {
   const { t, language } = useTranslation();
   const [isDbMenuOpen, setIsDbMenuOpen] = useState(false);
@@ -122,90 +110,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
     <div className="w-full">
       {/* Main Start Workspace */}
       <div className="agro-safe-x agro-landscape-compact-section max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-20 space-y-5">
-        {isAdmin && (
-          <div className="rounded-xl bg-white dark:bg-[#11192b] border border-emerald-200/90 dark:border-emerald-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 shrink-0">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-                    />
-                  </svg>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                    {language === 'uk' ? 'Адмін' : 'Admin'}
-                  </span>
-                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                  <span className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
-                    {language === 'uk' ? 'Унікальних користувачів:' : 'Unique users:'}
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tabular-nums">
-                    {isLoadingAdminStats && adminUniqueUsersCount === null
-                      ? '…'
-                      : adminUniqueUsersCount !== null
-                        ? adminUniqueUsersCount.toLocaleString(language === 'uk' ? 'uk-UA' : 'en-US')
-                        : '—'}
-                  </span>
-                </div>
-              </div>
-
-              {adminActiveUsers30dCount !== null && (
-                <div className="flex items-baseline gap-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                  <span>{language === 'uk' ? 'Активних за 30 днів:' : 'Active (30d):'}</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                    {adminActiveUsers30dCount.toLocaleString(language === 'uk' ? 'uk-UA' : 'en-US')}
-                  </span>
-                </div>
-              )}
-
-              {adminStatsError && (
-                <span className="text-xs text-rose-600 dark:text-rose-400">
-                  {adminStatsError}
-                </span>
-              )}
-            </div>
-
-            {onRefreshAdminStats && (
-              <button
-                type="button"
-                onClick={onRefreshAdminStats}
-                disabled={isLoadingAdminStats}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-[#19243b] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-                title={language === 'uk' ? 'Оновити лічильник' : 'Refresh counter'}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className={`w-3.5 h-3.5 ${isLoadingAdminStats ? 'animate-spin' : ''}`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2.1"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                  />
-                </svg>
-                <span>{language === 'uk' ? 'Оновити' : 'Refresh'}</span>
-              </button>
-            )}
-          </div>
-        )}
-
         {/* 4 Main Action Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* 1. Build Protection System (Primary CTA) */}

@@ -1,0 +1,2170 @@
+import { CropType, Fungicide, Herbicide, Insecticide, RotDiseaseKey } from '../types';
+import { cropData } from './cropData';
+import { getEffectiveFungicideRotDetails } from './fungicideRotDetails';
+
+export type CropThreatCategory = 'diseases' | 'pests' | 'weeds';
+
+export interface ActiveIngredientGuide {
+  nameUk: string;
+  nameEn: string;
+  groupCode?: string;
+  noteUk: string;
+  noteEn: string;
+}
+
+export interface CropThreatEntry {
+  id: string;
+  category: CropThreatCategory;
+  nameUk: string;
+  nameEn: string;
+  latinName: string;
+  subTypeUk: string;
+  subTypeEn: string;
+  riskLevel: 'high' | 'medium';
+  descriptionUk: string;
+  descriptionEn: string;
+  identificationUk: string[];
+  identificationEn: string[];
+  differentialTipUk: string;
+  differentialTipEn: string;
+  activeIngredients: ActiveIngredientGuide[];
+  // Optional hooks to cross-reference live products in cropData[crop]
+  fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
+  rotDetailKey?: RotDiseaseKey;
+  insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
+  weedKeywords?: string[];
+}
+
+export interface CropReferenceProfile {
+  crop: CropType;
+  familyUk: string;
+  familyEn: string;
+  summaryUk: string;
+  summaryEn: string;
+  diseaseIds: string[];
+  pestIds: string[];
+  weedIds: string[];
+}
+
+export interface MatchedCatalogProduct {
+  productName: string;
+  activeIngredient: string;
+  activeIngredientEN?: string;
+  code?: string;
+  extraNote?: string;
+}
+
+// ============================================================================
+// DISEASES LIBRARY
+// ============================================================================
+const DISEASES_LIBRARY: Record<string, CropThreatEntry> = {
+  phytophthora: {
+    id: 'phytophthora',
+    category: 'diseases',
+    nameUk: 'Фітофтороз',
+    nameEn: 'Late Blight',
+    latinName: 'Phytophthora infestans',
+    subTypeUk: 'Ооміцети',
+    subTypeEn: 'Oomycete',
+    riskLevel: 'high',
+    descriptionUk:
+      'Одна з найнебезпечніших хвороб пасльонових культур, здатна за сприятливої прохолодної вологої погоди знищити насадження за 5–10 днів. Збудник швидко поширюється повітряними потоками і краплями дощу за температури +12…+22 °C та вологості повітря понад 80%. Уражує листя, стебла, черешки, а також зелені плоди й бульби.',
+    descriptionEn:
+      'One of the most destructive diseases of solanaceous crops, capable of destroying fields within 5–10 days under cool, humid weather (+12–22 °C, >80% RH). Spreads rapidly by windborne sporangia and rain splash across foliage, stems, fruits, and tubers.',
+    identificationUk: [
+      'На краях і верхівках листків з’являються темно-зелені водянисті плями, що швидко буріють і некротизуються.',
+      'На нижньому боці листка по межі плями вранці або після дощу помітний ніжний білий пухнастий наліт спороношення.',
+      'На стеблах і черешках утворюються видовжені темно-бурі кільцеві плями, що призводять до їх ламкості.',
+      'На зелених плодах формуються тверді бурі розпливчасті плями без чіткої межі, що проникають углиб м’якоті.',
+    ],
+    identificationEn: [
+      'Water-soaked dark green lesions appear at leaf margins and tips, rapidly turning dark brown/black.',
+      'Delicate white cottony sporulation rings appear on the underside of leaves during humid mornings.',
+      'Elongated dark brown lesions girdle stems and petioles, causing collapse.',
+      'Firm, greasy brown patches with diffuse margins develop on green fruits and penetrate into flesh.',
+    ],
+    differentialTipUk:
+      'На відміну від альтернаріозу, плями фітофторозу не мають концентричних кілець і супроводжуються білим нальотом зі споду листка у вологу погоду.',
+    differentialTipEn:
+      'Unlike early blight (Alternaria), late blight lesions lack concentric target rings and show white downy growth underneath in humidity.',
+    activeIngredients: [
+      { nameUk: 'Оксатіапіпролін + фамоксадон / амісульбром', nameEn: 'Oxathiapiprolin + famoxadone / amisulbrom', groupCode: 'FRAC 49 + 11 / 21', noteUk: 'Найвища системно-трансламінарна ефективність у період пікового ризику', noteEn: 'Top-tier oomycete activity during peak epidemic risk' },
+      { nameUk: 'Мандипропамід', nameEn: 'Mandipropamid', groupCode: 'FRAC 40', noteUk: 'Швидко закріплюється у восковому шарі, висока дощостійкість', noteEn: 'Rapid wax-layer binding with strong rainfastness' },
+      { nameUk: 'Пропамокарб гідрохлорид + флуопіколід', nameEn: 'Propamocarb HCl + fluopicolide', groupCode: 'FRAC U / 43', noteUk: 'Сильний захист молодого приросту та лікувальний ефект на ранніх етапах', noteEn: 'Protects new foliage with early curative activity' },
+      { nameUk: 'Металаксил-М + мідь / манкоцеб', nameEn: 'Metalaxyl-M + copper / mancozeb', groupCode: 'FRAC 4 + M01/M03', noteUk: 'Системний захист на початку вегетації (чергувати для запобігання резистентності)', noteEn: 'Systemic early-season protection; rotate to prevent resistance' },
+      { nameUk: 'Ціазофамід / аметоктрадин + диметоморф', nameEn: 'Cyazofamid / ametoctradin + dimethomorph', groupCode: 'FRAC 21 / 45 + 40', noteUk: 'Надійний захист листя й плодів у другій половині вегетації', noteEn: 'Reliable foliar and fruit protection mid-to-late season' },
+      { nameUk: 'Сполуки міді (гідроксид, хлорокис)', nameEn: 'Copper hydroxide / oxychloride', groupCode: 'FRAC M01', noteUk: 'Контактна профілактика та базовий партнер у ротації', noteEn: 'Contact preventive protectant and resistance-management partner' },
+    ],
+    fungicideControlKey: 'phytophthora',
+  },
+
+  alternaria: {
+    id: 'alternaria',
+    category: 'diseases',
+    nameUk: 'Альтернаріоз (суха плямистість)',
+    nameEn: 'Early Blight / Alternaria Leaf Spot',
+    latinName: 'Alternaria solani / Alternaria spp.',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Поширена грибкова інфекція, що уражує пасльонові, капустяні, цибулеві та коренеплоди. Активно розвивається за теплої погоди (+22…+30 °C) із чергуванням рясних рос, зрошення та сухих днів. Починається з нижніх старих листків і поступово піднімається вгору, знижуючи фотосинтетичну площу та товарність урожаю.',
+    descriptionEn:
+      'Widespread fungal disease affecting solanaceous crops, brassicas, alliums, and carrots. Thrives in warm temperatures (+22–30 °C) with alternating heavy dew/irrigation and dry spells, starting on lower senescing leaves and moving upward.',
+    identificationUk: [
+      'Округлі темно-бурі або чорні плями з чіткими концентричними колами («мішень»).',
+      'Навколо плям часто формується жовтий хлоротичний ореол, уражене листя жовтіє й засихає.',
+      'На стеблах і черешках виникають вдавлені темно-бурі овальні виразки.',
+      'На плодах томата й перцю плями з’являються біля плодоніжки — чорні, сухі, шкірясті з оксамитовим темним нальотом.',
+    ],
+    identificationEn: [
+      'Dark brown to black circular lesions with distinctive concentric target-like rings.',
+      'Yellow chlorotic halo surrounds lesions; lower leaves turn yellow and senesce early.',
+      'Sunken dark oval lesions appear on stems and petioles.',
+      'Leathery dark sunken spots near the stem end of fruits covered with velvety black spores.',
+    ],
+    differentialTipUk:
+      'Головна діагностична ознака — концентрична зональність усередині сухої плями та розвиток у теплу погоду, починаючи з нижнього ярусу.',
+    differentialTipEn:
+      'Key hallmark: concentric target rings inside dry brown lesions starting on lower foliage in warm weather.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол', nameEn: 'Difenoconazole', groupCode: 'FRAC 3', noteUk: 'Еталонний триазол із профілактичною та лікувальною дією проти альтернаріозу', noteEn: 'Benchmark triazole with preventive and curative control' },
+      { nameUk: 'Азоксистробін / піраклостробін', nameEn: 'Azoxystrobin / pyraclostrobin', groupCode: 'FRAC 11', noteUk: 'Потужна профілактика та фізіологічний ефект збереження зеленої маси', noteEn: 'Strong preventive protection plus greening effect' },
+      { nameUk: 'Боскалід / флуопірам / підіфлуметофен (SDHI)', nameEn: 'Boscalid / fluopyram / pydiflumetofen', groupCode: 'FRAC 7', noteUk: 'Тривалий контроль високої ефективності, найкраще у комбінації з FRAC 3 або 11', noteEn: 'Long-lasting high-efficacy SDHI control, best paired with FRAC 3/11' },
+      { nameUk: 'Тебуконазол / мефентрифлуконазол', nameEn: 'Tebuconazole / mefentrifluconazole', groupCode: 'FRAC 3', noteUk: 'Системна зупинка розвитку інфекції при перших плямах', noteEn: 'Systemic arrest of infection at early symptom onset' },
+      { nameUk: 'Хлороталоніл / манкоцеб / метирам', nameEn: 'Chlorothalonil / mancozeb / metiram', groupCode: 'FRAC M05 / M03', noteUk: 'Мультисайтовий контактний захист для запобігання резистентності', noteEn: 'Multi-site contact protectants for resistance management' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'alternaria',
+  },
+
+  downyMildew: {
+    id: 'downyMildew',
+    category: 'diseases',
+    nameUk: 'Пероноспороз (несправжня борошниста роса)',
+    nameEn: 'Downy Mildew',
+    latinName: 'Peronospora / Pseudoperonospora / Bremia spp.',
+    subTypeUk: 'Ооміцети',
+    subTypeEn: 'Oomycete',
+    riskLevel: 'high',
+    descriptionUk:
+      'Швидкоплинна хвороба цибулі, гарбузових, капусти, салату, буряка та шпинату. Масово спалахує при прохолодних ночах, тривалій росі, туманах або дощуванні. За 7–14 днів може призвести до масового відмирання листкового апарату та різкого зниження маси плодів або цибулин.',
+    descriptionEn:
+      'Fast-spreading oomycete disease of onions, cucurbits, brassicas, lettuce, and beets. Explodes during cool nights, prolonged dew, fog, or overhead irrigation, rapidly destroying foliage within 1–2 weeks.',
+    identificationUk: [
+      'На верхньому боці листка утворюються світло-зелені або жовтуваті незграбні плями (часто обмежені жилками).',
+      'На нижньому боці листка у вологу погоду з’являється сіро-фіолетовий або сірувато-білий наліт спороношення.',
+      'На цибулі перо блідне, вкривається сіро-ліловим нальотом, згинається і швидко засихає з верхівки.',
+      'Уражені тканини швидко буріють, стають ламкими, на них часто поселяється вторинний альтернаріоз чи стемпфіліоз.',
+    ],
+    identificationEn: [
+      'Pale green to yellow angular spots on upper leaf surfaces, often bounded by veins.',
+      'Grayish-purple or downy whitish sporulation on the leaf underside in high humidity.',
+      'On onions, leaves turn pale with grayish-violet fuzz, bend over, and die back from tips.',
+      'Affected foliage turns brown and brittle, frequently colonized by secondary Alternaria/Stemphylium.',
+    ],
+    differentialTipUk:
+      'На відміну від справжньої борошнистої роси, наліт пероноспорозу розташований переважно зі споду листка і має сіро-фіолетовий, а не сніжно-білий відтінок.',
+    differentialTipEn:
+      'Unlike powdery mildew, downy mildew growth is mainly on the leaf underside and appears grayish-purple rather than powdery white.',
+    activeIngredients: [
+      { nameUk: 'Оксатіапіпролін + фамоксадон / мандипропамід', nameEn: 'Oxathiapiprolin + famoxadone / mandipropamid', groupCode: 'FRAC 49 + 11/40', noteUk: 'Еталонний контроль ооміцетів навіть при високому інфекційному фоні', noteEn: 'Reference oomycete control under high pressure' },
+      { nameUk: 'Металаксил-М + мідь / манкоцеб', nameEn: 'Metalaxyl-M + copper / mancozeb', groupCode: 'FRAC 4 + M01/M03', noteUk: 'Профілактично у фазі активного росту листя', noteEn: 'Preventive during rapid vegetative growth' },
+      { nameUk: 'Пропамокарб гідрохлорид + флуопіколід / фосетил-Al', nameEn: 'Propamocarb HCl + fluopicolide / fosetyl-Al', groupCode: 'FRAC U / 43 / P07', noteUk: 'Системний рух у рослині, захист нового приросту', noteEn: 'Systemic translocation protecting emerging foliage' },
+      { nameUk: 'Диметоморф + аметоктрадин / піраклостробін', nameEn: 'Dimethomorph + ametoctradin / pyraclostrobin', groupCode: 'FRAC 40 + 45/11', noteUk: 'Висока стійкість до змивання, добре працює на цибулі та гарбузових', noteEn: 'Rainfast foliar protection strong on onions and cucurbits' },
+      { nameUk: 'Цимоксаніл + мідь / фамоксадон', nameEn: 'Cymoxanil + copper / famoxadone', groupCode: 'FRAC 27 + M01/11', noteUk: 'Локально-системний «стоп-ефект» на ранній стадії зараження', noteEn: 'Locally systemic kickback action at early infection' },
+    ],
+    fungicideControlKey: 'phytophthora',
+  },
+
+  powderyMildew: {
+    id: 'powderyMildew',
+    category: 'diseases',
+    nameUk: 'Борошниста роса',
+    nameEn: 'Powdery Mildew',
+    latinName: 'Podosphaera xanthii / Erysiphe spp. / Leveillula taurica',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Поширена хвороба гарбузових, перцю, томата, моркви, буряка й селери. Особливо небезпечна в суху, спекотну погоду (+20…+30 °C) з різкими перепадами денних і нічних температур, оскільки спорам не потрібна крапельна волога для проростання.',
+    descriptionEn:
+      'Common fungal disease of cucurbits, pepper, tomato, carrot, beet, and celery. Thrives in warm, dry conditions (+20–30 °C) with day-night temperature swings, as spores do not require free water to germinate.',
+    identificationUk: [
+      'Білий борошнистий наліт у вигляді окремих округлих «подушечок» на верхньому, а згодом і на нижньому боці листків.',
+      'При сильному розвитку наліт зливається у суцільний біло-сірий шар, що легко стирається пальцем.',
+      'Листя жовтіє, скручується, засихає; оголені плоди отримують сонячні опіки та втрачають цукристість.',
+      'На перці (Leveillula) зверху видно розмиті жовті плями, а білий наліт формується переважно зі споду.',
+    ],
+    identificationEn: [
+      'White talcum-like powdery spots on upper (and later lower) leaf surfaces.',
+      'Colonies coalesce into a continuous dusty white coating that rubs off easily.',
+      'Infected leaves yellow, curl, and dry prematurely, exposing fruit to sunscald.',
+      'On pepper (Leveillula), upper leaves show yellow blotches with whitish growth underneath.',
+    ],
+    differentialTipUk:
+      'Сніжно-білий борошнистий наліт, що легко знімається пальцем, і розвиток у суху спекотну погоду чітко відрізняють її від пероноспорозу.',
+    differentialTipEn:
+      'Powdery white surface coating that wipes off easily and thrives in dry heat clearly separates it from downy mildew.',
+    activeIngredients: [
+      { nameUk: 'Сірка колоїдна / дисперсна', nameEn: 'Sulfur', groupCode: 'FRAC M02', noteUk: 'Базова контактна профілактика (уникати внесення при температурі > +30 °C)', noteEn: 'Core contact protectant (avoid spraying above +30 °C)' },
+      { nameUk: 'Пенконазол / дифеноконазол / тебуконазол', nameEn: 'Penconazole / difenoconazole / tebuconazole', groupCode: 'FRAC 3', noteUk: 'Системна профілактична та лікувальна дія', noteEn: 'Systemic preventive and curative control' },
+      { nameUk: 'Флуопірам / боскалід / підіфлуметофен', nameEn: 'Fluopyram / boscalid / pydiflumetofen', groupCode: 'FRAC 7', noteUk: 'Високоселективні SDHI-фунгіциди тривалого захисту', noteEn: 'High-activity long-residual SDHI fungicides' },
+      { nameUk: 'Азоксистробін / трифлоксистробін / піраклостробін', nameEn: 'Azoxystrobin / trifloxystrobin / pyraclostrobin', groupCode: 'FRAC 11', noteUk: 'Профілактичне застосування у чергуванні з FRAC 3 та FRAC 7', noteEn: 'Preventive use in strict rotation with FRAC 3 and 7' },
+      { nameUk: 'Цифлуфенамід / проквіназид', nameEn: 'Cyflufenamid / proquinazid', groupCode: 'FRAC U06 / 13', noteUk: 'Спеціалізовані д.р. проти борошнистої роси з газовою фазою', noteEn: 'Dedicated powdery mildew specialists with vapor activity' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'powderyMildew',
+  },
+
+  grayMold: {
+    id: 'grayMold',
+    category: 'diseases',
+    nameUk: 'Сіра гниль',
+    nameEn: 'Gray Mold (Botrytis)',
+    latinName: 'Botrytis cinerea / Botrytis allii',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Поліфагний гриб, що уражує плоди, квітки, стебла, качани капусти, цибулини (шийкова гниль) та розсаду. Швидко розвивається при прохолодній вологій погоді (+15…+22 °C, вологість > 85%), загущених посівах, пошкодженнях від шкідників, граду чи пасинкування, а також під час зберігання.',
+    descriptionEn:
+      'Broad-host fungal pathogen attacking flowers, fruits, stems, cabbage heads, onion necks, and seedlings. Rapidly intensifies in cool, damp conditions (+15–22 °C, >85% RH), dense canopies, wounds, and post-harvest storage.',
+    identificationUk: [
+      'Водянисті м’які бурі плями на квітках, плодах або стеблах, що швидко розростаються.',
+      'Характерний густий попелясто-сірий пухнастий наліт («пилить» при дотику).',
+      'На плодах томата іноді з’являються дрібні світлі кільця («примарна плямистість») від невдалого проникнення спор.',
+      'На цибулі — розм’якшення шийки при зберіганні з появою сірої плісняви та чорних склероціїв.',
+    ],
+    identificationEn: [
+      'Water-soaked soft brown lesions on blossoms, fruits, or stems that expand rapidly.',
+      'Dense dusty ash-gray fuzzy mold that releases clouds of spores when touched.',
+      'Small pale circular "ghost spots" on tomato fruit from aborted spore infections.',
+      'On onions, neck softening in storage with gray mold and small black sclerotia.',
+    ],
+    differentialTipUk:
+      'Попелясто-сірий «пилуватий» наліт на м’якій гнилі чітко відрізняє Botrytis від білої гнилі (білий ватоподібний міцелій).',
+    differentialTipEn:
+      'Dusty ash-gray sporulation clearly distinguishes gray mold from white mold (cottony white mycelium).',
+    activeIngredients: [
+      { nameUk: 'Ципродиніл + флудиоксоніл', nameEn: 'Cyprodinil + fludioxonil', groupCode: 'FRAC 9 + 12', noteUk: 'Золотий стандарт контролю сірої гнилі та покращення лежкості продукції', noteEn: 'Gold standard for Botrytis control and storage shelf-life' },
+      { nameUk: 'Фенгексамід', nameEn: 'Fenhexamid', groupCode: 'FRAC 17', noteUk: 'Спеціалізована д.р. з коротким строком очікування перед збиранням', noteEn: 'Dedicated botryticide with short pre-harvest interval' },
+      { nameUk: 'Боскалід + піраклостробін', nameEn: 'Boscalid + pyraclostrobin', groupCode: 'FRAC 7 + 11', noteUk: 'Висока ефективність у період цвітіння та формування плодів', noteEn: 'Strong bloom and fruit-set protection' },
+      { nameUk: 'Флуопірам / підіфлуметофен', nameEn: 'Fluopyram / pydiflumetofen', groupCode: 'FRAC 7', noteUk: 'Потужний контроль сірої гнилі та супровідних плямистостей', noteEn: 'Potent control of Botrytis alongside leaf spots' },
+      { nameUk: 'Піриметаніл', nameEn: 'Pyrimethanil', groupCode: 'FRAC 9', noteUk: 'Працює навіть за знижених температур (+10…+15 °C)', noteEn: 'Effective even in cool temperatures (+10–15 °C)' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'grayMold',
+  },
+
+  whiteMold: {
+    id: 'whiteMold',
+    category: 'diseases',
+    nameUk: 'Біла гниль (склеротиніоз)',
+    nameEn: 'White Mold (Sclerotinia)',
+    latinName: 'Sclerotinia sclerotiorum',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечна хвороба моркви, капусти, салату, гарбузових, селери, томата й перцю. Інфекція зберігається в ґрунті у вигляді чорних склероціїв до 5–7 років. Уражує рослини в полі при підвищеній вологості та спричиняє масове загнивання овочів у сховищах.',
+    descriptionEn:
+      'Serious fungal disease of carrots, cabbage, lettuce, cucurbits, celery, tomato, and pepper. Survives in soil as hard black sclerotia for 5–7 years, causing canopy rot in wet fields and major losses in storage.',
+    identificationUk: [
+      'Тканини стебла, качана або коренеплоду розм’якшуються, знебарвлюються і стають водянистими без різкого запаху.',
+      'На ураженій поверхні з’являється густий сніжно-білий ватоподібний міцелій.',
+      'Всередині стебел або на міцелії формуються тверді чорні тіла (склероції), схожі на мишачий послід.',
+      'Надземна частина рослини раптово в’яне через кільцеве загнивання основи стебла.',
+    ],
+    identificationEn: [
+      'Stems, heads, or roots soften and turn water-soaked without foul bacterial odor.',
+      'Thick, snowy white cottony mycelium blankets affected tissues.',
+      'Hard black resting bodies (sclerotia) form on mycelium or inside hollow stems.',
+      'Sudden plant wilting due to stem-base girdling.',
+    ],
+    differentialTipUk:
+      'Сніжно-білий ватоподібний міцелій + чорні тверді склероції всередині або на поверхні тканини — безпомилкова ознака склеротиніозу.',
+    differentialTipEn:
+      'Snow-white cottony mycelium paired with hard black sclerotia is unmistakable for Sclerotinia.',
+    activeIngredients: [
+      { nameUk: 'Боскалід + піраклостробін', nameEn: 'Boscalid + pyraclostrobin', groupCode: 'FRAC 7 + 11', noteUk: 'Висока ефективність у полі та перед закладанням на зберігання', noteEn: 'High efficacy in-field and pre-storage' },
+      { nameUk: 'Флуопірам + тебуконазол / протіоконазол', nameEn: 'Fluopyram + tebuconazole / prothioconazole', groupCode: 'FRAC 7 + 3', noteUk: 'Системна дія проти стеблової та кошикової форми склеротиніозу', noteEn: 'Systemic protection against stem and crown rot' },
+      { nameUk: 'Ципродиніл + флудиоксоніл', nameEn: 'Cyprodinil + fludioxonil', groupCode: 'FRAC 9 + 12', noteUk: 'Надійний захист перед збиранням моркви, капусти й салату', noteEn: 'Reliable pre-harvest protection for carrots, cabbage, and lettuce' },
+      { nameUk: 'Флуоксастробін / протіоконазол', nameEn: 'Fluoxastrobin / prothioconazole', groupCode: 'FRAC 11 / 3', noteUk: 'Обробка на початку змикання рядків для перекриття зараження', noteEn: 'Apply at row closure to intercept ascospore infection' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'whiteMold',
+  },
+
+  bacteriosis: {
+    id: 'bacteriosis',
+    category: 'diseases',
+    nameUk: 'Бактеріальна плямистість та рак',
+    nameEn: 'Bacterial Spot, Speck & Canker',
+    latinName: 'Xanthomonas spp. / Pseudomonas syringae / Clavibacter michiganensis',
+    subTypeUk: 'Бактеріоз',
+    subTypeEn: 'Bacterial disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Група небезпечних бактеріальних інфекцій томата, перцю, капусти (судинний бактеріоз), огірка (кутаста плямистість) та цибулі. Поширюються через насіння, розсаду, краплі дощу, дощування та робочий інструмент. Звичайні фунгіциди на бактерії не діють — потрібні мідьвмісні препарати та спеціалізовані бактерициди.',
+    descriptionEn:
+      'Destructive bacterial diseases of tomato, pepper, cabbage (black rot), cucumber (angular leaf spot), and onion. Spread via infected seed, transplants, rain splash, overhead irrigation, and tools. Standard fungicides do not control bacteria.',
+    identificationUk: [
+      'Дрібні водянисті («маслянисті») темно-зелені або чорні плями на листках, часто з яскраво-жовтим ореолом.',
+      'На огірку та перці плями кутасті, обмежені жилками; згодом сухий центр випадає, утворюючи дірки.',
+      'На капусті — V-подібне пожовтіння від краю листка із почорнінням жилок (судинний бактеріоз).',
+      'На плодах томата й перцю — опуклі бородавчасті струпи або темні крапки зі світлою облямівкою («пташине око»).',
+    ],
+    identificationEn: [
+      'Small water-soaked greasy dark spots on leaves, frequently ringed by bright yellow halos.',
+      'Angular vein-bounded lesions on cucumber/pepper that dry and tear into shot-holes.',
+      'V-shaped yellow lesions from cabbage leaf margins with blackened veins (black rot).',
+      'Raised scabby warts or tiny dark specks with pale halos ("bird’s-eye") on fruits.',
+    ],
+    differentialTipUk:
+      'На просвіт свіжі бактеріальні плями виглядають прозоро-водянистими («маслянистими»), а спорового нальоту гриба немає.',
+    differentialTipEn:
+      'Fresh bacterial spots look translucent/greasy when held to light and lack fungal sporulation.',
+    activeIngredients: [
+      { nameUk: 'Гідроксид міді / хлорокис міді / оксид міді', nameEn: 'Copper hydroxide / oxychloride / cuprous oxide', groupCode: 'FRAC M01', noteUk: 'Базовий профілактичний бар’єр (вносити до дощу та після граду/механічних пошкоджень)', noteEn: 'Core preventive barrier; spray ahead of rain and after hail/pruning' },
+      { nameUk: 'Касугаміцин', nameEn: 'Kasugamycin', groupCode: 'FRAC 24', noteUk: 'Спеціалізований бактерицид системно-локальної дії для зупинки спалахів', noteEn: 'Specialized bactericide to arrest active outbreaks' },
+      { nameUk: 'Ацибензолар-S-метил', nameEn: 'Acibenzolar-S-methyl', groupCode: 'FRAC P01', noteUk: 'Індуктор системної стійкості рослин (профілактично в програмах захисту)', noteEn: 'Plant defense activator for preventive bacterial programs' },
+      { nameUk: 'Bacillus amyloliquefaciens / Bacillus subtilis', nameEn: 'Bacillus amyloliquefaciens / B. subtilis', groupCode: 'FRAC BM02', noteUk: 'Біологічна профілактика та партнер для зниження мідного навантаження', noteEn: 'Biological protectant and partner to reduce copper load' },
+    ],
+    fungicideControlKey: 'bacteriosis',
+  },
+
+  fusarium: {
+    id: 'fusarium',
+    category: 'diseases',
+    nameUk: 'Фузаріозне в’янення та кореневі гнилі',
+    nameEn: 'Fusarium Wilt & Root Rot',
+    latinName: 'Fusarium oxysporum / Pythium / Rhizoctonia spp.',
+    subTypeUk: 'Ґрунтова інфекція',
+    subTypeEn: 'Soilborne disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Ґрунтові патогени, що проникають через кореневу систему та блокують провідні судини рослини. Особливо шкодять на томаті, перці, баклажані, кавуні, дині, капусті, цибулі й часнику при порушенні сівозміни, перезволоженні або стресах після висадки розсади.',
+    descriptionEn:
+      'Soilborne pathogens invading roots and plugging vascular xylem vessels. Especially damaging to tomato, pepper, eggplant, watermelon, melon, cabbage, onion, and garlic under tight rotations, waterlogging, or transplant stress.',
+    identificationUk: [
+      'Поступове пожовтіння та в’янення нижнього листя, часто однобічне (спочатку з одного боку куща).',
+      'У спеку рослини прив’ядають, вночі частково відновлюють тургор, а згодом повністю засихають.',
+      'На поздовжньому зрізі основи стебла чітко видно побуріння провідних судин.',
+      'На розсаді («чорна ніжка») — перетяжка й почорніння кореневої шийки біля поверхні ґрунту.',
+    ],
+    identificationEn: [
+      'Progressive yellowing and wilting of lower leaves, often one-sided at first.',
+      'Plants wilt during midday heat, partially recover overnight, then permanently collapse.',
+      'Dark brown discoloration of vascular bundles visible when slicing the lower stem lengthwise.',
+      'In seedlings ("damping-off"), dark pinched constriction at the soil line.',
+    ],
+    differentialTipUk:
+      'Розріжте нижню частину стебла вздовж: буре кільце судин при здоровій зовні корі вказує на фузаріоз або вертицильоз.',
+    differentialTipEn:
+      'Slice the lower stem lengthwise: brown vascular streaks beneath healthy green bark signal Fusarium or Verticillium.',
+    activeIngredients: [
+      { nameUk: 'Пропамокарб гідрохлорид + фосетил-Al', nameEn: 'Propamocarb HCl + fosetyl-Al', groupCode: 'FRAC U / P07', noteUk: 'Полив розсади та фертигація проти пітіозних кореневих гнилей', noteEn: 'Seedling drench / fertigation against Pythium root rots' },
+      { nameUk: 'Азоксистробін / флудиоксоніл (ґрунтове внесення / протруювання)', nameEn: 'Azoxystrobin / fludioxonil (soil / seed)', groupCode: 'FRAC 11 / 12', noteUk: 'Профілактика ризоктоніозу, фузаріозу та гнилей донця при посадці', noteEn: 'In-furrow or seed/bulb treatment against Rhizoctonia and Fusarium' },
+      { nameUk: 'Тіофанат-метил / прохлораз', nameEn: 'Thiophanate-methyl / prochloraz', groupCode: 'FRAC 1 / 3', noteUk: 'Внесення у прикореневу зону (там, де дозволено регламентом)', noteEn: 'Root-zone drench where registered for vascular Fusarium' },
+      { nameUk: 'Trichoderma harzianum / Gliocladium', nameEn: 'Trichoderma harzianum / Gliocladium', groupCode: 'FRAC BM02', noteUk: 'Заселення ризосфери розсади до висадки для біологічного захисту коренів', noteEn: 'Colonize transplant root zone pre-planting for biological suppression' },
+    ],
+    fungicideControlKey: 'rootRots',
+    rotDetailKey: 'fusarium',
+  },
+
+  anthracnose: {
+    id: 'anthracnose',
+    category: 'diseases',
+    nameUk: 'Антракноз',
+    nameEn: 'Anthracnose',
+    latinName: 'Colletotrichum spp.',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечна хвороба плодів і листя томата, перцю, баклажана, гарбузових, кавуна й дині. Особливо підступна тим, що плоди часто інфікуються ще зеленими, а симптоми проявляються вже при дозріванні й транспортуванні. Активно розвивається за теплої дощової погоди (+22…+28 °C).',
+    descriptionEn:
+      'Damaging disease of tomato, pepper, eggplant, cucurbits, watermelon, and melon. Often infects green fruits latently and erupts upon ripening or transit under warm, rainy weather (+22–28 °C).',
+    identificationUk: [
+      'На достиглих плодах утворюються округлі вдавлені водянисті плями з чіткою межею.',
+      'У центрі плям формуються темні крапки або концентричні кільця з рожево-оранжевими подушечками спор у вологу погоду.',
+      'На листках гарбузових і кавуна — бурі округлі плями, що зливаються та розтріскуються.',
+      'На стеблах і черешках виникають видовжені вдавлені виразки, що перекривають живлення батогів.',
+    ],
+    identificationEn: [
+      'Circular, sunken, water-soaked lesions with sharp margins on ripening fruits.',
+      'Dark concentric rings or salmon-pink spore masses appear in lesion centers during humidity.',
+      'Brown circular leaf spots on melons/cucurbits that coalesce and crack.',
+      'Elongated sunken cankers on vines and petioles causing vine dieback.',
+    ],
+    differentialTipUk:
+      'Вдавлені округлі плями на стиглих плодах із рожево-лососевим слизом спор у центрі — класична ознака антракнозу.',
+    differentialTipEn:
+      'Sunken circular spots on ripe fruit producing salmon-pink spore ooze are diagnostic for anthracnose.',
+    activeIngredients: [
+      { nameUk: 'Азоксистробін / піраклостробін', nameEn: 'Azoxystrobin / pyraclostrobin', groupCode: 'FRAC 11', noteUk: 'Профілактичні обробки від зав’язування до початку дозрівання плодів', noteEn: 'Preventive sprays from fruit set through early ripening' },
+      { nameUk: 'Дифеноконазол / тебуконазол', nameEn: 'Difenoconazole / tebuconazole', groupCode: 'FRAC 3', noteUk: 'Системний захист листя й плодів у сумішах або ротації', noteEn: 'Systemic foliar and fruit protection in mixtures or rotation' },
+      { nameUk: 'Флудиоксоніл + ципродиніл', nameEn: 'Fludioxonil + cyprodinil', groupCode: 'FRAC 12 + 9', noteUk: 'Захист плодів на фінальному етапі для високої товарності', noteEn: 'Late-season fruit protection for market quality' },
+      { nameUk: 'Сполуки міді / манкоцеб / хлороталоніл', nameEn: 'Copper / mancozeb / chlorothalonil', groupCode: 'FRAC M01/M03/M05', noteUk: 'Контактна профілактика на зелених плодах', noteEn: 'Contact protectant barrier on developing fruits' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'anthracnose',
+  },
+
+  septoria: {
+    id: 'septoria',
+    category: 'diseases',
+    nameUk: 'Септоріоз (біла плямистість)',
+    nameEn: 'Septoria Leaf Spot / Late Blight of Celery',
+    latinName: 'Septoria lycopersici / Septoria apiicola',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Поширена листкова хвороба томата та селери, що здатна викликати масове опадання листя в середині сезону. Збудник зимує на рослинних рештках і активно поширюється краплями дощу та при поливі дощуванням за температури +18…+25 °C.',
+    descriptionEn:
+      'Widespread foliar fungal disease of tomato and celery capable of causing severe mid-season defoliation. Overwinters on crop debris and splashes upward via rain or overhead watering at +18–25 °C.',
+    identificationUk: [
+      'Численні дрібні округлі плями (2–4 мм) зі світло-сірим або майже білим центром і темною облямівкою.',
+      'У центрі світлої плями під лупою (або неозброєним оком) видно дрібні чорні крапки — пікніди гриба.',
+      'Ураження починається з найнижчого листя після зав’язування перших плодів.',
+      'На селері плями вкривають і листя, і черешки, різко знижуючи товарність продукції.',
+    ],
+    identificationEn: [
+      'Numerous small circular spots (2–4 mm) with light gray/white centers and dark borders.',
+      'Tiny black pinpoint fruiting bodies (pycnidia) visible inside the pale lesion centers.',
+      'Starts on lower leaves right around first fruit set.',
+      'On celery, lesions cover both leaflets and stalks, ruining marketability.',
+    ],
+    differentialTipUk:
+      'Дрібні світло-сірі плями з чорними «крапками»-пікнідами в центрі легко відрізнити від більших концентричних плям альтернаріозу.',
+    differentialTipEn:
+      'Small pale-centered spots dotted with tiny black pycnidia easily distinguish Septoria from larger ringed Alternaria spots.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол / тебуконазол', nameEn: 'Difenoconazole / tebuconazole', groupCode: 'FRAC 3', noteUk: 'Системна зупинка поширення на перших симптомах', noteEn: 'Systemic arrest at first leaf spots' },
+      { nameUk: 'Азоксистробін / піраклостробін', nameEn: 'Azoxystrobin / pyraclostrobin', groupCode: 'FRAC 11', noteUk: 'Профілактичний захист нижнього та середнього ярусів', noteEn: 'Preventive protection of lower and mid canopy' },
+      { nameUk: 'Флуопірам / боскалід / флуксапіроксад', nameEn: 'Fluopyram / boscalid / fluxapyroxad', groupCode: 'FRAC 7', noteUk: 'Тривалий контроль у поєднанні з триазолами або стробілуринами', noteEn: 'Long residual control combined with FRAC 3 or 11' },
+      { nameUk: 'Хлороталоніл / мідь / манкоцеб', nameEn: 'Chlorothalonil / copper / mancozeb', groupCode: 'FRAC M05/M01/M03', noteUk: 'Надійне контактне перекриття після дощів', noteEn: 'Reliable contact barrier after rainfall' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'septoria',
+  },
+
+  stemphylium: {
+    id: 'stemphylium',
+    category: 'diseases',
+    nameUk: 'Стемпфіліоз (сіра плямистість)',
+    nameEn: 'Stemphylium Leaf Blight',
+    latinName: 'Stemphylium vesicarium / S. solani',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із головних чинників передчасного засихання пера цибулі, часнику й порею, а також плямистості томата. Часто розвивається в комплексі з пероноспорозом, ушкодженнями від трипсів чи гербіцидним стресом у теплу вологу погоду.',
+    descriptionEn:
+      'Major cause of premature leaf dieback in onion, garlic, and leek, as well as gray leaf spot in tomato. Frequently follows downy mildew, thrips feeding, or herbicide injury in warm humid weather.',
+    identificationUk: [
+      'На пері цибулі — дрібні світло-жовті або коричневі видовжені плями, що швидко переходять у бурий некроз верхівок.',
+      'У вологу погоду центр плям набуває темно-оливкового або майже чорного оксамитового нальоту.',
+      'Старші листки масово відмирають із кінчиків до основи, цибулина не набирає калібр.',
+      'На томаті — дрібні сіро-бурі плями, що розтріскуються у центрі, не уражуючи плоди.',
+    ],
+    identificationEn: [
+      'Small light yellow to tan elongated spots on onion leaves rapidly turning into tip dieback.',
+      'Dark olive-brown to black velvety sporulation develops in lesion centers during wet spells.',
+      'Older leaves die back from tips downward, limiting bulb sizing.',
+      'On tomato, small gray-brown spots crack in the center without affecting fruits.',
+    ],
+    differentialTipUk:
+      'Стемпфіліоз часто «сідає» на пошкодження від трипсів і пероноспорозу — тому для успішного контролю важливо поєднувати фунгіциди з контролем трипса.',
+    differentialTipEn:
+      'Stemphylium readily enters thrips wounds and downy mildew lesions — pair fungicide programs with strict thrips control.',
+    activeIngredients: [
+      { nameUk: 'Флуопірам + тебуконазол / протіоконазол', nameEn: 'Fluopyram + tebuconazole / prothioconazole', groupCode: 'FRAC 7 + 3', noteUk: 'Найвища доведена ефективність проти стемпфіліозу цибулі', noteEn: 'Top proven efficacy against onion Stemphylium' },
+      { nameUk: 'Дифеноконазол + азоксистробін', nameEn: 'Difenoconazole + azoxystrobin', groupCode: 'FRAC 3 + 11', noteUk: 'Широкий спектр контролю плямистостей пера', noteEn: 'Broad-spectrum leaf-blight protection' },
+      { nameUk: 'Боскалід + піраклостробін', nameEn: 'Boscalid + pyraclostrobin', groupCode: 'FRAC 7 + 11', noteUk: 'Ефективна ротація у період формування цибулини', noteEn: 'Strong rotation partner during bulbing' },
+      { nameUk: 'Флудиоксоніл + ципродиніл', nameEn: 'Fludioxonil + cyprodinil', groupCode: 'FRAC 12 + 9', noteUk: 'Додатковий контроль у завершальних обробках цибулевих', noteEn: 'Additional control in late-season allium sprays' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'stemphylium',
+  },
+
+  cercospora: {
+    id: 'cercospora',
+    category: 'diseases',
+    nameUk: 'Церкоспороз',
+    nameEn: 'Cercospora Leaf Spot',
+    latinName: 'Cercospora beticola / Cercospora carotae',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Головна листкова хвороба столового буряка, а також важлива плямистість моркви, перцю й селери. Спричиняє масове відмирання гички, внаслідок чого рослина витрачає цукри на відростання нового листя, різко втрачаючи урожайність та лежкість.',
+    descriptionEn:
+      'Primary foliar disease of table beets and significant leaf blight of carrot, pepper, and celery. Causes rapid foliage death, forcing new leaf regrowth at the expense of root size, sugar content, and storability.',
+    identificationUk: [
+      'На листках буряка — численні дрібні округлі плями (2–5 мм) зі світло-сірим центром і характерною яскравою червоно-бурою або пурпуровою облямівкою.',
+      'При сильному ураженні плями зливаються, листя скручується і засихає, починаючи з зовнішніх листків розетки.',
+      'На моркві — сіро-бурі плями по краях листків і видовжені світлі виразки на черешках.',
+      'На перці — «жаб’яче око» (світло-сірий центр із темним кільцем).',
+    ],
+    identificationEn: [
+      'Numerous small circular spots (2–5 mm) on beet leaves with ash-gray centers and vivid reddish-purple margins.',
+      'Spots coalesce, causing outer rosette leaves to curl and die back.',
+      'On carrots, tan-brown lesions along leaf edges and elongated spots on petioles.',
+      'On pepper, classic "frog-eye" spots with pale gray centers and dark rings.',
+    ],
+    differentialTipUk:
+      'Яскрава червоно-пурпурова облямівка навколо дрібного попелястого центру — візитівка церкоспорозу буряка.',
+    differentialTipEn:
+      'Vivid reddish-purple borders around tiny ash-gray centers are the signature of beet Cercospora.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол / тебуконазол / епоксиконазол / флутріафол', nameEn: 'Difenoconazole / tebuconazole / flutriafol', groupCode: 'FRAC 3', noteUk: 'Базові системні д.р. проти церкоспорозу при перших ознаках', noteEn: 'Core systemic triazoles at initial symptom threshold' },
+      { nameUk: 'Азоксистробін / піраклостробін / трифлоксистробін', nameEn: 'Azoxystrobin / pyraclostrobin / trifloxystrobin', groupCode: 'FRAC 11', noteUk: 'Обов’язково поєднувати або чергувати з FRAC 3/M01 через ризик резистентності', noteEn: 'Always partner or rotate with FRAC 3/M01 due to resistance risk' },
+      { nameUk: 'Флуопірам / флуксапіроксад', nameEn: 'Fluopyram / fluxapyroxad', groupCode: 'FRAC 7', noteUk: 'Тривалий захист гички в період інтенсивного наростання коренеплоду', noteEn: 'Extended canopy protection during root bulking' },
+      { nameUk: 'Гідроксид міді / хлорокис міді', nameEn: 'Copper hydroxide / oxychloride', groupCode: 'FRAC M01', noteUk: 'Антирезистентний контактний партнер у бакову суміш', noteEn: 'Resistance-management contact tank-mix partner' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'septoria',
+  },
+
+  cladosporium: {
+    id: 'cladosporium',
+    category: 'diseases',
+    nameUk: 'Кладоспоріоз (бура плямистість)',
+    nameEn: 'Leaf Mold (Cladosporium)',
+    latinName: 'Passalora fulva (Cladosporium fulvum)',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Характерна хвороба томата, особливо в теплицях, плівкових тунелях та загущених посівах із високою вологістю повітря (> 85%) і слабким провітрюванням. Швидко призводить до висихання листя та втрати продуктивності кущів.',
+    descriptionEn:
+      'Characteristic disease of tomato in greenhouses, high tunnels, and dense plantings with high humidity (>85% RH) and poor ventilation, causing rapid leaf yellowing and loss of vigor.',
+    identificationUk: [
+      'На верхньому боці нижніх листків з’являються розпливчасті світло-зелені, згодом яскраво-жовті плями.',
+      'На нижньому боці точно під плямами формується щільний оксамитовий наліт спочатку сірого, потім оливково-бурого кольору.',
+      'Уражене листя скручується і засихає, але не опадає одразу.',
+      'Плоди уражуються рідко, але через втрату листя дрібнішають.',
+    ],
+    identificationEn: [
+      'Diffuse pale green to bright yellow patches appear on the upper surface of lower leaves.',
+      'Velvety gray-to-olive-brown mold develops directly underneath on the lower leaf surface.',
+      'Affected leaves curl and dry up while remaining attached.',
+      'Fruit infection is rare, but defoliation reduces fruit size.',
+    ],
+    differentialTipUk:
+      'Оливково-бурий оксамитовий наліт знизу листка під жовтою плямою зверху (без пошкодження стебел) — характерна ознака кладоспоріозу.',
+    differentialTipEn:
+      'Olive-brown velvety growth strictly on leaf undersides beneath yellow upper blotches distinguishes leaf mold.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол + азоксистробін', nameEn: 'Difenoconazole + azoxystrobin', groupCode: 'FRAC 3 + 11', noteUk: 'Надійний контроль на ранніх етапах ураження', noteEn: 'Strong control at early symptom onset' },
+      { nameUk: 'Боскалід + піраклостробін / флуопірам', nameEn: 'Boscalid + pyraclostrobin / fluopyram', groupCode: 'FRAC 7 + 11', noteUk: 'Висока ефективність у захищеному ґрунті', noteEn: 'High efficacy in protected cultivation' },
+      { nameUk: 'Ципродиніл + флудиоксоніл', nameEn: 'Cyprodinil + fludioxonil', groupCode: 'FRAC 9 + 12', noteUk: 'Добрий ротаційний варіант при високій вологості', noteEn: 'Good rotation partner in humid conditions' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'cladosporium',
+  },
+
+  clubroot: {
+    id: 'clubroot',
+    category: 'diseases',
+    nameUk: 'Кіла хрестоцвітих',
+    nameEn: 'Clubroot of Brassicas',
+    latinName: 'Plasmodiophora brassicae',
+    subTypeUk: 'Ґрунтовий патоген',
+    subTypeEn: 'Soilborne protist',
+    riskLevel: 'high',
+    descriptionUk:
+      'Карантинно небезпечна для господарства хвороба капусти, дайкону, редьки й інших хрестоцвітих. Спори зберігаються в ґрунті до 10–15 років. Масово розвивається на кислих (pH < 6,5), перезволожених ґрунтах, викликаючи потворні нарости на коренях і зупинку росту рослин.',
+    descriptionEn:
+      'Persistent soilborne disease of cabbage, daikon, and other brassicas surviving 10–15 years in soil. Thrives in acidic (pH < 6.5), waterlogged soils, forming distorted root galls that choke water and nutrient uptake.',
+    identificationUk: [
+      'Рослини відстають у рості, листя набуває синювато-жовтого відтінку і в’яне в сонячні години.',
+      'На коренях утворюються характерні веретеноподібні або бульбоподібні здуття й нарости («кіла»).',
+      'На відміну від галової нематоди, нарости великі, деформують увесь корінь і згодом загнивають із неприємним запахом.',
+      'Качани не зав’язуються або залишаються дрібними й рихлими.',
+    ],
+    identificationEn: [
+      'Stunted plants with bluish-yellow foliage wilting during warm midday sun.',
+      'Swollen, club-like or spindle-shaped galls distorting main and lateral roots.',
+      'Galls are larger and smoother than nematode knots, later rotting with foul odor.',
+      'Cabbage heads fail to form or remain small and loose.',
+    ],
+    differentialTipUk:
+      'Основа контролю — вапнування ґрунту до pH 7,0–7,3, сівозміна не менше 5–6 років, стійкі гібриди та профілактичне замочування/пролив розсади.',
+    differentialTipEn:
+      'Management relies on liming soil to pH 7.0–7.3, 5–6 year rotations, resistant hybrids, and transplant root dips.',
+    activeIngredients: [
+      { nameUk: 'Флуазинам', nameEn: 'Fluazinam', groupCode: 'FRAC 29', noteUk: 'Ґрунтове внесення або пролив розсади перед висадкою — найефективніша хімічна д.р. проти кіли', noteEn: 'Soil incorporation or transplant drench — leading chemical active against clubroot' },
+      { nameUk: 'Ціазофамід', nameEn: 'Cyazofamid', groupCode: 'FRAC 21', noteUk: 'Профілактичне внесення в рядок / при поливі розсади для стримування зараження', noteEn: 'Preventive drench/in-furrow suppression of root infection' },
+      { nameUk: 'Кальційвмісні меліоранти (вапнування / ціанамід кальцію)', nameEn: 'Agricultural lime / calcium cyanamide', groupCode: 'Агротехніка', noteUk: 'Підвищення pH ґрунту вище 7,0 різко пригнічує проростання спор збудника', noteEn: 'Raising soil pH above 7.0 strongly suppresses spore germination' },
+    ],
+    fungicideControlKey: 'rootRots',
+  },
+
+  rust: {
+    id: 'rust',
+    category: 'diseases',
+    nameUk: 'Іржа (цибулевих / кукурудзи)',
+    nameEn: 'Rust (Allium / Corn Rust)',
+    latinName: 'Puccinia allii / Puccinia sorghi',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Поширена хвороба часнику, цибулі-порею, цибулі та цукрової кукурудзи. Розвивається при помірній температурі (+15…+22 °C) та рясних росах. Уражене листя передчасно жовтіє й засихає, зменшуючи масу головок часнику, товарність порею та налив качанів кукурудзи.',
+    descriptionEn:
+      'Fungal disease of garlic, leek, onion, and sweet corn favored by moderate temperatures (+15–22 °C) and heavy dew. Prematurely dries foliage, cutting garlic bulb weight, leek marketability, and corn ear fill.',
+    identificationUk: [
+      'Дрібні опуклі подушечки (пустули) яскраво-оранжевого або іржаво-коричневого кольору на обох боках листка.',
+      'При дотику на пальцях залишається іржавий порошок спор.',
+      'Пізніше пустули темнішають (стають чорно-бурими), а тканина навколо них жовтіє.',
+      'На пореї навіть поодинокі пустули на верхніх листках різко знижують товарний вигляд.',
+    ],
+    identificationEn: [
+      'Small raised bright orange or rusty-brown pustules scattered across leaf surfaces.',
+      'Rubbing pustules leaves rusty orange spore dust on fingers.',
+      'Pustules darken to brown-black late in season as surrounding tissue yellows.',
+      'On leeks, even light speckling severely downgrades visual market grade.',
+    ],
+    differentialTipUk:
+      'Опуклі яскраво-оранжеві пустули, що «мажуть» пальці іржавим пилом, неможливо сплутати з іншими плямистостями.',
+    differentialTipEn:
+      'Raised bright orange pustules that smudge fingers with rust-colored dust are unmistakable.',
+    activeIngredients: [
+      { nameUk: 'Тебуконазол / дифеноконазол / пропіконазол', nameEn: 'Tebuconazole / difenoconazole / propiconazole', groupCode: 'FRAC 3', noteUk: 'Швидка системна зупинка розвитку іржі при перших пустулах', noteEn: 'Fast systemic stop of rust at first pustules' },
+      { nameUk: 'Азоксистробін / піраклостробін', nameEn: 'Azoxystrobin / pyraclostrobin', groupCode: 'FRAC 11', noteUk: 'Тривалий профілактичний захист молодого листя', noteEn: 'Extended preventive protection of emerging leaves' },
+      { nameUk: 'Флуопірам / боскалід / флуксапіроксад', nameEn: 'Fluopyram / boscalid / fluxapyroxad', groupCode: 'FRAC 7', noteUk: 'Ефективні в комбінованих препаратах для подовження захисту', noteEn: 'Effective in premixes for extended residual control' },
+    ],
+    fungicideControlKey: 'rots',
+  },
+
+  rhizoctoniaPotato: {
+    id: 'rhizoctoniaPotato',
+    category: 'diseases',
+    nameUk: 'Ризоктоніоз (чорна парша) та срібляста парша',
+    nameEn: 'Rhizoctonia (Black Scurf) & Silver Scurf',
+    latinName: 'Rhizoctonia solani / Helminthosporium solani',
+    subTypeUk: 'Ґрунтово-бульбова хвороба',
+    subTypeEn: 'Soil & tuber disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Одна з найпоширеніших хвороб картоплі, що вражає паростки, столони, основи стебел і бульби. Особливо шкодить при холодній і вологій весні: викликає зрідження сходів, утворення «білої ніжки» на стеблах і чорних склероціїв («земля, яка не змивається») на бульбах.',
+    descriptionEn:
+      'Major potato disease attacking sprouts, stolons, stem bases, and tubers. Worst in cool, wet springs, causing poor emergence, white collar mold on lower stems, and black scurf sclerotia ("dirt that won’t wash off") on tubers.',
+    identificationUk: [
+      'На бульбах — чорно-бурі горбисті кірочки (склероції), які не змиваються водою, але зшкрібаються нігтем.',
+      'На молодих паростках і столонах — вдавлені бурі виразки, через які частина сходів не з’являється.',
+      'У вологу погоду біля основи стебла з’являється білувато-сірий повстяний наліт («біла ніжка»).',
+      'Верхнє листя скручується «човником», у пазухах листків можуть утворюватися повітряні бульбочки.',
+    ],
+    identificationEn: [
+      'Hard black-brown crusts (sclerotia) on tuber skin that do not wash off with water.',
+      'Sunken reddish-brown cankers on emerging sprouts and stolons causing uneven stands.',
+      'Whitish-gray felt-like collar ("white leg") at stem base in damp weather.',
+      'Upward leaf rolling and occasional aerial green tubers in stem axils.',
+    ],
+    differentialTipUk:
+      'Спробуйте змити чорні цятки на бульбі водою: земля змиється, а склероції ризоктоніозу залишаться, проте легко зішкребуться нігтем без пошкодження м’якоті.',
+    differentialTipEn:
+      'Rinse tubers: soil washes away, whereas Rhizoctonia sclerotia remain yet scrape off cleanly with a fingernail.',
+    activeIngredients: [
+      { nameUk: 'Пенфлуфен / флуксапіроксад / седаксан', nameEn: 'Penflufen / fluxapyroxad / sedaxane', groupCode: 'FRAC 7', noteUk: 'Протруювання бульб перед посадкою — основний і найнадійніший метод', noteEn: 'Pre-plant tuber treatment — primary and most reliable control' },
+      { nameUk: 'Азоксистробін', nameEn: 'Azoxystrobin', groupCode: 'FRAC 11', noteUk: 'Внесення у борозну під час садіння проти ґрунтової інфекції', noteEn: 'In-furrow spray at planting against soilborne inoculum' },
+      { nameUk: 'Флудиоксоніл / пенцикурон', nameEn: 'Fludioxonil / pencycuron', groupCode: 'FRAC 12 / 20', noteUk: 'Високоселективний захист бульб від чорної та сріблястої парші', noteEn: 'Selective tuber protection against black and silver scurf' },
+    ],
+    fungicideControlKey: 'rootRots',
+  },
+
+  cornSmutBlight: {
+    id: 'cornSmutBlight',
+    category: 'diseases',
+    nameUk: 'Гельмінтоспоріоз та пухирчаста сажка',
+    nameEn: 'Northern Corn Leaf Blight & Common Smut',
+    latinName: 'Exserohilum turcicum / Ustilago maydis',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Головні грибкові загрози цукрової кукурудзи. Гельмінтоспоріоз швидко висушує листковий апарат у період викидання волоті й наливу качана, а пухирчаста сажка утворює здуття на качанах і стеблах (особливо після механічних ушкоджень, граду або пошкоджень шведською мухою чи совками).',
+    descriptionEn:
+      'Primary fungal threats to sweet corn. Leaf blight rapidly desiccates foliage during tasseling and ear fill, while common smut forms galls on ears and stalks, especially after hail, mechanical injury, or insect feeding.',
+    identificationUk: [
+      'Гельмінтоспоріоз: великі видовжені «сигароподібні» сіро-зелені, згодом бурі плями довжиною 5–15 см вздовж жилок.',
+      'Пухирчаста сажка: сірувато-білі м’ясисті пухирі-нарости на качанах, стеблах або волоті, які згодом розриваються з чорною порошистою масою спор.',
+      'Масове підсихання листків починається знизу й піднімається до качана, знижуючи цукристість зерна.',
+    ],
+    identificationEn: [
+      'Leaf blight: long cigar-shaped gray-green to tan lesions (5–15 cm) running parallel to leaf veins.',
+      'Common smut: silvery-white fleshy galls on ears, stalks, or tassels that rupture into black spore powder.',
+      'Premature foliage blighting reduces ear fill and sweetness.',
+    ],
+    differentialTipUk:
+      'Сигароподібні плями гельмінтоспоріозу контролюють фунгіцидами до викидання волоті; для профілактики сажки критично контролювати шкідників і уникати надлишку азоту.',
+    differentialTipEn:
+      'Control leaf blight with fungicides before tasseling; smut prevention relies on insect control, resistant hybrids, and avoiding excess nitrogen.',
+    activeIngredients: [
+      { nameUk: 'Азоксистробін + пропіконазол / ципроконазол', nameEn: 'Azoxystrobin + propiconazole / cyproconazole', groupCode: 'FRAC 11 + 3', noteUk: 'Найкращий захист у фазі 8–10 листків — перед викиданням волоті', noteEn: 'Optimal application at V8–VT (pre-tasseling)' },
+      { nameUk: 'Піраклостробін + флуксапіроксад / епоксиконазол', nameEn: 'Pyraclostrobin + fluxapyroxad / epoxiconazole', groupCode: 'FRAC 11 + 7/3', noteUk: 'Тривалий захист листкової поверхні під час наливу качана', noteEn: 'Long-lasting canopy protection during ear fill' },
+      { nameUk: 'Тебуконазол / протіоконазол (протруювання насіння та обприскування)', nameEn: 'Tebuconazole / prothioconazole', groupCode: 'FRAC 3', noteUk: 'Системна дія проти плямистостей і часткове стримування сажкових хвороб', noteEn: 'Systemic leaf blight control and seed-stage smut suppression' },
+    ],
+    fungicideControlKey: 'rots',
+  },
+
+  phoma: {
+    id: 'phoma',
+    category: 'diseases',
+    nameUk: 'Фомоз (суха гниль)',
+    nameEn: 'Phoma Rot / Blackleg',
+    latinName: 'Phoma lingam / Phoma betae / Phoma apiicola',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Грибкова хвороба капусти, буряка, моркви й селери. Уражує листя, кореневу шийку та коренеплоди. Особливо небезпечна під час зимового зберігання, коли в м’якоті коренеплодів утворюються сухі буро-чорні порожнини.',
+    descriptionEn:
+      'Fungal disease of brassicas, beet, carrot, and celery attacking leaves, crowns, and roots. Especially damaging during winter storage, forming dry dark-brown cavities inside stored roots.',
+    identificationUk: [
+      'На листках — округлі світло-бурі плями з концентричними кільцями та дрібними чорними крапками (пікнідами).',
+      'На капусті — сухе буро-сіре загнивання основи стебла та кореневої шийки (суха гниль).',
+      'На коренеплодах буряка й моркви — вдавлені темні плями, під якими м’якоть суха, чорно-бура, трухлява.',
+    ],
+    identificationEn: [
+      'Circular tan leaf spots with faint rings and tiny black pycnidia.',
+      'Dry brownish-gray girdling canker at cabbage stem base (blackleg).',
+      'Sunken dark lesions on stored beet/carrot roots with dry, dark-brown internal rot.',
+    ],
+    differentialTipUk:
+      'На буряку дефіцит бору різко провокує розвиток фомозу («гниль сердечка») — поєднуйте фунгіцидний захист із позакореневим внесенням бору.',
+    differentialTipEn:
+      'In beets, boron deficiency strongly triggers Phoma heart rot — combine fungicide sprays with foliar boron.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол / тебуконазол', nameEn: 'Difenoconazole / tebuconazole', groupCode: 'FRAC 3', noteUk: 'Профілактичні обробки у вегетації та перед збиранням', noteEn: 'Preventive in-season and pre-harvest sprays' },
+      { nameUk: 'Азоксистробін / боскалід + піраклостробін', nameEn: 'Azoxystrobin / boscalid + pyraclostrobin', groupCode: 'FRAC 11 / 7 + 11', noteUk: 'Покращують лежкість коренеплодів і качанів у сховищі', noteEn: 'Improves storage longevity of roots and heads' },
+      { nameUk: 'Флудиоксоніл (протруювання насіння / обприскування)', nameEn: 'Fludioxonil', groupCode: 'FRAC 12', noteUk: 'Ефективний контроль насіннєвої та передзбиральної інфекції', noteEn: 'Controls seedborne and pre-harvest infection' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'phoma',
+  },
+};
+
+// ============================================================================
+// PESTS LIBRARY
+// ============================================================================
+const PESTS_LIBRARY: Record<string, CropThreatEntry> = {
+  aphids: {
+    id: 'aphids',
+    category: 'pests',
+    nameUk: 'Попелиці (баштанна, персикова, капустяна та ін.)',
+    nameEn: 'Aphids (Green Peach, Melon, Cabbage)',
+    latinName: 'Myzus persicae / Aphis gossypii / Brevicoryne brassicae',
+    subTypeUk: 'Сисний шкідник',
+    subTypeEn: 'Piercing-sucking pest',
+    riskLevel: 'high',
+    descriptionUk:
+      'Дрібні колоніальні сисні комахи, що висмоктують сік із молодих пагонів, верхівок та нижнього боку листя майже всіх овочевих культур. Окрім прямого ослаблення рослин і забруднення сажистим грибом на медвяній росі, попелиці є головними переносниками небезпечних вірусів (мозаїки, Y-вірусу картоплі тощо).',
+    descriptionEn:
+      'Small colonial sap-sucking insects infesting young shoots and leaf undersides across nearly all vegetables. Beyond stunting and honeydew/sooty mold fouling, aphids are major vectors of destructive plant viruses (CMV, PVY, etc.).',
+    identificationUk: [
+      'Щільні колонії дрібних (1,5–3 мм) м’якотілих комах зеленого, жовтого, чорного або сірувато-воскового кольору на споді листя й точках росту.',
+      'Молоде листя скручується донизу, зморщується та зупиняється в рості.',
+      'Липкий блискучий наліт («медвяна роса») на листках і плодах, на якому швидко з’являється чорний сажистий гриб.',
+      'Часта присутність мурах, які активно переміщуються по уражених пагонах.',
+    ],
+    identificationEn: [
+      'Dense clusters of tiny (1.5–3 mm) soft-bodied green, yellow, black, or waxy-gray insects on leaf undersides and shoot tips.',
+      'Young leaves curl downward, distort, and stunt.',
+      'Sticky glossy honeydew coating foliage/fruits, followed by black sooty mold.',
+      'Frequent ant activity tending colonies along stems.',
+    ],
+    differentialTipUk:
+      'Завжди оглядайте нижній бік молодого верхівкового листя — попелиці розмножуються партеногенетично і за 7–10 днів збільшують чисельність у десятки разів.',
+    differentialTipEn:
+      'Always inspect undersides of young terminal leaves — populations multiply exponentially within 7–10 days.',
+    activeIngredients: [
+      { nameUk: 'Спіротетрамат', nameEn: 'Spirotetramat', groupCode: 'IRAC 23', noteUk: 'Двосторонній системний рух (до верхівок і коренів) — ідеальний для скрученого листя та качанів капусти', noteEn: 'Two-way systemic movement — ideal for curled leaves and tight heads' },
+      { nameUk: 'Флонікамід', nameEn: 'Flonicamid', groupCode: 'IRAC 29', noteUk: 'Миттєво блокує живлення попелиць, безпечний для корисних ентомофагів', noteEn: 'Rapidly halts feeding; selective and gentle on beneficials' },
+      { nameUk: 'Сульфоксафлор / флупірадифурон', nameEn: 'Sulfoxaflor / flupyradifurone', groupCode: 'IRAC 4C / 4D', noteUk: 'Швидка системна дія проти популяцій, стійких до класичних неонікотиноїдів', noteEn: 'Fast systemic control of neonicotinoid-resistant aphids' },
+      { nameUk: 'Ацетаміприд / тіаметоксам / імідаклоприд', nameEn: 'Acetamiprid / thiamethoxam / imidacloprid', groupCode: 'IRAC 4A', noteUk: 'Широкодоступні системні д.р. (для фертигації або обприскування у чергуванні)', noteEn: 'Widely used systemic actives for drench or foliar rotation' },
+      { nameUk: 'Піримікарб / афідопіропен', nameEn: 'Pirimicarb / afidopyropen', groupCode: 'IRAC 1A / 9D', noteUk: 'Спеціалізовані афіциди для ротації механізмів дії', noteEn: 'Dedicated aphicides for MoA rotation' },
+    ],
+    insecticideControlKey: 'aphids',
+  },
+
+  thrips: {
+    id: 'thrips',
+    category: 'pests',
+    nameUk: 'Трипси (тютюновий, західний квітковий)',
+    nameEn: 'Thrips (Onion & Western Flower Thrips)',
+    latinName: 'Thrips tabaci / Frankliniella occidentalis',
+    subTypeUk: 'Сисний шкідник',
+    subTypeEn: 'Rasping-sucking pest',
+    riskLevel: 'high',
+    descriptionUk:
+      'Надзвичайно шкодочинні дрібні комахи на цибулі, пореї, часнику, перці, огірку, капусті й томаті. Масово розмножуються у спекотну суху погоду (+25…+35 °C). Переховують яйця в тканинах листя, а личинок — у пазухах, тому вимагають парних обробок з інтервалом 5–7 днів. Переносять вірус бронзовості томата (TSWV).',
+    descriptionEn:
+      'Highly damaging tiny pests of onion, leek, garlic, pepper, cucumber, cabbage, and tomato. Explode in hot, dry weather (+25–35 °C), hiding deep in leaf axils and blossoms, and transmit Tomato Spotted Wilt Virus (TSWV).',
+    identificationUk: [
+      'Сріблясто-білі штрихи, крапки й плями на листках («сріблястість» пера цибулі або листків огірка/перцю).',
+      'Дрібні чорні крапки екскрементів на пошкоджених ділянках.',
+      'Внутрішні пазухи листків (цибуля, порей) та квітки (перець, томат) містять рухливих вузьких комах завдовжки 1–1,5 мм жовтого або бурого кольору.',
+      'На капусті — шорсткі бородавчасті нарости («бронзові горбики») на верхніх листках качана.',
+    ],
+    identificationEn: [
+      'Silvery-white streaks and blotches on foliage ("silvering" of onion leaves or cucumber/pepper foliage).',
+      'Tiny black fecal specks scattered across scarred tissue.',
+      'Slender 1–1.5 mm yellow-to-brown insects moving inside onion leaf axils or pepper/tomato flowers.',
+      'Rough bronze wart-like calluses on outer cabbage head leaves.',
+    ],
+    differentialTipUk:
+      'Струсіть квітку або розкрийте пазуху пера цибулі над білим аркушем паперу — дрібні «рисочки», що швидко повзуть, це трипси. Через швидкий цикл розвитку в спеку проводьте 2 обробки з інтервалом 5–7 днів.',
+    differentialTipEn:
+      'Tap blossoms or peel onion leaf axils over white paper to spot fast-moving tiny "slivers". In heat, apply 2 sequential sprays 5–7 days apart.',
+    activeIngredients: [
+      { nameUk: 'Спінеторам / спіносад', nameEn: 'Spinetoram / spinosad', groupCode: 'IRAC 5', noteUk: 'Найвища еталонна ефективність проти імаго й личинок трипсів', noteEn: 'Benchmark top efficacy against both adults and larvae' },
+      { nameUk: 'Ціантраніліпрол', nameEn: 'Cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Потужний контроль трипса при обприскуванні та краплинному зрошенні, стримує передачу вірусів', noteEn: 'Strong foliar/drip control that helps reduce virus transmission' },
+      { nameUk: 'Спіротетрамат', nameEn: 'Spirotetramat', groupCode: 'IRAC 23', noteUk: 'Дістає прихованих личинок у пазухах цибулі та качанах капусти', noteEn: 'Reaches hidden larvae inside onion necks and cabbage heads' },
+      { nameUk: 'Ізоциклосерам / абамектин', nameEn: 'Isocycloseram / abamectin', groupCode: 'IRAC 30 / 6', noteUk: 'Сильна контактно-трансламінарна дія в ротації (додавати ад’ювант)', noteEn: 'Strong contact/translaminar rotation actives (use surfactant)' },
+      { nameUk: 'Форметанат / акринатрин / ацетаміприд', nameEn: 'Formetanate / acrinathrin / acetamiprid', groupCode: 'IRAC 1A / 3A / 4A', noteUk: 'Швидкий нокдаун-ефект у чергуванні з іншими класами', noteEn: 'Fast knockdown in strict MoA rotation' },
+    ],
+    insecticideControlKey: 'thrips',
+  },
+
+  whiteflies: {
+    id: 'whiteflies',
+    category: 'pests',
+    nameUk: 'Білокрилка (теплична, тютюнова, капустяна)',
+    nameEn: 'Whiteflies (Greenhouse, Silverleaf, Cabbage)',
+    latinName: 'Trialeurodes vaporariorum / Bemisia tabaci / Aleyrodes proletella',
+    subTypeUk: 'Сисний шкідник',
+    subTypeEn: 'Piercing-sucking pest',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із найскладніших у контролі шкідників томата, огірка, перцю, баклажана й капусти. На рослині одночасно присутні яйця, нерухомі личинки-пупарії (вкриті воском) і крилаті імаго, тому одноразова обробка не вирішує проблему — потрібна система з чергуванням системних д.р. і регуляторів росту.',
+    descriptionEn:
+      'One of the toughest pests on tomato, cucumber, pepper, eggplant, and cabbage. Overlapping eggs, wax-shielded nymphs/pupae, and winged adults require sequential programs combining systemic actives and insect growth regulators.',
+    identificationUk: [
+      'При легкому струшуванні куща з нижнього боку листків здіймається хмарка дрібних білих «метеликів» (1,5–2 мм).',
+      'На нижній поверхні листя видно прозорі або жовтуваті плоскі овальні личинки (пупарії) та кільця дрібних яєць.',
+      'Листя й плоди вкриваються липкою падевою росою, яка швидко чорніє від сажистого гриба.',
+      'На томаті при масовому ураженні Bemisia tabaci плоди дозрівають нерівномірно (світлі тверді ділянки).',
+    ],
+    identificationEn: [
+      'A cloud of tiny white moth-like flies (1.5–2 mm) flutters up when foliage is disturbed.',
+      'Flat translucent/yellowish oval nymphs and tiny eggs line leaf undersides.',
+      'Heavy sticky honeydew coats leaves and fruits, turning black with sooty mold.',
+      'Irregular tomato fruit ripening occurs under heavy Bemisia tabaci pressure.',
+    ],
+    differentialTipUk:
+      'Оглядайте нижній бік листя на наявність нерухомих пупаріїв. Найефективніше поєднувати д.р. по імаго з регуляторами росту (пірипроксифен / спіротетрамат) проти яєць і личинок.',
+    differentialTipEn:
+      'Inspect leaf undersides for immobile nymphs. Combine adulticides with IGRs/systemics (pyriproxyfen / spirotetramat) to break the life cycle.',
+    activeIngredients: [
+      { nameUk: 'Спіротетрамат', nameEn: 'Spirotetramat', groupCode: 'IRAC 23', noteUk: 'Знищує всі личинкові стадії та стерилізує самок завдяки двосторонній системності', noteEn: 'Eliminates all nymphal stages and reduces adult fecundity' },
+      { nameUk: 'Ціантраніліпрол', nameEn: 'Cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Висока ефективність по імаго та личинках (обприскування або фертигація)', noteEn: 'High efficacy on adults and nymphs via spray or drip' },
+      { nameUk: 'Пірипроксифен / бупрофезин', nameEn: 'Pyriproxyfen / buprofezin', groupCode: 'IRAC 7C / 16', noteUk: 'Регулятори росту: блокують вилуплення яєць і линьку личинок', noteEn: 'IGRs blocking egg hatch and nymphal molting' },
+      { nameUk: 'Флупірадифурон / сульфоксафлор / ацетаміприд', nameEn: 'Flupyradifurone / sulfoxaflor / acetamiprid', groupCode: 'IRAC 4D / 4C / 4A', noteUk: 'Швидка системна дія проти дорослої білокрилки', noteEn: 'Fast systemic control of adult whiteflies' },
+      { nameUk: 'Спіромезифен', nameEn: 'Spiromesifen', groupCode: 'IRAC 23', noteUk: 'Контактна дія проти яєць і личинок білокрилки + кліщів', noteEn: 'Contact control of whitefly eggs/nymphs plus mites' },
+    ],
+    insecticideControlKey: 'whiteflies',
+  },
+
+  mites: {
+    id: 'mites',
+    category: 'pests',
+    nameUk: 'Павутинний та іржавий кліщ',
+    nameEn: 'Two-Spotted Spider Mite & Russet Mite',
+    latinName: 'Tetranychus urticae / Aculops lycopersici',
+    subTypeUk: 'Кліщі (не комахи)',
+    subTypeEn: 'Mites (Arachnids)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Мікроскопічні рослиноїдні кліщі, що масово спалахують у суху спекотну погоду (+28…+38 °C) на баклажані, огірку, кавуні, дині, перці, томаті й селері. Звичайні інсектициди (особливо піретроїди) на кліщів не діють, а навпаки знищують їхніх природних ворогів — потрібні спеціалізовані акарициди.',
+    descriptionEn:
+      'Microscopic mites that erupt in hot, dry weather (+28–38 °C) on eggplant, cucumber, watermelon, melon, pepper, tomato, and celery. Standard insecticides (especially pyrethroids) fail against mites and flare outbreaks — dedicated acaricides are required.',
+    identificationUk: [
+      'Дрібна світло-жовта «мармуровість» (тисячі проколів) на верхньому боці листя, яке згодом буріє і засихає.',
+      'На нижньому боці листя помітна тонка павутинка та мікроскопічні (0,3–0,5 мм) рухливі кліщі з двома темними плямами на спині.',
+      'Вогнища починаються з країв поля біля доріг, лісосмуг та бур’янів.',
+      'Іржавий томатний кліщ викликає характерне бронзово-іржаве забарвлення стебел і нижнього листя знизу вгору.',
+    ],
+    identificationEn: [
+      'Fine yellow stippling ("marbling") on upper leaf surfaces that progresses to bronzing and drying.',
+      'Fine webbing and tiny (0.3–0.5 mm) moving mites with two dark dorsal spots on leaf undersides.',
+      'Outbreaks typically begin along dusty field edges and roadsides.',
+      'Tomato russet mite causes distinct bronze/rusty sheen climbing from lower stems upward.',
+    ],
+    differentialTipUk:
+      'Перевіряйте нижній бік листя через 10× лупу. Для повного знищення комбінуйте овіцид (по яйцях) з імагоцидом або повторіть обробку іншим класом через 5–7 днів.',
+    differentialTipEn:
+      'Check leaf undersides with a 10× hand lens. Pair ovicides with adulticides or repeat with a different IRAC group 5–7 days later.',
+    activeIngredients: [
+      { nameUk: 'Абамектин', nameEn: 'Abamectin', groupCode: 'IRAC 6', noteUk: 'Трансламінарний стандарт по рухомих стадіях (працювати ввечері, чутливий до УФ)', noteEn: 'Translaminar standard on motile stages (spray at dusk; UV-sensitive)' },
+      { nameUk: 'Спіродиклофен / спіромезифен', nameEn: 'Spirodiclofen / spiromesifen', groupCode: 'IRAC 23', noteUk: 'Тривала дія по яйцях, личинках і самках кліща', noteEn: 'Long-residual control of eggs, nymphs, and adult females' },
+      { nameUk: 'Гекситіазокс / етоксазол / клофентезин', nameEn: 'Hexythiazox / etoxazole / clofentezine', groupCode: 'IRAC 10A / 10B', noteUk: 'Овіциди-ларвіциди: знищують яйця та молодих личинок (вносити на початку заселення)', noteEn: 'Ovicides/larvicides stopping eggs and young nymphs at early buildup' },
+      { nameUk: 'Біфеназат / цифлуметофен / фенпіроксимат', nameEn: 'Bifenazate / cyflumetofen / fenpyroximate', groupCode: 'IRAC 20D / 25A / 21A', noteUk: 'Швидкий нокдаун дорослих кліщів у ротації', noteEn: 'Rapid knockdown of motile mites in rotation' },
+      { nameUk: 'Піридабен / тебуфенпірад', nameEn: 'Pyridaben / tebufenpyrad', groupCode: 'IRAC 21A', noteUk: 'Швидка контактна дія при високій чисельності вогнища', noteEn: 'Fast contact knockdown in hot spots' },
+    ],
+    insecticideControlKey: 'mites',
+  },
+
+  lepidopteraNoctuids: {
+    id: 'lepidopteraNoctuids',
+    category: 'pests',
+    nameUk: 'Совки (бавовникова, капустяна, підгризаючі)',
+    nameEn: 'Bollworm, Armyworm & Cutworms',
+    latinName: 'Helicoverpa armigera / Mamestra brassicae / Agrotis segetum',
+    subTypeUk: 'Лускокрилі (гусениці)',
+    subTypeEn: 'Lepidoptera (Caterpillars)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Надзвичайно небезпечні гусениці для томата, перцю, кукурудзи, капусти, буряка, моркви й гарбузових. Бавовникова совка вгризається прямо всередину плодів і качанів, спричиняючи їх загнивання; підгризаючі совки перегризають молоду розсаду на рівні ґрунту вночі.',
+    descriptionEn:
+      'Highly destructive caterpillars attacking tomato, pepper, sweet corn, cabbage, beet, carrot, and cucurbits. Bollworms bore straight into fruits and corn ears causing secondary rots; cutworms sever young transplants at soil level overnight.',
+    identificationUk: [
+      'Круглі вхідні отвори у плодах томата, перцю або качанах кукурудзи, часто з грубими екскрементами біля отвору.',
+      'Великі неправильні дірки у листках капусти й буряка; всередині качана — ходи, забиті вологими екскрементами.',
+      'Уночі підгризаючі совки перекушують стебла розсади біля землі — вдень сіро-землиста гусениця скручена кільцем у ґрунті на глибині 2–5 см.',
+      'Світлі кулясті яйця, відкладені поодинці на верхівках, квітках, обгортках качанів або споді листя.',
+    ],
+    identificationEn: [
+      'Round entry boreholes in tomato/pepper fruits or sweet corn ears with coarse frass.',
+      'Large irregular leaf holes on cabbage/beet and fouled tunnels deep inside heads.',
+      'Cutworms clip seedling stems at soil level overnight; gray curled larvae hide 2–5 cm in soil by day.',
+      'Tiny spherical pale eggs laid singly on blossoms, silk, or young foliage.',
+    ],
+    differentialTipUk:
+      'Найкраща ефективність досягається при обробці в момент масового відродження гусениць 1–2 віку (до їхнього вгризання всередину плода чи качана).',
+    differentialTipEn:
+      'Optimal timing is egg-hatch / 1st–2nd instar before larvae bore inside fruits or heads where sprays cannot reach.',
+    activeIngredients: [
+      { nameUk: 'Хлорантраніліпрол / ціантраніліпрол', nameEn: 'Chlorantraniliprole / cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Золотий стандарт тривалого (14–21 день) контролю гусениць та ові-ларвіцидної дії', noteEn: 'Gold standard 14–21 day residual larval and ovi-larvicidal control' },
+      { nameUk: 'Емамектин бензоат', nameEn: 'Emamectin benzoate', groupCode: 'IRAC 6', noteUk: 'Швидка паралізуюча трансламінарна дія, працює навіть по старших віках гусениць', noteEn: 'Fast translaminar knockdown effective even on larger instars' },
+      { nameUk: 'Флубендіамід / індоксакарб', nameEn: 'Flubendiamide / indoxacarb', groupCode: 'IRAC 28 / 22A', noteUk: 'Надійні кишково-контактні д.р. проти бавовникової та капустяної совки', noteEn: 'Reliable ingestion/contact control of bollworm and armyworm' },
+      { nameUk: 'Спінеторам / спіносад', nameEn: 'Spinetoram / spinosad', groupCode: 'IRAC 5', noteUk: 'Швидкий контроль гусениць молодших віків + одночасна дія на трипса', noteEn: 'Fast early-instar larval control with concurrent thrips efficacy' },
+      { nameUk: 'Люфенурон / метоксифенозид', nameEn: 'Lufenuron / methoxyfenozide', groupCode: 'IRAC 15 / 18', noteUk: 'Інгібітори линьки й овіциди для внесення по яйцекладці', noteEn: 'Molting disruptors/ovicides timed at egg laying' },
+    ],
+    insecticideControlKey: 'lepidoptera',
+  },
+
+  tutaAbsoluta: {
+    id: 'tutaAbsoluta',
+    category: 'pests',
+    nameUk: 'Південноамериканська томатна міль (Tuta absoluta)',
+    nameEn: 'Tomato Leafminer (Tuta absoluta)',
+    latinName: 'Phthorimaea (Tuta) absoluta',
+    subTypeUk: 'Карантинний мінуючий шкідник',
+    subTypeEn: 'Invasive leafminer',
+    riskLevel: 'high',
+    descriptionUk:
+      'Надзвичайно агресивний шкідник томата, баклажана, перцю та картоплі, здатний знищити до 80–100% урожаю за відсутності системи захисту. За сезон дає до 8–10 поколінь і дуже швидко формує резистентність — вимагає феромонного моніторингу та суворої ротації інсектицидів.',
+    descriptionEn:
+      'Highly aggressive pest of tomato, eggplant, pepper, and potato capable of causing 80–100% crop loss. Produces 8–10 generations per season and rapidly develops resistance — requires pheromone trapping and strict IRAC rotation.',
+    identificationUk: [
+      'Широкі прозорі світлі «міни» неправильної форми в м’якоті листка (епідерміс зверху й знизу залишається цілим), усередині яких видно темні крупинки екскрементів.',
+      'Дрібна (до 8 мм) зеленувато-кремова гусениця з характерною темною смужкою позаду голови.',
+      'Ходи в точках росту, черешках і зелених/стиглих плодах (зазвичай біля чашолистка).',
+      'Дрібні сріблясто-сірі нічні метелики (6–7 мм) у феромонних пастках.',
+    ],
+    identificationEn: [
+      'Broad, irregular translucent blotch mines inside leaf mesophyll containing dark frass pellets.',
+      'Small (up to 8 mm) greenish-cream larvae with a dark band behind the head.',
+      'Tunnels into growing tips, stems, and green/ripe fruits near the calyx.',
+      'Tiny silvery-gray moths (6–7 mm) caught in pheromone traps.',
+    ],
+    differentialTipUk:
+      'На відміну від вузьких звивистих «змійок» мінуючих мух, Tuta absoluta виїдає широкі плямисті міни і переходить на плоди.',
+    differentialTipEn:
+      'Unlike narrow serpentine mines of leafminer flies, Tuta absoluta carves broad blotch mines and invades fruits.',
+    activeIngredients: [
+      { nameUk: 'Емамектин бензоат', nameEn: 'Emamectin benzoate', groupCode: 'IRAC 6', noteUk: 'Проникає в тканину листка й знищує гусениць прямо в мінах', noteEn: 'Translaminar penetration killing larvae inside leaf mines' },
+      { nameUk: 'Хлорантраніліпрол / ціантраніліпрол', nameEn: 'Chlorantraniliprole / cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Потужний контроль при обприскуванні та фертигації (не застосовувати понад 2 рази поспіль)', noteEn: 'Strong foliar/drip control (limit to max 2 consecutive sprays)' },
+      { nameUk: 'Спінеторам / спіносад', nameEn: 'Spinetoram / spinosad', groupCode: 'IRAC 5', noteUk: 'Обов’язковий блок у ротації проти томатної молі', noteEn: 'Essential rotation block against Tuta absoluta' },
+      { nameUk: 'Індоксакарб / метафлумізон / абамектин', nameEn: 'Indoxacarb / metaflumizone / abamectin', groupCode: 'IRAC 22A / 22B / 6', noteUk: 'Додаткові механізми дії для антирезистентної схеми', noteEn: 'Additional MoA blocks for resistance management' },
+      { nameUk: 'Bacillus thuringiensis (Bt)', nameEn: 'Bacillus thuringiensis var. kurstaki', groupCode: 'IRAC 11A', noteUk: 'Біологічний захист у період збирання врожаю без строку очікування', noteEn: 'Zero-PHI biological control during harvest' },
+    ],
+    insecticideControlKey: 'lepidoptera',
+  },
+
+  cabbageMoth: {
+    id: 'cabbageMoth',
+    category: 'pests',
+    nameUk: 'Капустяна міль та білани',
+    nameEn: 'Diamondback Moth & Cabbage White',
+    latinName: 'Plutella xylostella / Pieris brassicae / Pieris rapae',
+    subTypeUk: 'Лускокрилі хрестоцвітих',
+    subTypeEn: 'Brassica caterpillars',
+    riskLevel: 'high',
+    descriptionUk:
+      'Найнебезпечніші листогризучі шкідники всіх видів капусти та дайкону. Капустяна міль дає 4–6 поколінь за сезон, швидко набуває стійкості до піретроїдів і здатна перетворити листя на «мереживо» за лічені дні, особливо в спекотну погоду.',
+    descriptionEn:
+      'Primary foliage-eating pests of all brassicas and daikon. Diamondback moth produces 4–6 generations/year, rapidly resists pyrethroids, and skeletons leaves within days in warm weather.',
+    identificationUk: [
+      'Капустяна міль: дрібні (до 10 мм) веретеноподібні світло-зелені гусениці, які при дотику різко звиваються і спускаються на павутинці.',
+      'Характерні «віконця» на листках (гусениці виїдають м’якоть, залишаючи тонку верхню плівку).',
+      'Білани: більші оксамитово-зелені або жовто-зелені з чорними крапками гусениці, що виїдають грубі дірки аж до жилок.',
+      'Пошкодження точки росту молодої капусти призводить до формування «сліпих» рослин без качана.',
+    ],
+    identificationEn: [
+      'Diamondback moth: tiny (10 mm) pale green spindle-shaped larvae that wriggle violently and drop on silk threads when touched.',
+      'Characteristic translucent "windowpane" feeding scars where upper epidermis remains intact.',
+      'Cabbage white: larger velvety green or yellow-spotted caterpillars chewing rough holes down to veins.',
+      'Feeding on young hearts causes blind plants without heads.',
+    ],
+    differentialTipUk:
+      'Обов’язково додавайте якісний поверхнево-активний прилипач (ад’ювант) — восковий наліт капусти відштовхує робочий розчин без ПАР.',
+    differentialTipEn:
+      'Always include a quality surfactant/spreader — waxy brassica leaves shed spray droplets without an adjuvant.',
+    activeIngredients: [
+      { nameUk: 'Хлорантраніліпрол / ціантраніліпрол / флубендіамід', nameEn: 'Chlorantraniliprole / cyantraniliprole / flubendiamide', groupCode: 'IRAC 28', noteUk: 'Тривалий надійний контроль навіть при високому тиску молі', noteEn: 'Long-residual benchmark control under heavy moth pressure' },
+      { nameUk: 'Емамектин бензоат', nameEn: 'Emamectin benzoate', groupCode: 'IRAC 6', noteUk: 'Швидка зупинка живлення гусениць за 1–2 години', noteEn: 'Halts caterpillar feeding within 1–2 hours' },
+      { nameUk: 'Спінеторам / спіносад', nameEn: 'Spinetoram / spinosad', groupCode: 'IRAC 5', noteUk: 'Висока ефективність проти резистентних популяцій капустяної молі', noteEn: 'High efficacy against resistant diamondback moth populations' },
+      { nameUk: 'Індоксакарб / люфенурон', nameEn: 'Indoxacarb / lufenuron', groupCode: 'IRAC 22A / 15', noteUk: 'Обов’язкові класи для антирезистентного чергування', noteEn: 'Essential MoA blocks for resistance rotation' },
+      { nameUk: 'Bacillus thuringiensis (Bt)', nameEn: 'Bacillus thuringiensis', groupCode: 'IRAC 11A', noteUk: 'Безпечна біологічна альтернатива перед збиранням', noteEn: 'Safe biological option close to harvest' },
+    ],
+    insecticideControlKey: 'lepidoptera',
+  },
+
+  coloradoBeetle: {
+    id: 'coloradoBeetle',
+    category: 'pests',
+    nameUk: 'Колорадський жук',
+    nameEn: 'Colorado Potato Beetle',
+    latinName: 'Leptinotarsa decemlineata',
+    subTypeUk: 'Жуки (твердокрилі)',
+    subTypeEn: 'Coleoptera (Beetles)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Головний шкідник картоплі, баклажана й томата. І дорослі жуки, і особливо ненажерливі личинки 3–4 віку здатні повністю об’їсти кущі за кілька днів, спричиняючи втрату понад 50% урожаю. Має високу здатність виробляти стійкість до одноманітних інсектицидів.',
+    descriptionEn:
+      'Major defoliator of potato, eggplant, and tomato. Both adults and voracious 3rd–4th instar larvae can strip plants completely in days, causing >50% yield loss, and rapidly develop insecticide resistance.',
+    identificationUk: [
+      'Овальні жуки (9–11 мм) з 10 чорними поздовжніми смужками на жовто-оранжевих надкрилах.',
+      'Кладки яскраво-оранжевих довгастих яєць купками по 20–40 шт. на нижньому боці листя.',
+      'М’ясисті червоно-оранжеві (згодом рожеві) горбаті личинки з двома рядами чорних крапок по боках.',
+      'Масове об’їдання листя з країв аж до голих стебел.',
+    ],
+    identificationEn: [
+      'Oval beetles (9–11 mm) with 10 black longitudinal stripes on yellow-orange wing covers.',
+      'Clusters of 20–40 bright orange upright eggs on leaf undersides.',
+      'Plump reddish-orange to pinkish humpbacked larvae with two rows of black side spots.',
+      'Heavy defoliation progressing rapidly from margins to bare stems.',
+    ],
+    differentialTipUk:
+      'Найефективніше працювати при масовому відродженні личинок 1–2 віку або захищати культуру ще на старті протруюванням бульб / замочуванням розсади.',
+    differentialTipEn:
+      'Target newly hatched 1st–2nd instar larvae, or protect crops from emergence using tuber/transplant treatments.',
+    activeIngredients: [
+      { nameUk: 'Хлорантраніліпрол / ціантраніліпрол', nameEn: 'Chlorantraniliprole / cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Потужна тривала дія навіть проти популяцій, стійких до неонікотиноїдів і піретроїдів', noteEn: 'Long-residual control even on neonicotinoid/pyrethroid-resistant populations' },
+      { nameUk: 'Тіаметоксам / імідаклоприд / клотіанідин / ацетаміприд', nameEn: 'Thiamethoxam / imidacloprid / clothianidin / acetamiprid', groupCode: 'IRAC 4A', noteUk: 'Протруювання бульб картоплі та обприскування у чергуванні', noteEn: 'Potato tuber treatments and rotational foliar sprays' },
+      { nameUk: 'Спіносад / спінеторам', nameEn: 'Spinosad / spinetoram', groupCode: 'IRAC 5', noteUk: 'Висока ефективність по личинках і жуках з іншим механізмом дії', noteEn: 'High larval and adult activity with distinct MoA' },
+      { nameUk: 'Абамектин / бенсултап / індоксакарб', nameEn: 'Abamectin / bensultap / indoxacarb', groupCode: 'IRAC 6 / 14 / 22A', noteUk: 'Відмінні ротаційні рішення при резистентності', noteEn: 'Effective rotation options against resistant beetles' },
+    ],
+    insecticideControlKey: 'coleoptera',
+  },
+
+  fleaBeetles: {
+    id: 'fleaBeetles',
+    category: 'pests',
+    nameUk: 'Хрестоцвіті та бурякові блішки',
+    nameEn: 'Flea Beetles (Crucifer & Beet)',
+    latinName: 'Phyllotreta spp. / Chaetocnema concinna',
+    subTypeUk: 'Жуки (твердокрилі)',
+    subTypeEn: 'Coleoptera (Beetles)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Дрібні стрибаючі жучки (2–3 мм), критично небезпечні для сходів і щойно висадженої розсади капусти, дайкону, буряка, а також картоплі й баклажана у суху теплу весняну погоду. За 2–3 дні здатні повністю знищити сім’ядолі та точку росту.',
+    descriptionEn:
+      'Tiny jumping beetles (2–3 mm) critically dangerous to emerging seedlings and fresh transplants of cabbage, daikon, beet, eggplant, and potato in warm, dry spring weather — capable of wiping out stands in 2–3 days.',
+    identificationUk: [
+      'Множинні дрібні наскрізні круглі отвори («постріл дробом») або вигризені виразки на сім’ядолях і молодих листках.',
+      'Крихітні блискучі чорні, синюваті або чорні з жовтими смужками жучки, що миттєво відстрибують при наближенні руки.',
+      'Найбільша активність у теплі сонячні години з 10:00 до 17:00.',
+    ],
+    identificationEn: [
+      'Numerous tiny circular "shot-holes" or pits across cotyledons and young leaves.',
+      'Tiny shiny black, metallic blue, or yellow-striped beetles that leap away immediately when approached.',
+      'Peak feeding activity during warm sunny midday hours.',
+    ],
+    differentialTipUk:
+      'Найкращий захист — обробка насіння або замочування касет розсади системним інсектицидом до висадки, щоб не пропустити першу атаку.',
+    differentialTipEn:
+      'Seed treatment or pre-transplant tray drench provides crucial day-one protection during vulnerable emergence.',
+    activeIngredients: [
+      { nameUk: 'Ціантраніліпрол (пролив розсади)', nameEn: 'Cyantraniliprole (tray drench)', groupCode: 'IRAC 28', noteUk: 'Профілактичний захист розсади капусти на перші 2–3 тижні після висадки', noteEn: 'Protects brassica transplants for 2–3 weeks post-planting' },
+      { nameUk: 'Тіаметоксам / імідаклоприд / ацетаміприд', nameEn: 'Thiamethoxam / imidacloprid / acetamiprid', groupCode: 'IRAC 4A', noteUk: 'Системний захист сходів і молодого листя', noteEn: 'Systemic protection of seedlings and young foliage' },
+      { nameUk: 'Лямбда-цигалотрин / дельтаметрин / альфа-циперметрин', nameEn: 'Lambda-cyhalothrin / deltamethrin / alpha-cypermethrin', groupCode: 'IRAC 3A', noteUk: 'Швидка контактна «швидка допомога» при масовому нальоті блішок', noteEn: 'Fast contact knockdown during sudden beetle invasion' },
+    ],
+    insecticideControlKey: 'coleoptera',
+  },
+
+  rootFlies: {
+    id: 'rootFlies',
+    category: 'pests',
+    nameUk: 'Цибулева, морквяна та капустяна мухи',
+    nameEn: 'Onion, Carrot & Cabbage Root Flies',
+    latinName: 'Delia antiqua / Psila rosae / Delia radicum',
+    subTypeUk: 'Двокрилі (личинки у ґрунті)',
+    subTypeEn: 'Diptera (Root maggots)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечні спеціалізовані шкідники цибулевих, моркви, селери, капусти та дайкону. Дорослі мухи відкладають яйця біля основи рослин, а безногі білі личинки вгризаються в цибулину, коренеплід або корінь, викликаючи в’янення рослин, іржаві ходи та вторинну бактеріальну гниль.',
+    descriptionEn:
+      'Specialized pests of alliums, carrot, celery, cabbage, and daikon. Adult flies lay eggs at plant bases; legless white maggots tunnel into bulbs, taproots, or stems, causing wilting, rusty tunnels, and soft rot.',
+    identificationUk: [
+      'Молоді рослини цибулі або капусти раптово бліднуть, набувають синюватого відтінку, в’януть і легко витягуються з ґрунту.',
+      'У моркви та селери гичка набуває червоно-фіолетового відтінку, а коренеплоди порізані іржаво-бурими ходами.',
+      'Усередині підгнилої цибулини або кореневої шийки видно дрібних білих безногих личинок (5–8 мм).',
+      'Літ першого покоління збігається з цвітінням вишні/бузку, другого — у липні–серпні.',
+    ],
+    identificationEn: [
+      'Young onion or cabbage plants pale, turn bluish, wilt, and pull effortlessly from the soil.',
+      'Carrot/celery tops turn reddish-purple while taproots show rusty-brown surface and internal tunnels.',
+      'Small white legless maggots (5–8 mm) feed inside decaying bulbs, stems, or roots.',
+      'First flight coincides with cherry/lilac bloom; second flight peaks in July–August.',
+    ],
+    differentialTipUk:
+      'Коли личинка вже вгризлася глибоко в коренеплід, дістати її майже неможливо — обробки планують за жовтими клейовими пастками в період масового льоту мухи або проливом розсади.',
+    differentialTipEn:
+      'Once maggots tunnel inside roots they are hard to reach — time sprays by yellow sticky traps during adult flight or use transplant drenches.',
+    activeIngredients: [
+      { nameUk: 'Ціантраніліпрол', nameEn: 'Cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Пролив розсади капусти або обприскування в період льоту мух — надійна системна дія', noteEn: 'Brassica transplant drench or flight-timed sprays with strong systemic control' },
+      { nameUk: 'Тіаметоксам / ацетаміприд', nameEn: 'Thiamethoxam / acetamiprid', groupCode: 'IRAC 4A', noteUk: 'Захист розсади та обприскування по дорослих мухах і молодих личинках', noteEn: 'Transplant protection and adult/early-larval sprays' },
+      { nameUk: 'Лямбда-цигалотрин / дельтаметрин / тау-флувалінат', nameEn: 'Lambda-cyhalothrin / deltamethrin / tau-fluvalinate', groupCode: 'IRAC 3A', noteUk: 'Обприскування у вечірні години по літаючих імаго в пік льоту', noteEn: 'Evening sprays targeting adult flies at peak flight' },
+      { nameUk: 'Спіносад', nameEn: 'Spinosad', groupCode: 'IRAC 5', noteUk: 'Ефективний проти личинок мух у прикореневій зоні та на старті відкладання яєць', noteEn: 'Effective against root maggots at egg-hatch' },
+    ],
+    insecticideControlKey: 'coleoptera',
+  },
+
+  wireworms: {
+    id: 'wireworms',
+    category: 'pests',
+    nameUk: 'Дротяники та личинки хрущів',
+    nameEn: 'Wireworms & White Grubs',
+    latinName: 'Agriotes spp. / Melolontha melolontha',
+    subTypeUk: 'Ґрунтові шкідники',
+    subTypeEn: 'Soilborne pests',
+    riskLevel: 'high',
+    descriptionUk:
+      'Тверді жовто-коричневі личинки жуків-коваликів (дротяники) та товсті С-подібні білі личинки хрущів живуть у ґрунті 3–5 років. Проробляють наскрізні ходи у бульбах картоплі, коренеплодах моркви й буряка, підгризають коріння розсади томата, перцю, капусти й кукурудзи.',
+    descriptionEn:
+      'Hard wire-like yellow-brown click beetle larvae (wireworms) and plump C-shaped white grubs live 3–5 years in soil, boring through potato tubers and root crops and chewing roots of transplants and sweet corn.',
+    identificationUk: [
+      'Вузькі рівні круглі отвори й наскрізні ходи у бульбах картоплі, моркві та столовому буряку (різка втрата товарності).',
+      'Молода розсада раптово в’яне — при викопуванні в основі стебла видно наскрізний прокол і жорстку жовто-буру личинку (15–25 мм).',
+      'Найвища чисельність після багаторічних трав, цілини та на забур’янених пирієм ділянках.',
+    ],
+    identificationEn: [
+      'Clean narrow circular tunnels boring straight through potato tubers, carrots, and beets.',
+      'Freshly planted transplants wilt suddenly with pierced lower stems and wiry yellow-brown larvae (15–25 mm).',
+      'Heaviest populations follow pasture, perennial grasses, or couch grass infestations.',
+    ],
+    differentialTipUk:
+      'Перевіряйте ґрунт перед посадкою (приманки з розрізаної картоплі на глибині 10 см). Вносьте ґрунтові препарати строго під час посадки/посіву у рядок.',
+    differentialTipEn:
+      'Scout soil pre-plant using cut-potato bait traps at 10 cm depth. Apply soil insecticides strictly in-furrow at planting.',
+    activeIngredients: [
+      { nameUk: 'Тефлутрин', nameEn: 'Tefluthrin', groupCode: 'IRAC 3A', noteUk: 'Ґрунтові гранули з газовою фазою — еталонний захист картоплі, кукурудзи й овочів у рядку', noteEn: 'Soil granules with vapor phase — reference in-furrow protection' },
+      { nameUk: 'Біфентрин / лямбда-цигалотрин (ґрунтова форма)', nameEn: 'Bifenthrin / lambda-cyhalothrin (soil)', groupCode: 'IRAC 3A', noteUk: 'Внесення у рядок при сівбі або садінні', noteEn: 'In-furrow application at sowing or planting' },
+      { nameUk: 'Тіаметоксам / імідаклоприд / клотіанідин', nameEn: 'Thiamethoxam / imidacloprid / clothianidin', groupCode: 'IRAC 4A', noteUk: 'Протруювання бульб картоплі та насіння, пролив розсади', noteEn: 'Seed/tuber treatment and transplant root drench' },
+      { nameUk: 'Хлорантраніліпрол (ґрунтове внесення)', nameEn: 'Chlorantraniliprole (soil)', groupCode: 'IRAC 28', noteUk: 'Висока ефективність проти личинок хрущів у прикореневій зоні', noteEn: 'Strong control of white grubs in the root zone' },
+    ],
+    insecticideControlKey: 'coleoptera',
+  },
+
+  cornBorer: {
+    id: 'cornBorer',
+    category: 'pests',
+    nameUk: 'Стебловий кукурудзяний метелик',
+    nameEn: 'European Corn Borer',
+    latinName: 'Ostrinia nubilalis',
+    subTypeUk: 'Лускокрилі (стеблоїд)',
+    subTypeEn: 'Lepidoptera (Stalk borer)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Ключовий шкідник цукрової кукурудзи (також пошкоджує перець). Гусениці спочатку живляться у пазухах листків, а потім вгризаються в стебло, ніжку качана та сам качан, викликаючи обламування стебел і зараження фузаріозом.',
+    descriptionEn:
+      'Key pest of sweet corn (also attacks pepper). Larvae feed briefly in leaf whorls before boring into stalks, ear shanks, and ears, causing stalk breakage and Fusarium ear rot.',
+    identificationUk: [
+      'Дрібні ряди прогризених отворів («перфорація») на розгорнутих молодих листках кукурудзи.',
+      'Вхідні отвори у стеблах і ніжках качанів із характерною світлою «тирсою» (екскрементами) зовні.',
+      'Обламування волоті або стебла у місцях ходів; жовтувато-сіра гусениця (20–25 мм) із темною головою всередині качана чи стебла.',
+    ],
+    identificationEn: [
+      'Rows of small "shot-hole" perforations across unfurling whorl leaves.',
+      'Entry holes in stalks and ear shanks ringed with pale sawdust-like frass.',
+      'Broken tassels or lodged stalks; 20–25 mm pale gray-tan caterpillar with dark head inside stalk/ear.',
+    ],
+    differentialTipUk:
+      'Критичне вікно обробки — від початку масового відродження гусениць (викидання волоті — початок цвітіння), поки вони не вгризлися у стебло.',
+    differentialTipEn:
+      'Critical spray window is egg-hatch around tasseling/silking before larvae tunnel inside stalks.',
+    activeIngredients: [
+      { nameUk: 'Хлорантраніліпрол', nameEn: 'Chlorantraniliprole', groupCode: 'IRAC 28', noteUk: 'Найкраща тривала дія (до 21 дня) по яйцекладці й новонародженим гусеницям', noteEn: 'Top 21-day residual control on egg-hatch and young larvae' },
+      { nameUk: 'Емамектин бензоат / індоксакарб', nameEn: 'Emamectin benzoate / indoxacarb', groupCode: 'IRAC 6 / 22A', noteUk: 'Потужний контроль по гусеницях у період викидання волоті', noteEn: 'Strong larval control during tasseling' },
+      { nameUk: 'Спінеторам / метоксифенозид', nameEn: 'Spinetoram / methoxyfenozide', groupCode: 'IRAC 5 / 18', noteUk: 'Ефективні в ротації, безпечні для трихограми', noteEn: 'Strong rotation options compatible with Trichogramma' },
+    ],
+    insecticideControlKey: 'lepidoptera',
+  },
+};
+
+// ============================================================================
+// WEEDS LIBRARY
+// ============================================================================
+const WEEDS_LIBRARY: Record<string, CropThreatEntry> = {
+  chenopodium: {
+    id: 'chenopodium',
+    category: 'weeds',
+    nameUk: 'Лобода біла',
+    nameEn: 'Common Lambsquarters',
+    latinName: 'Chenopodium album',
+    subTypeUk: 'Однорічний дводольний',
+    subTypeEn: 'Annual broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із найбільш конкурентних однорічних дводольних бур’янів на всіх овочевих полях. Одна рослина утворює до 100 000 насінин, які зберігають схожість у ґрунті десятиліттями. Завдяки восковому борошнистому нальоту на листках доросла лобода важко змочується післясходовими гербіцидами.',
+    descriptionEn:
+      'One of the most competitive annual broadleaf weeds across all vegetable fields, producing up to 100,000 long-lived seeds per plant. Waxy mealy leaf coating makes older plants hard to wet with post-emergence sprays.',
+    identificationUk: [
+      'Сім’ядолі вузькі, довгасті, знизу часто фіолетові; справжні листки ромбічно-яйцеподібні з зубчастим краєм.',
+      'Характерний сірувато-білий борошнистий наліт на молодому листі та точці росту.',
+      'Прямостояче розгалужене стебло висотою до 1–1,5 м із дрібними зеленуватими клубочками квіток.',
+    ],
+    identificationEn: [
+      'Narrow oblong cotyledons often purplish underneath; diamond-ovate toothed true leaves.',
+      'Distinctive powdery white-gray mealy coating on young leaves and growing tips.',
+      'Upright branched stem up to 1–1.5 m tall with dense greenish flower clusters.',
+    ],
+    differentialTipUk:
+      'Післясходові гербіциди працюють по лободі найкраще у фазі сім’ядоль — 2 справжніх листків; переросла лобода (> 4 листків) різко підвищує стійкість.',
+    differentialTipEn:
+      'Post-emergence herbicides are most effective at cotyledon to 2-leaf stage; beyond 4 leaves waxy cuticles sharply reduce uptake.',
+    activeIngredients: [
+      { nameUk: 'Пендиметалін / трифлуралін', nameEn: 'Pendimethalin / trifluralin', groupCode: 'HRAC 3', noteUk: 'Базовий ґрунтовий контроль до сходів / до висадки розсади', noteEn: 'Core pre-emergence / pre-transplant soil control' },
+      { nameUk: 'Метрибузин / прометрин / лінурон', nameEn: 'Metribuzin / prometryn / linuron', groupCode: 'HRAC 5 / 7', noteUk: 'Висока ефективність на томаті, картоплі, моркві, селері (за регламентом культури)', noteEn: 'High efficacy on tomato, potato, carrot, celery per crop label' },
+      { nameUk: 'Аклоніфен / оксифлуорфен', nameEn: 'Aclonifen / oxyfluorfen', groupCode: 'HRAC 32 / 14', noteUk: 'Надійний контроль на моркві, цибулі, картоплі, часнику', noteEn: 'Reliable control in carrot, onion, potato, garlic' },
+      { nameUk: 'Фенмедифам + десмедифам + етофумезат / метамітрон', nameEn: 'Phenmedipham + ethofumesate / metamitron', groupCode: 'HRAC 5 + 15', noteUk: 'Стандарт для столового буряка у фазі сім’ядоль лободи', noteEn: 'Table beet standard timed at weed cotyledons' },
+    ],
+    weedKeywords: ['лобода', 'лобода біла'],
+  },
+
+  amaranthus: {
+    id: 'amaranthus',
+    category: 'weeds',
+    nameUk: 'Щириця звичайна (запрокинута)',
+    nameEn: 'Redroot Pigweed',
+    latinName: 'Amaranthus retroflexus',
+    subTypeUk: 'Однорічний дводольний',
+    subTypeEn: 'Annual broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Теплолюбний швидкорослий бур’ян, що масово проростає кількома хвилями після поливів і дощів із травня до серпня. Швидко випереджає овочеві культури, затінює посіви та споживає величезну кількість азоту й вологи.',
+    descriptionEn:
+      'Heat-loving fast-growing weed emerging in multiple flushes after rains and irrigation from May through August, rapidly overtopping vegetables and depleting nitrogen and moisture.',
+    identificationUk: [
+      'Червонувато-рожеве підсім’ядольне колінце та рожевий корінь на стадії сходів.',
+      'Сім’ядолі довгасті, червонуваті знизу; листки ромбічно-овальні з чіткими світлими жилками зі споду.',
+      'Стебло густо опушене, світло-зелене або червонувате; суцвіття — щільна колюча зеленувата волоть на верхівці.',
+    ],
+    identificationEn: [
+      'Reddish-pink hypocotyl stem and pink taproot at seedling stage.',
+      'Oblong cotyledons purplish underneath; oval-diamond leaves with prominent pale underside veins.',
+      'Hairy upright stem topped by dense bristly greenish flower spikes.',
+    ],
+    differentialTipUk:
+      'Щириця проростає пізніше за лободу (при прогріванні ґрунту вище +15 °C), тому часто дає «другу хвилю» після ослаблення ґрунтового екрана.',
+    differentialTipEn:
+      'Pigweed germinates warmer (>15 °C) than lambsquarters, often creating a second flush as soil residuals fade.',
+    activeIngredients: [
+      { nameUk: 'С-метолахлор / диметенамід-П', nameEn: 'S-metolachlor / dimethenamid-P', groupCode: 'HRAC 15', noteUk: 'Стримує дрібнонасінну щирицю в ґрунтовому екрані', noteEn: 'Suppresses small-seeded pigweed in soil residual programs' },
+      { nameUk: 'Метрибузин / римсульфурон', nameEn: 'Metribuzin / rimsulfuron', groupCode: 'HRAC 5 / 2', noteUk: 'Висока ефективність на томаті, картоплі, кукурудзі', noteEn: 'High efficacy in tomato, potato, and corn' },
+      { nameUk: 'Пендиметалін / аклоніфен / оксифлуорфен', nameEn: 'Pendimethalin / aclonifen / oxyfluorfen', groupCode: 'HRAC 3 / 32 / 14', noteUk: 'Досходовий та дробний післясходовий контроль на цибулі, моркві, капусті', noteEn: 'Pre-emergence and split post control in onion, carrot, cabbage' },
+      { nameUk: 'Метазолахлор / напропамід / кломазон', nameEn: 'Metazachlor / napropamide / clomazone', groupCode: 'HRAC 15 / 13', noteUk: 'Ефективні на капусті та овочевих культурах за регламентом', noteEn: 'Effective in cabbage and labeled vegetable crops' },
+    ],
+    weedKeywords: ['щириця'],
+  },
+
+  echinochloa: {
+    id: 'echinochloa',
+    category: 'weeds',
+    nameUk: 'Просо куряче (плоскуха)',
+    nameEn: 'Barnyardgrass',
+    latinName: 'Echinochloa crus-galli',
+    subTypeUk: 'Однорічний злаковий',
+    subTypeEn: 'Annual grass',
+    riskLevel: 'high',
+    descriptionUk:
+      'Головний однорічний злаковий бур’ян зрошуваних овочевих полів. Потужно кущиться на родючих вологих ґрунтах, забирає вологу й живлення, ускладнює збирання врожаю. Сходить кількома хвилями протягом усього літа.',
+    descriptionEn:
+      'Primary annual grass weed of irrigated vegetable fields. Tillers aggressively on fertile moist soils, competes fiercely for water and nutrients, and emerges in multiple summer flushes.',
+    identificationUk: [
+      'Сплющена біля основи листкова піхва, часто з червонувато-фіолетовим відтінком.',
+      'Головна ознака: повна відсутність язичка (лігули) та вушок у місці переходу листка в піхву!',
+      'Широка плоска листкова пластинка з чіткою білою центральною жилкою.',
+      'Волоть зелена або фіолетова, однобічна, з грубими колосками.',
+    ],
+    identificationEn: [
+      'Flattened lower leaf sheath, frequently tinted reddish-purple at the base.',
+      'Key hallmark: complete absence of both ligule and auricles at the collar!',
+      'Broad flat leaf blades with a crisp white midrib.',
+      'Coarse green-to-purplish panicle seedhead.',
+    ],
+    differentialTipUk:
+      'Відігніть листок від стебла: у курячого проса немає ні язичка, ні волосків у місці кріплення (на відміну від мишію, де є віночок волосків).',
+    differentialTipEn:
+      'Pull back the leaf collar: barnyardgrass has no ligule or hairs at all, unlike foxtails which have a fringe of hairs.',
+    activeIngredients: [
+      { nameUk: 'С-метолахлор / пендиметалін / пропізохлор', nameEn: 'S-metolachlor / pendimethalin / propisochlor', groupCode: 'HRAC 15 / 3', noteUk: 'Ґрунтовий екран проти першої та другої хвилі злаків', noteEn: 'Soil residual barrier against early and mid-season flushes' },
+      { nameUk: 'Флуазифоп-П-бутил / хізалофоп-П-етил / пропахізафоп', nameEn: 'Fluazifop-P-butyl / quizalofop-P-ethyl / propaquizafop', groupCode: 'HRAC 1', noteUk: 'Селективні грамініциди для всіх дводольних овочевих (фаза 2–4 листків бур’яну)', noteEn: 'Selective post-emergence grass herbicides for all broadleaf vegetables (2–4 leaf stage)' },
+      { nameUk: 'Клетодим / циклоксидим', nameEn: 'Clethodim / cycloxydim', groupCode: 'HRAC 1', noteUk: 'Потужні грамініциди класу ДІМ для ротації та контролю перерослого проса', noteEn: 'Potent DIM graminicides for rotation and larger barnyardgrass' },
+      { nameUk: 'Нікосульфурон / римсульфурон (на кукурудзі)', nameEn: 'Nicosulfuron / rimsulfuron (corn)', groupCode: 'HRAC 2', noteUk: 'Селективний післясходовий контроль на цукровій кукурудзі', noteEn: 'Selective post-emergence grass control in sweet corn' },
+    ],
+    weedKeywords: ['просо куряче', 'плоскуха', 'куряче просо'],
+  },
+
+  setaria: {
+    id: 'setaria',
+    category: 'weeds',
+    nameUk: 'Мишій сизий і зелений',
+    nameEn: 'Yellow & Green Foxtail',
+    latinName: 'Setaria pumila / Setaria viridis',
+    subTypeUk: 'Однорічний злаковий',
+    subTypeEn: 'Annual grass',
+    riskLevel: 'high',
+    descriptionUk:
+      'Поширені однорічні злакові бур’яни, які рясно засмічують посіви моркви, цибулі, буряка, картоплі, томата й кукурудзи. Добре переносять посуху та швидко утворюють «щітку» в міжряддях і рядках.',
+    descriptionEn:
+      'Widespread annual grass weeds heavily infesting carrot, onion, beet, potato, tomato, and corn fields. Drought-tolerant and quick to form dense mats inside rows.',
+    identificationUk: [
+      'Замість плівчастого язичка у місці кріплення листка розташований чіткий ряд дрібних білих волосків.',
+      'У мишію сизого біля основи листка помітні довгі м’які волоски; суцвіття — щільний циліндричний «колосок» із рудуватими щетинками.',
+      'У мишію зеленого листя голе, а колосок зелений із м’якими щетинками.',
+    ],
+    identificationEn: [
+      'Collar features a distinct fringe of short white hairs instead of a membranous ligule.',
+      'Yellow foxtail has long wispy hairs near the leaf base and a dense cylindrical reddish-bristled seedhead.',
+      'Green foxtail has hairless blades and a soft green bristled spike.',
+    ],
+    differentialTipUk:
+      'Обробляйте грамініцидами у фазі 2–5 листків мишію до початку кущіння — після викидання колоска ефективність різко падає.',
+    differentialTipEn:
+      'Spray graminicides at the 2–5 leaf stage prior to tillering; efficacy drops sharply once seedheads emerge.',
+    activeIngredients: [
+      { nameUk: 'Флуазифоп-П-бутил / хізалофоп-П-етил', nameEn: 'Fluazifop-P-butyl / quizalofop-P-ethyl', groupCode: 'HRAC 1', noteUk: 'Селективне знищення на всіх дводольних овочах без шкоди для культури', noteEn: 'Selective post-emergence control across all broadleaf vegetables' },
+      { nameUk: 'Клетодим / циклоксидим', nameEn: 'Clethodim / cycloxydim', groupCode: 'HRAC 1', noteUk: 'Стабільна ефективність навіть за посушливої погоди', noteEn: 'Consistent efficacy even in dry conditions' },
+      { nameUk: 'С-метолахлор / пендиметалін / трифлуралін', nameEn: 'S-metolachlor / pendimethalin / trifluralin', groupCode: 'HRAC 15 / 3', noteUk: 'Ґрунтовий контроль сходів мишію', noteEn: 'Pre-emergence soil control of germinating foxtail' },
+    ],
+    weedKeywords: ['мишій'],
+  },
+
+  solanumNigrum: {
+    id: 'solanumNigrum',
+    category: 'weeds',
+    nameUk: 'Паслін чорний',
+    nameEn: 'Black Nightshade',
+    latinName: 'Solanum nigrum',
+    subTypeUk: 'Однорічний дводольний',
+    subTypeEn: 'Annual broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із найпроблемніших бур’янів на томаті, перці, баклажані, картоплі та інших овочах. Належить до родини пасльонових, тому стійкий до більшості гербіцидів на пасльонових культурах і додатково є резерватором фітофторозу, колорадського жука й вірусів.',
+    descriptionEn:
+      'One of the toughest weeds in tomato, pepper, eggplant, potato, and vegetables. Being solanaceous itself, it tolerates many tomato/potato herbicides and acts as an alternate host for late blight, Colorado potato beetle, and viruses.',
+    identificationUk: [
+      'Сім’ядолі дрібні, яйцеподібно-загострені; молоді сходи дуже схожі на сходи перцю чи томата.',
+      'Листки темно-зелені, яйцеподібні, з хвилясто-виїмчастим краєм; нижній бік часто фіолетовий.',
+      'Дрібні білі зірчасті квітки з жовтою серединкою; плоди — кулясті ягоди, спочатку зелені, згодом блискучо-чорні (отруйні).',
+    ],
+    identificationEn: [
+      'Small pointed-ovate cotyledons; seedlings closely resemble pepper or tomato.',
+      'Dark green ovate leaves with wavy/toothed margins, often purplish underneath.',
+      'Small white star-shaped flowers with yellow centers producing glossy green-to-black berries.',
+    ],
+    differentialTipUk:
+      'Не допускайте переростання пасльону: ґрунтові препарати на основі с-метолахлору, тербутилазину, пендиметаліну або оксифлуорфену (залежно від культури) працюють найкраще до сходів.',
+    differentialTipEn:
+      'Prevent establishment pre-emergence using labeled s-metolachlor, terbuthylazine, pendimethalin, or oxyfluorfen depending on the crop.',
+    activeIngredients: [
+      { nameUk: 'С-метолахлор + тербутилазин / просульфокарб', nameEn: 'S-metolachlor + terbuthylazine / prosulfocarb', groupCode: 'HRAC 15 + 5 / 15', noteUk: 'Сильний ґрунтовий контроль на розсадних томатах, картоплі й кукурудзі', noteEn: 'Strong soil control on transplanted tomato, potato, and corn' },
+      { nameUk: 'Оксифлуорфен / аклоніфен', nameEn: 'Oxyfluorfen / aclonifen', groupCode: 'HRAC 14 / 32', noteUk: 'Висока ефективність на цибулі, часнику, моркві й картоплі', noteEn: 'High efficacy in onion, garlic, carrot, and potato' },
+      { nameUk: 'Римсульфурон / мезотріон', nameEn: 'Rimsulfuron / mesotrione', groupCode: 'HRAC 2 / 27', noteUk: 'Контроль пасльону на кукурудзі (мезотріон — один із найкращих)', noteEn: 'Effective nightshade control in corn (mesotrione excels)' },
+      { nameUk: 'Пендиметалін / флурохлоридон', nameEn: 'Pendimethalin / flurochloridone', groupCode: 'HRAC 3 / 12', noteUk: 'Часткове стримування сходів у ґрунтових схемах', noteEn: 'Soil-applied suppression in pre-emergence programs' },
+    ],
+    weedKeywords: ['паслін чорний', 'паслін'],
+  },
+
+  ambrosia: {
+    id: 'ambrosia',
+    category: 'weeds',
+    nameUk: 'Амброзія полинолиста',
+    nameEn: 'Common Ragweed',
+    latinName: 'Ambrosia artemisiifolia',
+    subTypeUk: 'Карантинний однорічний дводольний',
+    subTypeEn: 'Invasive annual broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Агресивний карантинний бур’ян, який висушує ґрунт, формує потужну надземну масу і затінює овочеві культури. Потужна коренева система проникає на глибину до 4 м, а пилок є сильним алергеном.',
+    descriptionEn:
+      'Aggressive invasive annual broadleaf that depletes deep soil moisture, forms dense canopies shading vegetables, and produces highly allergenic pollen.',
+    identificationUk: [
+      'Сім’ядолі округлі, м’ясисті, часто з темними цяточками по краю.',
+      'Справжні листки глибоко перисторозсічені, зверху темно-зелені, знизу світліші з легким опушенням — нагадують листя чорнобривців або полину, але без різкого полинового запаху.',
+      'Стебло прямостояче, шорстко-опушене, сильно розгалужене.',
+    ],
+    identificationEn: [
+      'Thick rounded cotyledons often with dark edge flecks.',
+      'Deeply lobed fern-like leaves, dark green above and paler/hairy beneath, lacking wormwood odor.',
+      'Upright hairy, heavily branched stem.',
+    ],
+    differentialTipUk:
+      'Амброзія чутлива лише у фазі сім’ядоль — 2 справжніх листків; на культурах із вузьким вибором гербіцидів обов’язково поєднуйте ґрунтовий захист із міжрядними культиваціями.',
+    differentialTipEn:
+      'Ragweed is only vulnerable at cotyledon to 2-leaf stage; combine soil residuals with inter-row cultivation on sensitive vegetables.',
+    activeIngredients: [
+      { nameUk: 'Аклоніфен / флурохлоридон / прометрин', nameEn: 'Aclonifen / flurochloridone / prometryn', groupCode: 'HRAC 32 / 12 / 5', noteUk: 'Сильний ґрунтовий контроль на моркві, картоплі, селері, цибулі', noteEn: 'Strong soil control in carrot, potato, celery, onion' },
+      { nameUk: 'Метрибузин / с-метолахлор + тербутилазин', nameEn: 'Metribuzin / s-metolachlor + terbuthylazine', groupCode: 'HRAC 5 / 15 + 5', noteUk: 'Контроль на томаті, картоплі, кукурудзі', noteEn: 'Effective in tomato, potato, and corn' },
+      { nameUk: 'Клопіралід', nameEn: 'Clopyralid', groupCode: 'HRAC 4', noteUk: 'Селективний післясходовий контроль на капусті, буряку, цибулі, кукурудзі', noteEn: 'Selective post-emergence control in cabbage, beet, onion, corn' },
+      { nameUk: 'Мезотріон / темботріон (на кукурудзі)', nameEn: 'Mesotrione / tembotrione (corn)', groupCode: 'HRAC 27', noteUk: 'Надійне знищення на цукровій кукурудзі', noteEn: 'Reliable control in sweet corn' },
+    ],
+    weedKeywords: ['амброзія'],
+  },
+
+  galinsoga: {
+    id: 'galinsoga',
+    category: 'weeds',
+    nameUk: 'Галінсога дрібноквіткова («американка»)',
+    nameEn: 'Smallflower Galinsoga',
+    latinName: 'Galinsoga parviflora',
+    subTypeUk: 'Однорічний дводольний',
+    subTypeEn: 'Annual broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із найпоширеніших бур’янів на зрошуваних родючих овочевих ґрунтах. За сезон дає 2–3 покоління, починає цвісти вже через 30 днів після сходів, а навіть вирвані й залишені на вологому ґрунті рослини здатні повторно вкорінюватися.',
+    descriptionEn:
+      'Ubiquitous weed of fertile irrigated vegetable ground. Completes 2–3 generations/season, flowers within 30 days of emergence, and uprooted plants easily re-root on damp soil.',
+    identificationUk: [
+      'Сім’ядолі дрібні, лопаткоподібні з виїмкою на верхівці.',
+      'Листки супротивні, світло-зелені, яйцеподібно-загострені з трьома чіткими жилками та дрібнозубчастим краєм.',
+      'Дрібні суцвіття-кошики (4–5 мм) із жовтою серединкою та 5 крихітними білими пелюстками.',
+    ],
+    identificationEn: [
+      'Small notched spatulate cotyledons.',
+      'Opposite pale-green pointed ovate leaves with 3 prominent veins and finely toothed edges.',
+      'Tiny 4–5 mm daisy-like flower heads with yellow centers and 5 miniature white petals.',
+    ],
+    differentialTipUk:
+      'Галінсога стійка до трифлураліну й частково до пендиметаліну — проти неї обов’язково включайте с-метолахлор, метрибузин, аклоніфен, лінурон або метазахлор.',
+    differentialTipEn:
+      'Galinsoga resists trifluralin — include s-metolachlor, metribuzin, aclonifen, linuron, or metazachlor per crop.',
+    activeIngredients: [
+      { nameUk: 'Метрибузин / прометрин / лінурон', nameEn: 'Metribuzin / prometryn / linuron', groupCode: 'HRAC 5 / 7', noteUk: 'Висока ефективність на томаті, картоплі, моркві, селері', noteEn: 'High efficacy in tomato, potato, carrot, celery' },
+      { nameUk: 'С-метолахлор / метазахлор / кломазон', nameEn: 'S-metolachlor / metazachlor / clomazone', groupCode: 'HRAC 15 / 13', noteUk: 'Ґрунтовий захист на капусті, гарбузових, томаті, перці', noteEn: 'Soil protection in cabbage, cucurbits, tomato, pepper' },
+      { nameUk: 'Аклоніфен / оксифлуорфен', nameEn: 'Aclonifen / oxyfluorfen', groupCode: 'HRAC 32 / 14', noteUk: 'Надійний контроль на цибулі, моркві, часнику', noteEn: 'Reliable control in onion, carrot, garlic' },
+      { nameUk: 'Клопіралід / метамітрон', nameEn: 'Clopyralid / metamitron', groupCode: 'HRAC 4 / 5', noteUk: 'Контроль на капусті та столовому буряку', noteEn: 'Control in cabbage and table beet' },
+    ],
+    weedKeywords: ['галінсога'],
+  },
+
+  portulaca: {
+    id: 'portulaca',
+    category: 'weeds',
+    nameUk: 'Портулак городній',
+    nameEn: 'Common Purslane',
+    latinName: 'Portulaca oleracea',
+    subTypeUk: 'Однорічний сукулентний дводольний',
+    subTypeEn: 'Annual succulent broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Сланкий м’ясистий бур’ян, справжній бич південних і зрошуваних овочевих господарств. Легко витримує спеку, утворює суцільний килим, а зрізані культиватором фрагменти стебел швидко вкорінюються після поливу.',
+    descriptionEn:
+      'Prostrate fleshy succulent weed notorious on warm irrigated vegetable farms. Thrives in intense heat, forms dense mats, and cut stem fragments rapidly re-root after irrigation.',
+    identificationUk: [
+      'Сланкі гладкі червонувато-бурі соковиті стебла, що розходяться променями від кореня.',
+      'Товсті м’ясисті обернено-яйцеподібні блискучі листки, що накопичують воду.',
+      'Дрібні жовті квітки, які розкриваються лише в сонячну погоду, і коробочки з тисячами чорних насінин.',
+    ],
+    identificationEn: [
+      'Prostrate smooth reddish-brown fleshy stems radiating flat across soil.',
+      'Thick glossy wedge-shaped succulent leaves storing water.',
+      'Tiny yellow flowers opening in sunlight, producing capsules packed with black seeds.',
+    ],
+    differentialTipUk:
+      'Товстий восковий шар м’ясистого листя погано пропускає післясходові препарати — найнадійніше знищувати портулак ґрунтовими гербіцидами до його сходів.',
+    differentialTipEn:
+      'Thick waxy succulent leaves resist post-emergence sprays — pre-emergence soil herbicides provide the most reliable control.',
+    activeIngredients: [
+      { nameUk: 'Пендиметалін / кломазон / аклоніфен', nameEn: 'Pendimethalin / clomazone / aclonifen', groupCode: 'HRAC 3 / 13 / 32', noteUk: 'Сильний ґрунтовий бар’єр на цибулі, моркві, капусті, гарбузових, томаті', noteEn: 'Strong soil barrier across onion, carrot, cabbage, cucurbits, tomato' },
+      { nameUk: 'Метрибузин / прометрин / лінурон', nameEn: 'Metribuzin / prometryn / linuron', groupCode: 'HRAC 5 / 7', noteUk: 'Висока ефективність по сходах і до сходів на томаті, картоплі, моркві', noteEn: 'High pre- and early-post efficacy in tomato, potato, carrot' },
+      { nameUk: 'Оксифлуорфен', nameEn: 'Oxyfluorfen', groupCode: 'HRAC 14', noteUk: 'Швидке контактне спалювання сходів портулаку на цибулі та часнику', noteEn: 'Fast contact burn-down of young purslane in onion and garlic' },
+      { nameUk: 'Етофумезат + фенмедифам (на буряку)', nameEn: 'Ethofumesate + phenmedipham (beet)', groupCode: 'HRAC 15 + 5', noteUk: 'Контроль у фазі сім’ядоль на столовому буряку', noteEn: 'Cotyledon-stage control in table beets' },
+    ],
+    weedKeywords: ['портулак'],
+  },
+
+  elymus: {
+    id: 'elymus',
+    category: 'weeds',
+    nameUk: 'Пирій повзучий',
+    nameEn: 'Quackgrass (Couch Grass)',
+    latinName: 'Elymus repens',
+    subTypeUk: 'Багаторічний кореневищний злак',
+    subTypeEn: 'Perennial rhizomatous grass',
+    riskLevel: 'high',
+    descriptionUk:
+      'Злісний багаторічний злаковий бур’ян із потужною мережею підземних білих кореневищ. Не лише забирає вологу й живлення, а й фізично проколює бульби картоплі та коренеплоди моркви й буряка, а також приваблює дротяників.',
+    descriptionEn:
+      'Aggressive perennial grass spreading via dense white underground rhizomes. Pierces potato tubers and root crops, depletes moisture, and serves as a preferred breeding habitat for wireworms.',
+    identificationUk: [
+      'Білі гострі підземні кореневища на глибині 5–15 см із вузлами, кожен із яких дає новий пагін.',
+      'Характерні гострі «вушка» біля основи листкової пластинки, що щільно охоплюють стебло.',
+      'Листя плоске, шорстке зверху, сизувато-зелене; суцвіття — дворядний колос, схожий на тонку пшеницю.',
+    ],
+    identificationEn: [
+      'Sharp white underground rhizomes at 5–15 cm depth sprouting from every node.',
+      'Distinctive clasping claw-like auricles wrapping tightly around the stem collar.',
+      'Flat rough bluish-green blades and slender wheat-like seed spikes.',
+    ],
+    differentialTipUk:
+      'Ґрунтові гербіциди не знищують кореневища пирію! Використовуйте системні післясходові грамініциди (вища норма по висоті пирію 10–15 см) або гліфосат восени по стерні попередника.',
+    differentialTipEn:
+      'Soil residuals do not kill rhizomes! Use full-rate systemic graminicides at 10–15 cm shoot height or autumn pre-crop glyphosate.',
+    activeIngredients: [
+      { nameUk: 'Флуазифоп-П-бутил / хізалофоп-П-етил / пропахізафоп', nameEn: 'Fluazifop-P-butyl / quizalofop-P-ethyl / propaquizafop', groupCode: 'HRAC 1', noteUk: 'Проникають у кореневища й знищують пирій у посівах усіх дводольних овочів (висота 10–15 см)', noteEn: 'Translocate into rhizomes across all broadleaf vegetables (10–15 cm height)' },
+      { nameUk: 'Клетодим / циклоксидим', nameEn: 'Clethodim / cycloxydim', groupCode: 'HRAC 1', noteUk: 'Висока ефективність по багаторічних злаках у ротації', noteEn: 'High efficacy on perennial grasses in rotation' },
+      { nameUk: 'Гліфосат (до сівби / восени після попередника)', nameEn: 'Glyphosate (pre-plant / autumn)', groupCode: 'HRAC 9', noteUk: 'Найефективніше очищення поля до закладання овочів', noteEn: 'Most thorough field clean-up prior to vegetable cropping' },
+      { nameUk: 'Нікосульфурон / римсульфурон (на кукурудзі)', nameEn: 'Nicosulfuron / rimsulfuron (corn)', groupCode: 'HRAC 2', noteUk: 'Післясходове стримування пирію на кукурудзі', noteEn: 'Post-emergence suppression in sweet corn' },
+    ],
+    weedKeywords: ['пирій', 'гумай'],
+  },
+
+  cirsium: {
+    id: 'cirsium',
+    category: 'weeds',
+    nameUk: 'Осот рожевий та жовтий',
+    nameEn: 'Canada Thistle & Perennial Sowthistle',
+    latinName: 'Cirsium arvense / Sonchus arvensis',
+    subTypeUk: 'Багаторічний коренепаростковий',
+    subTypeEn: 'Perennial creeping broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Глибококореневі багаторічні бур’яни, що формують вогнища й швидко розростаються після дискування чи фрезерування (кожен відрізок кореня дає нову розетку). Різко знижують урожайність і заважають ручному збиранню овочів.',
+    descriptionEn:
+      'Deep-rooted creeping perennials forming dense patches that multiply when tillage chops roots. Severely reduce yields and hinder hand harvesting.',
+    identificationUk: [
+      'Щільна прикоренева розетка видовжених хвилястих листків із колючими зубцями по краях.',
+      'У осоту жовтого при зламі листка або стебла виділяється білий молочний сік; квітки яскраво-жовті.',
+      'У осоту рожевого молочного соку немає, а суцвіття лілово-рожеві.',
+    ],
+    identificationEn: [
+      'Basal rosettes of wavy elongated leaves lined with prickly spines.',
+      'Perennial sowthistle exudes white milky latex when broken and bears bright yellow flowers.',
+      'Canada thistle lacks milky sap and produces lavender-pink flower heads.',
+    ],
+    differentialTipUk:
+      'Оптимальна фаза для післясходового контролю — сформована розетка (10–20 см) перед стеблуванням, коли потік асимілятів іде в корені.',
+    differentialTipEn:
+      'Best control timing is well-formed rosettes (10–20 cm) before bolting when assimilates flow down to roots.',
+    activeIngredients: [
+      { nameUk: 'Клопіралід', nameEn: 'Clopyralid', groupCode: 'HRAC 4', noteUk: 'Селективний системний стандарт проти осотів на капусті, буряку, цибулі, часнику, кукурудзі', noteEn: 'Selective systemic standard against thistles in cabbage, beet, onion, garlic, corn' },
+      { nameUk: 'Гліфосат (осіння підготовка поля / до сходів)', nameEn: 'Glyphosate (autumn / pre-plant)', groupCode: 'HRAC 9', noteUk: 'Найкращий спосіб зачистити поле від вогнищ осоту до посадки пасльонових і гарбузових', noteEn: 'Best way to clean patches prior to solanaceous or cucurbit crops' },
+      { nameUk: 'Мезотріон / дикамба (на кукурудзі)', nameEn: 'Mesotrione / dicamba (corn)', groupCode: 'HRAC 27 / 4', noteUk: 'Ефективне пригнічення осотів у посівах цукрової кукурудзи', noteEn: 'Effective suppression in sweet corn' },
+    ],
+    weedKeywords: ['осот'],
+  },
+
+  capsellaStellaria: {
+    id: 'capsellaStellaria',
+    category: 'weeds',
+    nameUk: 'Грицики звичайні та зірочник середній (мокриця)',
+    nameEn: 'Shepherd’s-Purse & Common Chickweed',
+    latinName: 'Capsella bursa-pastoris / Stellaria media',
+    subTypeUk: 'Холодостійкі однорічні дводольні',
+    subTypeEn: 'Cool-season annual broadleaves',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Ранньовесняні та озимі бур’яни, які починають рости вже при +2…+4 °C. Особливо шкодять ранній капусті, озимому часнику й цибулі, моркві, салату й селері — швидко утворюють щільний килим і створюють вологу мікрозону для сірої та білої гнилей.',
+    descriptionEn:
+      'Cool-season annuals germinating at +2–4 °C. Especially troublesome in early cabbage, winter garlic/onion, carrot, lettuce, and celery, forming dense damp mats that promote Botrytis and Sclerotinia.',
+    identificationUk: [
+      'Грицики: прикоренева розетка перисторозсічених листків, дрібні білі хрестоцвіті квітки та плоди-стручечки у формі трикутних «сердечок».',
+      'Зірочник (мокриця): сланкі ніжні стебла з однією смужкою волосків уздовж стебла, супротивні дрібні яйцеподібні листки та крихітні білі квітки-«зірочки».',
+      'Масово розвиваються в прохолодну вологу весну й осінь.',
+    ],
+    identificationEn: [
+      'Shepherd’s-purse: basal rosette of lobed leaves, tiny white 4-petal flowers, and heart-shaped triangular seed pods.',
+      'Chickweed: sprawling tender stems with a single line of hairs along one side, opposite small ovate leaves, and tiny white star-like flowers.',
+      'Thrives in cool, damp spring and autumn weather.',
+    ],
+    differentialTipUk:
+      'Грицики є рослиною-господарем для кіли капусти та хрестоцвітих блішок — своєчасне знищення в посівах капусти критично важливе.',
+    differentialTipEn:
+      'Shepherd’s-purse hosts brassica clubroot and flea beetles — early removal in cabbage is essential.',
+    activeIngredients: [
+      { nameUk: 'Пендиметалін / кломазон / метазахлор', nameEn: 'Pendimethalin / clomazone / metazachlor', groupCode: 'HRAC 3 / 13 / 15', noteUk: 'Висока ефективність у ранньовесняних ґрунтових обробках', noteEn: 'High efficacy in early-spring soil applications' },
+      { nameUk: 'Метрибузин / лінурон / прометрин', nameEn: 'Metribuzin / linuron / prometryn', groupCode: 'HRAC 5 / 7', noteUk: 'Надійний контроль на моркві, картоплі, томаті, селері', noteEn: 'Reliable control in carrot, potato, tomato, celery' },
+      { nameUk: 'Аклоніфен / оксифлуорфен', nameEn: 'Aclonifen / oxyfluorfen', groupCode: 'HRAC 32 / 14', noteUk: 'Ефективні на цибулі, часнику й моркві', noteEn: 'Effective in onion, garlic, and carrot' },
+    ],
+    weedKeywords: ['грицики', 'зірочник'],
+  },
+
+  convolvulus: {
+    id: 'convolvulus',
+    category: 'weeds',
+    nameUk: 'Берізка польова',
+    nameEn: 'Field Bindweed',
+    latinName: 'Convolvulus arvensis',
+    subTypeUk: 'Багаторічний виткий дводольний',
+    subTypeEn: 'Perennial vining broadleaf',
+    riskLevel: 'high',
+    descriptionUk:
+      'Один із найстійкіших багаторічних бур’янів із кореневою системою глибиною до 3–5 м. Обвиває стебла томата, перцю, кукурудзи, баклажана й цибулі, притискає рослини до землі та не піддається більшості ґрунтових гербіцидів.',
+    descriptionEn:
+      'One of the hardest-to-control perennial weeds with roots reaching 3–5 m deep. Twines around tomato, pepper, corn, eggplant, and onion plants, pulling them down and tolerating most soil residuals.',
+    identificationUk: [
+      'Тонкі виткі стебла, що закручуються проти годинникової стрілки навколо культурних рослин або стеляться по землі.',
+      'Листки списоподібні або стрілоподібні, гладкі, темно-зелені.',
+      'Воронкоподібні білі або блідо-рожеві квітки («грамофончики») діаметром 2–2,5 см.',
+    ],
+    identificationEn: [
+      'Slender twining vines coiling around crop stems or carpeting soil.',
+      'Smooth arrowhead- or spear-shaped dark green leaves.',
+      'Funnel-shaped white to pale pink morning-glory-like flowers (2–2.5 cm wide).',
+    ],
+    differentialTipUk:
+      'Ґрунтові гербіциди не контролюють берізку з кореневих паростків — головна стратегія полягає в осінній обробці гліфосатом + 2,4-Д / дикамбою по стерні попередника (фаза бутонізації–цвітіння).',
+    differentialTipEn:
+      'Soil residuals cannot stop bindweed from perennial roots — target it post-harvest in the preceding crop using autumn glyphosate + auxin sprays.',
+    activeIngredients: [
+      { nameUk: 'Гліфосат (+ 2,4-Д / дикамба в попереднику)', nameEn: 'Glyphosate (+ 2,4-D / dicamba pre-crop)', groupCode: 'HRAC 9 + 4', noteUk: 'Базове системне викорінення восени після збирання зернових перед овочами', noteEn: 'Primary systemic eradication in autumn stubble prior to vegetables' },
+      { nameUk: 'Флуроксипір / дикамба (на кукурудзі та цибулі за регламентом)', nameEn: 'Fluroxypyr / dicamba (labeled corn/onion)', groupCode: 'HRAC 4', noteUk: 'Стримування надземної маси в посівах кукурудзи й цибулі', noteEn: 'In-season vine suppression where labeled on corn and onion' },
+      { nameUk: 'Оксифлуорфен (припікання сходів)', nameEn: 'Oxyfluorfen (burn-down)', groupCode: 'HRAC 14', noteUk: 'Контактне пригнічення молодих пагонів на цибулі й часнику', noteEn: 'Contact burn-down of young shoots in onion and garlic' },
+    ],
+    weedKeywords: ['берізка'],
+  },
+
+  polygonumGalium: {
+    id: 'polygonumGalium',
+    category: 'weeds',
+    nameUk: 'Гірчаки та підмаренник чіпкий',
+    nameEn: 'Smartweeds, Wild Buckwheat & Cleavers',
+    latinName: 'Polygonum spp. / Fallopia convolvulus / Galium aparine',
+    subTypeUk: 'Однорічні дводольні',
+    subTypeEn: 'Annual broadleaves',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Витривалі однорічні бур’яни, які рано проростають навесні, швидко обплітають молоді овочеві рослини (особливо цибулю, моркву, буряк, капусту й картоплю) та ускладнюють догляд і механізоване збирання.',
+    descriptionEn:
+      'Hardy cool-to-warm season annual broadleaves that germinate early, tangle around young onion, carrot, beet, cabbage, and potato plants, and interfere with harvest.',
+    identificationUk: [
+      'Гірчак березковидний: в’юнкі стебла зі стрілоподібними листками (на відміну від берізки польової, квітки дрібні зеленуваті, а корінь стрижневий однорічний).',
+      'Гірчак почечуйний: ланцетні листки з характерною темною підковоподібною плямою в центрі та плівчастим розтрубом біля вузла.',
+      'Підмаренник чіпкий: чотиригранне шорстке стебло з мутовками по 6–8 вузьких листків, які легко чіпляються до одягу.',
+    ],
+    identificationEn: [
+      'Wild buckwheat: twining annual vine with heart/arrow-shaped leaves and tiny greenish flowers (unlike perennial bindweed).',
+      'Ladysthumb: lance-shaped leaves with a dark thumbprint blotch and papery sheath (ocrea) at stem nodes.',
+      'Cleavers: square rough clinging stems with whorls of 6–8 narrow leaves that stick to clothing.',
+    ],
+    differentialTipUk:
+      'Гірчак березковидний легко сплутати з берізкою польовою: потягніть рослину — однорічний гірчак має тонкий стрижневий корінь і легко знищується у фазі 2–4 листків.',
+    differentialTipEn:
+      'Distinguish wild buckwheat from field bindweed by pulling a seedling: wild buckwheat has a shallow annual taproot and is controlled at 2–4 leaves.',
+    activeIngredients: [
+      { nameUk: 'Пендиметалін / просульфокарб / кломазон', nameEn: 'Pendimethalin / prosulfocarb / clomazone', groupCode: 'HRAC 3 / 15 / 13', noteUk: 'Висока ґрунтова ефективність проти підмаренника чіпкого та гірчаків', noteEn: 'Strong soil activity against cleavers and smartweeds' },
+      { nameUk: 'Аклоніфен / оксифлуорфен / прометрин', nameEn: 'Aclonifen / oxyfluorfen / prometryn', groupCode: 'HRAC 32 / 14 / 5', noteUk: 'Контроль на моркві, цибулі, картоплі, часнику', noteEn: 'Effective in carrot, onion, potato, garlic' },
+      { nameUk: 'Фенмедифам + етофумезат / трифлусульфурон (на буряку)', nameEn: 'Phenmedipham + ethofumesate / triflusulfuron (beet)', groupCode: 'HRAC 15+5 / 2', noteUk: 'Післясходовий контроль на столовому буряку', noteEn: 'Post-emergence control in table beet' },
+      { nameUk: 'Флуроксипір / мезотріон', nameEn: 'Fluroxypyr / mesotrione', groupCode: 'HRAC 4 / 27', noteUk: 'Надійний післясходовий контроль підмаренника й гірчаків на кукурудзі та цибулі', noteEn: 'Reliable post-emergence control in corn and onion' },
+    ],
+    weedKeywords: ['гірчак', 'підмаренник', 'спориш'],
+  },
+
+  mustardRadish: {
+    id: 'mustardRadish',
+    category: 'weeds',
+    nameUk: 'Гірчиця польова, редька дика та талабан',
+    nameEn: 'Wild Mustard, Wild Radish & Field Pennycress',
+    latinName: 'Sinapis arvensis / Raphanus raphanistrum / Thlaspi arvense',
+    subTypeUk: 'Хрестоцвіті однорічні дводольні',
+    subTypeEn: 'Cruciferous annual broadleaves',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Швидкорослі хрестоцвіті бур’яни, які рясно сходять навесні на прохолодних ґрунтах. Особливо небезпечні в посівах капусти та дайкону (спільні шкідники й хвороби — блішки, міль, кіла) та здатні швидко перерости моркву й цибулю.',
+    descriptionEn:
+      'Fast-growing cruciferous annuals emerging early in cool soils. Especially hazardous in cabbage and daikon (sharing flea beetles, moths, and clubroot) and quick to shade out carrots and onions.',
+    identificationUk: [
+      'Сім’ядолі характерної серцеподібної форми з глибокою виїмкою на верхівці («метелик»).',
+      'Листя ліроподібно-лопатеве, шорстко-опушене; квітки яскраво-жовті або блідо-жовті з 4 пелюстками хрест-навхрест.',
+      'Талабан має характерний часниковий запах при розтиранні листка і плоскі округлі стручечки-«монетки».',
+    ],
+    identificationEn: [
+      'Distinctive heart-shaped/kidney-shaped deeply notched cotyledons.',
+      'Rough lobed leaves and bright or pale yellow 4-petal cross-shaped flowers.',
+      'Field pennycress gives a garlic odor when crushed and forms flat round penny-like pods.',
+    ],
+    differentialTipUk:
+      'У посівах капусти хрестоцвіті бур’яни стійкі до частини гербіцидів, тому їх найефективніше прибирати ґрунтовими препаратами до висадки розсади (кломазон, метазахлор, пендиметалін).',
+    differentialTipEn:
+      'Cruciferous weeds are hard to control post-emergence in cabbage — target them pre-transplant with clomazone, metazachlor, or pendimethalin.',
+    activeIngredients: [
+      { nameUk: 'Метрибузин / прометрин / лінурон', nameEn: 'Metribuzin / prometryn / linuron', groupCode: 'HRAC 5 / 7', noteUk: 'Висока ефективність на томаті, картоплі, моркві й селері', noteEn: 'High efficacy in tomato, potato, carrot, celery' },
+      { nameUk: 'Аклоніфен / оксифлуорфен / бромоксиніл', nameEn: 'Aclonifen / oxyfluorfen / bromoxynil', groupCode: 'HRAC 32 / 14 / 6', noteUk: 'Швидкий контроль у посівах цибулі, часнику, моркви, кукурудзи', noteEn: 'Fast control in onion, garlic, carrot, corn' },
+      { nameUk: 'Трифлусульфурон-метил / фенмедифам (на буряку)', nameEn: 'Triflusulfuron-methyl / phenmedipham (beet)', groupCode: 'HRAC 2 / 5', noteUk: 'Ефективне знищення хрестоцвітих у столовому буряку', noteEn: 'Effective control of crucifers in table beet' },
+      { nameUk: 'Кломазон / метазахлор / пендиметалін', nameEn: 'Clomazone / metazachlor / pendimethalin', groupCode: 'HRAC 13 / 15 / 3', noteUk: 'Ґрунтовий захист у капустяних культурах', noteEn: 'Soil residual protection in brassicas' },
+    ],
+    weedKeywords: ['гірчиця', 'редька дика', 'талабан'],
+  },
+};
+
+// ============================================================================
+// CROP PROFILES (ALL 17 VEGETABLE CROPS)
+// ============================================================================
+export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
+  {
+    crop: CropType.Tomato,
+    familyUk: 'Пасльонові (Solanaceae)',
+    familyEn: 'Solanaceae (Nightshade family)',
+    summaryUk:
+      'Ключові ризики: фітофтороз, альтернаріоз, бактеріози, бавовникова совка та томатна міль (Tuta absoluta).',
+    summaryEn:
+      'Key threats: late blight, early blight, bacterial spot, bollworm, and tomato leafminer (Tuta absoluta).',
+    diseaseIds: ['phytophthora', 'alternaria', 'bacteriosis', 'septoria', 'anthracnose', 'grayMold', 'fusarium', 'cladosporium', 'powderyMildew'],
+    pestIds: ['tutaAbsoluta', 'lepidopteraNoctuids', 'aphids', 'thrips', 'whiteflies', 'mites', 'coloradoBeetle'],
+    weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'portulaca', 'ambrosia', 'elymus', 'convolvulus'],
+  },
+  {
+    crop: CropType.Pepper,
+    familyUk: 'Пасльонові (Solanaceae)',
+    familyEn: 'Solanaceae (Nightshade family)',
+    summaryUk:
+      'Ключові ризики: бактеріози, фузаріоз, антракноз, борошниста роса, трипси, попелиці й бавовникова совка.',
+    summaryEn:
+      'Key threats: bacterial spot, Fusarium wilt, anthracnose, powdery mildew, thrips, aphids, and bollworm.',
+    diseaseIds: ['bacteriosis', 'fusarium', 'anthracnose', 'alternaria', 'powderyMildew', 'grayMold', 'whiteMold', 'phytophthora'],
+    pestIds: ['thrips', 'aphids', 'lepidopteraNoctuids', 'whiteflies', 'mites', 'tutaAbsoluta', 'cornBorer'],
+    weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'convolvulus'],
+  },
+  {
+    crop: CropType.Cabbage,
+    familyUk: 'Капустяні / Хрестоцвіті (Brassicaceae)',
+    familyEn: 'Brassicaceae (Crucifer family)',
+    summaryUk:
+      'Ключові ризики: судинний бактеріоз, альтернаріоз, пероноспороз, кіла, капустяна міль, блішки й трипси.',
+    summaryEn:
+      'Key threats: black rot, Alternaria, downy mildew, clubroot, diamondback moth, flea beetles, and thrips.',
+    diseaseIds: ['bacteriosis', 'alternaria', 'downyMildew', 'clubroot', 'whiteMold', 'grayMold', 'fusarium', 'phoma'],
+    pestIds: ['cabbageMoth', 'fleaBeetles', 'thrips', 'aphids', 'whiteflies', 'lepidopteraNoctuids', 'rootFlies'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'mustardRadish', 'galinsoga', 'cirsium', 'elymus'],
+  },
+  {
+    crop: CropType.Onion,
+    familyUk: 'Цибулеві (Amaryllidaceae)',
+    familyEn: 'Amaryllidaceae (Allium family)',
+    summaryUk:
+      'Ключові ризики: пероноспороз, стемпфіліоз, альтернаріоз, шийкова гниль, тютюновий трипс і цибулева муха.',
+    summaryEn:
+      'Key threats: downy mildew, Stemphylium leaf blight, Alternaria, neck rot, onion thrips, and onion fly.',
+    diseaseIds: ['downyMildew', 'stemphylium', 'alternaria', 'grayMold', 'fusarium', 'bacteriosis', 'rust'],
+    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids', 'wireworms'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'solanumNigrum', 'capsellaStellaria', 'polygonumGalium', 'cirsium', 'elymus'],
+  },
+  {
+    crop: CropType.Carrot,
+    familyUk: 'Зонтичні (Apiaceae)',
+    familyEn: 'Apiaceae (Umbellifer family)',
+    summaryUk:
+      'Ключові ризики: альтернаріоз, борошниста роса, біла гниль, церкоспороз, морквяна муха, попелиці й дротяники.',
+    summaryEn:
+      'Key threats: Alternaria leaf blight, powdery mildew, Sclerotinia white mold, Cercospora, carrot fly, aphids, and wireworms.',
+    diseaseIds: ['alternaria', 'powderyMildew', 'whiteMold', 'cercospora', 'phoma', 'fusarium', 'grayMold'],
+    pestIds: ['rootFlies', 'aphids', 'wireworms', 'lepidopteraNoctuids', 'mites'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'ambrosia', 'galinsoga', 'portulaca', 'capsellaStellaria', 'polygonumGalium', 'elymus'],
+  },
+  {
+    crop: CropType.Pumpkin,
+    familyUk: 'Гарбузові (Cucurbitaceae — огірок, кабачок, гарбуз)',
+    familyEn: 'Cucurbitaceae (Cucumber, Zucchini, Squash)',
+    summaryUk:
+      'Ключові ризики: пероноспороз, борошниста роса, антракноз, кутастий бактеріоз, попелиці, трипси, білокрилка й кліщі.',
+    summaryEn:
+      'Key threats: downy mildew, powdery mildew, anthracnose, angular leaf spot, aphids, thrips, whiteflies, and spider mites.',
+    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'bacteriosis', 'alternaria', 'grayMold', 'whiteMold', 'fusarium'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'elymus', 'convolvulus'],
+  },
+  {
+    crop: CropType.Eggplant,
+    familyUk: 'Пасльонові (Solanaceae)',
+    familyEn: 'Solanaceae (Nightshade family)',
+    summaryUk:
+      'Ключові ризики: павутинний кліщ, колорадський жук, білокрилка, фузаріоз/вертицильоз, фітофтороз та антракноз.',
+    summaryEn:
+      'Key threats: spider mites, Colorado potato beetle, whiteflies, Fusarium wilt, late blight, and anthracnose.',
+    diseaseIds: ['fusarium', 'alternaria', 'phytophthora', 'anthracnose', 'grayMold', 'whiteMold', 'powderyMildew', 'bacteriosis'],
+    pestIds: ['mites', 'coloradoBeetle', 'whiteflies', 'aphids', 'thrips', 'lepidopteraNoctuids', 'tutaAbsoluta'],
+    weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'elymus'],
+  },
+  {
+    crop: CropType.Beet,
+    familyUk: 'Амарантові (Amaranthaceae)',
+    familyEn: 'Amaranthaceae (Beet family)',
+    summaryUk:
+      'Ключові ризики: церкоспороз, фомоз, пероноспороз, коренеїд сходів, бурякові блішки, попелиці й совки.',
+    summaryEn:
+      'Key threats: Cercospora leaf spot, Phoma rot, downy mildew, damping-off, beet flea beetles, aphids, and cutworms.',
+    diseaseIds: ['cercospora', 'phoma', 'downyMildew', 'powderyMildew', 'fusarium', 'alternaria'],
+    pestIds: ['fleaBeetles', 'aphids', 'lepidopteraNoctuids', 'wireworms'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'polygonumGalium', 'mustardRadish', 'portulaca', 'cirsium', 'elymus'],
+  },
+  {
+    crop: CropType.Celery,
+    familyUk: 'Зонтичні (Apiaceae)',
+    familyEn: 'Apiaceae (Umbellifer family)',
+    summaryUk:
+      'Ключові ризики: септоріоз, церкоспороз, біла та сіра гниль, фомоз, попелиці, морквяна муха й кліщі.',
+    summaryEn:
+      'Key threats: Septoria late blight, Cercospora early blight, white/gray mold, Phoma, aphids, carrot fly, and mites.',
+    diseaseIds: ['septoria', 'cercospora', 'whiteMold', 'grayMold', 'phoma', 'powderyMildew', 'bacteriosis'],
+    pestIds: ['aphids', 'rootFlies', 'mites', 'thrips', 'lepidopteraNoctuids'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'capsellaStellaria', 'portulaca', 'ambrosia', 'elymus'],
+  },
+  {
+    crop: CropType.Potato,
+    familyUk: 'Пасльонові (Solanaceae)',
+    familyEn: 'Solanaceae (Nightshade family)',
+    summaryUk:
+      'Ключові ризики: фітофтороз, альтернаріоз, ризоктоніоз (чорна парша), колорадський жук, попелиці й дротяники.',
+    summaryEn:
+      'Key threats: late blight, early blight, Rhizoctonia black scurf, Colorado potato beetle, aphids, and wireworms.',
+    diseaseIds: ['phytophthora', 'alternaria', 'rhizoctoniaPotato', 'fusarium', 'whiteMold', 'bacteriosis'],
+    pestIds: ['coloradoBeetle', 'wireworms', 'aphids', 'lepidopteraNoctuids', 'fleaBeetles', 'tutaAbsoluta'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'solanumNigrum', 'galinsoga', 'ambrosia', 'polygonumGalium', 'elymus', 'cirsium'],
+  },
+  {
+    crop: CropType.Corn,
+    familyUk: 'Злакові (Poaceae — цукрова кукурудза)',
+    familyEn: 'Poaceae (Sweet Corn)',
+    summaryUk:
+      'Ключові ризики: гельмінтоспоріоз, пухирчаста сажка, іржа, бавовникова совка, стебловий метелик і дротяники.',
+    summaryEn:
+      'Key threats: Northern corn leaf blight, common smut, rust, earworm/bollworm, European corn borer, and wireworms.',
+    diseaseIds: ['cornSmutBlight', 'rust', 'fusarium'],
+    pestIds: ['cornBorer', 'lepidopteraNoctuids', 'wireworms', 'aphids', 'fleaBeetles'],
+    weedIds: ['echinochloa', 'setaria', 'chenopodium', 'amaranthus', 'ambrosia', 'solanumNigrum', 'convolvulus', 'cirsium', 'elymus'],
+  },
+  {
+    crop: CropType.Watermelon,
+    familyUk: 'Гарбузові (Cucurbitaceae)',
+    familyEn: 'Cucurbitaceae (Cucurbit family)',
+    summaryUk:
+      'Ключові ризики: антракноз, фузаріозне в’янення, пероноспороз, борошниста роса, баштанна попелиця, кліщі й трипси.',
+    summaryEn:
+      'Key threats: anthracnose, Fusarium wilt, downy mildew, powdery mildew, melon aphid, spider mites, and thrips.',
+    diseaseIds: ['anthracnose', 'fusarium', 'downyMildew', 'powderyMildew', 'alternaria', 'bacteriosis'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'wireworms'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'ambrosia', 'convolvulus', 'elymus'],
+  },
+  {
+    crop: CropType.Melon,
+    familyUk: 'Гарбузові (Cucurbitaceae)',
+    familyEn: 'Cucurbitaceae (Cucurbit family)',
+    summaryUk:
+      'Ключові ризики: пероноспороз, борошниста роса, антракноз, фузаріоз, баштанна попелиця, павутинний кліщ і трипси.',
+    summaryEn:
+      'Key threats: downy mildew, powdery mildew, anthracnose, Fusarium wilt, melon aphid, spider mites, and thrips.',
+    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'fusarium', 'alternaria', 'bacteriosis'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'ambrosia', 'convolvulus', 'elymus'],
+  },
+  {
+    crop: CropType.IcebergLettuce,
+    familyUk: 'Айстрові (Asteraceae)',
+    familyEn: 'Asteraceae (Lettuce family)',
+    summaryUk:
+      'Ключові ризики: пероноспороз (Bremia), біла та сіра гнилі, бактеріози, попелиці, трипси й підгризаючі совки.',
+    summaryEn:
+      'Key threats: downy mildew (Bremia), Sclerotinia drop, gray mold, bacterial rot, aphids, thrips, and cutworms.',
+    diseaseIds: ['downyMildew', 'whiteMold', 'grayMold', 'bacteriosis', 'fusarium'],
+    pestIds: ['aphids', 'thrips', 'lepidopteraNoctuids', 'whiteflies'],
+    weedIds: ['capsellaStellaria', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'portulaca'],
+  },
+  {
+    crop: CropType.Leek,
+    familyUk: 'Цибулеві (Amaryllidaceae)',
+    familyEn: 'Amaryllidaceae (Allium family)',
+    summaryUk:
+      'Ключові ризики: іржа, стемпфіліоз, пероноспороз, альтернаріоз, тютюновий трипс і цибулева/мінуюча муха.',
+    summaryEn:
+      'Key threats: rust, Stemphylium leaf blight, downy mildew, Alternaria, onion thrips, and leek/allium flies.',
+    diseaseIds: ['rust', 'stemphylium', 'downyMildew', 'alternaria', 'grayMold', 'fusarium'],
+    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'galinsoga', 'portulaca', 'polygonumGalium', 'elymus'],
+  },
+  {
+    crop: CropType.Daikon,
+    familyUk: 'Капустяні / Хрестоцвіті (Brassicaceae)',
+    familyEn: 'Brassicaceae (Crucifer family)',
+    summaryUk:
+      'Ключові ризики: хрестоцвіті блішки, капустяна муха, капустяна міль, кіла, пероноспороз і судинний бактеріоз.',
+    summaryEn:
+      'Key threats: flea beetles, cabbage root fly, diamondback moth, clubroot, downy mildew, and black rot.',
+    diseaseIds: ['downyMildew', 'clubroot', 'alternaria', 'bacteriosis', 'whiteMold', 'phoma'],
+    pestIds: ['fleaBeetles', 'rootFlies', 'cabbageMoth', 'aphids', 'wireworms'],
+    weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'mustardRadish', 'galinsoga', 'elymus'],
+  },
+  {
+    crop: CropType.Garlic,
+    familyUk: 'Цибулеві (Amaryllidaceae)',
+    familyEn: 'Amaryllidaceae (Allium family)',
+    summaryUk:
+      'Ключові ризики: іржа, фузаріоз донця, стемпфіліоз, пероноспороз, біла гниль, цибулева муха та трипси.',
+    summaryEn:
+      'Key threats: rust, Fusarium basal rot, Stemphylium, downy mildew, white rot, onion fly, and thrips.',
+    diseaseIds: ['rust', 'fusarium', 'stemphylium', 'downyMildew', 'alternaria', 'grayMold', 'whiteMold'],
+    pestIds: ['rootFlies', 'thrips', 'mites', 'wireworms', 'lepidopteraNoctuids'],
+    weedIds: ['capsellaStellaria', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'polygonumGalium', 'mustardRadish', 'cirsium', 'elymus'],
+  },
+];
+
+export interface CloudCropReferenceEntry extends CropThreatEntry {
+  crops: CropType[];
+  isCustom: boolean;
+  isDeleted?: boolean;
+  updatedByUid?: string;
+  updatedAtMs?: number;
+}
+
+export interface ResolvedCropThreatEntry extends CropThreatEntry {
+  crops: CropType[];
+  isCustom: boolean;
+  isOverridden: boolean;
+}
+
+export function isBuiltInThreatId(entryId: string): boolean {
+  return Boolean(
+    DISEASES_LIBRARY[entryId] || PESTS_LIBRARY[entryId] || WEEDS_LIBRARY[entryId]
+  );
+}
+
+export function getBuiltInThreatById(entryId: string): CropThreatEntry | null {
+  return DISEASES_LIBRARY[entryId] || PESTS_LIBRARY[entryId] || WEEDS_LIBRARY[entryId] || null;
+}
+
+export function getDefaultCropsForThreat(
+  entryId: string,
+  category: CropThreatCategory
+): CropType[] {
+  return CROP_REFERENCE_PROFILES.filter((profile) => {
+    if (category === 'diseases') return profile.diseaseIds.includes(entryId);
+    if (category === 'pests') return profile.pestIds.includes(entryId);
+    return profile.weedIds.includes(entryId);
+  }).map((profile) => profile.crop);
+}
+
+export function getCropReferenceProfile(crop: CropType): CropReferenceProfile {
+  return (
+    CROP_REFERENCE_PROFILES.find((item) => item.crop === crop) ||
+    CROP_REFERENCE_PROFILES[0]
+  );
+}
+
+export function getCropThreatsByCategory(
+  crop: CropType,
+  category: CropThreatCategory
+): CropThreatEntry[] {
+  const profile = getCropReferenceProfile(crop);
+  if (category === 'diseases') {
+    return profile.diseaseIds
+      .map((id) => DISEASES_LIBRARY[id])
+      .filter((entry): entry is CropThreatEntry => Boolean(entry));
+  }
+  if (category === 'pests') {
+    return profile.pestIds
+      .map((id) => PESTS_LIBRARY[id])
+      .filter((entry): entry is CropThreatEntry => Boolean(entry));
+  }
+  return profile.weedIds
+    .map((id) => WEEDS_LIBRARY[id])
+    .filter((entry): entry is CropThreatEntry => Boolean(entry));
+}
+
+export function getMergedCropThreatsByCategory(
+  crop: CropType,
+  category: CropThreatCategory,
+  cloudEntries: Record<string, CloudCropReferenceEntry>
+): ResolvedCropThreatEntry[] {
+  const result: ResolvedCropThreatEntry[] = [];
+  const seenIds = new Set<string>();
+
+  const defaultList = getCropThreatsByCategory(crop, category);
+  for (const builtIn of defaultList) {
+    const cloud = cloudEntries[builtIn.id];
+    if (cloud) {
+      seenIds.add(builtIn.id);
+      if (cloud.isDeleted) continue;
+      if (cloud.category !== category) continue;
+      if (!cloud.crops.includes(crop)) continue;
+      result.push({
+        ...builtIn,
+        ...cloud,
+        id: builtIn.id,
+        crops: cloud.crops,
+        isCustom: false,
+        isOverridden: true,
+      });
+    } else {
+      seenIds.add(builtIn.id);
+      result.push({
+        ...builtIn,
+        crops: getDefaultCropsForThreat(builtIn.id, category),
+        isCustom: false,
+        isOverridden: false,
+      });
+    }
+  }
+
+  // Add custom entries and built-in entries newly assigned by admin to this crop
+  const extraEntries = Object.values(cloudEntries)
+    .filter(
+      (entry) =>
+        !seenIds.has(entry.id) &&
+        !entry.isDeleted &&
+        entry.category === category &&
+        entry.crops.includes(crop)
+    )
+    .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+
+  for (const entry of extraEntries) {
+    const builtIn = getBuiltInThreatById(entry.id);
+    result.push({
+      ...(builtIn || {}),
+      ...entry,
+      isCustom: !builtIn,
+      isOverridden: Boolean(builtIn),
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Cross-references the application's real crop pesticide catalog (cropData[crop])
+ * to surface matching products for the chosen crop & threat.
+ */
+export function getMatchedCatalogProductsForThreat(
+  crop: CropType,
+  threat: CropThreatEntry
+): MatchedCatalogProduct[] {
+  const data = cropData[crop];
+  if (!data) return [];
+
+  const dedupe = (items: MatchedCatalogProduct[]): MatchedCatalogProduct[] => {
+    const seen = new Set<string>();
+    const out: MatchedCatalogProduct[] = [];
+    for (const item of items) {
+      const key = item.productName.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+    }
+    return out;
+  };
+
+  // Helper to match products by active ingredient text for admin-created custom threats
+  const aiTokens = threat.activeIngredients
+    .flatMap((ai) => `${ai.nameUk} ${ai.nameEn}`.split(/[/+,()]/))
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part.length >= 5);
+
+  const matchesByActiveIngredient = (aiUk?: string, aiEn?: string): boolean => {
+    if (aiTokens.length === 0) return false;
+    const haystack = `${aiUk || ''} ${aiEn || ''}`.toLowerCase();
+    return aiTokens.some((tok) => haystack.includes(tok));
+  };
+
+  if (threat.category === 'diseases') {
+    const fungicides: Fungicide[] = data.fungicides || [];
+    const matched = fungicides
+      .filter((f) => {
+        if (threat.rotDetailKey) {
+          const rotDetails = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
+          if (rotDetails && rotDetails[threat.rotDetailKey]) {
+            return true;
+          }
+        }
+        if (threat.fungicideControlKey && f.controls?.[threat.fungicideControlKey]) {
+          if (threat.rotDetailKey) {
+            const rotDetails = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
+            return Boolean(rotDetails && rotDetails[threat.rotDetailKey]);
+          }
+          return true;
+        }
+        if (!threat.fungicideControlKey && !threat.rotDetailKey) {
+          return matchesByActiveIngredient(f.activeIngredient, f.activeIngredientEN);
+        }
+        return false;
+      })
+      .map((f) => ({
+        productName: f.productName,
+        activeIngredient: f.activeIngredient,
+        activeIngredientEN: f.activeIngredientEN,
+        code: f.fracCode ? `FRAC ${f.fracCode}` : undefined,
+        extraNote: f.rateField || f.rateHome || undefined,
+      }));
+    return dedupe(matched).slice(0, 14);
+  }
+
+  if (threat.category === 'pests') {
+    const key = threat.insecticideControlKey;
+    const insecticides: Insecticide[] = data.insecticides || [];
+    const matched = insecticides
+      .filter((i) =>
+        key
+          ? Boolean(i.controls?.[key])
+          : matchesByActiveIngredient(i.activeIngredient, i.activeIngredientEN)
+      )
+      .map((i) => ({
+        productName: i.productName,
+        activeIngredient: i.activeIngredient,
+        activeIngredientEN: i.activeIngredientEN,
+        code: i.iracCode ? `IRAC ${i.iracCode}` : undefined,
+        extraNote: i.rateField || i.rateHome || undefined,
+      }));
+    return dedupe(matched).slice(0, 14);
+  }
+
+  if (threat.category === 'weeds') {
+    const herbicides: Herbicide[] = data.herbicides || [];
+    const hasKeywords = Boolean(threat.weedKeywords && threat.weedKeywords.length > 0);
+    const keywords = (threat.weedKeywords || []).map((k) => k.toLowerCase());
+    const matched: MatchedCatalogProduct[] = [];
+    for (const h of herbicides) {
+      if (hasKeywords) {
+        const sensitive = (h.spectrum?.sensitive || []).map((w) => w.toLowerCase());
+        const moderate = (h.spectrum?.moderatelySensitive || []).map((w) => w.toLowerCase());
+        const isSensitive = sensitive.some((w) => keywords.some((kw) => w.includes(kw)));
+        const isModerate = !isSensitive && moderate.some((w) => keywords.some((kw) => w.includes(kw)));
+        if (isSensitive || isModerate) {
+          matched.push({
+            productName: h.productName,
+            activeIngredient: h.activeIngredient,
+            activeIngredientEN: h.activeIngredientEN,
+            code: h.applicationTime ? `${h.applicationTime}` : undefined,
+            extraNote: isSensitive ? 'чутливий' : 'помірно чутливий',
+          });
+        }
+      } else if (matchesByActiveIngredient(h.activeIngredient, h.activeIngredientEN)) {
+        matched.push({
+          productName: h.productName,
+          activeIngredient: h.activeIngredient,
+          activeIngredientEN: h.activeIngredientEN,
+          code: h.applicationTime ? `${h.applicationTime}` : undefined,
+        });
+      }
+    }
+    return dedupe(matched).slice(0, 14);
+  }
+
+  return [];
+}

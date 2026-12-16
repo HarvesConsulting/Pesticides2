@@ -28,6 +28,7 @@ interface SidebarProps {
   isCloudAuthenticated?: boolean;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
+  onOpenCrops?: () => void;
   onOpenSavedPlans?: () => void;
   onOpenSystemsAnalytics?: () => void;
   savedPlansCount?: number;
@@ -85,6 +86,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   isCloudAuthenticated = false,
   onClose,
   onNavigate,
+  onOpenCrops,
   onOpenSavedPlans,
   onOpenSystemsAnalytics,
   savedPlansCount = 0,
@@ -375,6 +377,40 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 </button>
               </li>
+              {onOpenCrops && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenCrops();
+                      onClose();
+                    }}
+                    className={itemCls(activeSection === 'crops')}
+                    aria-current={activeSection === 'crops' ? 'page' : undefined}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-5 w-5 mr-3 text-slate-500 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                        />
+                      </svg>
+                      <span className="truncate text-left">
+                        {language === 'uk' ? 'Культури' : 'Crops'}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )}
               <li>
                 <button
                   type="button"

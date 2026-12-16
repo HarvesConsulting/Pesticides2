@@ -6,6 +6,7 @@ import LandingPage from './components/LandingPage';
 import AuthGateScreen from './components/AuthGateScreen';
 import AboutProgramPage from './components/AboutProgramPage';
 import CommunityChatPage from './components/CommunityChatPage';
+import CropsReferencePage from './components/CropsReferencePage';
 import CollectiveAgronomistPage, {
   ActiveBuilderDraftInfo,
   BuilderNavControls,
@@ -174,7 +175,7 @@ import {
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
 
-type Page = 'landing' | 'builder' | 'about' | 'chat';
+type Page = 'landing' | 'builder' | 'crops' | 'about' | 'chat';
 
 interface Message {
   role: 'user' | 'model';
@@ -1789,7 +1790,10 @@ const App: React.FC = () => {
         return;
       }
       if (page === currentPage) return;
-      if ((page === 'about' || page === 'chat') && (currentPage === 'landing' || currentPage === 'builder')) {
+      if (
+        (page === 'about' || page === 'chat' || page === 'crops') &&
+        (currentPage === 'landing' || currentPage === 'builder')
+      ) {
         setPageBeforeAbout(currentPage);
       }
       if (page === 'landing' && currentPage === 'builder') {
@@ -1804,7 +1808,7 @@ const App: React.FC = () => {
   );
 
   const handleHeaderBack = useCallback(() => {
-    if (currentPage === 'about' || currentPage === 'chat') {
+    if (currentPage === 'about' || currentPage === 'chat' || currentPage === 'crops') {
       setCurrentPage(pageBeforeAbout);
       return;
     }
@@ -1827,6 +1831,9 @@ const App: React.FC = () => {
     } else if (target === 'builder') {
       setRequestedPlanningLevel('base');
       setRequestedBuilderSection('builder');
+    } else if (target === 'crops') {
+      setCurrentPage('crops');
+      return;
     } else if (target === 'about') {
       setCurrentPage('about');
       return;
@@ -3215,6 +3222,14 @@ const App: React.FC = () => {
             />
           </div>
         )}
+        {currentPage === 'crops' && (
+          <CropsReferencePage
+            onOpenBuilderForCrop={() => handleNavigation('builder')}
+            isAdmin={isAdminUser}
+            cloudUserUid={cloudUserUid}
+            onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
+          />
+        )}
         {currentPage === 'about' && (
           <AboutProgramPage
             onOpenBuilder={handleOpenBaseLevelFromSidebar}
@@ -3259,12 +3274,6 @@ const App: React.FC = () => {
             customProductsCount={customProducts.length}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
-            isAdmin={isAdminUser}
-            adminUniqueUsersCount={adminUsersStats?.totalUniqueUsers ?? null}
-            adminActiveUsers30dCount={adminUsersStats?.activeLast30Days ?? null}
-            isLoadingAdminStats={isLoadingAdminStats}
-            adminStatsError={adminStatsError}
-            onRefreshAdminStats={loadAdminUsersStats}
           />
         )}
       </>
@@ -3274,11 +3283,13 @@ const App: React.FC = () => {
   const activeSection: AppSection =
     currentPage === 'landing'
       ? 'landing'
-      : currentPage === 'about'
-        ? 'about'
-        : currentPage === 'chat'
-          ? 'chat'
-          : builderActiveSection;
+      : currentPage === 'crops'
+        ? 'crops'
+        : currentPage === 'about'
+          ? 'about'
+          : currentPage === 'chat'
+            ? 'chat'
+            : builderActiveSection;
 
   const canShowOnboardingOverlay =
     isAuthReady &&
@@ -3346,7 +3357,7 @@ const App: React.FC = () => {
     >
       <Header 
         activeSection={activeSection}
-        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about' || currentPage === 'chat'}
+        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about' || currentPage === 'chat' || currentPage === 'crops'}
         canGoForward={
           currentPage === 'builder'
             ? navHistoryState.canGoForward
@@ -3371,6 +3382,7 @@ const App: React.FC = () => {
         onBackClick={handleHeaderBack}
         onForwardClick={handleHeaderForward}
         onHomeClick={() => handleNavigation('landing')}
+        onOpenCrops={() => handleNavigation('crops')}
         onOpenBuilder={() => handleNavigation('builder')}
         onOpenSchedules={handleOpenOperationalLevelFromSidebar}
         onOpenAnalytics={handleOpenSystemsAnalytics}
@@ -3397,6 +3409,12 @@ const App: React.FC = () => {
         onToggleThemeMode={handleToggleThemeMode}
         activeBuilderDraft={activeBuilderDraft}
         onStartOnboardingGuide={handleRestartOnboardingGuide}
+        isAdmin={isAdminUser}
+        adminUniqueUsersCount={adminUsersStats?.totalUniqueUsers ?? null}
+        adminActiveUsers30dCount={adminUsersStats?.activeLast30Days ?? null}
+        isLoadingAdminStats={isLoadingAdminStats}
+        adminStatsError={adminStatsError}
+        onRefreshAdminStats={loadAdminUsersStats}
       />
       <Sidebar 
         isOpen={isSidebarOpen}
@@ -3410,6 +3428,7 @@ const App: React.FC = () => {
         isCloudAuthenticated={isCloudAuthenticated}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
+        onOpenCrops={() => handleNavigation('crops')}
         onOpenSavedPlans={handleOpenSavedPlans}
         onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
         savedPlansCount={savedPlans.length}
