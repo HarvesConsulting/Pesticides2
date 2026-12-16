@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import { useTranslation } from '../contexts/LanguageContext';
+import { copyCurrentLinkToClipboard, detectInAppBrowser } from '../utils/inAppBrowser';
 
 export interface RememberedGoogleAccountHint {
   email: string;
@@ -76,9 +77,36 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const isUk = language === 'uk';
   const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
 
   const safeAvatarUrl =
     rememberedAccount && !avatarFailed ? getSafeAvatarUrl(rememberedAccount.photoURL) : null;
+
+  const handleCopyLink = async () => {
+    const ok = await copyCurrentLinkToClipboard(inAppBrowser.currentUrl || window.location.href);
+    if (ok) {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 3000);
+    }
+  };
+
+  const inAppMenuInstruction = (() => {
+    if (inAppBrowser.kind === 'tiktok') {
+      return isUk
+        ? 'Натисніть «•••» у правому верхньому куті та оберіть «Відкрити у браузері»'
+        : 'Tap «•••» in the top-right corner and choose «Open in browser»';
+    }
+    if (inAppBrowser.kind === 'instagram') {
+      return isUk
+        ? 'Натисніть «•••» у правому верхньому куті та оберіть «Відкрити в зовнішньому браузері»'
+        : 'Tap «•••» in the top-right corner and choose «Open in external browser»';
+    }
+    return isUk
+      ? 'Натисніть меню «•••» у куті екрана та оберіть «Відкрити у браузері»'
+      : 'Tap the «•••» menu in the corner and choose «Open in browser»';
+  })();
 
   return (
     <div className="min-h-screen min-h-dvh flex flex-col bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 transition-colors duration-150">
@@ -139,7 +167,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
       </header>
 
       {/* Centered Auth Card */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
         {!isAuthReady ? (
           <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
             <div className="w-8 h-8 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
@@ -168,14 +196,110 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                 </svg>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {isUk ? 'Швидкий вхід через Google' : 'Quick sign-in with Google'}
+                {inAppBrowser.isInAppBrowser
+                  ? isUk
+                    ? 'Відкрийте у звичайному браузері'
+                    : 'Open in your regular browser'
+                  : isUk
+                  ? 'Швидкий вхід через Google'
+                  : 'Quick sign-in with Google'}
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {isUk
+                {inAppBrowser.isInAppBrowser
+                  ? isUk
+                    ? `Ви відкрили посилання у вбудованому браузері ${inAppBrowser.appNameUk}. Google блокує вхід у таких браузерах — відкрийте сайт у Chrome або Safari для входу в 1 клік.`
+                    : `You opened this link inside ${inAppBrowser.appNameEn}. Google blocks sign-in inside in-app browsers — open the site in Chrome or Safari for 1-tap sign-in.`
+                  : isUk
                   ? 'Без введення логіна та пароля — використовується акаунт Google, вже збережений у вашому браузері.'
                   : 'No username or password required — uses the Google account already saved in your browser.'}
               </p>
             </div>
+
+            {inAppBrowser.isInAppBrowser && (
+              <div className="rounded-xl bg-amber-50/90 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 space-y-3.5">
+                <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                    />
+                  </svg>
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {isUk ? 'Як увійти без помилки:' : 'How to sign in smoothly:'}
+                    </p>
+                    <p className="text-amber-900/90 dark:text-amber-200/90 leading-snug">
+                      {inAppMenuInstruction}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {inAppBrowser.isAndroid && inAppBrowser.androidBrowserIntentUrl && (
+                    <a
+                      href={inAppBrowser.androidBrowserIntentUrl}
+                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 text-center"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        />
+                      </svg>
+                      <span>{isUk ? 'Відкрити у браузері (Chrome)' : 'Open in Chrome browser'}</span>
+                    </a>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink()}
+                    className={`w-full min-h-[44px] px-4 py-2 rounded-xl border font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ${
+                      linkCopied
+                        ? 'bg-emerald-50 dark:bg-emerald-500/20 border-emerald-400 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
+                        : 'bg-white dark:bg-[#152036] border-amber-300 dark:border-amber-500/40 text-slate-800 dark:text-slate-100 hover:bg-amber-50/70 dark:hover:bg-[#1b2944]'
+                    }`}
+                  >
+                    {linkCopied ? (
+                      <>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>
+                          {isUk
+                            ? 'Посилання скопійовано — вставте в Chrome або Safari'
+                            : 'Link copied — paste into Chrome or Safari'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <span>{isUk ? 'Скопіювати посилання для браузера' : 'Copy link for browser'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {isUnverifiedAccount && (
               <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-3.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200 space-y-2">
@@ -195,8 +319,23 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
             )}
 
             {authError && (
-              <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-xs sm:text-sm text-rose-800 dark:text-rose-200">
-                {authError}
+              <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-xs sm:text-sm text-rose-800 dark:text-rose-200 space-y-2">
+                <p>{authError}</p>
+                {!inAppBrowser.isInAppBrowser && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink()}
+                    className="text-xs font-semibold underline text-rose-700 dark:text-rose-300"
+                  >
+                    {linkCopied
+                      ? isUk
+                        ? 'Посилання скопійовано ✓'
+                        : 'Link copied ✓'
+                      : isUk
+                      ? 'Скопіювати посилання, щоб відкрити в Chrome / Safari'
+                      : 'Copy link to open in Chrome / Safari'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -267,7 +406,11 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   type="button"
                   onClick={() => void onSignInGoogle({ forceAccountPicker: false })}
                   disabled={isGoogleSigningIn}
-                  className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                  className={`w-full min-h-[50px] px-5 py-3 rounded-xl disabled:opacity-60 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
+                    inAppBrowser.isInAppBrowser
+                      ? 'bg-slate-50 hover:bg-slate-100 dark:bg-[#172238] dark:hover:bg-[#1e2c48] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+                      : 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 dark:border-slate-600'
+                  }`}
                 >
                   {isGoogleSigningIn ? (
                     <>
@@ -277,7 +420,15 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   ) : (
                     <>
                       <GoogleLogoIcon className="w-5 h-5 shrink-0" />
-                      <span>{isUk ? 'Увійти з Google' : 'Sign in with Google'}</span>
+                      <span>
+                        {inAppBrowser.isInAppBrowser
+                          ? isUk
+                            ? 'Спробувати увійти з Google тут'
+                            : 'Try signing in with Google here'
+                          : isUk
+                          ? 'Увійти з Google'
+                          : 'Sign in with Google'}
+                      </span>
                     </>
                   )}
                 </button>

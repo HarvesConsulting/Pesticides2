@@ -141,6 +141,7 @@ import {
   isAdminFirebaseUser,
   updateUserProfile,
 } from './services/userProfileDbService';
+import { detectInAppBrowser } from './utils/inAppBrowser';
 import {
   buildLocalProfileExportBundle,
   clearLocalWorkspaceData,
@@ -1235,9 +1236,17 @@ const App: React.FC = () => {
           setGoogleAuthError(null);
           return null;
         }
+        const inApp = detectInAppBrowser();
         const message =
           authCode === 'auth/popup-blocked'
-            ? 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна для цього сайту та спробуйте ще раз.'
+            ? inApp.isInAppBrowser
+              ? `Вбудований браузер ${inApp.appNameUk} блокує вікно входу Google. Відкрийте посилання у Chrome або Safari (кнопка вище або меню «•••» → «Відкрити у браузері»).`
+              : 'Браузер заблокував вікно входу Google. Дозвольте спливаючі вікна для цього сайту або відкрийте посилання у Chrome / Safari.'
+            : authCode === 'auth/operation-not-supported-in-this-environment' ||
+              authCode === 'auth/web-storage-unsupported'
+            ? 'Цей вбудований браузер не підтримує вхід через Google. Відкрийте посилання у звичайному браузері Chrome або Safari.'
+            : inApp.isInAppBrowser
+            ? `Вбудований браузер ${inApp.appNameUk} не дозволяє авторизацію Google. Відкрийте сайт у Chrome або Safari — там вхід спрацює без пароля.`
             : err instanceof Error
             ? err.message
             : 'Не вдалося увійти через Google.';
