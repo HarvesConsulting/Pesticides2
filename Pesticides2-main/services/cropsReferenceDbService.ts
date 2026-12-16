@@ -22,6 +22,7 @@ import {
 const COLLECTION_NAME = 'crop_reference_entries';
 const FETCH_LIMIT = 300;
 export const MAX_REFERENCE_PHOTOS = 3;
+export const MAX_PHOTO_CAPTION_LENGTH = 240;
 const MAX_SINGLE_PHOTO_DATA_URL_LENGTH = 260000;
 const VALID_IMAGE_DATA_URL_REGEX = /^data:image\/(jpeg|png|webp);base64,/;
 
@@ -35,6 +36,16 @@ function sanitizeImageDataUrls(raw: unknown): string[] {
         VALID_IMAGE_DATA_URL_REGEX.test(item)
     )
     .slice(0, MAX_REFERENCE_PHOTOS);
+}
+
+function sanitizeImageCaptions(raw: unknown, photoCount: number): string[] {
+  const count = Math.min(Math.max(photoCount, 0), MAX_REFERENCE_PHOTOS);
+  if (count === 0 || !Array.isArray(raw)) return [];
+  const aligned = Array.from({ length: count }, (_, idx) => {
+    const val = raw[idx];
+    return typeof val === 'string' ? val.trim().slice(0, MAX_PHOTO_CAPTION_LENGTH) : '';
+  });
+  return aligned.some((caption) => caption.length > 0) ? aligned : [];
 }
 
 const VALID_CROPS = new Set<string>(Object.values(CropType));
@@ -117,6 +128,8 @@ function mapDocToEntry(id: string, data: DocumentData): CloudCropReferenceEntry 
     : identificationUk;
 
   const subDefaults = defaultSubType(rawCategory);
+  const imageDataUrls = sanitizeImageDataUrls(data.imageDataUrls);
+  const imageCaptions = sanitizeImageCaptions(data.imageCaptions, imageDataUrls.length);
 
   const entry: CloudCropReferenceEntry = {
     id,
@@ -170,9 +183,8 @@ function mapDocToEntry(id: string, data: DocumentData): CloudCropReferenceEntry 
             .slice(0, 20),
         }
       : {}),
-    ...(sanitizeImageDataUrls(data.imageDataUrls).length > 0
-      ? { imageDataUrls: sanitizeImageDataUrls(data.imageDataUrls) }
-      : {}),
+    ...(imageDataUrls.length > 0 ? { imageDataUrls } : {}),
+    ...(imageCaptions.length > 0 ? { imageCaptions } : {}),
     updatedByUid: typeof data.updatedByUid === 'string' ? data.updatedByUid : undefined,
     updatedAtMs: getTimestampMillis(data.updatedAt) || getTimestampMillis(data.createdAt),
   };
@@ -221,6 +233,7 @@ export interface SaveCropReferenceEntryInput {
   insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
   weedKeywords?: string[];
   imageDataUrls?: string[];
+  imageCaptions?: string[];
 }
 
 export async function saveCropReferenceEntry(
@@ -327,8 +340,12 @@ export async function saveCropReferenceEntry(
   }
 
   const imageDataUrls = sanitizeImageDataUrls(input.imageDataUrls);
+  const imageCaptions = sanitizeImageCaptions(input.imageCaptions, imageDataUrls.length);
   if (imageDataUrls.length > 0 || existsInCloud) {
     basePayload.imageDataUrls = imageDataUrls;
+  }
+  if (imageCaptions.length > 0 || existsInCloud) {
+    basePayload.imageCaptions = imageCaptions;
   }
 
   const docRef = doc(db, COLLECTION_NAME, entryId);
@@ -379,6 +396,7 @@ export async function saveCropReferenceEntry(
       ? { weedKeywords: input.weedKeywords }
       : {}),
     ...(imageDataUrls.length > 0 ? { imageDataUrls } : {}),
+    ...(imageCaptions.length > 0 ? { imageCaptions } : {}),
     updatedByUid: adminUid,
     updatedAtMs: Date.now(),
   };

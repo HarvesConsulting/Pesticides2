@@ -17,6 +17,8 @@ export interface InAppBrowserInfo {
   androidBrowserIntentUrl: string | null;
   androidGenericIntentUrl: string | null;
   iosSafariUrl: string | null;
+  iosChromeUrl: string | null;
+  canNativeShare: boolean;
   externalBrowserUrl: string;
   currentUrl: string;
 }
@@ -53,6 +55,8 @@ export function detectInAppBrowser(): InAppBrowserInfo {
       androidBrowserIntentUrl: null,
       androidGenericIntentUrl: null,
       iosSafariUrl: null,
+      iosChromeUrl: null,
+      canNativeShare: false,
       externalBrowserUrl: '',
       currentUrl: '',
     };
@@ -66,7 +70,7 @@ export function detectInAppBrowser(): InAppBrowserInfo {
   let appNameUk = '';
   let appNameEn = '';
 
-  if (/TikTok|musical_ly|BytedanceWebview|ByteLocale|Trill/i.test(ua)) {
+  if (/TikTok|musical_ly|BytedanceWebview|ByteLocale|Trill|aweme/i.test(ua)) {
     kind = 'tiktok';
     appNameUk = 'TikTok';
     appNameEn = 'TikTok';
@@ -100,6 +104,7 @@ export function detectInAppBrowser(): InAppBrowserInfo {
   let androidBrowserIntentUrl: string | null = null;
   let androidGenericIntentUrl: string | null = null;
   let iosSafariUrl: string | null = null;
+  let iosChromeUrl: string | null = null;
 
   if (externalBrowserUrl) {
     try {
@@ -109,25 +114,24 @@ export function detectInAppBrowser(): InAppBrowserInfo {
         const withoutProtocol = `${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
 
         if (isAndroid) {
-          // Opens Chrome directly on Android (where the user's Google profile is already saved).
-          androidBrowserIntentUrl = `intent://${withoutProtocol}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(
-            externalBrowserUrl
-          )};end`;
-          // Generic external browser fallback if Chrome is not installed.
-          androidGenericIntentUrl = `intent://${withoutProtocol}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(
-            externalBrowserUrl
-          )};end`;
+          // Opens system default external browser (Chrome, Samsung Internet, etc.) without looping back into WebView.
+          androidGenericIntentUrl = `intent://${withoutProtocol}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+          // Explicit Chrome target for users who prefer Chrome directly.
+          androidBrowserIntentUrl = `intent://${withoutProtocol}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end`;
         } else if (isIOS && parsed.protocol === 'https:') {
-          // Best-effort iOS Safari handoff scheme supported in several modern iOS in-app views.
           iosSafariUrl = `x-safari-https://${withoutProtocol}`;
+          iosChromeUrl = `googlechromes://${withoutProtocol}`;
         }
       }
     } catch {
       androidBrowserIntentUrl = null;
       androidGenericIntentUrl = null;
       iosSafariUrl = null;
+      iosChromeUrl = null;
     }
   }
+
+  const canNativeShare = typeof navigator.share === 'function';
 
   return {
     isInAppBrowser: kind !== null,
@@ -139,6 +143,8 @@ export function detectInAppBrowser(): InAppBrowserInfo {
     androidBrowserIntentUrl,
     androidGenericIntentUrl,
     iosSafariUrl,
+    iosChromeUrl,
+    canNativeShare,
     externalBrowserUrl,
     currentUrl,
   };
@@ -146,11 +152,12 @@ export function detectInAppBrowser(): InAppBrowserInfo {
 
 /**
  * Attempts a one-time automatic redirect out of Android in-app WebViews (TikTok/Instagram/etc.)
- * into the system Chrome browser so the user's saved Google profile can be used immediately.
+ * into the user's system browser so their saved Google profile can be used immediately.
  */
 export function attemptAutoRedirectToExternalBrowser(info: InAppBrowserInfo): boolean {
   if (typeof window === 'undefined') return false;
-  if (!info.isInAppBrowser || !info.isAndroid || !info.androidBrowserIntentUrl) {
+  const targetIntent = info.androidGenericIntentUrl || info.androidBrowserIntentUrl;
+  if (!info.isInAppBrowser || !info.isAndroid || !targetIntent) {
     return false;
   }
   try {
@@ -161,8 +168,20 @@ export function attemptAutoRedirectToExternalBrowser(info: InAppBrowserInfo): bo
   } catch {
     // Proceed even if sessionStorage is restricted in WebView
   }
-  window.location.href = info.androidBrowserIntentUrl;
+  window.location.href = targetIntent;
   return true;
+}
+
+export async function shareLinkNatively(url: string, title: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || !url) {
+    return false;
+  }
+  try {
+    await navigator.share({ title, url });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function consumeAutoAuthQueryParam(): boolean {

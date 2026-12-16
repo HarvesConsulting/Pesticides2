@@ -1,13 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CropType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   ActiveIngredientGuide,
   CROP_REFERENCE_PROFILES,
   CropThreatCategory,
+  getProgramActiveIngredientOptions,
+  ProgramActiveIngredientOption,
   ResolvedCropThreatEntry,
 } from '../data/cropsReferenceData';
 import {
+  MAX_PHOTO_CAPTION_LENGTH,
   MAX_REFERENCE_PHOTOS,
   SaveCropReferenceEntryInput,
 } from '../services/cropsReferenceDbService';
@@ -73,8 +76,12 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   const [crops, setCrops] = useState<CropType[]>([]);
   const [activeIngredients, setActiveIngredients] = useState<ActiveIngredientGuide[]>([]);
   const [imageDataUrls, setImageDataUrls] = useState<string[]>([]);
+  const [imageCaptions, setImageCaptions] = useState<string[]>([]);
   const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
   const [showEnglishFields, setShowEnglishFields] = useState(false);
+  const [showCatalogPicker, setShowCatalogPicker] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogScope, setCatalogScope] = useState<'selectedCrops' | 'all'>('selectedCrops');
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'reset' | null>(null);
 
@@ -86,6 +93,9 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     if (!isOpen) return;
     setLocalError(null);
     setConfirmAction(null);
+    setCatalogSearch('');
+    setShowCatalogPicker(focusSection === 'activeIngredients' || mode === 'create');
+    setCatalogScope('selectedCrops');
 
     if (mode === 'edit' && initialEntry) {
       setCategory(initialEntry.category);
@@ -117,7 +127,18 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
         baseAi.push({ nameUk: '', nameEn: '', groupCode: '', noteUk: '', noteEn: '' });
       }
       setActiveIngredients(baseAi);
-      setImageDataUrls(Array.isArray(initialEntry.imageDataUrls) ? [...initialEntry.imageDataUrls] : []);
+      const nextPhotos = Array.isArray(initialEntry.imageDataUrls)
+        ? [...initialEntry.imageDataUrls]
+        : [];
+      setImageDataUrls(nextPhotos);
+      setImageCaptions(
+        nextPhotos.map((_, idx) =>
+          Array.isArray(initialEntry.imageCaptions) &&
+          typeof initialEntry.imageCaptions[idx] === 'string'
+            ? initialEntry.imageCaptions[idx]
+            : ''
+        )
+      );
       setShowEnglishFields(false);
     } else {
       setCategory(initialCategory);
@@ -136,6 +157,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       setCrops(initialCrop ? [initialCrop] : []);
       setActiveIngredients([{ nameUk: '', nameEn: '', groupCode: '', noteUk: '', noteEn: '' }]);
       setImageDataUrls([]);
+      setImageCaptions([]);
       setShowEnglishFields(false);
     }
   }, [isOpen, mode, initialCategory, initialCrop, initialEntry, focusSection]);
@@ -155,6 +177,47 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       return () => window.clearTimeout(timer);
     }
   }, [isOpen, focusSection]);
+
+  const programAiOptions = useMemo(
+    () => getProgramActiveIngredientOptions(category, crops),
+    [category, crops]
+  );
+
+  const selectedCropOptionCount = useMemo(
+    () => programAiOptions.filter((opt) => opt.inSelectedCrops).length,
+    [programAiOptions]
+  );
+
+  const effectiveCatalogScope =
+    catalogScope === 'selectedCrops' && selectedCropOptionCount > 0 ? 'selectedCrops' : 'all';
+
+  const filteredProgramAiOptions = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return programAiOptions.filter((opt) => {
+      if (effectiveCatalogScope === 'selectedCrops' && !opt.inSelectedCrops) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        opt.nameUk.toLowerCase().includes(q) ||
+        opt.nameEn.toLowerCase().includes(q) ||
+        opt.groupCode.toLowerCase().includes(q) ||
+        opt.sampleProducts.some((p) => p.toLowerCase().includes(q))
+      );
+    });
+  }, [programAiOptions, effectiveCatalogScope, catalogSearch]);
+
+  const normalizeAiKey = (value: string) =>
+    value
+      .trim()
+      .replace(/\s*\+\s*/g, ' + ')
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+
+  const addedAiKeys = useMemo(
+    () => new Set(activeIngredients.map((ai) => normalizeAiKey(ai.nameUk)).filter(Boolean)),
+    [activeIngredients]
+  );
 
   if (!isOpen) return null;
 
@@ -202,6 +265,39 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     setActiveIngredients((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const handleToggleProgramAi = (option: ProgramActiveIngredientOption) => {
+    const optionKey = normalizeAiKey(option.nameUk);
+    setActiveIngredients((prev) => {
+      const existingIndex = prev.findIndex((ai) => normalizeAiKey(ai.nameUk) === optionKey);
+      if (existingIndex >= 0) {
+        return prev.filter((_, idx) => idx !== existingIndex);
+      }
+
+      const newEntry: ActiveIngredientGuide = {
+        nameUk: option.nameUk,
+        nameEn: option.nameEn || option.nameUk,
+        groupCode: option.groupCode,
+        noteUk: option.defaultNoteUk,
+        noteEn: option.defaultNoteEn || option.defaultNoteUk,
+      };
+
+      // Replace an initial empty placeholder row if the admin hasn't typed anything into it yet
+      const emptyIndex = prev.findIndex(
+        (ai) =>
+          !ai.nameUk.trim() &&
+          !(ai.groupCode || '').trim() &&
+          !ai.noteUk.trim() &&
+          !ai.nameEn.trim()
+      );
+      if (emptyIndex >= 0) {
+        return prev.map((item, idx) => (idx === emptyIndex ? newEntry : item));
+      }
+
+      if (prev.length >= 30) return prev;
+      return [...prev, newEntry];
+    });
+  };
+
   const handlePhotoFilesSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
     if (!fileList || fileList.length === 0) return;
@@ -227,6 +323,9 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
         compressed.push(dataUrl);
       }
       setImageDataUrls((prev) => [...prev, ...compressed].slice(0, MAX_REFERENCE_PHOTOS));
+      setImageCaptions((prev) =>
+        [...prev, ...compressed.map(() => '')].slice(0, MAX_REFERENCE_PHOTOS)
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setLocalError(msg || (isUk ? 'Не вдалося обробити фото.' : 'Failed to process photo.'));
@@ -238,6 +337,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
 
   const handleRemovePhoto = (index: number) => {
     setImageDataUrls((prev) => prev.filter((_, idx) => idx !== index));
+    setImageCaptions((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleMakePrimaryPhoto = (index: number) => {
@@ -246,6 +346,20 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       const next = [...prev];
       const [chosen] = next.splice(index, 1);
       next.unshift(chosen);
+      return next;
+    });
+    setImageCaptions((prev) => {
+      const aligned = imageDataUrls.map((_, idx) => prev[idx] ?? '');
+      const [chosen] = aligned.splice(index, 1);
+      aligned.unshift(chosen ?? '');
+      return aligned;
+    });
+  };
+
+  const handlePhotoCaptionChange = (index: number, value: string) => {
+    setImageCaptions((prev) => {
+      const next = imageDataUrls.map((_, idx) => prev[idx] ?? '');
+      next[index] = value;
       return next;
     });
   };
@@ -322,6 +436,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       differentialTipEn: differentialTipEn.trim() || differentialTipUk.trim(),
       activeIngredients: cleanedActiveIngredients,
       imageDataUrls,
+      imageCaptions: imageDataUrls.map((_, idx) => (imageCaptions[idx] || '').trim()),
       isCustom: mode === 'create' ? true : Boolean(initialEntry?.isCustom),
       ...(mode === 'edit' && initialEntry?.fungicideControlKey
         ? { fungicideControlKey: initialEntry.fungicideControlKey }
@@ -578,8 +693,8 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                   {isUk
-                    ? 'Додайте до 3 реальних фото симптомів — зображення автоматично стискаються для швидкого завантаження.'
-                    : 'Upload up to 3 real photos — images are compressed automatically.'}
+                    ? 'Додайте до 3 реальних фото симптомів та за потреби підпишіть кожне з них.'
+                    : 'Upload up to 3 real photos and optionally add a caption to each.'}
                 </p>
               </div>
               <div>
@@ -622,13 +737,31 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 {imageDataUrls.map((src, idx) => (
                   <div
                     key={`${idx}-${src.slice(-16)}`}
-                    className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b]"
+                    className="relative group flex flex-col rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b]"
                   >
                     <img
                       src={src}
-                      alt={isUk ? `Фото ${idx + 1}` : `Photo ${idx + 1}`}
+                      alt={
+                        imageCaptions[idx]?.trim() ||
+                        (isUk ? `Фото ${idx + 1}` : `Photo ${idx + 1}`)
+                      }
                       className="w-full h-32 object-cover"
                     />
+                    <div className="p-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e1526]">
+                      <input
+                        type="text"
+                        maxLength={MAX_PHOTO_CAPTION_LENGTH}
+                        value={imageCaptions[idx] || ''}
+                        onChange={(e) => handlePhotoCaptionChange(idx, e.target.value)}
+                        placeholder={
+                          isUk ? 'Підпис до фото (необов’язково)…' : 'Photo caption (optional)…'
+                        }
+                        aria-label={
+                          isUk ? `Підпис до фото ${idx + 1}` : `Caption for photo ${idx + 1}`
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
                     <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-white/95 dark:bg-[#11192b]/95 border-t border-slate-100 dark:border-slate-800 text-[11px]">
                       {idx === 0 ? (
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -751,19 +884,158 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {isUk
-                    ? 'Додайте або відредагуйте діючі речовини, їхні класи FRAC / IRAC / HRAC та короткі рекомендації.'
-                    : 'Add or edit active ingredients, FRAC/IRAC/HRAC group codes, and notes.'}
+                    ? 'Оберіть діючі речовини з бази програми або додайте власні з класами FRAC / IRAC / HRAC.'
+                    : 'Choose active ingredients from the app catalog or add custom ones with FRAC/IRAC/HRAC codes.'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleAddAi}
-                disabled={activeIngredients.length >= 30}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors disabled:opacity-40"
-              >
-                + {isUk ? 'Додати діючу речовину' : 'Add active ingredient'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCatalogPicker((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    showCatalogPicker
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
+                      : 'bg-white dark:bg-[#11192b] text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
+                  }`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                  </svg>
+                  <span>
+                    {showCatalogPicker
+                      ? isUk
+                        ? 'Сховати базу програми'
+                        : 'Hide app catalog'
+                      : isUk
+                      ? 'Обрати з бази програми'
+                      : 'Pick from app catalog'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddAi}
+                  disabled={activeIngredients.length >= 30}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors disabled:opacity-40"
+                >
+                  + {isUk ? 'Додати вручну' : 'Add manually'}
+                </button>
+              </div>
             </div>
+
+            {/* Program Active Ingredients Picker */}
+            {showCatalogPicker && (
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-[#0d1626] p-3.5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="relative flex-1">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                    </svg>
+                    <input
+                      type="text"
+                      value={catalogSearch}
+                      onChange={(e) => setCatalogSearch(e.target.value)}
+                      placeholder={
+                        isUk
+                          ? 'Пошук д.р., препарату (напр. Квадріс) або коду FRAC / IRAC…'
+                          : 'Search active ingredient, product, or FRAC / IRAC…'
+                      }
+                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+
+                  {selectedCropOptionCount > 0 && (
+                    <div className="inline-flex items-center p-0.5 rounded-lg bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setCatalogScope('selectedCrops')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                          effectiveCatalogScope === 'selectedCrops'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {isUk
+                          ? `Обрані культури (${selectedCropOptionCount})`
+                          : `Selected crops (${selectedCropOptionCount})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatalogScope('all')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                          effectiveCatalogScope === 'all'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {isUk
+                          ? `Уся база (${programAiOptions.length})`
+                          : `All (${programAiOptions.length})`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {filteredProgramAiOptions.length === 0 ? (
+                  <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {isUk
+                      ? 'За вашим запитом діючих речовин у базі програми не знайдено.'
+                      : 'No matching active ingredients found in catalog.'}
+                  </div>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {filteredProgramAiOptions.map((option) => {
+                      const isAdded = addedAiKeys.has(option.key);
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          onClick={() => handleToggleProgramAi(option)}
+                          className={`text-left rounded-lg border px-2.5 py-2 transition-colors flex items-start justify-between gap-2 ${
+                            isAdded
+                              ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] hover:border-emerald-400 dark:hover:border-emerald-500/50'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                                {isUk ? option.nameUk : option.nameEn || option.nameUk}
+                              </span>
+                              {option.groupCode && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                  {option.groupCode}
+                                </span>
+                              )}
+                            </div>
+                            {option.sampleProducts.length > 0 && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                {option.sampleProducts.join(', ')}
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            className={`mt-0.5 shrink-0 px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                              isAdded
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {isAdded ? '✓' : '+'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {activeIngredients.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">

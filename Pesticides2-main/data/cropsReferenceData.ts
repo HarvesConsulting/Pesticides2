@@ -1,6 +1,12 @@
 import { CropType, Fungicide, Herbicide, Insecticide, RotDiseaseKey } from '../types';
 import { cropData } from './cropData';
 import { getEffectiveFungicideRotDetails } from './fungicideRotDetails';
+import {
+  FRAC_CLASSES,
+  FUNGICIDE_AI_TO_FRAC,
+  INSECTICIDE_AI_TO_IRAC,
+  IRAC_CLASSES,
+} from './resistanceClasses';
 
 export type CropThreatCategory = 'diseases' | 'pests' | 'weeds';
 
@@ -29,6 +35,7 @@ export interface CropThreatEntry {
   differentialTipEn: string;
   activeIngredients: ActiveIngredientGuide[];
   imageDataUrls?: string[];
+  imageCaptions?: string[];
   // Optional hooks to cross-reference live products in cropData[crop]
   fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
   rotDetailKey?: RotDiseaseKey;
@@ -2169,3 +2176,247 @@ export function getMatchedCatalogProductsForThreat(
 
   return [];
 }
+
+export interface ProgramActiveIngredientOption {
+  key: string;
+  nameUk: string;
+  nameEn: string;
+  groupCode: string;
+  sampleProducts: string[];
+  defaultNoteUk: string;
+  defaultNoteEn: string;
+  inSelectedCrops: boolean;
+}
+
+function normalizeIngredientSpacing(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s*\+\s*/g, ' + ')
+    .replace(/\s+/g, ' ');
+}
+
+function formatIngredientDisplayName(raw: string): string {
+  const cleaned = normalizeIngredientSpacing(raw);
+  if (!cleaned) return '';
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function normalizeIngredientKey(raw: string): string {
+  return normalizeIngredientSpacing(raw).toLowerCase();
+}
+
+function resolveGroupCodeForIngredient(
+  category: CropThreatCategory,
+  rawAiUk: string,
+  explicitCode?: string
+): { groupCode: string; classNoteUk: string; classNoteEn: string } {
+  if (category === 'weeds') {
+    return { groupCode: '', classNoteUk: '', classNoteEn: '' };
+  }
+
+  const prefix = category === 'diseases' ? 'FRAC' : 'IRAC';
+  if (explicitCode && explicitCode.trim()) {
+    const trimmed = explicitCode.trim();
+    return {
+      groupCode: trimmed.toUpperCase().startsWith(prefix) ? trimmed : `${prefix} ${trimmed}`,
+      classNoteUk: '',
+      classNoteEn: '',
+    };
+  }
+
+  const lookup = category === 'diseases' ? FUNGICIDE_AI_TO_FRAC : INSECTICIDE_AI_TO_IRAC;
+  const metaMap = category === 'diseases' ? FRAC_CLASSES : IRAC_CLASSES;
+  const parts = normalizeIngredientSpacing(rawAiUk)
+    .toLowerCase()
+    .split(' + ')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const codes: string[] = [];
+  const groupNamesUk: string[] = [];
+  const groupNamesEn: string[] = [];
+
+  for (const part of parts) {
+    let code = lookup[part];
+    if (!code) {
+      for (const [knownKey, knownCode] of Object.entries(lookup)) {
+        if (part.includes(knownKey) || knownKey.includes(part)) {
+          code = knownCode;
+          break;
+        }
+      }
+    }
+    if (code && !codes.includes(code)) {
+      codes.push(code);
+      const meta = metaMap[code];
+      if (meta) {
+        if (meta.groupNameUK && !groupNamesUk.includes(meta.groupNameUK)) {
+          groupNamesUk.push(meta.groupNameUK);
+        }
+        if (meta.groupNameEN && !groupNamesEn.includes(meta.groupNameEN)) {
+          groupNamesEn.push(meta.groupNameEN);
+        }
+      }
+    }
+  }
+
+  return {
+    groupCode: codes.length > 0 ? `${prefix} ${codes.join(' + ')}` : '',
+    classNoteUk: groupNamesUk.slice(0, 2).join(' + '),
+    classNoteEn: groupNamesEn.slice(0, 2).join(' + '),
+  };
+}
+
+/**
+ * Collects unique active ingredients available in the app's pesticide catalog
+ * (fungicides for diseases, insecticides for pests, herbicides for weeds),
+ * enriched with FRAC/IRAC codes and sample product names.
+ */
+export function getProgramActiveIngredientOptions(
+  category: CropThreatCategory,
+  selectedCrops: CropType[] = []
+): ProgramActiveIngredientOption[] {
+  const selectedCropSet = new Set<CropType>(selectedCrops);
+  const map = new Map<
+    string,
+    {
+      nameUk: string;
+      nameEn: string;
+      groupCode: string;
+      products: Set<string>;
+      defaultNoteUk: string;
+      defaultNoteEn: string;
+      inSelectedCrops: boolean;
+    }
+  >();
+
+  const registerItem = (
+    crop: CropType,
+    rawAiUk: string,
+    rawAiEn: string | undefined,
+    productName: string,
+    explicitCode?: string,
+    fallbackNoteUk?: string,
+    fallbackNoteEn?: string
+  ) => {
+    const key = normalizeIngredientKey(rawAiUk);
+    if (!key) return;
+
+    const existing = map.get(key);
+    const inSelected = selectedCropSet.has(crop);
+    if (existing) {
+      if (productName) existing.products.add(productName.trim());
+      if (inSelected) existing.inSelectedCrops = true;
+      if (!existing.nameEn && rawAiEn?.trim()) {
+        existing.nameEn = formatIngredientDisplayName(rawAiEn);
+      }
+      if (!existing.groupCode && explicitCode) {
+        const resolved = resolveGroupCodeForIngredient(category, rawAiUk, explicitCode);
+        if (resolved.groupCode) existing.groupCode = resolved.groupCode;
+      }
+      return;
+    }
+
+    const { groupCode, classNoteUk, classNoteEn } = resolveGroupCodeForIngredient(
+      category,
+      rawAiUk,
+      explicitCode
+    );
+    const products = new Set<string>();
+    if (productName?.trim()) products.add(productName.trim());
+
+    map.set(key, {
+      nameUk: formatIngredientDisplayName(rawAiUk),
+      nameEn: rawAiEn?.trim() ? formatIngredientDisplayName(rawAiEn) : '',
+      groupCode,
+      products,
+      defaultNoteUk: classNoteUk || fallbackNoteUk || '',
+      defaultNoteEn: classNoteEn || fallbackNoteEn || '',
+      inSelectedCrops: inSelected,
+    });
+  };
+
+  for (const crop of Object.values(CropType)) {
+    const data = cropData[crop];
+    if (!data) continue;
+
+    if (category === 'diseases') {
+      for (const f of data.fungicides || []) {
+        const fallbackUk =
+          f.category === 1
+            ? 'Контактний фунгіцид'
+            : f.category === 3
+            ? 'Біологічний фунгіцид'
+            : 'Системний фунгіцид';
+        const fallbackEn =
+          f.category === 1
+            ? 'Contact fungicide'
+            : f.category === 3
+            ? 'Biological fungicide'
+            : 'Systemic fungicide';
+        registerItem(
+          crop,
+          f.activeIngredient,
+          f.activeIngredientEN,
+          f.productName,
+          f.fracCode,
+          fallbackUk,
+          fallbackEn
+        );
+      }
+    } else if (category === 'pests') {
+      for (const i of data.insecticides || []) {
+        const fallbackUk = i.systemicType
+          ? `Інсектицид (${i.systemicType})`
+          : 'Інсектицид';
+        registerItem(
+          crop,
+          i.activeIngredient,
+          i.activeIngredientEN,
+          i.productName,
+          i.iracCode,
+          fallbackUk,
+          'Insecticide'
+        );
+      }
+    } else {
+      for (const h of data.herbicides || []) {
+        const timingUk =
+          h.applicationTime === 'до'
+            ? 'Досходовий / ґрунтовий гербіцид'
+            : h.applicationTime === 'після'
+            ? 'Післясходовий гербіцид'
+            : 'Гербіцид до та після сходів';
+        const timingEn =
+          h.applicationTime === 'до'
+            ? 'Pre-emergence / soil herbicide'
+            : h.applicationTime === 'після'
+            ? 'Post-emergence herbicide'
+            : 'Pre/post-emergence herbicide';
+        registerItem(
+          crop,
+          h.activeIngredient,
+          h.activeIngredientEN,
+          h.productName,
+          undefined,
+          timingUk,
+          timingEn
+        );
+      }
+    }
+  }
+
+  return Array.from(map.entries())
+    .map(([key, item]) => ({
+      key,
+      nameUk: item.nameUk,
+      nameEn: item.nameEn,
+      groupCode: item.groupCode,
+      sampleProducts: Array.from(item.products).slice(0, 4),
+      defaultNoteUk: item.defaultNoteUk,
+      defaultNoteEn: item.defaultNoteEn,
+      inSelectedCrops: item.inSelectedCrops,
+    }))
+    .sort((a, b) => a.nameUk.localeCompare(b.nameUk, 'uk'));
+}
+

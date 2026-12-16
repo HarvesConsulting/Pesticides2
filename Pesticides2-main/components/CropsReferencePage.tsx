@@ -111,7 +111,7 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; caption?: string } | null>(null);
 
   const [editorState, setEditorState] = useState<EditorState>({
     isOpen: false,
@@ -122,13 +122,13 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   });
 
   useEffect(() => {
-    if (!lightboxPhotoUrl) return;
+    if (!lightboxPhoto) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxPhotoUrl(null);
+      if (e.key === 'Escape') setLightboxPhoto(null);
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxPhotoUrl]);
+  }, [lightboxPhoto]);
 
   useEffect(() => {
     if (!cloudUserUid) return;
@@ -399,6 +399,8 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
               rotDetailKey: entry.rotDetailKey,
               insecticideControlKey: entry.insecticideControlKey,
               weedKeywords: entry.weedKeywords,
+              imageDataUrls: entry.imageDataUrls,
+              imageCaptions: entry.imageCaptions,
             },
             existsInCloud
           );
@@ -702,27 +704,40 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
                         : 'grid-cols-1 sm:grid-cols-3'
                     }`}
                   >
-                    {selectedThreat.imageDataUrls.map((photoUrl, idx) => (
-                      <button
-                        key={`${idx}-${photoUrl.slice(-16)}`}
-                        type="button"
-                        onClick={() => setLightboxPhotoUrl(photoUrl)}
-                        className="group relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0d1424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                      >
-                        <img
-                          src={photoUrl}
-                          alt={`${isUk ? selectedThreat.nameUk : selectedThreat.nameEn} — ${idx + 1}`}
-                          className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
-                            selectedThreat.imageDataUrls!.length === 1
-                              ? 'max-h-80 sm:max-h-96'
-                              : 'h-48 sm:h-52'
-                          }`}
-                        />
-                        <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-950/65 text-white text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                          {isUk ? 'Збільшити' : 'Zoom'}
-                        </span>
-                      </button>
-                    ))}
+                    {selectedThreat.imageDataUrls.map((photoUrl, idx) => {
+                      const caption = selectedThreat.imageCaptions?.[idx]?.trim() || '';
+                      return (
+                        <button
+                          key={`${idx}-${photoUrl.slice(-16)}`}
+                          type="button"
+                          onClick={() => setLightboxPhoto({ url: photoUrl, caption })}
+                          className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192b] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        >
+                          <div className="relative w-full overflow-hidden bg-slate-100 dark:bg-[#0d1424]">
+                            <img
+                              src={photoUrl}
+                              alt={
+                                caption ||
+                                `${isUk ? selectedThreat.nameUk : selectedThreat.nameEn} — ${idx + 1}`
+                              }
+                              className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+                                selectedThreat.imageDataUrls!.length === 1
+                                  ? 'max-h-80 sm:max-h-96'
+                                  : 'h-48 sm:h-52'
+                              }`}
+                            />
+                            <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-950/65 text-white text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                              {isUk ? 'Збільшити' : 'Zoom'}
+                            </span>
+                          </div>
+                          {caption && (
+                            <div className="w-full px-3 py-2 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 border-t border-slate-100 dark:border-slate-800 leading-snug">
+                              {caption}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
               )}
@@ -1474,17 +1489,17 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
         />
       )}
 
-      {lightboxPhotoUrl && (
+      {lightboxPhoto && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setLightboxPhotoUrl(null)}
+          onClick={() => setLightboxPhoto(null)}
           role="dialog"
           aria-modal="true"
           aria-label={isUk ? 'Перегляд фото' : 'Photo preview'}
         >
           <button
             type="button"
-            onClick={() => setLightboxPhotoUrl(null)}
+            onClick={() => setLightboxPhoto(null)}
             aria-label={isUk ? 'Закрити' : 'Close'}
             className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors"
           >
@@ -1492,12 +1507,23 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          <img
-            src={lightboxPhotoUrl}
-            alt={isUk ? 'Збільшене фото' : 'Enlarged photo'}
+          <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-[88vh] rounded-2xl shadow-2xl object-contain"
-          />
+            className="flex flex-col items-center gap-3 max-w-4xl w-full"
+          >
+            <img
+              src={lightboxPhoto.url}
+              alt={lightboxPhoto.caption || (isUk ? 'Збільшене фото' : 'Enlarged photo')}
+              className={`max-w-full rounded-2xl shadow-2xl object-contain ${
+                lightboxPhoto.caption ? 'max-h-[78vh]' : 'max-h-[88vh]'
+              }`}
+            />
+            {lightboxPhoto.caption && (
+              <p className="max-w-2xl px-4 py-2 rounded-xl bg-slate-900/85 border border-white/10 text-center text-sm text-white/95 leading-snug">
+                {lightboxPhoto.caption}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </>

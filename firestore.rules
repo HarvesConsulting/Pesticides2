@@ -713,7 +713,7 @@ service cloud.firestore {
           'differentialTipUk', 'differentialTipEn',
           'activeIngredients', 'isCustom', 'isDeleted',
           'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
-          'imageDataUrls',
+          'imageDataUrls', 'imageCaptions',
           'updatedByUid', 'createdAt', 'updatedAt'
         ])
         && data.category in ['diseases', 'pests', 'weeds']
@@ -754,6 +754,13 @@ service cloud.firestore {
           && (data.imageDataUrls.size() < 2 || isValidChatImageDataUrl(data.imageDataUrls[1]))
           && (data.imageDataUrls.size() < 3 || isValidChatImageDataUrl(data.imageDataUrls[2]))
         ))
+        && (!('imageCaptions' in data) || (
+          data.imageCaptions is list
+          && data.imageCaptions.size() <= 3
+          && (data.imageCaptions.size() < 1 || (data.imageCaptions[0] is string && data.imageCaptions[0].size() <= 240))
+          && (data.imageCaptions.size() < 2 || (data.imageCaptions[1] is string && data.imageCaptions[1].size() <= 240))
+          && (data.imageCaptions.size() < 3 || (data.imageCaptions[2] is string && data.imageCaptions[2].size() <= 240))
+        ))
         && isValidId(data.updatedByUid)
         && data.updatedByUid == request.auth.uid
         && data.createdAt is timestamp
@@ -783,7 +790,7 @@ service cloud.firestore {
           'differentialTipUk', 'differentialTipEn',
           'activeIngredients', 'isCustom', 'isDeleted',
           'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
-          'imageDataUrls',
+          'imageDataUrls', 'imageCaptions',
           'updatedByUid', 'updatedAt'
         ]);
 

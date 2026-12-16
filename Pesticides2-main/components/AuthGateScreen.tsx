@@ -6,6 +6,7 @@ import {
   consumeAutoAuthQueryParam,
   copyCurrentLinkToClipboard,
   detectInAppBrowser,
+  shareLinkNatively,
   wasExplicitLogoutInSession,
 } from '../utils/inAppBrowser';
 
@@ -85,6 +86,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [showDirectIosLinks, setShowDirectIosLinks] = useState(false);
   const [isAutoRedirectingToBrowser, setIsAutoRedirectingToBrowser] = useState(false);
   const [arrivedFromExternalRedirect, setArrivedFromExternalRedirect] = useState(false);
   const hasTriggeredAutoAuthRef = useRef(false);
@@ -92,19 +94,23 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
 
   // Step 1: On first open inside Android in-app browsers (TikTok, Instagram, Facebook, etc.),
-  // automatically redirect once into the external Chrome browser where the user's Google profile is saved.
+  // automatically redirect once into the system browser where the user's Google profile is saved.
   useEffect(() => {
     if (!isAuthReady || firebaseUser) return;
-    if (!inAppBrowser.isInAppBrowser || !inAppBrowser.isAndroid || !inAppBrowser.androidBrowserIntentUrl) {
+    if (
+      !inAppBrowser.isInAppBrowser ||
+      !inAppBrowser.isAndroid ||
+      (!inAppBrowser.androidGenericIntentUrl && !inAppBrowser.androidBrowserIntentUrl)
+    ) {
       return;
     }
     const timer = window.setTimeout(() => {
       const started = attemptAutoRedirectToExternalBrowser(inAppBrowser);
       if (started) {
         setIsAutoRedirectingToBrowser(true);
-        window.setTimeout(() => setIsAutoRedirectingToBrowser(false), 3500);
+        window.setTimeout(() => setIsAutoRedirectingToBrowser(false), 3200);
       }
-    }, 180);
+    }, 150);
     return () => window.clearTimeout(timer);
   }, [isAuthReady, firebaseUser, inAppBrowser]);
 
@@ -143,31 +149,366 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const safeAvatarUrl =
     rememberedAccount && !avatarFailed ? getSafeAvatarUrl(rememberedAccount.photoURL) : null;
 
+  const targetShareUrl =
+    inAppBrowser.externalBrowserUrl || inAppBrowser.currentUrl || window.location.href;
+
   const handleCopyLink = async () => {
-    const ok = await copyCurrentLinkToClipboard(
-      inAppBrowser.externalBrowserUrl || inAppBrowser.currentUrl || window.location.href
-    );
+    const ok = await copyCurrentLinkToClipboard(targetShareUrl);
     if (ok) {
       setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 3000);
+      window.setTimeout(() => setLinkCopied(false), 3500);
     }
   };
 
-  const inAppMenuInstruction = (() => {
-    if (inAppBrowser.kind === 'tiktok') {
-      return isUk
-        ? 'Натисніть «•••» у правому верхньому куті та оберіть «Відкрити у браузері»'
-        : 'Tap «•••» in the top-right corner and choose «Open in browser»';
+  const handleNativeShare = async () => {
+    const shared = await shareLinkNatively(
+      targetShareUrl,
+      isUk ? 'Система захисту овочевих культур' : 'Vegetable Protection System'
+    );
+    if (!shared) {
+      await handleCopyLink();
     }
-    if (inAppBrowser.kind === 'instagram') {
-      return isUk
-        ? 'Натисніть «•••» у правому верхньому куті та оберіть «Відкрити в зовнішньому браузері»'
-        : 'Tap «•••» in the top-right corner and choose «Open in external browser»';
-    }
-    return isUk
-      ? 'Натисніть меню «•••» у куті екрана та оберіть «Відкрити у браузері»'
-      : 'Tap the «•••» menu in the corner and choose «Open in browser»';
-  })();
+  };
+
+  const targetBrowserName = inAppBrowser.isIOS ? 'Safari' : 'Chrome';
+
+  const openInBrowserStepLabel =
+    inAppBrowser.kind === 'instagram'
+      ? isUk
+        ? '«Відкрити в зовнішньому браузері»'
+        : '«Open in external browser»'
+      : isUk
+      ? '«Відкрити в браузері»'
+      : '«Open in browser»';
+
+  // Dedicated, distraction-free professional handoff experience for TikTok / Instagram / Facebook WebViews
+  if (isAuthReady && !firebaseUser && inAppBrowser.isInAppBrowser) {
+    return (
+      <div className="min-h-screen min-h-dvh flex flex-col bg-slate-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 relative overflow-x-hidden">
+        {/* Top-Right Visual Pointer directly below TikTok/Instagram's native «•••» menu */}
+        <div
+          className="fixed top-2 right-3 z-40 pointer-events-none flex flex-col items-end"
+          aria-hidden="true"
+        >
+          <div className="agro-tour-pointer-bob flex flex-col items-end">
+            <svg
+              className="w-6 h-6 text-emerald-600 dark:text-emerald-400 mr-2 drop-shadow-xs"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 19V5" />
+              <path d="M5 12l7-7 7 7" />
+            </svg>
+            <div className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+              <span>{isUk ? 'Натисніть' : 'Tap'}</span>
+              <span className="px-1.5 py-0.5 rounded bg-white/20 tracking-widest leading-none">
+                •••
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <main className="flex-1 flex items-center justify-center px-4 pt-16 pb-8">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#11192b] border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 space-y-5">
+            {/* Compact Brand Identity */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-5 h-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                    />
+                  </svg>
+                </div>
+                <span className="font-bold text-sm text-slate-900 dark:text-white leading-tight truncate">
+                  {isUk ? 'Система захисту овочів' : 'Vegetable Protection'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLanguage(isUk ? 'en' : 'uk')}
+                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0"
+              >
+                {isUk ? 'EN' : 'UA'}
+              </button>
+            </div>
+
+            {/* Calm, Executive Headline */}
+            <div className="space-y-1.5">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
+                {isUk
+                  ? `Відкрийте в ${targetBrowserName} для входу в 1 клік`
+                  : `Open in ${targetBrowserName} for 1-tap sign-in`}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                {isUk
+                  ? `У ${targetBrowserName} підтягнеться ваш збережений профіль Google — вхід відбудеться миттєво, без логіна та пароля.`
+                  : `${targetBrowserName} uses your saved Google profile for instant sign-in with no password required.`}
+              </p>
+            </div>
+
+            {/* Android Auto-Redirect Status */}
+            {isAutoRedirectingToBrowser && (
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                <span>
+                  {isUk
+                    ? 'Переходимо у системний браузер…'
+                    : 'Opening your system browser…'}
+                </span>
+              </div>
+            )}
+
+            {/* Clean 2-Step Visual Guide */}
+            <div className="rounded-xl bg-slate-50 dark:bg-[#0d1424] border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+              <div className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  1
+                </span>
+                <div className="text-sm text-slate-800 dark:text-slate-200 leading-snug">
+                  {isUk ? (
+                    <>
+                      Натисніть{' '}
+                      <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-slate-200/90 dark:bg-slate-700 font-bold text-xs tracking-widest text-slate-900 dark:text-white align-middle">
+                        •••
+                      </span>{' '}
+                      у правому верхньому куті {inAppBrowser.appNameUk}
+                    </>
+                  ) : (
+                    <>
+                      Tap{' '}
+                      <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-slate-200/90 dark:bg-slate-700 font-bold text-xs tracking-widest text-slate-900 dark:text-white align-middle">
+                        •••
+                      </span>{' '}
+                      in the top-right corner of {inAppBrowser.appNameEn}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  2
+                </span>
+                <div className="text-sm text-slate-800 dark:text-slate-200 leading-snug">
+                  {isUk ? 'Оберіть ' : 'Select '}
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {openInBrowserStepLabel}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Platform-Specific Working Actions (Zero Broken Buttons!) */}
+            <div className="space-y-2.5">
+              {inAppBrowser.isAndroid ? (
+                <>
+                  {inAppBrowser.androidGenericIntentUrl && (
+                    <a
+                      href={inAppBrowser.androidGenericIntentUrl}
+                      className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        />
+                      </svg>
+                      <span>{isUk ? 'Відкрити в браузері' : 'Open in browser'}</span>
+                    </a>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {inAppBrowser.androidBrowserIntentUrl && (
+                      <a
+                        href={inAppBrowser.androidBrowserIntentUrl}
+                        className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162038] hover:bg-slate-50 dark:hover:bg-[#1c2946] text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 text-center"
+                      >
+                        <span>{isUk ? 'Відкрити в Chrome' : 'Open in Chrome'}</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyLink()}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 ${
+                        linkCopied
+                          ? 'bg-emerald-50 dark:bg-emerald-500/20 border-emerald-400 text-emerald-800 dark:text-emerald-200'
+                          : 'bg-white dark:bg-[#162038] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2946]'
+                      }`}
+                    >
+                      <span>
+                        {linkCopied
+                          ? isUk
+                            ? 'Скопійовано ✓'
+                            : 'Copied ✓'
+                          : isUk
+                          ? 'Копіювати'
+                          : 'Copy link'}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* iOS reliable primary action: 1-tap copy with instant feedback */}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink()}
+                    className={`w-full min-h-[48px] px-4 py-3 rounded-xl font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 ${
+                      linkCopied
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white'
+                    }`}
+                  >
+                    {linkCopied ? (
+                      <>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="w-4 h-4 shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          aria-hidden="true"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>
+                          {isUk
+                            ? 'Посилання скопійовано — вставте в Safari'
+                            : 'Link copied — paste into Safari'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="w-4 h-4 shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          {isUk ? 'Скопіювати посилання для Safari' : 'Copy link for Safari'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  {inAppBrowser.canNativeShare && (
+                    <button
+                      type="button"
+                      onClick={() => void handleNativeShare()}
+                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162038] hover:bg-slate-50 dark:hover:bg-[#1c2946] text-slate-800 dark:text-slate-100 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"
+                        />
+                      </svg>
+                      <span>
+                        {isUk
+                          ? 'Поділитися / Відкрити через iPhone'
+                          : 'Share / Open via iPhone menu'}
+                      </span>
+                    </button>
+                  )}
+
+                  {/* Optional secondary deep-link triggers for iOS apps that allow URL schemes */}
+                  {(inAppBrowser.iosSafariUrl || inAppBrowser.iosChromeUrl) && (
+                    <div className="pt-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowDirectIosLinks((prev) => !prev)}
+                        className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      >
+                        {showDirectIosLinks
+                          ? isUk
+                            ? 'Сховати альтернативний перехід'
+                            : 'Hide direct launch links'
+                          : isUk
+                          ? 'Або спробувати прямий перехід у браузер'
+                          : 'Or try direct browser launch'}
+                      </button>
+
+                      {showDirectIosLinks && (
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          {inAppBrowser.iosSafariUrl && (
+                            <a
+                              href={inAppBrowser.iosSafariUrl}
+                              className="py-2 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162038]"
+                            >
+                              Safari
+                            </a>
+                          )}
+                          {inAppBrowser.iosChromeUrl && (
+                            <a
+                              href={inAppBrowser.iosChromeUrl}
+                              className="py-2 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162038]"
+                            >
+                              Chrome
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1 border-t border-slate-100 dark:border-slate-800">
+              {isUk
+                ? 'Потрібно зробити лише 1 раз — після входу браузер запам’ятає ваш профіль автоматично.'
+                : 'You only need to do this once — your browser remembers your session automatically.'}
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen min-h-dvh flex flex-col bg-gray-50 dark:bg-[#080d1a] text-slate-900 dark:text-slate-100 transition-colors duration-150">
@@ -257,156 +598,16 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                 </svg>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {inAppBrowser.isInAppBrowser
-                  ? isUk
-                    ? 'Відкрийте у звичайному браузері'
-                    : 'Open in your regular browser'
-                  : isUk
-                  ? 'Швидкий вхід через Google'
-                  : 'Quick sign-in with Google'}
+                {isUk ? 'Швидкий вхід через Google' : 'Quick sign-in with Google'}
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {inAppBrowser.isInAppBrowser
-                  ? isUk
-                    ? `Ви відкрили посилання у вбудованому браузері ${inAppBrowser.appNameUk}. Google блокує вхід у таких браузерах — відкрийте сайт у Chrome або Safari для входу в 1 клік.`
-                    : `You opened this link inside ${inAppBrowser.appNameEn}. Google blocks sign-in inside in-app browsers — open the site in Chrome or Safari for 1-tap sign-in.`
-                  : isUk
+                {isUk
                   ? 'Без введення логіна та пароля — використовується акаунт Google, вже збережений у вашому браузері.'
                   : 'No username or password required — uses the Google account already saved in your browser.'}
               </p>
             </div>
 
-            {inAppBrowser.isInAppBrowser && (
-              <div className="rounded-xl bg-amber-50/90 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 space-y-3.5">
-                <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-950 dark:text-amber-100">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                    />
-                  </svg>
-                  <div className="space-y-1">
-                    <p className="font-semibold">
-                      {isUk ? 'Як увійти без помилки:' : 'How to sign in smoothly:'}
-                    </p>
-                    <p className="text-amber-900/90 dark:text-amber-200/90 leading-snug">
-                      {inAppMenuInstruction}
-                    </p>
-                  </div>
-                </div>
-
-                {isAutoRedirectingToBrowser && (
-                  <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                    <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
-                    <span>
-                      {isUk
-                        ? 'Перенаправляємо у браузер Chrome… Якщо перехід не спрацював, натисніть кнопку нижче.'
-                        : 'Redirecting to Chrome browser… If it did not open, tap the button below.'}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  {inAppBrowser.isAndroid && inAppBrowser.androidBrowserIntentUrl && (
-                    <a
-                      href={inAppBrowser.androidBrowserIntentUrl}
-                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 text-center"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="w-4 h-4 shrink-0"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                        />
-                      </svg>
-                      <span>{isUk ? 'Відкрити у браузері (Chrome)' : 'Open in Chrome browser'}</span>
-                    </a>
-                  )}
-
-                  {inAppBrowser.isAndroid && inAppBrowser.androidGenericIntentUrl && (
-                    <a
-                      href={inAppBrowser.androidGenericIntentUrl}
-                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-[#152036] hover:bg-emerald-50/70 dark:hover:bg-[#1b2944] text-emerald-800 dark:text-emerald-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 text-center"
-                    >
-                      <span>{isUk ? 'Відкрити в іншому браузері' : 'Open in default browser'}</span>
-                    </a>
-                  )}
-
-                  {inAppBrowser.isIOS && inAppBrowser.iosSafariUrl && (
-                    <a
-                      href={inAppBrowser.iosSafariUrl}
-                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 text-center"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="w-4 h-4 shrink-0"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                        />
-                      </svg>
-                      <span>{isUk ? 'Відкрити у Safari' : 'Open in Safari'}</span>
-                    </a>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyLink()}
-                    className={`w-full min-h-[44px] px-4 py-2 rounded-xl border font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ${
-                      linkCopied
-                        ? 'bg-emerald-50 dark:bg-emerald-500/20 border-emerald-400 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
-                        : 'bg-white dark:bg-[#152036] border-amber-300 dark:border-amber-500/40 text-slate-800 dark:text-slate-100 hover:bg-amber-50/70 dark:hover:bg-[#1b2944]'
-                    }`}
-                  >
-                    {linkCopied ? (
-                      <>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                        <span>
-                          {isUk
-                            ? 'Посилання скопійовано — вставте в Chrome або Safari'
-                            : 'Link copied — paste into Chrome or Safari'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                        <span>{isUk ? 'Скопіювати посилання для браузера' : 'Copy link for browser'}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {arrivedFromExternalRedirect && !inAppBrowser.isInAppBrowser && !authError && (
+            {arrivedFromExternalRedirect && !authError && (
               <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
                 {isUk
                   ? 'Чудово — сайт відкрито у браузері! Натисніть кнопку нижче, щоб миттєво увійти через збережений профіль Google.'
@@ -434,21 +635,19 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
             {authError && (
               <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-xs sm:text-sm text-rose-800 dark:text-rose-200 space-y-2">
                 <p>{authError}</p>
-                {!inAppBrowser.isInAppBrowser && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyLink()}
-                    className="text-xs font-semibold underline text-rose-700 dark:text-rose-300"
-                  >
-                    {linkCopied
-                      ? isUk
-                        ? 'Посилання скопійовано ✓'
-                        : 'Link copied ✓'
-                      : isUk
-                      ? 'Скопіювати посилання, щоб відкрити в Chrome / Safari'
-                      : 'Copy link to open in Chrome / Safari'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLink()}
+                  className="text-xs font-semibold underline text-rose-700 dark:text-rose-300"
+                >
+                  {linkCopied
+                    ? isUk
+                      ? 'Посилання скопійовано ✓'
+                      : 'Link copied ✓'
+                    : isUk
+                    ? 'Скопіювати посилання, щоб відкрити в Chrome / Safari'
+                    : 'Copy link to open in Chrome / Safari'}
+                </button>
               </div>
             )}
 
@@ -519,11 +718,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   type="button"
                   onClick={() => void onSignInGoogle({ forceAccountPicker: false })}
                   disabled={isGoogleSigningIn}
-                  className={`w-full min-h-[50px] px-5 py-3 rounded-xl disabled:opacity-60 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
-                    inAppBrowser.isInAppBrowser
-                      ? 'bg-slate-50 hover:bg-slate-100 dark:bg-[#172238] dark:hover:bg-[#1e2c48] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
-                      : 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 dark:border-slate-600'
-                  }`}
+                  className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
                 >
                   {isGoogleSigningIn ? (
                     <>
@@ -533,15 +728,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   ) : (
                     <>
                       <GoogleLogoIcon className="w-5 h-5 shrink-0" />
-                      <span>
-                        {inAppBrowser.isInAppBrowser
-                          ? isUk
-                            ? 'Спробувати увійти з Google тут'
-                            : 'Try signing in with Google here'
-                          : isUk
-                          ? 'Увійти з Google'
-                          : 'Sign in with Google'}
-                      </span>
+                      <span>{isUk ? 'Увійти з Google' : 'Sign in with Google'}</span>
                     </>
                   )}
                 </button>
