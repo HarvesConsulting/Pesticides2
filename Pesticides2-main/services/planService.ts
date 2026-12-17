@@ -372,19 +372,42 @@ export const generateLocalProtectionPlan = (
                 }
             }
         } else {
-            const preferredSeedlingInsecticides = ['Верімарк', 'Актара', 'Конфідор', 'Конфідор Екстра'];
-            const seedlingInsecticidePool = sortByFreeStockPriority([
-                ...preferredSeedlingInsecticides
-                    .map(name => insecticidesList.find(i => i.productName === name))
+            const isCabbage = cropType === CropType.Cabbage;
+            const targetSeedlingInsecticideName = isCabbage ? 'Верімарк' : 'Актара';
+            const fallbackSeedlingInsecticides = isCabbage
+                ? ['Актара', 'Конфідор', 'Конфідор Екстра']
+                : ['Конфідор', 'Конфідор Екстра', 'Верімарк'];
+
+            const isAllowedForSeedling = (i: Insecticide): boolean =>
+                !isPreCare || Boolean(i.preCare) || i.productName.trim().toLowerCase() === 'актара';
+
+            const primarySeedlingInsecticide = insecticidesList.find(
+                i =>
+                    i.productName.trim().toLowerCase() === targetSeedlingInsecticideName.toLowerCase() &&
+                    isAllowedForSeedling(i)
+            );
+
+            const fallbackSeedlingInsecticidePool = sortByFreeStockPriority([
+                ...fallbackSeedlingInsecticides
+                    .map(name =>
+                        insecticidesList.find(
+                            i => i.productName.trim().toLowerCase() === name.toLowerCase()
+                        )
+                    )
                     .filter((i): i is Insecticide => Boolean(i)),
                 ...insecticidesList.filter(
                     i =>
                         i.applicationType === 'soil' &&
-                        !preferredSeedlingInsecticides.includes(i.productName) &&
+                        i.productName.trim().toLowerCase() !== targetSeedlingInsecticideName.toLowerCase() &&
+                        !fallbackSeedlingInsecticides.some(
+                            name => name.toLowerCase() === i.productName.trim().toLowerCase()
+                        ) &&
                         i.productName !== 'Пірінекс Супер'
                 ),
-            ]).filter(i => !isPreCare || i.preCare || i.productName === 'Актара');
-            const seedlingInsecticide = seedlingInsecticidePool[0];
+            ]).filter(isAllowedForSeedling);
+
+            const seedlingInsecticide =
+                primarySeedlingInsecticide || fallbackSeedlingInsecticidePool[0];
 
             const preferredSeedlingFungicides = ['Превікур Енерджі', 'Магнікур Енерджи', 'Магнікур Фіно'];
             const seedlingFungicidePool = sortByFreeStockPriority([
