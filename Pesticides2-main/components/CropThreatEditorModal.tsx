@@ -5,6 +5,7 @@ import {
   ActiveIngredientGuide,
   CROP_REFERENCE_PROFILES,
   CropThreatCategory,
+  getAutoSuggestedForThreatDraft,
   getProgramActiveIngredientOptions,
   ProgramActiveIngredientOption,
   ResolvedCropThreatEntry,
@@ -88,6 +89,8 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   const activeIngredientsSectionRef = useRef<HTMLDivElement | null>(null);
   const photosSectionRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const userTouchedAiRef = useRef<boolean>(false);
+  const lastAutoFillSignatureRef = useRef<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -96,6 +99,8 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     setCatalogSearch('');
     setShowCatalogPicker(focusSection === 'activeIngredients' || mode === 'create');
     setCatalogScope('selectedCrops');
+    userTouchedAiRef.current = mode === 'edit';
+    lastAutoFillSignatureRef.current = '';
 
     if (mode === 'edit' && initialEntry) {
       setCategory(initialEntry.category);
@@ -219,6 +224,48 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     [activeIngredients]
   );
 
+  const autoSuggestedControl = useMemo(
+    () =>
+      getAutoSuggestedForThreatDraft({
+        category,
+        crops,
+        nameUk,
+        nameEn,
+        latinName,
+        subTypeUk,
+        fungicideControlKey: mode === 'edit' ? initialEntry?.fungicideControlKey : undefined,
+        rotDetailKey: mode === 'edit' ? initialEntry?.rotDetailKey : undefined,
+        insecticideControlKey: mode === 'edit' ? initialEntry?.insecticideControlKey : undefined,
+        weedKeywords: mode === 'edit' ? initialEntry?.weedKeywords : undefined,
+      }),
+    [category, crops, nameUk, nameEn, latinName, subTypeUk, mode, initialEntry]
+  );
+
+  const missingAutoSuggestedAi = useMemo(() => {
+    if (!autoSuggestedControl) return [];
+    return autoSuggestedControl.activeIngredients.filter(
+      (ai) => !addedAiKeys.has(normalizeAiKey(ai.nameUk))
+    );
+  }, [autoSuggestedControl, addedAiKeys]);
+
+  // Automatically populate effective active ingredients when creating a new recognized disease/pest/weed
+  // (or when editing an entry that has no active ingredients yet) until the admin manually customizes them.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (userTouchedAiRef.current) return;
+    if (!autoSuggestedControl || autoSuggestedControl.activeIngredients.length === 0) return;
+
+    const signature = `${category}|${autoSuggestedControl.match.rotDetailKey || ''}|${
+      autoSuggestedControl.match.fungicideControlKey || ''
+    }|${autoSuggestedControl.match.insecticideControlKey || ''}|${(
+      autoSuggestedControl.match.weedKeywords || []
+    ).join(',')}|${crops.join(',')}`;
+
+    if (signature === lastAutoFillSignatureRef.current) return;
+    lastAutoFillSignatureRef.current = signature;
+    setActiveIngredients(autoSuggestedControl.activeIngredients.slice(0, 14));
+  }, [isOpen, category, crops, autoSuggestedControl]);
+
   if (!isOpen) return null;
 
   const toggleCrop = (crop: CropType) => {
@@ -248,6 +295,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     field: keyof ActiveIngredientGuide,
     value: string
   ) => {
+    userTouchedAiRef.current = true;
     setActiveIngredients((prev) =>
       prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
     );
@@ -255,6 +303,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
 
   const handleAddAi = () => {
     if (activeIngredients.length >= 30) return;
+    userTouchedAiRef.current = true;
     setActiveIngredients((prev) => [
       ...prev,
       { nameUk: '', nameEn: '', groupCode: '', noteUk: '', noteEn: '' },
@@ -262,10 +311,31 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   };
 
   const handleRemoveAi = (index: number) => {
+    userTouchedAiRef.current = true;
     setActiveIngredients((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const handlePullAllAutoSuggestedAi = () => {
+    if (!autoSuggestedControl || autoSuggestedControl.activeIngredients.length === 0) return;
+    userTouchedAiRef.current = true;
+    setActiveIngredients((prev) => {
+      const cleanedExisting = prev.filter(
+        (ai) =>
+          ai.nameUk.trim() ||
+          (ai.groupCode || '').trim() ||
+          ai.noteUk.trim() ||
+          ai.nameEn.trim()
+      );
+      const existingKeys = new Set(cleanedExisting.map((ai) => normalizeAiKey(ai.nameUk)));
+      const additions = autoSuggestedControl.activeIngredients.filter(
+        (ai) => !existingKeys.has(normalizeAiKey(ai.nameUk))
+      );
+      return [...cleanedExisting, ...additions].slice(0, 30);
+    });
+  };
+
   const handleToggleProgramAi = (option: ProgramActiveIngredientOption) => {
+    userTouchedAiRef.current = true;
     const optionKey = normalizeAiKey(option.nameUk);
     setActiveIngredients((prev) => {
       const existingIndex = prev.findIndex((ai) => normalizeAiKey(ai.nameUk) === optionKey);
@@ -418,6 +488,20 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
 
     const cleanedSignsEn = identificationEn.map((s) => s.trim()).filter(Boolean);
 
+    const resolvedFungicideControlKey =
+      (mode === 'edit' ? initialEntry?.fungicideControlKey : undefined) ||
+      autoSuggestedControl?.match.fungicideControlKey;
+    const resolvedRotDetailKey =
+      (mode === 'edit' ? initialEntry?.rotDetailKey : undefined) ||
+      autoSuggestedControl?.match.rotDetailKey;
+    const resolvedInsecticideControlKey =
+      (mode === 'edit' ? initialEntry?.insecticideControlKey : undefined) ||
+      autoSuggestedControl?.match.insecticideControlKey;
+    const resolvedWeedKeywords =
+      (mode === 'edit' && initialEntry?.weedKeywords && initialEntry.weedKeywords.length > 0
+        ? initialEntry.weedKeywords
+        : undefined) || autoSuggestedControl?.match.weedKeywords;
+
     const payload: SaveCropReferenceEntryInput = {
       ...(mode === 'edit' && initialEntry ? { id: initialEntry.id } : {}),
       category,
@@ -438,17 +522,13 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       imageDataUrls,
       imageCaptions: imageDataUrls.map((_, idx) => (imageCaptions[idx] || '').trim()),
       isCustom: mode === 'create' ? true : Boolean(initialEntry?.isCustom),
-      ...(mode === 'edit' && initialEntry?.fungicideControlKey
-        ? { fungicideControlKey: initialEntry.fungicideControlKey }
+      ...(resolvedFungicideControlKey ? { fungicideControlKey: resolvedFungicideControlKey } : {}),
+      ...(resolvedRotDetailKey ? { rotDetailKey: resolvedRotDetailKey } : {}),
+      ...(resolvedInsecticideControlKey
+        ? { insecticideControlKey: resolvedInsecticideControlKey }
         : {}),
-      ...(mode === 'edit' && initialEntry?.rotDetailKey
-        ? { rotDetailKey: initialEntry.rotDetailKey }
-        : {}),
-      ...(mode === 'edit' && initialEntry?.insecticideControlKey
-        ? { insecticideControlKey: initialEntry.insecticideControlKey }
-        : {}),
-      ...(mode === 'edit' && initialEntry?.weedKeywords && initialEntry.weedKeywords.length > 0
-        ? { weedKeywords: initialEntry.weedKeywords }
+      ...(resolvedWeedKeywords && resolvedWeedKeywords.length > 0
+        ? { weedKeywords: resolvedWeedKeywords }
         : {}),
     };
 
@@ -921,6 +1001,74 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Auto-Detected Effective Products & Active Ingredients from App Database */}
+            {autoSuggestedControl && autoSuggestedControl.products.length > 0 && (
+              <div className="rounded-xl border border-emerald-300/80 dark:border-emerald-500/40 bg-emerald-50/75 dark:bg-emerald-500/10 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>
+                        {isUk
+                          ? `Розпізнано в програмі: «${autoSuggestedControl.match.matchedLabelUk}»`
+                          : `Matched in app database: "${autoSuggestedControl.match.matchedLabelEn}"`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-emerald-800/90 dark:text-emerald-300/90">
+                      {isUk
+                        ? `Автоматично підтягнуто ${autoSuggestedControl.products.length} ефективних препаратів із бази програми для обраних культур.`
+                        : `Automatically matched ${autoSuggestedControl.products.length} effective catalog products for selected crops.`}
+                    </p>
+                  </div>
+
+                  {missingAutoSuggestedAi.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handlePullAllAutoSuggestedAi}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors shrink-0"
+                    >
+                      <span>
+                        {isUk
+                          ? `Підтягнути ефективні д.р. (+${missingAutoSuggestedAi.length})`
+                          : `Pull effective AIs (+${missingAutoSuggestedAi.length})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {autoSuggestedControl.products.slice(0, 10).map((prod) => (
+                    <span
+                      key={prod.productName}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/90 dark:bg-[#11192b] border border-emerald-200/80 dark:border-emerald-500/30 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                    >
+                      <span>{prod.productName}</span>
+                      {prod.code && (
+                        <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                          {prod.code}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                  {autoSuggestedControl.products.length > 10 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                      +{autoSuggestedControl.products.length - 10} {isUk ? 'ще' : 'more'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Program Active Ingredients Picker */}
             {showCatalogPicker && (

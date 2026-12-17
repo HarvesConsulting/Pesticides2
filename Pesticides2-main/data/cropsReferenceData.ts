@@ -2056,6 +2056,418 @@ export function getMergedCropThreatsByCategory(
   return result;
 }
 
+export interface InferredThreatProgramMatch {
+  matchedLabelUk: string;
+  matchedLabelEn: string;
+  fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
+  rotDetailKey?: RotDiseaseKey;
+  insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
+  weedKeywords?: string[];
+  matchedBuiltInEntryId?: string;
+}
+
+const ROT_DISEASE_MATCH_RULES: Array<{
+  key: RotDiseaseKey;
+  labelUk: string;
+  labelEn: string;
+  fungicideControlKey: 'rots' | 'rootRots';
+  patterns: RegExp[];
+}> = [
+  {
+    key: 'anthracnose',
+    labelUk: 'Антракноз',
+    labelEn: 'Anthracnose',
+    fungicideControlKey: 'rots',
+    patterns: [/антракноз/i, /anthracnos/i, /colletotrichum/i],
+  },
+  {
+    key: 'alternaria',
+    labelUk: 'Альтернаріоз',
+    labelEn: 'Alternaria blight',
+    fungicideControlKey: 'rots',
+    patterns: [/альтернаріоз/i, /альтернариоз/i, /суха плямистість/i, /alternaria/i, /early blight/i],
+  },
+  {
+    key: 'grayMold',
+    labelUk: 'Сіра гниль',
+    labelEn: 'Gray mold',
+    fungicideControlKey: 'rots',
+    patterns: [/сіра гниль/i, /сірої гнилі/i, /серая гниль/i, /ботритис/i, /botrytis/i, /gray mold/i, /grey mould/i],
+  },
+  {
+    key: 'whiteMold',
+    labelUk: 'Біла гниль (склеротиніоз)',
+    labelEn: 'White mold (Sclerotinia)',
+    fungicideControlKey: 'rots',
+    patterns: [/біла гниль/i, /білої гнилі/i, /склеротиніоз/i, /sclerotinia/i, /white mold/i],
+  },
+  {
+    key: 'powderyMildew',
+    labelUk: 'Борошниста роса',
+    labelEn: 'Powdery mildew',
+    fungicideControlKey: 'rots',
+    patterns: [/(?<!несправжн[аяєї]\s)борошнист/i, /powdery mildew/i, /erysiphe/i, /leveillula/i, /podosphaera/i, /oidium/i, /golovinomyces/i],
+  },
+  {
+    key: 'septoria',
+    labelUk: 'Септоріоз / церкоспороз',
+    labelEn: 'Septoria / Cercospora leaf spot',
+    fungicideControlKey: 'rots',
+    patterns: [/септоріоз/i, /церкоспороз/i, /біла плямистість/i, /septoria/i, /cercospora/i],
+  },
+  {
+    key: 'stemphylium',
+    labelUk: 'Стемфіліоз',
+    labelEn: 'Stemphylium leaf blight',
+    fungicideControlKey: 'rots',
+    patterns: [/стемфіліоз/i, /стемпфіліоз/i, /stemphylium/i],
+  },
+  {
+    key: 'cladosporium',
+    labelUk: 'Кладоспоріоз (бура плямистість)',
+    labelEn: 'Cladosporium leaf mold',
+    fungicideControlKey: 'rots',
+    patterns: [/кладоспоріоз/i, /бура плямистість/i, /оливкова плямистість/i, /cladosporium/i, /passalora/i, /fulvia/i],
+  },
+  {
+    key: 'phoma',
+    labelUk: 'Фомоз',
+    labelEn: 'Phoma',
+    fungicideControlKey: 'rots',
+    patterns: [/фомоз/i, /phoma/i, /leptosphaeria/i],
+  },
+  {
+    key: 'fusarium',
+    labelUk: 'Фузаріоз',
+    labelEn: 'Fusarium wilt / rot',
+    fungicideControlKey: 'rootRots',
+    patterns: [/фузаріоз/i, /фузариоз/i, /трахеомікоз/i, /fusarium/i],
+  },
+];
+
+const PEST_MATCH_RULES: Array<{
+  key: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
+  labelUk: string;
+  labelEn: string;
+  patterns: RegExp[];
+}> = [
+  {
+    key: 'aphids',
+    labelUk: 'Попелиці',
+    labelEn: 'Aphids',
+    patterns: [/попелиц/i, /тля/i, /aphid/i, /myzus/i, /aphis/i, /brevicoryne/i],
+  },
+  {
+    key: 'thrips',
+    labelUk: 'Трипси',
+    labelEn: 'Thrips',
+    patterns: [/трипс/i, /thrips/i, /frankliniella/i],
+  },
+  {
+    key: 'whiteflies',
+    labelUk: 'Білокрилка',
+    labelEn: 'Whiteflies',
+    patterns: [/білокрил/i, /белокрыл/i, /whitefl/i, /trialeurodes/i, /bemisia/i],
+  },
+  {
+    key: 'mites',
+    labelUk: 'Кліщі',
+    labelEn: 'Mites',
+    patterns: [/кліщ/i, /клещ/i, /павутинн/i, /mite/i, /tetranychus/i, /acari/i, /eriophy/i],
+  },
+  {
+    key: 'lepidoptera',
+    labelUk: 'Лускокрилі (совки, молі, білани)',
+    labelEn: 'Lepidoptera (caterpillars, moths)',
+    patterns: [
+      /совк/i,
+      /міл[ьія]/i,
+      /мол[ьіяі]/i,
+      /білан/i,
+      /вогнівк/i,
+      /листокрут/i,
+      /плодожер/i,
+      /гусін/i,
+      /гусен/i,
+      /лускокрил/i,
+      /метелик/i,
+      /tuta\s*absoluta/i,
+      /helicoverpa/i,
+      /plutella/i,
+      /pieris/i,
+      /mamestra/i,
+      /ostrinia/i,
+      /agrotis/i,
+      /spodoptera/i,
+      /lepidoptera/i,
+      /caterpillar/i,
+      /moth/i,
+    ],
+  },
+  {
+    key: 'coleoptera',
+    labelUk: 'Твердокрилі (жуки, блішки, дротяники)',
+    labelEn: 'Coleoptera (beetles, flea beetles, wireworms)',
+    patterns: [
+      /колорад/i,
+      /жук/i,
+      /блішк/i,
+      /блошк/i,
+      /дротяник/i,
+      /ковалик/i,
+      /довгоносик/i,
+      /прихованохоботник/i,
+      /хрущ/i,
+      /листоїд/i,
+      /твердокрил/i,
+      /leptinotarsa/i,
+      /phyllotreta/i,
+      /agriotes/i,
+      /ceutorhynchus/i,
+      /melolontha/i,
+      /coleoptera/i,
+      /beetle/i,
+      /wireworm/i,
+    ],
+  },
+];
+
+function findMatchingBuiltInEntry(
+  category: CropThreatCategory,
+  searchText: string
+): CropThreatEntry | undefined {
+  const lib =
+    category === 'diseases'
+      ? DISEASES_LIBRARY
+      : category === 'pests'
+      ? PESTS_LIBRARY
+      : WEEDS_LIBRARY;
+
+  const normalized = searchText.trim().toLowerCase();
+  if (!normalized || normalized.length < 3) return undefined;
+
+  for (const entry of Object.values(lib)) {
+    const primaryUk = entry.nameUk.split('(')[0].trim().toLowerCase();
+    const primaryEn = entry.nameEn.split('(')[0].trim().toLowerCase();
+    const latinTokens = entry.latinName
+      .toLowerCase()
+      .split(/[/,()]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 5);
+
+    if (
+      (primaryUk.length >= 4 && normalized.includes(primaryUk)) ||
+      (primaryEn.length >= 4 && normalized.includes(primaryEn)) ||
+      latinTokens.some((lt) => normalized.includes(lt.split(' ')[0]))
+    ) {
+      return entry;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Automatically recognizes a disease, pest, or weed entered by the admin against
+ * the application's built-in fungicide/insecticide/herbicide control spectrum.
+ */
+export function inferProgramThreatControlMatch(input: {
+  category: CropThreatCategory;
+  nameUk?: string;
+  nameEn?: string;
+  latinName?: string;
+  subTypeUk?: string;
+  fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
+  rotDetailKey?: RotDiseaseKey;
+  insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
+  weedKeywords?: string[];
+}): InferredThreatProgramMatch | null {
+  const searchText = [input.nameUk, input.nameEn, input.latinName, input.subTypeUk]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+
+  const builtInMatch = searchText ? findMatchingBuiltInEntry(input.category, searchText) : undefined;
+
+  if (input.category === 'diseases') {
+    if (input.rotDetailKey) {
+      const rule = ROT_DISEASE_MATCH_RULES.find((r) => r.key === input.rotDetailKey);
+      return {
+        matchedLabelUk: rule?.labelUk || input.nameUk || input.rotDetailKey,
+        matchedLabelEn: rule?.labelEn || input.nameEn || input.rotDetailKey,
+        rotDetailKey: input.rotDetailKey,
+        fungicideControlKey: input.fungicideControlKey || rule?.fungicideControlKey || 'rots',
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    if (input.fungicideControlKey) {
+      const labelMap = {
+        bacteriosis: { uk: 'Бактеріози', en: 'Bacterial diseases' },
+        phytophthora: { uk: 'Фітофтороз / пероноспороз (ооміцети)', en: 'Late blight / downy mildew' },
+        rootRots: { uk: 'Кореневі та прикореневі гнилі', en: 'Root rots' },
+        rots: { uk: 'Гнилі та плямистості', en: 'Rots & leaf spots' },
+      } as const;
+      return {
+        matchedLabelUk: labelMap[input.fungicideControlKey].uk,
+        matchedLabelEn: labelMap[input.fungicideControlKey].en,
+        fungicideControlKey: input.fungicideControlKey,
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    if (!searchText) return null;
+
+    // 1. Check specific oomycetes (downy mildew / late blight) before powdery mildew!
+    if (
+      /фітофтор|фитофтор|пероноспор|несправжн[аяєї]\s+борошнист|мілдью|phytophthora|peronospora|pseudoperonospora|bremia|late blight|downy mildew/i.test(
+        searchText
+      )
+    ) {
+      return {
+        matchedLabelUk: 'Фітофтороз / пероноспороз (ооміцети)',
+        matchedLabelEn: 'Late blight / downy mildew',
+        fungicideControlKey: 'phytophthora',
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    // 2. Check bacteriosis
+    if (
+      /бактер|xanthomonas|pseudomonas|clavibacter|erwinia|pectobacterium|мокра гниль|судинний бактеріоз|bacterial/i.test(
+        searchText
+      )
+    ) {
+      return {
+        matchedLabelUk: 'Бактеріальні хвороби (бактеріози)',
+        matchedLabelEn: 'Bacterial diseases',
+        fungicideControlKey: 'bacteriosis',
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    // 3. Check the 10 specific rot & foliar fungal disease keys
+    for (const rule of ROT_DISEASE_MATCH_RULES) {
+      if (rule.patterns.some((re) => re.test(searchText))) {
+        return {
+          matchedLabelUk: rule.labelUk,
+          matchedLabelEn: rule.labelEn,
+          rotDetailKey: rule.key,
+          fungicideControlKey: rule.fungicideControlKey,
+          matchedBuiltInEntryId: builtInMatch?.id,
+        };
+      }
+    }
+
+    // 4. Check root rots / soilborne fungal diseases
+    if (
+      /коренев|прикоренев|чорна ніжк|кіла|ризоктоніоз|пітіум|вертицил|в['’]янен|вянен|pythium|rhizoctonia|verticillium|plasmodiophora|root rot|damping/i.test(
+        searchText
+      )
+    ) {
+      return {
+        matchedLabelUk: 'Кореневі та прикореневі гнилі',
+        matchedLabelEn: 'Root & soilborne rots',
+        fungicideControlKey: 'rootRots',
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    // 5. Fallback to built-in disease match or generic fungal rots / spots
+    if (builtInMatch && (builtInMatch.rotDetailKey || builtInMatch.fungicideControlKey)) {
+      return {
+        matchedLabelUk: builtInMatch.nameUk,
+        matchedLabelEn: builtInMatch.nameEn,
+        rotDetailKey: builtInMatch.rotDetailKey,
+        fungicideControlKey: builtInMatch.fungicideControlKey,
+        matchedBuiltInEntryId: builtInMatch.id,
+      };
+    }
+
+    if (/гнил|плямист|ірж|парш|гельмінтоспор|аскохіт|сажк|puccinia|ascochyta|blight|spot|rot/i.test(searchText)) {
+      return {
+        matchedLabelUk: 'Грибкові гнилі та плямистості',
+        matchedLabelEn: 'Fungal rots & leaf spots',
+        fungicideControlKey: 'rots',
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    return null;
+  }
+
+  if (input.category === 'pests') {
+    if (input.insecticideControlKey) {
+      const rule = PEST_MATCH_RULES.find((r) => r.key === input.insecticideControlKey);
+      return {
+        matchedLabelUk: rule?.labelUk || input.insecticideControlKey,
+        matchedLabelEn: rule?.labelEn || input.insecticideControlKey,
+        insecticideControlKey: input.insecticideControlKey,
+        matchedBuiltInEntryId: builtInMatch?.id,
+      };
+    }
+
+    if (!searchText) return null;
+
+    for (const rule of PEST_MATCH_RULES) {
+      if (rule.patterns.some((re) => re.test(searchText))) {
+        return {
+          matchedLabelUk: rule.labelUk,
+          matchedLabelEn: rule.labelEn,
+          insecticideControlKey: rule.key,
+          matchedBuiltInEntryId: builtInMatch?.id,
+        };
+      }
+    }
+
+    if (builtInMatch?.insecticideControlKey) {
+      return {
+        matchedLabelUk: builtInMatch.nameUk,
+        matchedLabelEn: builtInMatch.nameEn,
+        insecticideControlKey: builtInMatch.insecticideControlKey,
+        matchedBuiltInEntryId: builtInMatch.id,
+      };
+    }
+
+    return null;
+  }
+
+  // Weeds
+  if (input.weedKeywords && input.weedKeywords.length > 0) {
+    return {
+      matchedLabelUk: input.nameUk || builtInMatch?.nameUk || 'Бур’ян',
+      matchedLabelEn: input.nameEn || builtInMatch?.nameEn || 'Weed',
+      weedKeywords: input.weedKeywords,
+      matchedBuiltInEntryId: builtInMatch?.id,
+    };
+  }
+
+  if (builtInMatch?.weedKeywords && builtInMatch.weedKeywords.length > 0) {
+    return {
+      matchedLabelUk: builtInMatch.nameUk,
+      matchedLabelEn: builtInMatch.nameEn,
+      weedKeywords: builtInMatch.weedKeywords,
+      matchedBuiltInEntryId: builtInMatch.id,
+    };
+  }
+
+  const weedNameUk = (input.nameUk || '').trim().toLowerCase();
+  if (weedNameUk.length >= 4) {
+    const tokens = weedNameUk
+      .split(/[\s,()/]+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 4 && !['види', 'звичайний', 'звичайна', 'польовий', 'польова', 'біла', 'чорний'].includes(w));
+    if (tokens.length > 0) {
+      return {
+        matchedLabelUk: (input.nameUk || '').trim(),
+        matchedLabelEn: (input.nameEn || input.nameUk || '').trim(),
+        weedKeywords: tokens.slice(0, 4),
+      };
+    }
+  }
+
+  return null;
+}
+
 /**
  * Cross-references the application's real crop pesticide catalog (cropData[crop])
  * to surface matching products for the chosen crop & threat.
@@ -2079,6 +2491,15 @@ export function getMatchedCatalogProductsForThreat(
     return out;
   };
 
+  const inferred = inferProgramThreatControlMatch(threat);
+  const effectiveRotKey = threat.rotDetailKey || inferred?.rotDetailKey;
+  const effectiveFungicideKey = threat.fungicideControlKey || inferred?.fungicideControlKey;
+  const effectiveInsecticideKey = threat.insecticideControlKey || inferred?.insecticideControlKey;
+  const effectiveWeedKeywords =
+    threat.weedKeywords && threat.weedKeywords.length > 0
+      ? threat.weedKeywords
+      : inferred?.weedKeywords || [];
+
   // Helper to match products by active ingredient text for admin-created custom threats
   const aiTokens = threat.activeIngredients
     .flatMap((ai) => `${ai.nameUk} ${ai.nameEn}`.split(/[/+,()]/))
@@ -2095,57 +2516,66 @@ export function getMatchedCatalogProductsForThreat(
     const fungicides: Fungicide[] = data.fungicides || [];
     const matched = fungicides
       .filter((f) => {
-        if (threat.rotDetailKey) {
+        if (effectiveRotKey) {
           const rotDetails = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
-          if (rotDetails && rotDetails[threat.rotDetailKey]) {
+          if (rotDetails && rotDetails[effectiveRotKey]) {
             return true;
           }
-        }
-        if (threat.fungicideControlKey && f.controls?.[threat.fungicideControlKey]) {
-          if (threat.rotDetailKey) {
-            const rotDetails = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
-            return Boolean(rotDetails && rotDetails[threat.rotDetailKey]);
+          if (effectiveFungicideKey === 'rootRots' && f.controls?.rootRots) {
+            return true;
           }
+          return false;
+        }
+        if (effectiveFungicideKey && f.controls?.[effectiveFungicideKey]) {
           return true;
         }
-        if (!threat.fungicideControlKey && !threat.rotDetailKey) {
+        if (!effectiveFungicideKey && !effectiveRotKey) {
           return matchesByActiveIngredient(f.activeIngredient, f.activeIngredientEN);
         }
         return false;
       })
-      .map((f) => ({
-        productName: f.productName,
-        activeIngredient: f.activeIngredient,
-        activeIngredientEN: f.activeIngredientEN,
-        code: f.fracCode ? `FRAC ${f.fracCode}` : undefined,
-        extraNote: f.rateField || f.rateHome || undefined,
-      }));
-    return dedupe(matched).slice(0, 14);
+      .map((f) => {
+        const resolved = resolveGroupCodeForIngredient('diseases', f.activeIngredient, f.fracCode);
+        return {
+          productName: f.productName,
+          activeIngredient: formatIngredientDisplayName(f.activeIngredient),
+          activeIngredientEN: f.activeIngredientEN
+            ? formatIngredientDisplayName(f.activeIngredientEN)
+            : undefined,
+          code: resolved.groupCode || undefined,
+          extraNote: f.rateField || f.rateHome || undefined,
+        };
+      });
+    return dedupe(matched).slice(0, 24);
   }
 
   if (threat.category === 'pests') {
-    const key = threat.insecticideControlKey;
     const insecticides: Insecticide[] = data.insecticides || [];
     const matched = insecticides
       .filter((i) =>
-        key
-          ? Boolean(i.controls?.[key])
+        effectiveInsecticideKey
+          ? Boolean(i.controls?.[effectiveInsecticideKey])
           : matchesByActiveIngredient(i.activeIngredient, i.activeIngredientEN)
       )
-      .map((i) => ({
-        productName: i.productName,
-        activeIngredient: i.activeIngredient,
-        activeIngredientEN: i.activeIngredientEN,
-        code: i.iracCode ? `IRAC ${i.iracCode}` : undefined,
-        extraNote: i.rateField || i.rateHome || undefined,
-      }));
-    return dedupe(matched).slice(0, 14);
+      .map((i) => {
+        const resolved = resolveGroupCodeForIngredient('pests', i.activeIngredient, i.iracCode);
+        return {
+          productName: i.productName,
+          activeIngredient: formatIngredientDisplayName(i.activeIngredient),
+          activeIngredientEN: i.activeIngredientEN
+            ? formatIngredientDisplayName(i.activeIngredientEN)
+            : undefined,
+          code: resolved.groupCode || undefined,
+          extraNote: i.rateField || i.rateHome || undefined,
+        };
+      });
+    return dedupe(matched).slice(0, 24);
   }
 
   if (threat.category === 'weeds') {
     const herbicides: Herbicide[] = data.herbicides || [];
-    const hasKeywords = Boolean(threat.weedKeywords && threat.weedKeywords.length > 0);
-    const keywords = (threat.weedKeywords || []).map((k) => k.toLowerCase());
+    const hasKeywords = effectiveWeedKeywords.length > 0;
+    const keywords = effectiveWeedKeywords.map((k) => k.toLowerCase());
     const matched: MatchedCatalogProduct[] = [];
     for (const h of herbicides) {
       if (hasKeywords) {
@@ -2156,8 +2586,10 @@ export function getMatchedCatalogProductsForThreat(
         if (isSensitive || isModerate) {
           matched.push({
             productName: h.productName,
-            activeIngredient: h.activeIngredient,
-            activeIngredientEN: h.activeIngredientEN,
+            activeIngredient: formatIngredientDisplayName(h.activeIngredient),
+            activeIngredientEN: h.activeIngredientEN
+              ? formatIngredientDisplayName(h.activeIngredientEN)
+              : undefined,
             code: h.applicationTime ? `${h.applicationTime}` : undefined,
             extraNote: isSensitive ? 'чутливий' : 'помірно чутливий',
           });
@@ -2165,16 +2597,168 @@ export function getMatchedCatalogProductsForThreat(
       } else if (matchesByActiveIngredient(h.activeIngredient, h.activeIngredientEN)) {
         matched.push({
           productName: h.productName,
-          activeIngredient: h.activeIngredient,
-          activeIngredientEN: h.activeIngredientEN,
+          activeIngredient: formatIngredientDisplayName(h.activeIngredient),
+          activeIngredientEN: h.activeIngredientEN
+            ? formatIngredientDisplayName(h.activeIngredientEN)
+            : undefined,
           code: h.applicationTime ? `${h.applicationTime}` : undefined,
         });
       }
     }
-    return dedupe(matched).slice(0, 14);
+    return dedupe(matched).slice(0, 24);
   }
 
   return [];
+}
+
+/**
+ * Derives deduplicated ActiveIngredientGuide entries directly from matched catalog products.
+ */
+export function deriveActiveIngredientsFromCatalogProducts(
+  category: CropThreatCategory,
+  products: MatchedCatalogProduct[],
+  maxItems = 14
+): ActiveIngredientGuide[] {
+  const byAi = new Map<
+    string,
+    {
+      nameUk: string;
+      nameEn: string;
+      groupCode: string;
+      products: string[];
+    }
+  >();
+
+  for (const prod of products) {
+    const key = normalizeIngredientKey(prod.activeIngredient);
+    if (!key) continue;
+    const existing = byAi.get(key);
+    if (existing) {
+      if (!existing.products.includes(prod.productName)) {
+        existing.products.push(prod.productName);
+      }
+      if (!existing.nameEn && prod.activeIngredientEN) {
+        existing.nameEn = formatIngredientDisplayName(prod.activeIngredientEN);
+      }
+      if (!existing.groupCode && prod.code && /^(FRAC|IRAC|HRAC)\b/i.test(prod.code)) {
+        existing.groupCode = prod.code;
+      }
+      continue;
+    }
+
+    const resolved = resolveGroupCodeForIngredient(
+      category,
+      prod.activeIngredient,
+      prod.code && /^(FRAC|IRAC|HRAC)\b/i.test(prod.code) ? prod.code : undefined
+    );
+    byAi.set(key, {
+      nameUk: formatIngredientDisplayName(prod.activeIngredient),
+      nameEn: prod.activeIngredientEN
+        ? formatIngredientDisplayName(prod.activeIngredientEN)
+        : formatIngredientDisplayName(prod.activeIngredient),
+      groupCode: resolved.groupCode,
+      products: [prod.productName],
+    });
+  }
+
+  return Array.from(byAi.values())
+    .slice(0, maxItems)
+    .map((item) => {
+      const sample = item.products.slice(0, 3).join(', ');
+      const extra = item.products.length > 3 ? ` (+${item.products.length - 3})` : '';
+      return {
+        nameUk: item.nameUk,
+        nameEn: item.nameEn || item.nameUk,
+        ...(item.groupCode ? { groupCode: item.groupCode } : {}),
+        noteUk: `Препарати в програмі: ${sample}${extra}`,
+        noteEn: `Catalog products: ${sample}${extra}`,
+      };
+    });
+}
+
+export interface AutoSuggestedThreatControlResult {
+  match: InferredThreatProgramMatch;
+  products: MatchedCatalogProduct[];
+  activeIngredients: ActiveIngredientGuide[];
+}
+
+/**
+ * Given an admin's draft disease/pest/weed name & selected crops, automatically infers
+ * the program control key and gathers effective products and active ingredients from cropData.
+ */
+export function getAutoSuggestedForThreatDraft(draft: {
+  category: CropThreatCategory;
+  crops: CropType[];
+  nameUk: string;
+  nameEn?: string;
+  latinName?: string;
+  subTypeUk?: string;
+  fungicideControlKey?: 'bacteriosis' | 'phytophthora' | 'rots' | 'rootRots';
+  rotDetailKey?: RotDiseaseKey;
+  insecticideControlKey?: 'aphids' | 'thrips' | 'whiteflies' | 'mites' | 'lepidoptera' | 'coleoptera';
+  weedKeywords?: string[];
+}): AutoSuggestedThreatControlResult | null {
+  const match = inferProgramThreatControlMatch(draft);
+  if (!match) return null;
+
+  const syntheticThreat: CropThreatEntry = {
+    id: '__draft__',
+    category: draft.category,
+    nameUk: draft.nameUk,
+    nameEn: draft.nameEn || draft.nameUk,
+    latinName: draft.latinName || '',
+    subTypeUk: draft.subTypeUk || '',
+    subTypeEn: draft.subTypeUk || '',
+    riskLevel: 'high',
+    descriptionUk: '',
+    descriptionEn: '',
+    identificationUk: [],
+    identificationEn: [],
+    differentialTipUk: '',
+    differentialTipEn: '',
+    activeIngredients: [],
+    fungicideControlKey: match.fungicideControlKey,
+    rotDetailKey: match.rotDetailKey,
+    insecticideControlKey: match.insecticideControlKey,
+    weedKeywords: match.weedKeywords,
+  };
+
+  const targetCrops = draft.crops.length > 0 ? draft.crops : Object.values(CropType);
+  const seenProducts = new Set<string>();
+  const products: MatchedCatalogProduct[] = [];
+
+  for (const crop of targetCrops) {
+    const matchedForCrop = getMatchedCatalogProductsForThreat(crop, syntheticThreat);
+    for (const prod of matchedForCrop) {
+      const key = prod.productName.trim().toLowerCase();
+      if (seenProducts.has(key)) continue;
+      seenProducts.add(key);
+      products.push(prod);
+    }
+  }
+
+  // Fallback across all crops if the chosen crop subset had zero entries for this threat
+  if (products.length === 0 && draft.crops.length > 0) {
+    for (const crop of Object.values(CropType)) {
+      const matchedForCrop = getMatchedCatalogProductsForThreat(crop, syntheticThreat);
+      for (const prod of matchedForCrop) {
+        const key = prod.productName.trim().toLowerCase();
+        if (seenProducts.has(key)) continue;
+        seenProducts.add(key);
+        products.push(prod);
+      }
+    }
+  }
+
+  if (products.length === 0) return null;
+
+  const activeIngredients = deriveActiveIngredientsFromCatalogProducts(draft.category, products, 16);
+
+  return {
+    match,
+    products: products.slice(0, 24),
+    activeIngredients,
+  };
 }
 
 export interface ProgramActiveIngredientOption {

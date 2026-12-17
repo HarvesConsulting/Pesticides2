@@ -5,6 +5,7 @@ import {
   CloudCropReferenceEntry,
   CROP_REFERENCE_PROFILES,
   CropThreatCategory,
+  deriveActiveIngredientsFromCatalogProducts,
   getCropReferenceProfile,
   getMatchedCatalogProductsForThreat,
   getMergedCropThreatsByCategory,
@@ -220,6 +221,27 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
     if (!selectedCrop || !selectedThreat) return [];
     return getMatchedCatalogProductsForThreat(selectedCrop, selectedThreat);
   }, [selectedCrop, selectedThreat]);
+
+  const effectiveActiveIngredients = useMemo(() => {
+    if (!selectedThreat) return [];
+    if (selectedThreat.activeIngredients.length > 0) {
+      return selectedThreat.activeIngredients;
+    }
+    if (matchedCatalogProducts.length > 0) {
+      return deriveActiveIngredientsFromCatalogProducts(
+        selectedThreat.category,
+        matchedCatalogProducts,
+        14
+      );
+    }
+    return [];
+  }, [selectedThreat, matchedCatalogProducts]);
+
+  const isAutoDerivedActiveIngredients = Boolean(
+    selectedThreat &&
+      selectedThreat.activeIngredients.length === 0 &&
+      effectiveActiveIngredients.length > 0
+  );
 
   const categoryLabel = (cat: CropThreatCategory): string => {
     if (cat === 'diseases') return isUk ? 'Хвороби' : 'Diseases';
@@ -838,45 +860,56 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
                   </div>
                 </div>
 
-                {selectedThreat.activeIngredients.length === 0 ? (
+                {effectiveActiveIngredients.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-4 text-sm text-slate-500 dark:text-slate-400">
                     {isUk
                       ? 'Перелік ефективних діючих речовин ще не заповнено.'
                       : 'No active ingredients listed yet.'}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {selectedThreat.activeIngredients.map((ai, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-4 space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white leading-snug">
-                              {isUk ? ai.nameUk : ai.nameEn}
-                            </div>
-                            {ai.nameEn && ai.nameEn !== ai.nameUk && (
-                              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                {isUk ? ai.nameEn : ai.nameUk}
+                  <div className="space-y-2.5">
+                    {isAutoDerivedActiveIngredients && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                        <span>
+                          {isUk
+                            ? 'Підібрано автоматично з бази препаратів програми'
+                            : 'Auto-matched from app product database'}
+                        </span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {effectiveActiveIngredients.map((ai, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-4 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white leading-snug">
+                                {isUk ? ai.nameUk : ai.nameEn}
                               </div>
+                              {ai.nameEn && ai.nameEn !== ai.nameUk && (
+                                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                  {isUk ? ai.nameEn : ai.nameUk}
+                                </div>
+                              )}
+                            </div>
+                            {ai.groupCode && (
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap shrink-0 tabular-nums ${accentTheme.codeBadge}`}
+                              >
+                                {ai.groupCode}
+                              </span>
                             )}
                           </div>
-                          {ai.groupCode && (
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap shrink-0 tabular-nums ${accentTheme.codeBadge}`}
-                            >
-                              {ai.groupCode}
-                            </span>
+                          {(isUk ? ai.noteUk : ai.noteEn) && (
+                            <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                              {isUk ? ai.noteUk : ai.noteEn}
+                            </p>
                           )}
                         </div>
-                        {(isUk ? ai.noteUk : ai.noteEn) && (
-                          <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1 border-t border-slate-100 dark:border-slate-800/80">
-                            {isUk ? ai.noteUk : ai.noteEn}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 )}
               </section>
@@ -1106,9 +1139,23 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
 
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
                         <span className="font-medium text-slate-500 dark:text-slate-400">
-                          {isUk
-                            ? `Діючих речовин: ${item.activeIngredients.length}`
-                            : `Active ingredients: ${item.activeIngredients.length}`}
+                          {(() => {
+                            if (item.activeIngredients.length > 0) {
+                              return isUk
+                                ? `Діючих речовин: ${item.activeIngredients.length}`
+                                : `Active ingredients: ${item.activeIngredients.length}`;
+                            }
+                            const autoMatchedCount = getMatchedCatalogProductsForThreat(
+                              selectedCrop,
+                              item
+                            ).length;
+                            if (autoMatchedCount > 0) {
+                              return isUk
+                                ? `Препаратів у базі: ${autoMatchedCount}`
+                                : `Catalog products: ${autoMatchedCount}`;
+                            }
+                            return isUk ? 'Діючих речовин: 0' : 'Active ingredients: 0';
+                          })()}
                         </span>
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                           <span>{isUk ? 'Детальніше' : 'Details'}</span>
