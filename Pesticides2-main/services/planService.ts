@@ -11,6 +11,10 @@ import {
     extractCropRateFromRegistryScope,
     StateRegistryEntry,
 } from './stateRegistryService';
+import {
+    EuActiveSubstance,
+    isProductApprovedInEu,
+} from './euPesticidesService';
 
 export interface FreeStockPrioritizationOptions {
     freeStockMap?: Map<string, FreeStockRemainder>;
@@ -22,6 +26,20 @@ export interface UaLawFilterOptions {
     isUaLawOnly?: boolean;
     stateRegistryEntries?: StateRegistryEntry[];
 }
+
+export interface EuLawFilterOptions {
+    isEuLawOnly?: boolean;
+    euSubstances?: EuActiveSubstance[];
+}
+
+export const isProductPermittedInEu = (
+    productName: string,
+    activeIngredient: string,
+    activeIngredientEN: string | undefined,
+    euSubstances: EuActiveSubstance[]
+): boolean => {
+    return isProductApprovedInEu(productName, activeIngredient, activeIngredientEN, euSubstances);
+};
 
 export const isProductRegisteredInUaForCrop = (
     productName: string,
@@ -85,7 +103,8 @@ export const generateLocalProtectionPlan = (
     compatibilityDb?: TankMixCompatibilityDatabase,
     customCropData?: Record<CropType, CropData>,
     freeStockOptions?: FreeStockPrioritizationOptions,
-    uaLawOptions?: UaLawFilterOptions
+    uaLawOptions?: UaLawFilterOptions,
+    euLawOptions?: EuLawFilterOptions
 ): Plan[] => {
     const allCropData = customCropData || cropData;
     const crop = allCropData[cropType];
@@ -255,6 +274,21 @@ export const generateLocalProtectionPlan = (
             }
         }
         insecticidesList = uaInsecticides;
+    }
+
+    const isEuLawOnly = Boolean(euLawOptions?.isEuLawOnly);
+    const euSubstances = euLawOptions?.euSubstances;
+
+    if (isEuLawOnly) {
+        if (!euSubstances || euSubstances.length === 0) {
+            return [];
+        }
+        fungicidesList = fungicidesList.filter(f =>
+            isProductPermittedInEu(f.productName, f.activeIngredient, f.activeIngredientEN, euSubstances)
+        );
+        insecticidesList = insecticidesList.filter(i =>
+            isProductPermittedInEu(i.productName, i.activeIngredient, i.activeIngredientEN, euSubstances)
+        );
     }
 
     if (isAdamaOnly) {

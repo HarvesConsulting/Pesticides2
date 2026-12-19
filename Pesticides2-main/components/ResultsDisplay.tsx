@@ -69,6 +69,7 @@ interface ResultsDisplayProps {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   initialArea?: string;
   initialSowingDate?: string;
   initialFieldName?: string;
@@ -141,6 +142,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   isPreCare,
   isAdamaOnly,
   isUaLawOnly,
+  isEuLawOnly,
   initialArea = '',
   initialSowingDate = '',
   initialFieldName = '',
@@ -410,6 +412,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         isPreCare,
         isAdamaOnly,
         isUaLawOnly,
+        isEuLawOnly,
     };
 
     setIsSaving(true);
@@ -478,6 +481,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       isPreCare,
       isAdamaOnly,
       isUaLawOnly,
+      isEuLawOnly,
       isLocked: editingPlanIsLocked,
     };
 
@@ -541,6 +545,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       isPreCare,
       isAdamaOnly,
       isUaLawOnly,
+      isEuLawOnly,
     };
 
     setIsSavingClone(true);
@@ -579,6 +584,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         isPreCare,
         isAdamaOnly,
         isUaLawOnly,
+        isEuLawOnly,
     };
 
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
@@ -1429,6 +1435,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 isPreCare={isPreCare}
                 isAdamaOnly={isAdamaOnly}
                 isUaLawOnly={isUaLawOnly}
+                isEuLawOnly={isEuLawOnly}
                 plan={comparedSystemPlan || integratedSystemPlan}
                 onSaveTemplate={onSaveTemplate}
                 onOpenTemplates={onOpenTemplates}
@@ -1466,6 +1473,15 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             >
               <span aria-hidden="true" className="text-slate-300">·</span>
               <span>{t('uaLawOnlyTitle')}</span>
+            </span>
+          )}
+          {problemType === ProblemType.Integrated && isEuLawOnly && (
+            <span
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-indigo-800 whitespace-nowrap"
+              title={t('euLawOnlyTooltip')}
+            >
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span>{t('euLawOnlyTitle')}</span>
             </span>
           )}
         </div>

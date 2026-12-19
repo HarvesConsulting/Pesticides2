@@ -158,6 +158,7 @@ export interface SavedPlan {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   isLocked?: boolean;
 }
 
@@ -219,6 +220,7 @@ export interface ProtectionTemplate {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   plan: Plan[];
   createdAtMs?: number;
   updatedAtMs?: number;
@@ -541,6 +543,7 @@ export interface OperationalPlan {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   plan: OperationalTreatment[];
   createdAtMs?: number;
   updatedAtMs?: number;

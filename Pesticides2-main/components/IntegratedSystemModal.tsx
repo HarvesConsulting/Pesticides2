@@ -18,7 +18,8 @@ interface IntegratedSystemModalProps {
     isAdamaOnly: boolean,
     prioritizeFreeStock: boolean,
     optionalArea?: string,
-    isUaLawOnly?: boolean
+    isUaLawOnly?: boolean,
+    isEuLawOnly?: boolean
   ) => void;
   cropType?: CropType | null;
   plotType?: PlotType | null;
@@ -26,7 +27,7 @@ interface IntegratedSystemModalProps {
   freeStockItems?: ModalFreeStockItem[];
 }
 
-type TooltipId = 'period' | 'area' | 'freeStock' | 'preCare' | 'adama' | 'uaLaw';
+type TooltipId = 'period' | 'area' | 'freeStock' | 'preCare' | 'adama' | 'uaLaw' | 'euLaw';
 
 interface SettingTooltipProps {
   id: TooltipId;
@@ -113,6 +114,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const [isUaLawOnly, setIsUaLawOnly] = useState(false);
+  const [isEuLawOnly, setIsEuLawOnly] = useState(false);
   const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
   const [optionalArea, setOptionalArea] = useState(initialArea);
   const [activeTooltip, setActiveTooltip] = useState<TooltipId | null>(null);
@@ -125,6 +127,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
       setIsPreCare(false);
       setIsAdamaOnly(false);
       setIsUaLawOnly(false);
+      setIsEuLawOnly(false);
       setPrioritizeFreeStock(true);
       setOptionalArea(initialArea);
       setActiveTooltip(null);
@@ -156,7 +159,8 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
         isAdamaOnly,
         prioritizeFreeStock,
         optionalArea.trim(),
-        isUaLawOnly
+        isUaLawOnly,
+        isEuLawOnly
       );
     }
   };
@@ -373,7 +377,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
             </div>
           </div>
 
-          <div className="mb-3.5 p-3 bg-amber-50 rounded-lg border border-amber-200">
+          <div className="mb-2.5 p-3 bg-amber-50 rounded-lg border border-amber-200">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <input
@@ -420,6 +424,57 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
                   <path d="M9 12l2 2 4-4" />
                 </svg>
                 UA
+              </span>
+            </div>
+          </div>
+
+          <div className="mb-3.5 p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <input
+                  id="eu-law-checkbox"
+                  type="checkbox"
+                  checked={isEuLawOnly}
+                  onChange={(e) => setIsEuLawOnly(e.target.checked)}
+                  className="h-4.5 w-4.5 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded shrink-0"
+                />
+                <label
+                  htmlFor="eu-law-checkbox"
+                  className="text-slate-900 font-semibold select-none cursor-pointer text-sm leading-snug"
+                >
+                  {t('euLawOnlyTitle')}
+                </label>
+                <SettingTooltip
+                  id="euLaw"
+                  activeTooltip={activeTooltip}
+                  setActiveTooltip={setActiveTooltip}
+                  ariaLabel={t('settingHintLabel', { setting: t('euLawOnlyTitle') })}
+                  placement="top"
+                  align="left"
+                  content={
+                    <div className="space-y-1">
+                      <p className="font-semibold text-indigo-300">{t('euLawOnlyDescription')}</p>
+                      <p>{t('euLawOnlyTooltip')}</p>
+                    </div>
+                  }
+                />
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-900 whitespace-nowrap shrink-0">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-3.5 w-3.5 text-indigo-600 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7.5l1.1 2.3 2.5.4-1.8 1.8.4 2.5-2.2-1.2-2.2 1.2.4-2.5-1.8-1.8 2.5-.4L12 7.5z" />
+                </svg>
+                EU
               </span>
             </div>
           </div>
@@ -475,6 +530,10 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
               <div className="pt-1 border-t border-slate-200">
                 <p className="font-semibold text-amber-800">{t('uaLawOnlyTitle')}:</p>
                 <p className="mt-0.5">{t('uaLawOnlyDescription')}. {t('uaLawOnlyTooltip')}</p>
+              </div>
+              <div className="pt-1 border-t border-slate-200">
+                <p className="font-semibold text-indigo-800">{t('euLawOnlyTitle')}:</p>
+                <p className="mt-0.5">{t('euLawOnlyDescription')}. {t('euLawOnlyTooltip')}</p>
               </div>
             </div>
           </CollapsibleInfo>

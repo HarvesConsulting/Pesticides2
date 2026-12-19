@@ -63,6 +63,7 @@ export interface CreateProtectionTemplateInput {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   plan: Plan[];
 }
 
@@ -110,6 +111,7 @@ function sanitizeTemplatePayload(uid: string, input: CreateProtectionTemplateInp
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
     isUaLawOnly: Boolean(input.isUaLawOnly),
+    isEuLawOnly: Boolean(input.isEuLawOnly),
     plan: sanitizedTreatments,
   };
 
@@ -155,6 +157,7 @@ function mapProtectionTemplatesSnapshot(
       isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
       isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
       isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
+      isEuLawOnly: typeof data.isEuLawOnly === 'boolean' ? data.isEuLawOnly : undefined,
       plan: Array.isArray(data.plan) ? (data.plan as Plan[]) : [],
       createdAtMs: getTimestampMillis(data.createdAt),
       updatedAtMs: getTimestampMillis(data.updatedAt),
@@ -233,6 +236,7 @@ export async function createProtectionTemplate(
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
+      isEuLawOnly: sanitized.isEuLawOnly as boolean,
       plan: sanitized.plan as Plan[],
       createdAtMs: Date.now(),
       updatedAtMs: Date.now(),

@@ -757,6 +757,22 @@ export function checkProductEuRegistration(
   };
 }
 
+export function isProductApprovedInEu(
+  productName: string,
+  activeIngredient: string,
+  activeIngredientEN: string | undefined,
+  substances: EuActiveSubstance[]
+): boolean {
+  if (!substances || substances.length === 0) return false;
+  const result = checkProductEuRegistration(
+    productName,
+    activeIngredient,
+    activeIngredientEN,
+    substances
+  );
+  return result.overallStatus === 'approved' || result.overallStatus === 'approved_warning';
+}
+
 export function analyzePlanEuRegistration(
   plan: Plan[],
   substances: EuActiveSubstance[]

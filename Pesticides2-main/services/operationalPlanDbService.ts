@@ -173,6 +173,7 @@ export function buildOperationalPlanFromBase(
     isPreCare: Boolean(basePlan.isPreCare),
     isAdamaOnly: Boolean(basePlan.isAdamaOnly),
     isUaLawOnly: Boolean(basePlan.isUaLawOnly),
+    isEuLawOnly: Boolean(basePlan.isEuLawOnly),
     plan: operationalTreatments,
   };
 }
@@ -205,6 +206,7 @@ function normalizeComparableBaseFields(planLike: {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
 }) {
   const cropType = String(planLike.cropType || '').trim().slice(0, 80);
   const plotType: PlotType = planLike.plotType === 'home' ? 'home' : 'field';
@@ -234,6 +236,7 @@ function normalizeComparableBaseFields(planLike: {
     isPreCare: Boolean(planLike.isPreCare),
     isAdamaOnly: Boolean(planLike.isAdamaOnly),
     isUaLawOnly: Boolean(planLike.isUaLawOnly),
+    isEuLawOnly: Boolean(planLike.isEuLawOnly),
   };
 }
 
@@ -440,6 +443,7 @@ export function syncOperationalPlanWithBase(
     isPreCare: Boolean(updatedBase.isPreCare),
     isAdamaOnly: Boolean(updatedBase.isAdamaOnly),
     isUaLawOnly: Boolean(updatedBase.isUaLawOnly),
+    isEuLawOnly: Boolean(updatedBase.isEuLawOnly),
     plan: [...syncedBaseTreatments, ...preservedExtras],
   };
 }
@@ -608,6 +612,7 @@ export function sanitizeOperationalPlanPayload(
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
     isUaLawOnly: Boolean(input.isUaLawOnly),
+    isEuLawOnly: Boolean(input.isEuLawOnly),
     plan: sanitizedPlan,
   };
 
@@ -695,6 +700,7 @@ export function subscribeOperationalPlans(
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
           isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
+          isEuLawOnly: typeof data.isEuLawOnly === 'boolean' ? data.isEuLawOnly : undefined,
           createdAtMs: getTimestampMillis(data.createdAt),
           updatedAtMs: getTimestampMillis(data.updatedAt),
         };
@@ -750,6 +756,7 @@ export async function createOperationalPlan(
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
+      isEuLawOnly: sanitized.isEuLawOnly as boolean,
       createdAtMs: Date.now(),
       updatedAtMs: Date.now(),
     };
@@ -777,6 +784,7 @@ export async function updateOperationalPlan(
     isPreCare: sanitized.isPreCare,
     isAdamaOnly: sanitized.isAdamaOnly,
     isUaLawOnly: sanitized.isUaLawOnly,
+    isEuLawOnly: sanitized.isEuLawOnly,
     plan: sanitized.plan,
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
     operationalName: sanitized.operationalName ? sanitized.operationalName : deleteField(),
@@ -809,6 +817,7 @@ export async function updateOperationalPlan(
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
+      isEuLawOnly: sanitized.isEuLawOnly as boolean,
       updatedAtMs: Date.now(),
     };
   } catch (error) {

@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
-import { generateLocalProtectionPlan, isAdamaProduct, isProductRegisteredInUaForCrop } from '../services/planService';
+import { generateLocalProtectionPlan, isAdamaProduct, isProductRegisteredInUaForCrop, isProductPermittedInEu } from '../services/planService';
 import { getTodayDateISO, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
 import { getEffectiveCropData, getUnifiedCatalogProducts } from '../services/productCatalogService';
@@ -21,6 +21,10 @@ import {
   type ProductRegistryCheckResult,
   type StateRegistryEntry,
 } from '../services/stateRegistryService';
+import {
+  loadEuActiveSubstances,
+  type EuActiveSubstance,
+} from '../services/euPesticidesService';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   computeFreeStockRemainders,
@@ -341,7 +345,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const [isUaLawOnly, setIsUaLawOnly] = useState(false);
+  const [isEuLawOnly, setIsEuLawOnly] = useState(false);
   const [stateRegistryEntries, setStateRegistryEntries] = useState<StateRegistryEntry[] | null>(null);
+  const [euSubstances, setEuSubstances] = useState<EuActiveSubstance[] | null>(null);
   const generationRunIdRef = useRef(0);
   const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
 
@@ -359,6 +365,21 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       cancelled = true;
     };
   }, [isUaLawOnly, stateRegistryEntries]);
+
+  useEffect(() => {
+    if (!isEuLawOnly || euSubstances) return;
+    let cancelled = false;
+    loadEuActiveSubstances()
+      .then((payload) => {
+        if (!cancelled) {
+          setEuSubstances(payload.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isEuLawOnly, euSubstances]);
 
   const editablePlan = comparedPlan ?? integratedPlan;
   const setEditablePlan = (updater: React.SetStateAction<Plan[] | null>) => {
@@ -496,6 +517,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     isPreCare: boolean;
     isAdamaOnly: boolean;
     isUaLawOnly: boolean;
+    isEuLawOnly: boolean;
     prioritizeFreeStock: boolean;
     area: string;
     sowingDate: string;
@@ -797,6 +819,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIsPreCare(!!loadPlanRequest.isPreCare);
       setIsAdamaOnly(!!loadPlanRequest.isAdamaOnly);
       setIsUaLawOnly(!!loadPlanRequest.isUaLawOnly);
+      setIsEuLawOnly(!!loadPlanRequest.isEuLawOnly);
       const nextArea = loadPlanRequest.area ? loadPlanRequest.area.toString() : '';
       const nextSowing = loadPlanRequest.sowingDate || '';
       const nextField = loadPlanRequest.fieldName || '';
@@ -981,10 +1004,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     if (!selectedCrop) return [];
     const crop = effectiveCropData[selectedCrop] || cropData[selectedCrop];
     const shouldEnforceUaLaw = Boolean(isUaLawOnly && stateRegistryEntries && stateRegistryEntries.length > 0);
+    const shouldEnforceEuLaw = Boolean(isEuLawOnly && euSubstances && euSubstances.length > 0);
 
     const fungicides: Product[] = crop.fungicides
       .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
       .filter(f => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(f.productName, selectedCrop, stateRegistryEntries!, f.activeIngredient))
+      .filter(f => !shouldEnforceEuLaw || isProductPermittedInEu(f.productName, f.activeIngredient, f.activeIngredientEN, euSubstances!))
       .map(f => ({
         ...f,
         type: 'fungicide' as 'fungicide',
@@ -994,6 +1019,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       .filter(i => {
         if (isAdamaOnly && !isAdamaProduct(i.productName)) return false;
         if (shouldEnforceUaLaw && !isProductRegisteredInUaForCrop(i.productName, selectedCrop, stateRegistryEntries!, i.activeIngredient)) return false;
+        if (shouldEnforceEuLaw && !isProductPermittedInEu(i.productName, i.activeIngredient, i.activeIngredientEN, euSubstances!)) return false;
         const normalized = i.productName.trim().toLowerCase();
         const isPirinex = normalized === 'пірінекс супер' || normalized === 'пірінекс' || normalized.startsWith('пірінекс ');
         if (isPirinex && !isFertigationTreatment) return false;
@@ -1010,6 +1036,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const herbicides: Product[] = crop.herbicides
       .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
       .filter(h => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(h.productName, selectedCrop, stateRegistryEntries!, h.activeIngredient))
+      .filter(h => !shouldEnforceEuLaw || isProductPermittedInEu(h.productName, h.activeIngredient, h.activeIngredientEN, euSubstances!))
       .map(h => ({ 
         ...h, 
         type: 'herbicide' as 'herbicide',
@@ -1024,7 +1051,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       seen.add(p.productName);
       return true;
     });
-  }, [selectedCrop, effectiveCropData, isAdamaOnly, isUaLawOnly, stateRegistryEntries, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
+  }, [selectedCrop, effectiveCropData, isAdamaOnly, isUaLawOnly, isEuLawOnly, stateRegistryEntries, euSubstances, isPreCare, isSeedlingTreatment, isFertigationTreatment]);
 
   const { allCatalogProductsForModal, productCropsMapForModal } = useMemo(() => {
     const cropsMap: Record<string, CropType[]> = {};
@@ -1033,6 +1060,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       availableByKey.set(`${p.productName.trim().toLowerCase()}::${p.type}`, p);
     });
     const shouldEnforceUaLaw = Boolean(isUaLawOnly && selectedCrop && stateRegistryEntries && stateRegistryEntries.length > 0);
+    const shouldEnforceEuLaw = Boolean(isEuLawOnly && euSubstances && euSubstances.length > 0);
 
     const items: Product[] = [];
     unifiedCatalogProducts.forEach((u) => {
@@ -1040,6 +1068,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       if (
         shouldEnforceUaLaw &&
         !isProductRegisteredInUaForCrop(u.productName, selectedCrop!, stateRegistryEntries!, u.activeIngredient)
+      ) {
+        return;
+      }
+      if (
+        shouldEnforceEuLaw &&
+        !isProductPermittedInEu(u.productName, u.activeIngredient, u.activeIngredientEN, euSubstances!)
       ) {
         return;
       }
@@ -1121,7 +1155,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     });
 
     return { allCatalogProductsForModal: items, productCropsMapForModal: cropsMap };
-  }, [availableProducts, unifiedCatalogProducts, isAdamaOnly, isUaLawOnly, selectedCrop, stateRegistryEntries]);
+  }, [availableProducts, unifiedCatalogProducts, isAdamaOnly, isUaLawOnly, isEuLawOnly, selectedCrop, stateRegistryEntries, euSubstances]);
 
   const handleGenerateIntegratedPlan = (
     period: number,
@@ -1129,7 +1163,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     isAdamaOnlyVal: boolean,
     prioritizeFreeStockVal: boolean = true,
     optionalArea?: string,
-    isUaLawOnlyVal: boolean = false
+    isUaLawOnlyVal: boolean = false,
+    isEuLawOnlyVal: boolean = false
   ) => {
     setIsIntegratedModalOpen(false);
     if (selectedCrop && selectedPlotType && selectedProblem) {
@@ -1154,6 +1189,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIsPreCare(isPreCareVal);
       setIsAdamaOnly(isAdamaOnlyVal);
       setIsUaLawOnly(isUaLawOnlyVal);
+      setIsEuLawOnly(isEuLawOnlyVal);
       setPrioritizeFreeStock(prioritizeFreeStockVal);
       setActiveTemplateName(null);
       setLoadedPlanId(null);
@@ -1175,10 +1211,21 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             : loadStateRegistry().catch(() => []))
         : Promise.resolve(undefined);
 
-      Promise.all([delayPromise, registryPromise]).then(([, loadedEntries]) => {
+      const euSubstancesPromise: Promise<EuActiveSubstance[] | undefined> = isEuLawOnlyVal
+        ? (euSubstances
+            ? Promise.resolve(euSubstances)
+            : loadEuActiveSubstances()
+                .then((payload) => payload.items)
+                .catch(() => []))
+        : Promise.resolve(undefined);
+
+      Promise.all([delayPromise, registryPromise, euSubstancesPromise]).then(([, loadedEntries, loadedEuSubstances]) => {
         if (generationRunIdRef.current !== runId) return;
         if (loadedEntries && loadedEntries.length > 0) {
           setStateRegistryEntries(loadedEntries);
+        }
+        if (loadedEuSubstances && loadedEuSubstances.length > 0) {
+          setEuSubstances(loadedEuSubstances);
         }
 
         const result = generateLocalProtectionPlan(
@@ -1200,13 +1247,21 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
                 isUaLawOnly: true,
                 stateRegistryEntries: loadedEntries || [],
               }
+            : undefined,
+          isEuLawOnlyVal
+            ? {
+                isEuLawOnly: true,
+                euSubstances: loadedEuSubstances || [],
+              }
             : undefined
         );
         if (result.length === 0) {
           setError(
-            isUaLawOnlyVal
-              ? t('uaLawOnlyNoProductsError')
-              : "Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах."
+            isEuLawOnlyVal
+              ? t('euLawOnlyNoProductsError')
+              : isUaLawOnlyVal
+                ? t('uaLawOnlyNoProductsError')
+                : "Не вдалося створити план. Можливо, для цієї культури недостатньо даних по препаратах."
           );
         } else {
           setIntegratedPlanFresh(result);
@@ -1556,6 +1611,12 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               isUaLawOnly: true,
               stateRegistryEntries: stateRegistryEntries || undefined,
             }
+          : undefined,
+        isEuLawOnly
+          ? {
+              isEuLawOnly: true,
+              euSubstances: euSubstances || undefined,
+            }
           : undefined
       );
       if (regenerated.length === 0) {
@@ -1694,15 +1755,19 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     if (!selectedCrop) return;
     const data = effectiveCropData[selectedCrop] || cropData[selectedCrop];
     const shouldEnforceUaLaw = Boolean(isUaLawOnly && stateRegistryEntries && stateRegistryEntries.length > 0);
+    const shouldEnforceEuLaw = Boolean(isEuLawOnly && euSubstances && euSubstances.length > 0);
     const filteredFungicides = data.fungicides
       .filter(f => !isAdamaOnly || isAdamaProduct(f.productName))
-      .filter(f => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(f.productName, selectedCrop, stateRegistryEntries!, f.activeIngredient));
+      .filter(f => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(f.productName, selectedCrop, stateRegistryEntries!, f.activeIngredient))
+      .filter(f => !shouldEnforceEuLaw || isProductPermittedInEu(f.productName, f.activeIngredient, f.activeIngredientEN, euSubstances!));
     const filteredInsecticides = data.insecticides
       .filter(i => !isAdamaOnly || isAdamaProduct(i.productName))
-      .filter(i => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(i.productName, selectedCrop, stateRegistryEntries!, i.activeIngredient));
+      .filter(i => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(i.productName, selectedCrop, stateRegistryEntries!, i.activeIngredient))
+      .filter(i => !shouldEnforceEuLaw || isProductPermittedInEu(i.productName, i.activeIngredient, i.activeIngredientEN, euSubstances!));
     const filteredHerbicides = data.herbicides
       .filter(h => !isAdamaOnly || isAdamaProduct(h.productName))
-      .filter(h => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(h.productName, selectedCrop, stateRegistryEntries!, h.activeIngredient));
+      .filter(h => !shouldEnforceUaLaw || isProductRegisteredInUaForCrop(h.productName, selectedCrop, stateRegistryEntries!, h.activeIngredient))
+      .filter(h => !shouldEnforceEuLaw || isProductPermittedInEu(h.productName, h.activeIngredient, h.activeIngredientEN, euSubstances!));
 
     const cropProducts = [{
       cropName: t(selectedCrop),
@@ -1714,6 +1779,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const prefixes: string[] = [];
     if (isAdamaOnly) prefixes.push('Adama');
     if (isUaLawOnly) prefixes.push(t('uaLawOnlyBadge'));
+    if (isEuLawOnly) prefixes.push(t('euLawOnlyBadge'));
     const baseTitle = t('productsForCrop', { crop: t(selectedCrop) });
     setProductListModalData(cropProducts);
     setProductListModalTitle(prefixes.length > 0 ? `${prefixes.join(' · ')}: ${baseTitle}` : baseTitle);
@@ -1740,6 +1806,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setIsPreCare(!!template.isPreCare);
       setIsAdamaOnly(!!template.isAdamaOnly);
       setIsUaLawOnly(!!template.isUaLawOnly);
+      setIsEuLawOnly(!!template.isEuLawOnly);
       setAreaState('');
       setSowingDateState('');
       setFieldNameState('');
@@ -1823,6 +1890,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isPreCare,
           isAdamaOnly,
           isUaLawOnly,
+          isEuLawOnly,
         });
         setComparedPlanFresh(null);
       } else {
@@ -1840,6 +1908,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           isPreCare,
           isAdamaOnly,
           isUaLawOnly,
+          isEuLawOnly,
           ...(loadedPlanId ? { isLocked: loadedPlanIsLocked } : {}),
         };
 
@@ -1965,6 +2034,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     isPreCare,
     isAdamaOnly,
     isUaLawOnly,
+    isEuLawOnly,
     prioritizeFreeStock,
     area,
     sowingDate,
@@ -2200,6 +2270,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setIsPreCare(target.isPreCare);
         setIsAdamaOnly(target.isAdamaOnly);
         setIsUaLawOnly(target.isUaLawOnly);
+        setIsEuLawOnly(target.isEuLawOnly);
         setPrioritizeFreeStock(target.prioritizeFreeStock);
         setAreaState(target.area);
         setSowingDateState(target.sowingDate);
@@ -2254,6 +2325,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsPreCare(false);
     setIsAdamaOnly(false);
     setIsUaLawOnly(false);
+    setIsEuLawOnly(false);
     setAreaState('');
     setSowingDateState('');
     setFieldNameState('');
@@ -2284,6 +2356,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setIsPreCare(false);
     setIsAdamaOnly(false);
     setIsUaLawOnly(false);
+    setIsEuLawOnly(false);
     setAreaState('');
     setSowingDateState('');
     setFieldNameState('');
@@ -2386,6 +2459,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
              setIsPreCare(!!planToLoad.isPreCare);
              setIsAdamaOnly(!!planToLoad.isAdamaOnly);
              setIsUaLawOnly(!!planToLoad.isUaLawOnly);
+             setIsEuLawOnly(!!planToLoad.isEuLawOnly);
              setAreaState(nextArea);
              setSowingDateState(nextSowing);
              setFieldNameState(nextField);
@@ -2680,6 +2754,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               isPreCare={isPreCare}
               isAdamaOnly={isAdamaOnly}
               isUaLawOnly={isUaLawOnly}
+              isEuLawOnly={isEuLawOnly}
             />
           );
         }
@@ -2746,6 +2821,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               isPreCare={isPreCare}
               isAdamaOnly={isAdamaOnly}
               isUaLawOnly={isUaLawOnly}
+              isEuLawOnly={isEuLawOnly}
               initialArea={area}
               initialSowingDate={sowingDate}
               initialFieldName={fieldName}

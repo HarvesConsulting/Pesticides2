@@ -83,7 +83,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
+          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -100,6 +100,7 @@ service cloud.firestore {
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
         && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
+        && (!('isEuLawOnly' in data) || data.isEuLawOnly is bool)
         && (!('isLocked' in data) || data.isLocked is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
@@ -160,7 +161,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'authorName', 'templateName', 'description', 'cropType', 'plotType',
-          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'createdAt', 'updatedAt'
+          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -173,6 +174,7 @@ service cloud.firestore {
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
         && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
+        && (!('isEuLawOnly' in data) || data.isEuLawOnly is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -288,7 +290,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'farmId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
-          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'createdAt', 'updatedAt'
+          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -308,6 +310,7 @@ service cloud.firestore {
         && (!('isPreCare' in data) || data.isPreCare is bool)
         && (!('isAdamaOnly' in data) || data.isAdamaOnly is bool)
         && (!('isUaLawOnly' in data) || data.isUaLawOnly is bool)
+        && (!('isEuLawOnly' in data) || data.isEuLawOnly is bool)
         && data.plan is list && data.plan.size() >= 1 && data.plan.size() <= 60 && data.plan[0] is map
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -463,7 +466,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
-          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isLocked', 'plan', 'updatedAt'
+          'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(planId)
@@ -558,7 +561,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'templateName', 'description', 'authorName', 'cropType', 'plotType',
-          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'updatedAt'
+          'period', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(templateId) && isOwner(existing().ownerId);
@@ -657,7 +660,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'farmId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
-          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'plan', 'updatedAt'
+          'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'updatedAt'
         ]);
 
       allow delete: if isValidId(operationalPlanId) && isOwner(existing().ownerId);

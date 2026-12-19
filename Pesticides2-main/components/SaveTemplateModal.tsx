@@ -13,6 +13,7 @@ interface SaveTemplateModalProps {
   isPreCare?: boolean;
   isAdamaOnly?: boolean;
   isUaLawOnly?: boolean;
+  isEuLawOnly?: boolean;
   plan: Plan[];
   onSaveTemplate: (input: CreateProtectionTemplateInput) => Promise<void>;
   onOpenTemplates?: () => void;
@@ -27,6 +28,7 @@ const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   isPreCare,
   isAdamaOnly,
   isUaLawOnly,
+  isEuLawOnly,
   plan,
   onSaveTemplate,
   onOpenTemplates,
@@ -46,9 +48,10 @@ const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
     if (isPreCare) tags.push('PreCare');
     if (isAdamaOnly) tags.push('Adama');
     if (isUaLawOnly) tags.push(t('uaLawOnlyBadge'));
+    if (isEuLawOnly) tags.push(t('euLawOnlyBadge'));
     const tagSuffix = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
     return `${cropLabel} — ${scaleLabel}${periodLabel}${tagSuffix}`.slice(0, 120);
-  }, [cropType, plotType, period, isPreCare, isAdamaOnly, isUaLawOnly, t, language]);
+  }, [cropType, plotType, period, isPreCare, isAdamaOnly, isUaLawOnly, isEuLawOnly, t, language]);
 
   const totalProductsCount = useMemo(
     () => (plan || []).reduce((acc, tr) => acc + (tr?.products?.length || 0), 0),
@@ -92,6 +95,7 @@ const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
         isPreCare,
         isAdamaOnly,
         isUaLawOnly,
+        isEuLawOnly,
         plan,
       });
       setIsSaved(true);
@@ -200,6 +204,11 @@ const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
           {isUaLawOnly && (
             <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold whitespace-nowrap shrink-0">
               {t('uaLawOnlyBadge')}
+            </span>
+          )}
+          {isEuLawOnly && (
+            <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold whitespace-nowrap shrink-0">
+              {t('euLawOnlyBadge')}
             </span>
           )}
         </div>

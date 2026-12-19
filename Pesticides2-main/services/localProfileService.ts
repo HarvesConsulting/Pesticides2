@@ -469,6 +469,7 @@ export async function migrateLocalWorkspaceToCloud(
       isPreCare: tpl.isPreCare,
       isAdamaOnly: tpl.isAdamaOnly,
       isUaLawOnly: tpl.isUaLawOnly,
+      isEuLawOnly: tpl.isEuLawOnly,
       plan: tpl.plan,
     });
     migratedCount += 1;

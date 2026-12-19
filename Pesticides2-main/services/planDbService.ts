@@ -84,6 +84,7 @@ function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
     isPreCare: Boolean(input.isPreCare),
     isAdamaOnly: Boolean(input.isAdamaOnly),
     isUaLawOnly: Boolean(input.isUaLawOnly),
+    isEuLawOnly: Boolean(input.isEuLawOnly),
     isLocked: Boolean(input.isLocked),
     plan: sanitizedTreatments,
   };
@@ -156,6 +157,7 @@ export function subscribeProtectionPlans(
           isPreCare: typeof data.isPreCare === 'boolean' ? data.isPreCare : undefined,
           isAdamaOnly: typeof data.isAdamaOnly === 'boolean' ? data.isAdamaOnly : undefined,
           isUaLawOnly: typeof data.isUaLawOnly === 'boolean' ? data.isUaLawOnly : undefined,
+          isEuLawOnly: typeof data.isEuLawOnly === 'boolean' ? data.isEuLawOnly : undefined,
           isLocked: typeof data.isLocked === 'boolean' ? data.isLocked : false,
         };
         return {
@@ -210,6 +212,7 @@ export async function createProtectionPlan(
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
+      isEuLawOnly: sanitized.isEuLawOnly as boolean,
       isLocked: sanitized.isLocked as boolean,
     };
   } catch (error) {
@@ -235,6 +238,7 @@ export async function updateProtectionPlan(
     isPreCare: sanitized.isPreCare,
     isAdamaOnly: sanitized.isAdamaOnly,
     isUaLawOnly: sanitized.isUaLawOnly,
+    isEuLawOnly: sanitized.isEuLawOnly,
     isLocked: sanitized.isLocked,
     plan: sanitized.plan,
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
@@ -264,6 +268,7 @@ export async function updateProtectionPlan(
       isPreCare: sanitized.isPreCare as boolean,
       isAdamaOnly: sanitized.isAdamaOnly as boolean,
       isUaLawOnly: sanitized.isUaLawOnly as boolean,
+      isEuLawOnly: sanitized.isEuLawOnly as boolean,
       isLocked: sanitized.isLocked as boolean,
     };
   } catch (error) {

@@ -542,6 +542,16 @@ const TemplatesView: React.FC<TemplatesViewProps> = ({
                                 Adama
                               </span>
                             )}
+                            {tpl.isUaLawOnly && (
+                              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-xs font-bold">
+                                {t('uaLawOnlyBadge')}
+                              </span>
+                            )}
+                            {tpl.isEuLawOnly && (
+                              <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-xs font-bold">
+                                {t('euLawOnlyBadge')}
+                              </span>
+                            )}
                           </div>
                           {tpl.description && (
                             <p className="text-sm text-gray-600 mb-2">{tpl.description}</p>

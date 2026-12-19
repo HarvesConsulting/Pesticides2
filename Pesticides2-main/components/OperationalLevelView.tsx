@@ -2232,6 +2232,16 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                           ADAMA
                         </span>
                       )}
+                      {opPlan.isUaLawOnly && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold">
+                          {t('uaLawOnlyBadge')}
+                        </span>
+                      )}
+                      {opPlan.isEuLawOnly && (
+                        <span className="px-2 py-0.5 rounded bg-indigo-100 border border-indigo-200 text-indigo-900 text-[11px] font-bold">
+                          {t('euLawOnlyBadge')}
+                        </span>
+                      )}
                       {verification?.isVerified ? (
                         <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold">
                           {t('opVerifiedOkBadge')}

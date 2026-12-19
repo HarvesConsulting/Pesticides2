@@ -76,6 +76,14 @@
           "type": "boolean",
           "description": "Whether ADAMA-only portfolio mode was enabled."
         },
+        "isUaLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products registered in the Ukrainian State Registry for the crop were allowed."
+        },
+        "isEuLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products with active substances approved in the European Union were allowed."
+        },
         "isLocked": {
           "type": "boolean",
           "description": "When true, protects this saved protection system against accidental deletion."
@@ -258,6 +266,14 @@
         "isAdamaOnly": {
           "type": "boolean",
           "description": "Whether ADAMA-only portfolio mode was enabled."
+        },
+        "isUaLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products registered in the Ukrainian State Registry for the crop were allowed."
+        },
+        "isEuLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products with active substances approved in the European Union were allowed."
         },
         "plan": {
           "type": "array",
@@ -702,6 +718,14 @@
         "isAdamaOnly": {
           "type": "boolean",
           "description": "Whether ADAMA-only portfolio mode was enabled."
+        },
+        "isUaLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products registered in the Ukrainian State Registry for the crop were allowed."
+        },
+        "isEuLawOnly": {
+          "type": "boolean",
+          "description": "Whether only products with active substances approved in the European Union were allowed."
         },
         "plan": {
           "type": "array",
