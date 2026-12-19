@@ -6,9 +6,11 @@ import {
   CROP_REFERENCE_PROFILES,
   CropThreatCategory,
   getAutoSuggestedForThreatDraft,
+  getEffectiveThreatHabitatZone,
   getProgramActiveIngredientOptions,
   ProgramActiveIngredientOption,
   ResolvedCropThreatEntry,
+  ThreatHabitatZone,
 } from '../data/cropsReferenceData';
 import {
   MAX_PHOTO_CAPTION_LENGTH,
@@ -62,6 +64,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   const isUk = language === 'uk';
 
   const [category, setCategory] = useState<CropThreatCategory>(initialCategory);
+  const [habitatZone, setHabitatZone] = useState<ThreatHabitatZone>('foliar');
   const [riskLevel, setRiskLevel] = useState<'high' | 'medium'>('high');
   const [nameUk, setNameUk] = useState('');
   const [nameEn, setNameEn] = useState('');
@@ -104,6 +107,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
 
     if (mode === 'edit' && initialEntry) {
       setCategory(initialEntry.category);
+      setHabitatZone(getEffectiveThreatHabitatZone(initialEntry));
       setRiskLevel(initialEntry.riskLevel);
       setNameUk(initialEntry.nameUk);
       setNameEn(initialEntry.nameEn === initialEntry.nameUk ? '' : initialEntry.nameEn);
@@ -147,6 +151,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       setShowEnglishFields(false);
     } else {
       setCategory(initialCategory);
+      setHabitatZone('foliar');
       setRiskLevel('high');
       setNameUk('');
       setNameEn('');
@@ -505,6 +510,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     const payload: SaveCropReferenceEntryInput = {
       ...(mode === 'edit' && initialEntry ? { id: initialEntry.id } : {}),
       category,
+      ...(category === 'pests' || category === 'diseases' ? { habitatZone } : {}),
       crops,
       nameUk: trimmedNameUk,
       nameEn: nameEn.trim() || trimmedNameUk,
@@ -655,6 +661,79 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Habitat Classification (Foliar / Soil / Combined) for Pests and Diseases */}
+          {(category === 'pests' || category === 'diseases') && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                {category === 'pests'
+                  ? isUk
+                    ? 'Класифікація шкідника (локалізація)'
+                    : 'Pest classification (habitat)'
+                  : isUk
+                  ? 'Класифікація хвороби (локалізація)'
+                  : 'Disease classification (localization)'}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {(
+                  [
+                    {
+                      key: 'foliar' as ThreatHabitatZone,
+                      label:
+                        category === 'pests'
+                          ? isUk
+                            ? 'Листовий шкідник'
+                            : 'Foliar pest'
+                          : isUk
+                          ? 'Листова / надземна'
+                          : 'Foliar / above-ground',
+                      activeClass: 'bg-emerald-600 text-white border-emerald-600',
+                    },
+                    {
+                      key: 'soil' as ThreatHabitatZone,
+                      label:
+                        category === 'pests'
+                          ? isUk
+                            ? 'Ґрунтовий шкідник'
+                            : 'Soil pest'
+                          : isUk
+                          ? 'Ґрунтова / коренева'
+                          : 'Soil / root-borne',
+                      activeClass: 'bg-amber-600 text-white border-amber-600',
+                    },
+                    {
+                      key: 'both' as ThreatHabitatZone,
+                      label:
+                        category === 'pests'
+                          ? isUk
+                            ? 'Листовий + ґрунтовий'
+                            : 'Foliar + soil'
+                          : isUk
+                          ? 'Листова + ґрунтова'
+                          : 'Foliar + soil',
+                      activeClass: 'bg-indigo-600 text-white border-indigo-600',
+                    },
+                  ]
+                ).map((opt) => {
+                  const active = habitatZone === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setHabitatZone(opt.key)}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                        active
+                          ? opt.activeClass
+                          : 'bg-white dark:bg-[#0e1526] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Names & Subtype */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

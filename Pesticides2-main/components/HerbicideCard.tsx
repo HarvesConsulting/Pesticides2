@@ -4,6 +4,13 @@ import { useTranslation } from '../contexts/LanguageContext';
 import { localizeRate } from '../services/calculationService';
 import { getManufacturer } from '../data/manufacturers';
 import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
+import {
+  getEffectiveSoilApplicationProfile,
+  getSoilCapabilityLabel,
+  getSoilCapabilityShortLabel,
+  getSoilMethodLabel,
+  supportsSoilApplication,
+} from '../data/soilApplicationDetails';
 
 interface HerbicideCardProps {
   herbicide: Herbicide;
@@ -32,6 +39,13 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide, compatibilityD
   const hasSpectrum = herbicide.spectrum.sensitive.length > 0 || herbicide.spectrum.moderatelySensitive.length > 0 || herbicide.spectrum.resistant.length > 0;
 
   const localizedAppInfo = localizeRate(herbicide.applicationInfo, language);
+  const soilProfile = getEffectiveSoilApplicationProfile({
+    productName: herbicide.productName,
+    productType: 'herbicide',
+    applicationTime: herbicide.applicationTime,
+    soilApplication: herbicide.soilApplication,
+  });
+  const soilSupported = supportsSoilApplication(soilProfile);
 
   return (
     <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden transition-shadow hover:shadow-lg">
@@ -44,8 +58,24 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide, compatibilityD
                   <p className="text-sm text-gray-600 mt-1">{subHeading}</p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span className={`px-2.5 py-0.5 rounded-full text-white font-medium text-xs ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : 'bg-orange-500'}`}>
-                        {herbicide.applicationTime === 'до' ? t('preEmergence') : t('postEmergence')}
+                    <span className={`px-2.5 py-0.5 rounded-full text-white font-medium text-xs ${herbicide.applicationTime === 'до' ? 'bg-blue-500' : herbicide.applicationTime === 'до/після' ? 'bg-indigo-500' : 'bg-orange-500'}`}>
+                        {herbicide.applicationTime === 'до'
+                          ? t('preEmergence')
+                          : herbicide.applicationTime === 'до/після'
+                            ? (isUkrainian ? 'До / після сходів' : 'Pre / Post-emergence')
+                            : t('postEmergence')}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                        soilProfile.capability === 'soil_only'
+                          ? 'bg-amber-100 text-amber-900 border-amber-300'
+                          : soilProfile.capability === 'dual'
+                            ? 'bg-teal-50 text-teal-800 border-teal-200'
+                            : 'bg-slate-50 text-slate-500 border-slate-200'
+                      }`}
+                      title={getSoilCapabilityLabel(soilProfile.capability, language)}
+                    >
+                      {getSoilCapabilityShortLabel(soilProfile.capability, language)}
                     </span>
                     {formulation && (
                       <span
@@ -85,6 +115,42 @@ const HerbicideCard: React.FC<HerbicideCardProps> = ({ herbicide, compatibilityD
                       {herbicide.spectrum.resistant.length > 0 && <div className="bg-red-50 p-3 rounded-md border border-red-100"><h6 className="font-bold text-red-800 mb-1">{t('resistant')}</h6><ul className="list-disc list-inside text-gray-700 text-xs"> {herbicide.spectrum.resistant.map(s => <li key={s}>{s}</li>)} </ul></div>}
                   </div>
               </div>
+          )}
+
+          {(soilSupported || soilProfile.soilNote) && (
+            <div className="bg-amber-50/70 p-3 rounded-md border border-amber-200 mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h5 className="font-bold text-amber-900 text-xs uppercase tracking-wider">
+                  {isUkrainian ? 'Ґрунтове внесення' : 'Soil Application'}
+                </h5>
+                <span className="text-xs font-semibold text-amber-800">
+                  {getSoilCapabilityLabel(soilProfile.capability, language)}
+                </span>
+              </div>
+              {soilSupported && soilProfile.methods && soilProfile.methods.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-1.5">
+                  {soilProfile.methods.map((methodKey) => (
+                    <span
+                      key={methodKey}
+                      className="inline-flex items-center px-2 py-0.5 rounded border border-amber-300 bg-white text-amber-900 text-xs font-medium"
+                    >
+                      {getSoilMethodLabel(methodKey, language)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {soilSupported && soilProfile.soilRate && (
+                <p className="text-xs text-gray-800 tabular-nums">
+                  <span className="font-semibold text-gray-700">
+                    {isUkrainian ? 'Норма у ґрунт:' : 'Soil rate:'}
+                  </span>{' '}
+                  {soilProfile.soilRate}
+                </p>
+              )}
+              {soilProfile.soilNote && (
+                <p className="text-xs text-gray-700 mt-1 leading-relaxed">{soilProfile.soilNote}</p>
+              )}
+            </div>
           )}
 
           {isUkrainian && (

@@ -544,6 +544,7 @@ export async function migrateLocalWorkspaceToCloud(
         rateField: cp.rateField,
         controls: cp.controls,
         rotDetails: cp.rotDetails,
+        soilApplication: cp.soilApplication,
         applicationTime: cp.applicationTime,
         description: cp.description,
         applicationInfo: cp.applicationInfo,

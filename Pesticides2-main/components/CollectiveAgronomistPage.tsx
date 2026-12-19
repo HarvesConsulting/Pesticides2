@@ -39,6 +39,7 @@ import SystemsAnalyticsView from './SystemsAnalyticsView';
 import SavedSystemsPage from './SavedSystemsPage';
 import StateRegistryDatabaseView from './StateRegistryDatabaseView';
 import EuPesticidesDatabaseView from './EuPesticidesDatabaseView';
+import ThreatDatabaseView from './ThreatDatabaseView';
 import { SaveCompatibilityRuleInput } from '../services/compatibilityDbService';
 import { SaveProductPriceInput } from '../services/priceDbService';
 import { SaveProductStockInput } from '../services/stockDbService';
@@ -50,7 +51,7 @@ import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../se
 import { User } from 'firebase/auth';
 import { OnboardingBuilderStage } from './OnboardingGuideOverlay';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -145,7 +146,7 @@ interface CollectiveAgronomistPageProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
+  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
   onRequestedSectionHandled?: () => void;
   requestedPlanningLevel?: PlanningLevel | null;
   onRequestedPlanningLevelHandled?: () => void;
@@ -175,6 +176,9 @@ interface CollectiveAgronomistPageProps {
   isVisible?: boolean;
   onActiveDraftChange?: (draft: ActiveBuilderDraftInfo | null) => void;
   onOnboardingStageChange?: (stage: OnboardingBuilderStage) => void;
+  isAdmin?: boolean;
+  cloudUserUid?: string | null;
+  onQuotaExceeded?: () => void;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -260,6 +264,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   isVisible = true,
   onActiveDraftChange,
   onOnboardingStageChange,
+  isAdmin = false,
+  cloudUserUid = null,
+  onQuotaExceeded,
 }) => {
   const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
     loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
@@ -866,6 +873,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       if (
         requestedSection === 'compatibilityDb' ||
         requestedSection === 'productDb' ||
+        requestedSection === 'pestsDb' ||
+        requestedSection === 'diseasesDb' ||
         requestedSection === 'systemsAnalytics' ||
         requestedSection === 'weeklySchedules'
       ) {
@@ -2067,6 +2076,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'compatibilityDb':
       case 'templates':
       case 'productDb':
+      case 'pestsDb':
+      case 'diseasesDb':
       case 'systemsAnalytics':
         if (secondaryReturnStep === 'results' && integratedPlan) {
           setStep('results');
@@ -2156,6 +2167,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         target.step === 'compatibilityDb' ||
         target.step === 'templates' ||
         target.step === 'productDb' ||
+        target.step === 'pestsDb' ||
+        target.step === 'diseasesDb' ||
         target.step === 'stateRegistryDb' ||
         target.step === 'euRegistryDb' ||
         target.step === 'systemsAnalytics' ||
@@ -2578,6 +2591,34 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onOpenEuRegistryDb={(initialQuery) =>
               handleOpenEuRegistryDbView(initialQuery || '', 'productDb')
             }
+          />
+        );
+      case 'pestsDb':
+        return (
+          <ThreatDatabaseView
+            mode="pests"
+            onSwitchMode={(nextMode) =>
+              setStep(nextMode === 'pests' ? 'pestsDb' : 'diseasesDb')
+            }
+            customProducts={customProducts}
+            isAdmin={isAdmin}
+            cloudUserUid={cloudUserUid}
+            onQuotaExceeded={onQuotaExceeded}
+            onOpenProductDb={() => setStep('productDb')}
+          />
+        );
+      case 'diseasesDb':
+        return (
+          <ThreatDatabaseView
+            mode="diseases"
+            onSwitchMode={(nextMode) =>
+              setStep(nextMode === 'pests' ? 'pestsDb' : 'diseasesDb')
+            }
+            customProducts={customProducts}
+            isAdmin={isAdmin}
+            cloudUserUid={cloudUserUid}
+            onQuotaExceeded={onQuotaExceeded}
+            onOpenProductDb={() => setStep('productDb')}
           />
         );
       case 'stateRegistryDb':

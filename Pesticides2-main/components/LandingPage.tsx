@@ -10,6 +10,8 @@ interface LandingPageProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onOpenPestsDb: () => void;
+  onOpenDiseasesDb: () => void;
   onOpenStateRegistryDb: () => void;
   onOpenEuRegistryDb: () => void;
   savedPlansCount?: number;
@@ -19,6 +21,8 @@ interface LandingPageProps {
   stockPositionsCount?: number;
   totalCatalogProductsCount?: number;
   customProductsCount?: number;
+  pestsDbCount?: number;
+  diseasesDbCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
 }
@@ -31,6 +35,8 @@ const LandingPage: React.FC<LandingPageProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onOpenPestsDb,
+  onOpenDiseasesDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
   savedPlansCount = 0,
@@ -40,6 +46,8 @@ const LandingPage: React.FC<LandingPageProps> = ({
   stockPositionsCount = 0,
   totalCatalogProductsCount = 0,
   customProductsCount = 0,
+  pestsDbCount = 0,
+  diseasesDbCount = 0,
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
 }) => {
@@ -91,6 +99,18 @@ const LandingPage: React.FC<LandingPageProps> = ({
       title: t('productDbBlockTitle'),
       meta: t('productDbCountBadge', { total: totalCatalogProductsCount, custom: customProductsCount }),
       onClick: onOpenProductDb,
+    },
+    {
+      id: 'pests',
+      title: t('pestsDbBlockTitle'),
+      meta: t('pestsDbCountBadge', { count: pestsDbCount }),
+      onClick: onOpenPestsDb,
+    },
+    {
+      id: 'diseases',
+      title: t('diseasesDbBlockTitle'),
+      meta: t('diseasesDbCountBadge', { count: diseasesDbCount }),
+      onClick: onOpenDiseasesDb,
     },
     {
       id: 'stateRegistry',

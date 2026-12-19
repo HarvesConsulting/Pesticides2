@@ -38,6 +38,8 @@ interface SidebarProps {
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  pestsDbCount?: number;
+  diseasesDbCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
   onOpenBaseLevel?: () => void;
@@ -47,6 +49,8 @@ interface SidebarProps {
   onOpenPriceDb?: () => void;
   onOpenStockDb?: () => void;
   onOpenProductDb?: () => void;
+  onOpenPestsDb?: () => void;
+  onOpenDiseasesDb?: () => void;
   onOpenStateRegistryDb?: () => void;
   onOpenEuRegistryDb?: () => void;
   onOpenChat?: () => void;
@@ -70,6 +74,8 @@ const DATABASE_SECTIONS: AppSection[] = [
   'compatibilityDb',
   'priceDb',
   'productDb',
+  'pestsDb',
+  'diseasesDb',
   'stateRegistryDb',
   'euRegistryDb',
 ];
@@ -96,6 +102,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  pestsDbCount = 0,
+  diseasesDbCount = 0,
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
   onOpenBaseLevel,
@@ -105,6 +113,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenPriceDb,
   onOpenStockDb,
   onOpenProductDb,
+  onOpenPestsDb,
+  onOpenDiseasesDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
   onOpenChat,
@@ -207,6 +217,24 @@ const Sidebar: React.FC<SidebarProps> = ({
   const handleOpenProductDb = () => {
     if (onOpenProductDb) {
       onOpenProductDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenPestsDb = () => {
+    if (onOpenPestsDb) {
+      onOpenPestsDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenDiseasesDb = () => {
+    if (onOpenDiseasesDb) {
+      onOpenDiseasesDb();
     } else {
       onNavigate('builder');
     }
@@ -597,6 +625,30 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate text-left">{t('menuProductDb')}</span>
                         <span className="text-xs text-slate-400 tabular-nums shrink-0">
                           {totalCatalogProductsCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenPestsDb}
+                        className={subItemCls(activeSection === 'pestsDb')}
+                      >
+                        <span className="truncate text-left">{t('menuPestsDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {pestsDbCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenDiseasesDb}
+                        className={subItemCls(activeSection === 'diseasesDb')}
+                      >
+                        <span className="truncate text-left">{t('menuDiseasesDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {diseasesDbCount}
                         </span>
                       </button>
                     </li>

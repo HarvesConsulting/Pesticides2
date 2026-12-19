@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CropType } from '../types';
+import { CropType, CustomProductEntry } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 import {
   CloudCropReferenceEntry,
@@ -7,10 +7,19 @@ import {
   CropThreatCategory,
   deriveActiveIngredientsFromCatalogProducts,
   getCropReferenceProfile,
+  getEffectiveThreatHabitatZone,
+  getHabitatZoneLabel,
   getMatchedCatalogProductsForThreat,
   getMergedCropThreatsByCategory,
   ResolvedCropThreatEntry,
+  ThreatHabitatZone,
 } from '../data/cropsReferenceData';
+import {
+  getSoilCapabilityShortLabel,
+  getSoilMethodLabel,
+  supportsSoilApplication,
+} from '../data/soilApplicationDetails';
+import { getEffectiveCropData } from '../services/productCatalogService';
 import {
   deleteCropReferenceEntry,
   fetchCropReferenceEntries,
@@ -38,6 +47,7 @@ import { CornIcon } from './icons/CornIcon';
 
 interface CropsReferencePageProps {
   onOpenBuilderForCrop?: (crop: CropType) => void;
+  customProducts?: CustomProductEntry[];
   isAdmin?: boolean;
   cloudUserUid?: string | null;
   onQuotaExceeded?: () => void;
@@ -94,6 +104,7 @@ function renderCropIcon(crop: CropType): React.ReactNode {
 
 const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   onOpenBuilderForCrop,
+  customProducts = [],
   isAdmin = false,
   cloudUserUid = null,
   onQuotaExceeded,
@@ -106,6 +117,7 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
   const [selectedThreatId, setSelectedThreatId] = useState<string | null>(null);
   const [cropSearch, setCropSearch] = useState('');
   const [threatSearch, setThreatSearch] = useState('');
+  const [habitatFilter, setHabitatFilter] = useState<'all' | ThreatHabitatZone>('all');
 
   // Shared cloud customizations loaded once per mount
   const [cloudEntries, setCloudEntries] = useState<Record<string, CloudCropReferenceEntry>>({});
@@ -195,8 +207,14 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
 
   const filteredCategoryThreats = useMemo(() => {
     const q = threatSearch.trim().toLowerCase();
-    if (!q) return categoryThreats;
     return categoryThreats.filter((item) => {
+      if (
+        (selectedCategory === 'pests' || selectedCategory === 'diseases') &&
+        habitatFilter !== 'all'
+      ) {
+        if (getEffectiveThreatHabitatZone(item) !== habitatFilter) return false;
+      }
+      if (!q) return true;
       const name = (isUk ? item.nameUk : item.nameEn).toLowerCase();
       const latin = item.latinName.toLowerCase();
       const desc = (isUk ? item.descriptionUk : item.descriptionEn).toLowerCase();
@@ -205,7 +223,7 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
         .join(' ');
       return name.includes(q) || latin.includes(q) || desc.includes(q) || actives.includes(q);
     });
-  }, [categoryThreats, threatSearch, isUk]);
+  }, [categoryThreats, threatSearch, habitatFilter, selectedCategory, isUk]);
 
   const selectedThreat: ResolvedCropThreatEntry | null = useMemo(() => {
     if (!selectedThreatId) return null;
@@ -217,10 +235,21 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
     return categoryThreats.findIndex((item) => item.id === selectedThreat.id);
   }, [categoryThreats, selectedThreat]);
 
+  const effectiveCropData = useMemo(
+    () => getEffectiveCropData(customProducts),
+    [customProducts]
+  );
+
   const matchedCatalogProducts = useMemo(() => {
     if (!selectedCrop || !selectedThreat) return [];
-    return getMatchedCatalogProductsForThreat(selectedCrop, selectedThreat);
-  }, [selectedCrop, selectedThreat]);
+    return getMatchedCatalogProductsForThreat(selectedCrop, selectedThreat, effectiveCropData);
+  }, [selectedCrop, selectedThreat, effectiveCropData]);
+
+  const isSelectedSoilPest = Boolean(
+    selectedThreat &&
+      selectedThreat.category === 'pests' &&
+      getEffectiveThreatHabitatZone(selectedThreat) === 'soil'
+  );
 
   const effectiveActiveIngredients = useMemo(() => {
     if (!selectedThreat) return [];
@@ -261,12 +290,14 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
     setSelectedCategory(null);
     setSelectedThreatId(null);
     setThreatSearch('');
+    setHabitatFilter('all');
   };
 
   const handleSelectCategory = (cat: CropThreatCategory) => {
     setSelectedCategory(cat);
     setSelectedThreatId(null);
     setThreatSearch('');
+    setHabitatFilter('all');
   };
 
   const handleSelectThreat = (threatId: string) => {
@@ -667,6 +698,20 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
                   <span className={`w-1.5 h-1.5 rounded-full ${accentTheme.dot}`} />
                   <span>{isUk ? selectedThreat.subTypeUk : selectedThreat.subTypeEn}</span>
                 </span>
+                {(selectedThreat.category === 'pests' || selectedThreat.category === 'diseases') && (() => {
+                  const zone = getEffectiveThreatHabitatZone(selectedThreat);
+                  const zoneTone =
+                    zone === 'soil'
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : zone === 'both'
+                      ? 'text-indigo-700 dark:text-indigo-300'
+                      : 'text-emerald-700 dark:text-emerald-300';
+                  return (
+                    <span className={`text-xs font-semibold px-1 ${zoneTone}`}>
+                      {getHabitatZoneLabel(zone, selectedThreat.category, language)}
+                    </span>
+                  );
+                })()}
                 <span
                   className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border ${
                     selectedThreat.riskLevel === 'high'
@@ -918,42 +963,100 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
               {matchedCatalogProducts.length > 0 && (
                 <section className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800/80">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                      {isUk
-                        ? `Препарати в базі програми для культури «${t(selectedCrop)}»`
-                        : `Catalog products in app for ${t(selectedCrop)}`}
-                    </h3>
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <div>
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                        {isSelectedSoilPest
+                          ? isUk
+                            ? `Рекомендовані препарати для ґрунтового внесення (культура «${t(selectedCrop)}»)`
+                            : `Recommended soil-application products (${t(selectedCrop)})`
+                          : isUk
+                          ? `Препарати в базі програми для культури «${t(selectedCrop)}»`
+                          : `Catalog products in app for ${t(selectedCrop)}`}
+                      </h3>
+                      {isSelectedSoilPest && (
+                        <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
+                          {isUk
+                            ? 'Оскільки це ґрунтовий шкідник, підібрано препарати, які застосовуються у ґрунт (у рядок, заробка, крапельний полив / фертигація, пролив розсади або обробка бульб).'
+                            : 'Because this is a soil pest, only soil-applicable products are recommended (in-furrow, soil incorporation, drip fertigation, seedling drench, or tuber treatment).'}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                       {matchedCatalogProducts.length}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {matchedCatalogProducts.map((prod) => (
-                      <div
-                        key={prod.productName}
-                        className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d1424] px-3.5 py-2.5 flex flex-col justify-between gap-1"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-snug">
-                            {prod.productName}
-                          </span>
-                          {prod.code && (
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
-                              {prod.code}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
-                          {isUk ? prod.activeIngredient : prod.activeIngredientEN || prod.activeIngredient}
-                        </div>
-                        {prod.extraNote && (
-                          <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 pt-0.5">
-                            {prod.extraNote}
+                    {matchedCatalogProducts.map((prod) => {
+                      const hasSoil = supportsSoilApplication(prod.soilApplication);
+                      const methodsText =
+                        hasSoil && prod.soilApplication?.methods?.length
+                          ? prod.soilApplication.methods
+                              .slice(0, 3)
+                              .map((m) => getSoilMethodLabel(m, language, true))
+                              .join(', ')
+                          : '';
+
+                      return (
+                        <div
+                          key={prod.productName}
+                          className={`rounded-xl border px-3.5 py-2.5 flex flex-col justify-between gap-1.5 ${
+                            isSelectedSoilPest
+                              ? 'border-amber-200/90 dark:border-amber-500/30 bg-amber-50/40 dark:bg-amber-950/15'
+                              : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0d1424]'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-snug">
+                                {prod.productName}
+                              </span>
+                              {prod.code && (
+                                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 tabular-nums">
+                                  {prod.code}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                              {isUk ? prod.activeIngredient : prod.activeIngredientEN || prod.activeIngredient}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          <div className="space-y-1 pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
+                            {hasSoil && prod.soilApplication && (
+                              <div className="text-[11px] leading-snug">
+                                <span className="font-semibold text-amber-800 dark:text-amber-300">
+                                  {getSoilCapabilityShortLabel(prod.soilApplication.capability, language)}
+                                </span>
+                                {methodsText && (
+                                  <span className="text-slate-600 dark:text-slate-400">
+                                    {' · '}
+                                    {methodsText}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {prod.extraNote && (
+                              <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                {prod.extraNote}
+                              </div>
+                            )}
+                            {isSelectedSoilPest && prod.soilApplication?.soilNote && (
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">
+                                {prod.soilApplication.soilNote}
+                              </p>
+                            )}
+                            {prod.fromGeneralCatalog && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 italic">
+                                {isUk
+                                  ? 'Із загальної бази ґрунтових ЗЗР — перевірте реєстрацію на культурі'
+                                  : 'From general soil catalog — verify crop registration'}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
               )}
@@ -1059,6 +1162,60 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
             )}
           </div>
 
+          {/* Foliar / Soil / Combined Filter for Pests and Diseases */}
+          {(selectedCategory === 'pests' || selectedCategory === 'diseases') && (
+            <div className="mb-5 flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: 'all' as const, label: isUk ? 'Усі' : 'All' },
+                  {
+                    key: 'foliar' as const,
+                    label: isUk ? 'Листові' : 'Foliar',
+                  },
+                  {
+                    key: 'soil' as const,
+                    label: isUk ? 'Ґрунтові' : selectedCategory === 'pests' ? 'Soil' : 'Soil-borne',
+                  },
+                  {
+                    key: 'both' as const,
+                    label: isUk ? 'Листові + ґрунтові' : 'Foliar + soil',
+                  },
+                ]
+              ).map((opt) => {
+                const active = habitatFilter === opt.key;
+                const optCount =
+                  opt.key === 'all'
+                    ? categoryThreats.length
+                    : categoryThreats.filter(
+                        (tItem) => getEffectiveThreatHabitatZone(tItem) === opt.key
+                      ).length;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setHabitatFilter(opt.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      active
+                        ? opt.key === 'soil'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : opt.key === 'foliar'
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : opt.key === 'both'
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                        : 'bg-white dark:bg-[#11192b] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                    }`}
+                  >
+                    {opt.label}{' '}
+                    <span className={`tabular-nums ${active ? 'opacity-85' : 'text-slate-400'}`}>
+                      ({optCount})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Threats Cards Grid */}
           {filteredCategoryThreats.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192b] p-8 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -1090,6 +1247,20 @@ const CropsReferencePage: React.FC<CropsReferencePageProps> = ({
                             <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badgeColor}`}>
                               {isUk ? item.subTypeUk : item.subTypeEn}
                             </span>
+                            {(selectedCategory === 'pests' || selectedCategory === 'diseases') && (() => {
+                              const zone = getEffectiveThreatHabitatZone(item);
+                              const zoneTone =
+                                zone === 'soil'
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : zone === 'both'
+                                  ? 'text-indigo-700 dark:text-indigo-300'
+                                  : 'text-emerald-700 dark:text-emerald-300';
+                              return (
+                                <span className={`text-[11px] font-semibold ${zoneTone}`}>
+                                  · {getHabitatZoneLabel(zone, selectedCategory, language, true)}
+                                </span>
+                              );
+                            })()}
                             {isAdmin && (item.isCustom || item.isOverridden) && (
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30">
                                 {item.isCustom

@@ -179,6 +179,7 @@ import {
 } from './services/farmProfileDbService';
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
+import { DEFAULT_DISEASES_COUNT, DEFAULT_PESTS_COUNT } from './data/cropsReferenceData';
 
 type Page = 'landing' | 'builder' | 'crops' | 'about' | 'chat';
 
@@ -361,7 +362,7 @@ const App: React.FC = () => {
   const [isCompatLoading, setIsCompatLoading] = useState(false);
   const [compatError, setCompatError] = useState<string | null>(null);
   const [requestedBuilderSection, setRequestedBuilderSection] = useState<
-    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null
+    'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null
   >(null);
   const [requestedPlanningLevel, setRequestedPlanningLevel] = useState<PlanningLevel | null>(null);
   const [builderActiveSection, setBuilderActiveSection] = useState<AppSection>('builder');
@@ -3097,6 +3098,20 @@ const App: React.FC = () => {
     setCurrentPage('builder');
   }, []);
 
+  const handleOpenPestsDbFromSidebar = useCallback(() => {
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('pestsDb');
+    setCurrentPage('builder');
+  }, []);
+
+  const handleOpenDiseasesDbFromSidebar = useCallback(() => {
+    setLandingForwardSection(null);
+    setRequestedPlanningLevel('base');
+    setRequestedBuilderSection('diseasesDb');
+    setCurrentPage('builder');
+  }, []);
+
   const handleOpenStateRegistryDbFromSidebar = useCallback(() => {
     setLandingForwardSection(null);
     setRequestedPlanningLevel('base');
@@ -3228,12 +3243,16 @@ const App: React.FC = () => {
               isVisible={currentPage === 'builder'}
               onActiveDraftChange={setActiveBuilderDraft}
               onOnboardingStageChange={setBuilderOnboardingStage}
+              isAdmin={isAdminUser}
+              cloudUserUid={cloudUserUid}
+              onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
             />
           </div>
         )}
         {currentPage === 'crops' && (
           <CropsReferencePage
             onOpenBuilderForCrop={() => handleNavigation('builder')}
+            customProducts={customProducts}
             isAdmin={isAdminUser}
             cloudUserUid={cloudUserUid}
             onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
@@ -3272,6 +3291,8 @@ const App: React.FC = () => {
             onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
             onOpenPriceDb={handleOpenPriceDbFromSidebar}
             onOpenProductDb={handleOpenProductDbFromSidebar}
+            onOpenPestsDb={handleOpenPestsDbFromSidebar}
+            onOpenDiseasesDb={handleOpenDiseasesDbFromSidebar}
             onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
             onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
             savedPlansCount={savedPlans.length}
@@ -3281,6 +3302,8 @@ const App: React.FC = () => {
             stockPositionsCount={productStock.filter((s) => s.quantity > 0).length}
             totalCatalogProductsCount={totalCatalogProductsCount}
             customProductsCount={customProducts.length}
+            pestsDbCount={DEFAULT_PESTS_COUNT}
+            diseasesDbCount={DEFAULT_DISEASES_COUNT}
             stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
             euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
           />
@@ -3377,6 +3400,8 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        pestsDbCount={DEFAULT_PESTS_COUNT}
+        diseasesDbCount={DEFAULT_DISEASES_COUNT}
         stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
         euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
         farmProfiles={farmProfiles}
@@ -3401,6 +3426,8 @@ const App: React.FC = () => {
         onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onOpenPestsDb={handleOpenPestsDbFromSidebar}
+        onOpenDiseasesDb={handleOpenDiseasesDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}
@@ -3447,6 +3474,8 @@ const App: React.FC = () => {
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
         totalCatalogProductsCount={totalCatalogProductsCount}
+        pestsDbCount={DEFAULT_PESTS_COUNT}
+        diseasesDbCount={DEFAULT_DISEASES_COUNT}
         stateRegistryCount={TOTAL_STATE_REGISTRY_COUNT}
         euRegistryCount={TOTAL_EU_SUBSTANCES_COUNT}
         onOpenBaseLevel={handleOpenBaseLevelFromSidebar}
@@ -3456,6 +3485,8 @@ const App: React.FC = () => {
         onOpenPriceDb={handleOpenPriceDbFromSidebar}
         onOpenStockDb={handleOpenStockDbFromSidebar}
         onOpenProductDb={handleOpenProductDbFromSidebar}
+        onOpenPestsDb={handleOpenPestsDbFromSidebar}
+        onOpenDiseasesDb={handleOpenDiseasesDbFromSidebar}
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}

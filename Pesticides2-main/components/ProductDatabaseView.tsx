@@ -12,6 +12,9 @@ import {
   ProductStockEntry,
   RotDiseaseKey,
   ScrapedProductCandidate,
+  SoilApplicationCapability,
+  SoilApplicationMethodKey,
+  SoilApplicationProfile,
   SystemicType,
   TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
@@ -21,6 +24,14 @@ import {
   ROT_DISEASE_DEFINITIONS,
   getEffectiveFungicideRotDetails,
 } from '../data/fungicideRotDetails';
+import {
+  SOIL_APPLICATION_METHOD_DEFINITIONS,
+  getEffectiveSoilApplicationProfile,
+  getSoilCapabilityLabel,
+  getSoilCapabilityShortLabel,
+  getSoilMethodLabel,
+  supportsSoilApplication,
+} from '../data/soilApplicationDetails';
 import {
   ALL_CROP_TYPES,
   CORE_VEGETABLE_CROPS,
@@ -323,6 +334,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | CustomProductType>('all');
   const [rotDiseaseFilter, setRotDiseaseFilter] = useState<'all' | RotDiseaseKey>('all');
+  const [soilFilter, setSoilFilter] = useState<'all' | 'any_soil' | 'soil_only' | 'dual' | 'none'>('all');
   const [cropFilter, setCropFilter] = useState<'all' | CropType>('all');
   const [originFilter, setOriginFilter] = useState<'all' | 'custom' | 'builtin'>('all');
   const [euFilter, setEuFilter] = useState<'all' | ProductEuCheckStatus>('all');
@@ -357,6 +369,17 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         const effRots = getEffectiveFungicideRotDetails(p.productName, p.rotDetails);
         if (!effRots[rotDiseaseFilter]) return false;
       }
+      const soilProfile = getEffectiveSoilApplicationProfile({
+        productName: p.productName,
+        productType: p.productType,
+        applicationType: p.applicationType,
+        applicationTime: p.applicationTime,
+        soilApplication: p.soilApplication,
+      });
+      if (soilFilter === 'any_soil' && !supportsSoilApplication(soilProfile)) return false;
+      if (soilFilter === 'soil_only' && soilProfile.capability !== 'soil_only') return false;
+      if (soilFilter === 'dual' && soilProfile.capability !== 'dual') return false;
+      if (soilFilter === 'none' && soilProfile.capability !== 'none') return false;
       if (cropFilter !== 'all' && !p.crops.includes(cropFilter)) return false;
       if (originFilter === 'custom' && !p.isCustom) return false;
       if (originFilter === 'builtin' && p.isCustom) return false;
@@ -384,6 +407,16 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               );
             })()
           : false;
+      const soilMatch =
+        getSoilCapabilityLabel(soilProfile.capability, 'uk').toLowerCase().includes(q) ||
+        getSoilCapabilityLabel(soilProfile.capability, 'en').toLowerCase().includes(q) ||
+        (soilProfile.soilRate || '').toLowerCase().includes(q) ||
+        (soilProfile.soilNote || '').toLowerCase().includes(q) ||
+        (soilProfile.methods || []).some(
+          (m) =>
+            getSoilMethodLabel(m, 'uk').toLowerCase().includes(q) ||
+            getSoilMethodLabel(m, 'en').toLowerCase().includes(q)
+        );
       return (
         p.productName.toLowerCase().includes(q) ||
         p.activeIngredient.toLowerCase().includes(q) ||
@@ -394,10 +427,11 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         (p.description || '').toLowerCase().includes(q) ||
         (p.applicationInfo || '').toLowerCase().includes(q) ||
         weedMatch ||
-        rotMatch
+        rotMatch ||
+        soilMatch
       );
     });
-  }, [unifiedProducts, searchTerm, typeFilter, rotDiseaseFilter, cropFilter, originFilter, euFilter, euCheckByRowKey, getProductCatalogMeta]);
+  }, [unifiedProducts, searchTerm, typeFilter, rotDiseaseFilter, soilFilter, cropFilter, originFilter, euFilter, euCheckByRowKey, getProductCatalogMeta]);
 
   const areAllVisibleExpanded = useMemo(() => {
     if (filteredCatalog.length === 0) return false;
@@ -442,6 +476,10 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
   const [formRateHome, setFormRateHome] = useState('');
   const [formControls, setFormControls] = useState<ProductControlsMap>({ phytophthora: true });
   const [formRotDetails, setFormRotDetails] = useState<FungicideRotDetails>({});
+  const [formSoilCapability, setFormSoilCapability] = useState<SoilApplicationCapability>('none');
+  const [formSoilMethods, setFormSoilMethods] = useState<SoilApplicationMethodKey[]>([]);
+  const [formSoilRate, setFormSoilRate] = useState('');
+  const [formSoilNote, setFormSoilNote] = useState('');
   const [formApplicationTime, setFormApplicationTime] = useState<'до' | 'після' | 'до/після'>('після');
   const [formDescription, setFormDescription] = useState('');
   const [formCrops, setFormCrops] = useState<CropType[]>([CropType.Tomato, CropType.Pepper, CropType.Pumpkin]);
@@ -470,6 +508,10 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     setFormRateHome('');
     setFormControls({ phytophthora: true });
     setFormRotDetails({});
+    setFormSoilCapability('none');
+    setFormSoilMethods([]);
+    setFormSoilRate('');
+    setFormSoilNote('');
     setFormApplicationTime('після');
     setFormDescription('');
     setFormCrops([CropType.Tomato, CropType.Pepper, CropType.Pumpkin]);
@@ -489,6 +531,13 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
 
   const openEditOrExtendProduct = (item: UnifiedCatalogProduct) => {
     const meta = getProductCatalogMeta.get(`${item.productName}::${item.productType}`);
+    const effSoil = getEffectiveSoilApplicationProfile({
+      productName: item.productName,
+      productType: item.productType,
+      applicationType: item.applicationType,
+      applicationTime: item.applicationTime,
+      soilApplication: item.soilApplication,
+    });
     setEditingProductTarget(item);
     setEditingCustomId(item.customEntry?.id);
     setEditingSourceType(item.customEntry?.sourceType || 'manual');
@@ -514,10 +563,44 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
         ? { ...getEffectiveFungicideRotDetails(item.productName, item.rotDetails) }
         : {}
     );
+    setFormSoilCapability(effSoil.capability);
+    setFormSoilMethods(effSoil.methods ? [...effSoil.methods] : []);
+    setFormSoilRate(effSoil.soilRate || '');
+    setFormSoilNote(effSoil.soilNote || '');
     setFormApplicationTime(item.applicationTime || item.customEntry?.applicationTime || 'після');
     setFormDescription(item.description || item.customEntry?.description || '');
     setFormCrops(item.crops.length > 0 ? [...item.crops] : [CropType.Tomato]);
     setFormError(null);
+  };
+
+  const handleChangeFormSoilCapability = (nextCap: SoilApplicationCapability) => {
+    setFormSoilCapability(nextCap);
+    if (nextCap === 'none') {
+      setFormSoilMethods([]);
+      setFormSoilRate('');
+    }
+    if (formType !== 'herbicide') {
+      if (nextCap === 'soil_only') {
+        setFormApplicationType('soil');
+      } else {
+        setFormApplicationType('foliar');
+      }
+    }
+  };
+
+  const handleChangeFormApplicationType = (nextAppType: 'soil' | 'foliar') => {
+    setFormApplicationType(nextAppType);
+    if (nextAppType === 'soil' && formSoilCapability === 'none') {
+      setFormSoilCapability('soil_only');
+    } else if (nextAppType === 'foliar' && formSoilCapability === 'soil_only') {
+      setFormSoilCapability('dual');
+    }
+  };
+
+  const handleToggleFormSoilMethod = (key: SoilApplicationMethodKey, checked: boolean) => {
+    setFormSoilMethods((prev) =>
+      checked ? (prev.includes(key) ? prev : [...prev, key]) : prev.filter((m) => m !== key)
+    );
   };
 
   const handleToggleFormRotDisease = (key: RotDiseaseKey, checked: boolean) => {
@@ -567,6 +650,17 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           : editingSourceName;
     const preservedSourceUrl = preservedSourceType === 'parsed' ? editingSourceUrl : undefined;
 
+    const soilApplicationPayload: SoilApplicationProfile = {
+      capability: formSoilCapability,
+      ...(formSoilCapability !== 'none' && formSoilMethods.length > 0
+        ? { methods: formSoilMethods }
+        : {}),
+      ...(formSoilCapability !== 'none' && formSoilRate.trim()
+        ? { soilRate: formSoilRate.trim() }
+        : {}),
+      ...(formSoilNote.trim() ? { soilNote: formSoilNote.trim() } : {}),
+    };
+
     try {
       await onSaveCustomProduct(
         {
@@ -586,6 +680,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           rateHome: formRateHome.trim() || undefined,
           controls: formType !== 'herbicide' ? formControls : undefined,
           rotDetails: formType === 'fungicide' ? formRotDetails : undefined,
+          soilApplication: soilApplicationPayload,
           applicationTime: formType === 'herbicide' ? formApplicationTime : undefined,
           description: formType === 'herbicide' ? formDescription.trim() || undefined : undefined,
           applicationInfo: formType === 'herbicide' ? formRateField.trim() || undefined : undefined,
@@ -1032,6 +1127,115 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
     return isUk ? 'Гербіцид' : 'Herbicide';
   };
 
+  const renderSoilApplicationEditor = () => (
+    <div className="pt-3 border-t border-slate-100 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-700">
+          {isUk ? 'Характеристика ґрунтового внесення:' : 'Soil Application Characteristic:'}
+        </span>
+        <span className="text-[11px] font-medium text-amber-800">
+          {getSoilCapabilityLabel(formSoilCapability, language)}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            {isUk ? 'Можливість внесення у ґрунт' : 'Soil Application Support'}
+          </label>
+          <select
+            value={formSoilCapability}
+            onChange={(e) =>
+              handleChangeFormSoilCapability(e.target.value as SoilApplicationCapability)
+            }
+            className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+          >
+            <option value="none">
+              {getSoilCapabilityLabel('none', language)}
+            </option>
+            <option value="soil_only">
+              {getSoilCapabilityLabel('soil_only', language)}
+            </option>
+            <option value="dual">
+              {getSoilCapabilityLabel('dual', language)}
+            </option>
+          </select>
+        </div>
+
+        {formSoilCapability !== 'none' && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              {isUk ? 'Норма для ґрунтового внесення' : 'Soil Application Rate'}
+            </label>
+            <input
+              type="text"
+              maxLength={120}
+              value={formSoilRate}
+              onChange={(e) => setFormSoilRate(e.target.value)}
+              placeholder={
+                isUk
+                  ? 'Напр.: 0,5–1,5 л/га (фертигація / у борозну)'
+                  : 'e.g. 0.5–1.5 L/ha (fertigation / in-furrow)'
+              }
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm tabular-nums"
+            />
+          </div>
+        )}
+      </div>
+
+      {formSoilCapability !== 'none' && (
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold text-slate-700">
+            {isUk ? 'Способи ґрунтового внесення:' : 'Soil Application Methods:'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+            {SOIL_APPLICATION_METHOD_DEFINITIONS.map((def) => {
+              const checked = formSoilMethods.includes(def.key);
+              return (
+                <label
+                  key={def.key}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border cursor-pointer transition-colors ${
+                    checked
+                      ? 'border-amber-300 bg-amber-50/80 text-amber-950 font-medium'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => handleToggleFormSoilMethod(def.key, e.target.checked)}
+                    className="rounded border-slate-300 text-amber-600"
+                  />
+                  <span className="leading-tight">{isUk ? def.uk : def.en}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">
+          {isUk
+            ? 'Регламент / примітка щодо ґрунтового внесення'
+            : 'Soil Application Notes / Restrictions'}
+        </label>
+        <input
+          type="text"
+          maxLength={300}
+          value={formSoilNote}
+          onChange={(e) => setFormSoilNote(e.target.value)}
+          placeholder={
+            isUk
+              ? 'Напр.: вносити через крапельне зрошення або у вологий ґрунт перед висадкою розсади'
+              : 'e.g. Apply via drip irrigation or to moist soil before transplanting'
+          }
+          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header Section */}
@@ -1229,6 +1433,27 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               </select>
             )}
             <select
+              value={soilFilter}
+              onChange={(e) =>
+                setSoilFilter(e.target.value as 'all' | 'any_soil' | 'soil_only' | 'dual' | 'none')
+              }
+              className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+            >
+              <option value="all">{isUk ? 'Ґрунтове: Усі' : 'Soil: All'}</option>
+              <option value="any_soil">
+                {isUk ? 'Допускає ґрунтове внесення' : 'Supports soil application'}
+              </option>
+              <option value="soil_only">
+                {isUk ? 'Лише ґрунтове внесення' : 'Soil application only'}
+              </option>
+              <option value="dual">
+                {isUk ? 'Ґрунтове + листкове' : 'Soil + foliar'}
+              </option>
+              <option value="none">
+                {isUk ? 'Не вноситься у ґрунт' : 'Not for soil'}
+              </option>
+            </select>
+            <select
               value={cropFilter}
               onChange={(e) => setCropFilter(e.target.value as 'all' | CropType)}
               className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
@@ -1305,6 +1530,7 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                   setSearchTerm('');
                   setTypeFilter('all');
                   setRotDiseaseFilter('all');
+                  setSoilFilter('all');
                   setCropFilter('all');
                   setOriginFilter('all');
                   setEuFilter('all');
@@ -1406,6 +1632,19 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                       ? localizeRate(item.rateHome, language)
                       : '';
 
+                    const soilProfile = getEffectiveSoilApplicationProfile({
+                      productName: item.productName,
+                      productType: item.productType,
+                      applicationType: item.applicationType,
+                      applicationTime: item.applicationTime,
+                      soilApplication: item.soilApplication,
+                    });
+                    const soilSupported = supportsSoilApplication(soilProfile);
+                    const soilShortLabel = getSoilCapabilityShortLabel(soilProfile.capability, language);
+                    const soilMethodsShort = (soilProfile.methods || [])
+                      .map((m) => getSoilMethodLabel(m, language, true))
+                      .join(', ');
+
                     const allCropsLabel = item.crops.map((c) => t(c)).join(', ');
 
                     return (
@@ -1436,8 +1675,8 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                             </div>
                           </td>
 
-                          {/* 2. Type, Mode, Application Method, PreCare, Registration */}
-                          <td className="py-3 pr-3 text-xs text-slate-700 min-w-[155px]">
+                          {/* 2. Type, Mode, Application Method, Soil Characteristic, PreCare, Registration */}
+                          <td className="py-3 pr-3 text-xs text-slate-700 min-w-[165px]">
                             <div className="font-semibold text-slate-900">{typeLabel(item.productType)}</div>
                             {item.productType === 'fungicide' && (
                               <div className="text-slate-600 mt-0.5 space-y-0.5">
@@ -1476,6 +1715,27 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                 </div>
                               </div>
                             )}
+                            <div className="mt-1.5 pt-1 border-t border-slate-100 space-y-0.5">
+                              <div
+                                className={`font-semibold ${
+                                  soilProfile.capability === 'soil_only'
+                                    ? 'text-amber-800'
+                                    : soilProfile.capability === 'dual'
+                                      ? 'text-teal-700'
+                                      : 'text-slate-400 font-normal'
+                                }`}
+                              >
+                                {soilShortLabel}
+                              </div>
+                              {soilSupported && soilMethodsShort && (
+                                <div
+                                  className="text-[11px] text-slate-500 line-clamp-2"
+                                  title={soilMethodsShort}
+                                >
+                                  {soilMethodsShort}
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* 3. Formulation, FRAC/IRAC & Rotation Limit */}
@@ -1793,6 +2053,46 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                                         </dd>
                                       </>
                                     )}
+
+                                    <dt className="text-slate-500">{isUk ? 'Ґрунтове внесення:' : 'Soil application:'}</dt>
+                                    <dd className="space-y-1">
+                                      <div
+                                        className={`font-semibold ${
+                                          soilProfile.capability === 'soil_only'
+                                            ? 'text-amber-800'
+                                            : soilProfile.capability === 'dual'
+                                              ? 'text-teal-700'
+                                              : 'text-slate-500 font-medium'
+                                        }`}
+                                      >
+                                        {getSoilCapabilityLabel(soilProfile.capability, language)}
+                                      </div>
+                                      {soilSupported && soilProfile.methods && soilProfile.methods.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                          {soilProfile.methods.map((methodKey) => (
+                                            <span
+                                              key={methodKey}
+                                              className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-900 text-[10px] font-medium"
+                                            >
+                                              {getSoilMethodLabel(methodKey, language, true)}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      )}
+                                      {soilSupported && soilProfile.soilRate && (
+                                        <div className="text-[11px] text-slate-700 tabular-nums">
+                                          <span className="text-slate-500">
+                                            {isUk ? 'Норма у ґрунт: ' : 'Soil rate: '}
+                                          </span>
+                                          <span className="font-semibold">{soilProfile.soilRate}</span>
+                                        </div>
+                                      )}
+                                      {soilProfile.soilNote && (
+                                        <div className="text-[11px] text-slate-600 leading-snug">
+                                          {soilProfile.soilNote}
+                                        </div>
+                                      )}
+                                    </dd>
 
                                     <dt className="text-slate-500">{isUk ? 'Ліміт у ротації:' : 'Rotation limit:'}</dt>
                                     <dd className="font-medium text-slate-900 tabular-nums">
@@ -3082,7 +3382,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                 </label>
                 <select
                   value={formApplicationType}
-                  onChange={(e) => setFormApplicationType(e.target.value as 'soil' | 'foliar')}
+                  onChange={(e) =>
+                    handleChangeFormApplicationType(e.target.value as 'soil' | 'foliar')
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
                 >
                   <option value="foliar">{isUk ? 'По вегетації (листкове)' : 'Foliar spray'}</option>
@@ -3243,6 +3545,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
               )}
             </div>
           )}
+
+          {/* Soil Application Characteristic */}
+          {renderSoilApplicationEditor()}
 
           {/* Crop Assignment */}
           <div className="pt-3 border-t border-slate-100 space-y-2.5">
@@ -3557,7 +3862,9 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                     </label>
                     <select
                       value={formApplicationType}
-                      onChange={(e) => setFormApplicationType(e.target.value as 'soil' | 'foliar')}
+                      onChange={(e) =>
+                        handleChangeFormApplicationType(e.target.value as 'soil' | 'foliar')
+                      }
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
                     >
                       <option value="foliar">{isUk ? 'По вегетації (листкове)' : 'Foliar spray'}</option>
@@ -3716,6 +4023,8 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
                   )}
                 </div>
               )}
+
+              {renderSoilApplicationEditor()}
 
               <div className="pt-3 border-t border-slate-100 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">

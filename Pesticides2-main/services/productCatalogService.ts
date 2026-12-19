@@ -4,6 +4,10 @@ import {
   getDefaultFungicideRotDetails,
   mergeRotDetails,
 } from '../data/fungicideRotDetails';
+import {
+  getDefaultSoilApplicationProfile,
+  sanitizeSoilApplicationProfile,
+} from '../data/soilApplicationDetails';
 import { getManufacturer } from '../data/manufacturers';
 import {
   CropData,
@@ -49,6 +53,9 @@ function entryToFungicide(entry: CustomProductEntry): Fungicide {
       rootRots: Boolean(entry.controls?.rootRots),
     },
     ...(entry.rotDetails !== undefined ? { rotDetails: { ...entry.rotDetails } } : {}),
+    ...(entry.soilApplication
+      ? { soilApplication: sanitizeSoilApplicationProfile(entry.soilApplication) }
+      : {}),
   };
 }
 
@@ -73,6 +80,9 @@ function entryToInsecticide(entry: CustomProductEntry): Insecticide {
       lepidoptera: Boolean(entry.controls?.lepidoptera),
       coleoptera: Boolean(entry.controls?.coleoptera),
     },
+    ...(entry.soilApplication
+      ? { soilApplication: sanitizeSoilApplicationProfile(entry.soilApplication) }
+      : {}),
   };
 }
 
@@ -93,6 +103,9 @@ function entryToHerbicide(entry: CustomProductEntry): Herbicide {
       moderatelySensitive: [],
       resistant: [],
     },
+    ...(entry.soilApplication
+      ? { soilApplication: sanitizeSoilApplicationProfile(entry.soilApplication) }
+      : {}),
   };
 }
 
@@ -151,14 +164,39 @@ export function getEffectiveCropData(
   (Object.keys(cropData) as CropType[]).forEach((crop) => {
     const base = cropData[crop];
     merged[crop] = {
-      herbicides: [...base.herbicides],
+      herbicides: base.herbicides.map((h) => ({
+        ...h,
+        soilApplication: h.soilApplication
+          ? sanitizeSoilApplicationProfile(h.soilApplication)
+          : getDefaultSoilApplicationProfile({
+              productName: h.productName,
+              productType: 'herbicide',
+              applicationTime: h.applicationTime,
+            }),
+      })),
       fungicides: base.fungicides.map((f) => ({
         ...f,
         rotDetails: f.rotDetails
           ? { ...f.rotDetails }
           : getDefaultFungicideRotDetails(f.productName),
+        soilApplication: f.soilApplication
+          ? sanitizeSoilApplicationProfile(f.soilApplication)
+          : getDefaultSoilApplicationProfile({
+              productName: f.productName,
+              productType: 'fungicide',
+              applicationType: f.applicationType,
+            }),
       })),
-      insecticides: [...base.insecticides],
+      insecticides: base.insecticides.map((i) => ({
+        ...i,
+        soilApplication: i.soilApplication
+          ? sanitizeSoilApplicationProfile(i.soilApplication)
+          : getDefaultSoilApplicationProfile({
+              productName: i.productName,
+              productType: 'insecticide',
+              applicationType: i.applicationType,
+            }),
+      })),
     };
   });
 
@@ -220,6 +258,10 @@ export function getEffectiveCropData(
                   entry.rotDetails !== undefined
                     ? { ...entry.rotDetails }
                     : prev.rotDetails,
+                soilApplication:
+                  entry.soilApplication !== undefined
+                    ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                    : prev.soilApplication,
               }
             : {
                 ...prev,
@@ -234,6 +276,10 @@ export function getEffectiveCropData(
                   entry.rotDetails !== undefined
                     ? mergeRotDetails(prev.rotDetails, entry.rotDetails)
                     : prev.rotDetails,
+                soilApplication:
+                  entry.soilApplication !== undefined
+                    ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                    : prev.soilApplication,
               };
         } else {
           target.fungicides.push({
@@ -242,6 +288,14 @@ export function getEffectiveCropData(
               entry.rotDetails !== undefined
                 ? { ...entry.rotDetails }
                 : getDefaultFungicideRotDetails(nextItem.productName),
+            soilApplication:
+              entry.soilApplication !== undefined
+                ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                : getDefaultSoilApplicationProfile({
+                    productName: nextItem.productName,
+                    productType: 'fungicide',
+                    applicationType: nextItem.applicationType,
+                  }),
           });
         }
       } else if (entry.productType === 'insecticide') {
@@ -261,6 +315,10 @@ export function getEffectiveCropData(
                 iracCode: nextItem.iracCode,
                 rateHome: nextItem.rateHome,
                 rateField: nextItem.rateField,
+                soilApplication:
+                  entry.soilApplication !== undefined
+                    ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                    : prev.soilApplication,
               }
             : {
                 ...prev,
@@ -271,9 +329,23 @@ export function getEffectiveCropData(
                 iracCode: nextItem.iracCode || prev.iracCode,
                 rateHome: nextItem.rateHome || prev.rateHome,
                 rateField: nextItem.rateField || prev.rateField,
+                soilApplication:
+                  entry.soilApplication !== undefined
+                    ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                    : prev.soilApplication,
               };
         } else {
-          target.insecticides.push(nextItem);
+          target.insecticides.push({
+            ...nextItem,
+            soilApplication:
+              entry.soilApplication !== undefined
+                ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                : getDefaultSoilApplicationProfile({
+                    productName: nextItem.productName,
+                    productType: 'insecticide',
+                    applicationType: nextItem.applicationType,
+                  }),
+          });
         }
       } else if (entry.productType === 'herbicide') {
         const nextItem = entryToHerbicide(entry);
@@ -302,9 +374,23 @@ export function getEffectiveCropData(
             applicationInfo: isAuthoritativeEdit
               ? nextItem.applicationInfo
               : nextItem.applicationInfo || prev.applicationInfo,
+            soilApplication:
+              entry.soilApplication !== undefined
+                ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                : prev.soilApplication,
           };
         } else {
-          target.herbicides.push(nextItem);
+          target.herbicides.push({
+            ...nextItem,
+            soilApplication:
+              entry.soilApplication !== undefined
+                ? sanitizeSoilApplicationProfile(entry.soilApplication)
+                : getDefaultSoilApplicationProfile({
+                    productName: nextItem.productName,
+                    productType: 'herbicide',
+                    applicationTime: nextItem.applicationTime,
+                  }),
+          });
         }
       }
     });
@@ -341,6 +427,7 @@ export function getUnifiedCatalogProducts(
         rateHome: f.rateHome,
         controls: f.controls,
         rotDetails: f.rotDetails,
+        soilApplication: f.soilApplication,
       };
       if (existing) {
         existing.cropSet.add(crop);
@@ -354,6 +441,9 @@ export function getUnifiedCatalogProducts(
         }
         if (!existing.resistanceCode && f.fracCode) {
           existing.resistanceCode = f.fracCode;
+        }
+        if (!existing.soilApplication && f.soilApplication) {
+          existing.soilApplication = f.soilApplication;
         }
         existing.controls = mergeControls(existing.controls, f.controls);
         existing.rotDetails = mergeRotDetails(existing.rotDetails, f.rotDetails);
@@ -374,6 +464,13 @@ export function getUnifiedCatalogProducts(
           rateField: f.rateField,
           controls: { ...f.controls },
           rotDetails: f.rotDetails ? { ...f.rotDetails } : getDefaultFungicideRotDetails(f.productName),
+          soilApplication:
+            f.soilApplication ||
+            getDefaultSoilApplicationProfile({
+              productName: f.productName,
+              productType: 'fungicide',
+              applicationType: f.applicationType,
+            }),
           crops: [],
           cropSet: new Set([crop]),
           cropDetailMap: new Map([[crop, cropDetail]]),
@@ -395,6 +492,7 @@ export function getUnifiedCatalogProducts(
         rateField: i.rateField,
         rateHome: i.rateHome,
         controls: i.controls,
+        soilApplication: i.soilApplication,
       };
       if (existing) {
         existing.cropSet.add(crop);
@@ -408,6 +506,9 @@ export function getUnifiedCatalogProducts(
         }
         if (!existing.resistanceCode && i.iracCode) {
           existing.resistanceCode = i.iracCode;
+        }
+        if (!existing.soilApplication && i.soilApplication) {
+          existing.soilApplication = i.soilApplication;
         }
         if (i.preCare) existing.preCare = true;
         existing.controls = mergeControls(existing.controls, i.controls);
@@ -428,6 +529,13 @@ export function getUnifiedCatalogProducts(
           rateHome: i.rateHome,
           rateField: i.rateField,
           controls: { ...i.controls },
+          soilApplication:
+            i.soilApplication ||
+            getDefaultSoilApplicationProfile({
+              productName: i.productName,
+              productType: 'insecticide',
+              applicationType: i.applicationType,
+            }),
           crops: [],
           cropSet: new Set([crop]),
           cropDetailMap: new Map([[crop, cropDetail]]),
@@ -449,6 +557,7 @@ export function getUnifiedCatalogProducts(
         crop,
         applicationInfo: h.applicationInfo,
         description: h.description,
+        soilApplication: h.soilApplication,
       };
       if (existing) {
         existing.cropSet.add(crop);
@@ -467,6 +576,9 @@ export function getUnifiedCatalogProducts(
         }
         if (!existing.registrationWorld && h.registrationWorld) {
           existing.registrationWorld = h.registrationWorld;
+        }
+        if (!existing.soilApplication && h.soilApplication) {
+          existing.soilApplication = h.soilApplication;
         }
         if (existing.spectrum && h.spectrum) {
           existing.spectrum = {
@@ -507,6 +619,13 @@ export function getUnifiedCatalogProducts(
                 resistant: [...(h.spectrum.resistant || [])],
               }
             : undefined,
+          soilApplication:
+            h.soilApplication ||
+            getDefaultSoilApplicationProfile({
+              productName: h.productName,
+              productType: 'herbicide',
+              applicationTime: h.applicationTime,
+            }),
           crops: [],
           cropSet: new Set([crop]),
           cropDetailMap: new Map([[crop, cropDetail]]),

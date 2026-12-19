@@ -16,6 +16,8 @@ interface HeaderProps {
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
   totalCatalogProductsCount?: number;
+  pestsDbCount?: number;
+  diseasesDbCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
   farmProfiles?: FarmProfile[];
@@ -40,6 +42,8 @@ interface HeaderProps {
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
   onOpenProductDb: () => void;
+  onOpenPestsDb: () => void;
+  onOpenDiseasesDb: () => void;
   onOpenStateRegistryDb: () => void;
   onOpenEuRegistryDb: () => void;
   onOpenChat: () => void;
@@ -68,6 +72,8 @@ const DATABASE_SECTIONS: AppSection[] = [
   'compatibilityDb',
   'priceDb',
   'productDb',
+  'pestsDb',
+  'diseasesDb',
   'stateRegistryDb',
   'euRegistryDb',
 ];
@@ -81,6 +87,8 @@ const Header: React.FC<HeaderProps> = ({
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
   totalCatalogProductsCount = 0,
+  pestsDbCount = 0,
+  diseasesDbCount = 0,
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
   farmProfiles = [],
@@ -105,6 +113,8 @@ const Header: React.FC<HeaderProps> = ({
   onOpenCompatibilityDb,
   onOpenPriceDb,
   onOpenProductDb,
+  onOpenPestsDb,
+  onOpenDiseasesDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
   onOpenChat,
@@ -501,6 +511,18 @@ const Header: React.FC<HeaderProps> = ({
       label: t('menuProductDb'),
       count: totalCatalogProductsCount,
       onClick: onOpenProductDb,
+    },
+    {
+      id: 'pestsDb',
+      label: t('menuPestsDb'),
+      count: pestsDbCount,
+      onClick: onOpenPestsDb,
+    },
+    {
+      id: 'diseasesDb',
+      label: t('menuDiseasesDb'),
+      count: diseasesDbCount,
+      onClick: onOpenDiseasesDb,
     },
     {
       id: 'stateRegistryDb',

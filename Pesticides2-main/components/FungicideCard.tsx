@@ -8,6 +8,13 @@ import ResistanceClassBadge from './ResistanceClassBadge';
 import { getFormulationLabel, getProductFormulation } from '../services/compatibilityService';
 import CollapsibleInfo from './CollapsibleInfo';
 import { ROT_DISEASE_DEFINITIONS, getEffectiveFungicideRotDetails } from '../data/fungicideRotDetails';
+import {
+  getEffectiveSoilApplicationProfile,
+  getSoilCapabilityLabel,
+  getSoilCapabilityShortLabel,
+  getSoilMethodLabel,
+  supportsSoilApplication,
+} from '../data/soilApplicationDetails';
 
 interface FungicideCardProps {
   fungicide: Fungicide;
@@ -51,6 +58,13 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
   const activeRotDefs = ROT_DISEASE_DEFINITIONS.filter((def) =>
     Boolean(effectiveRotDetails[def.key])
   );
+  const soilProfile = getEffectiveSoilApplicationProfile({
+    productName: fungicide.productName,
+    productType: 'fungicide',
+    applicationType: fungicide.applicationType,
+    soilApplication: fungicide.soilApplication,
+  });
+  const soilSupported = supportsSoilApplication(soilProfile);
 
   const controls = [
     { label: t('bacteriosis'), controlled: fungicide.controls.bacteriosis },
@@ -108,11 +122,18 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
                   {t('formulationLabel')}: <span className="font-bold">{formulation}</span>
                 </span>
               )}
-              {fungicide.applicationType === 'soil' && (
-                <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 border border-orange-200">
-                  {t('soil')}
-                </span>
-              )}
+              <span
+                className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                  soilProfile.capability === 'soil_only'
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                    : soilProfile.capability === 'dual'
+                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                      : 'bg-slate-50 text-slate-500 border-slate-200'
+                }`}
+                title={getSoilCapabilityLabel(soilProfile.capability, language)}
+              >
+                {getSoilCapabilityShortLabel(soilProfile.capability, language)}
+              </span>
             </div>
           </div>
           {(groupDescription || formulationFull) && (
@@ -174,6 +195,43 @@ const FungicideCard: React.FC<FungicideCardProps> = ({ fungicide, plotType, comp
           </p>
         )}
       </div>
+
+      {/* --- Soil Application Details --- */}
+      {(soilSupported || soilProfile.soilNote) && (
+        <div className="mt-3 pt-3 border-t border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
+              {isUkrainian ? 'Ґрунтове внесення' : 'Soil Application'}
+            </p>
+            <span className="text-[11px] font-semibold text-gray-500">
+              {getSoilCapabilityLabel(soilProfile.capability, language)}
+            </span>
+          </div>
+          {soilSupported && soilProfile.methods && soilProfile.methods.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-1.5">
+              {soilProfile.methods.map((methodKey) => (
+                <span
+                  key={methodKey}
+                  className="inline-flex items-center px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-900 text-xs font-medium"
+                >
+                  {getSoilMethodLabel(methodKey, language)}
+                </span>
+              ))}
+            </div>
+          )}
+          {soilSupported && soilProfile.soilRate && (
+            <p className="text-xs text-gray-700 tabular-nums">
+              <span className="font-semibold text-gray-600">
+                {isUkrainian ? 'Норма у ґрунт:' : 'Soil rate:'}
+              </span>{' '}
+              {soilProfile.soilRate}
+            </p>
+          )}
+          {soilProfile.soilNote && (
+            <p className="text-xs text-gray-600 mt-1 leading-snug">{soilProfile.soilNote}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 };

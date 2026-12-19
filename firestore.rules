@@ -201,6 +201,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSoilApplication(sa) {
+      return sa is map
+        && sa.keys().hasAll(['capability'])
+        && sa.keys().hasOnly(['capability', 'methods', 'soilRate', 'soilNote'])
+        && sa.capability in ['none', 'soil_only', 'dual']
+        && (!('methods' in sa) || (
+          sa.methods is list
+          && sa.methods.size() <= 6
+          && sa.methods.hasOnly([
+            'fertigation',
+            'seedlingDrench',
+            'inFurrow',
+            'soilSpray',
+            'incorporation',
+            'tuberTreatment'
+          ])
+        ))
+        && (!('soilRate' in sa) || (sa.soilRate is string && sa.soilRate.size() <= 120))
+        && (!('soilNote' in sa) || (sa.soilNote is string && sa.soilNote.size() <= 300));
+    }
+
     function isValidCustomProduct(data) {
       return data.keys().hasAll([
           'ownerId', 'productName', 'productType', 'activeIngredient', 'crops', 'sourceType', 'createdAt', 'updatedAt'
@@ -208,7 +229,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'productName', 'productType', 'manufacturer', 'formulation',
           'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
-          'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
+          'applicationType', 'soilApplication', 'systemicType', 'preCare', 'rateHome', 'rateField',
           'controls', 'rotDetails', 'applicationTime', 'description', 'applicationInfo',
           'crops', 'sourceType', 'sourceName', 'sourceUrl', 'createdAt', 'updatedAt'
         ])
@@ -223,6 +244,7 @@ service cloud.firestore {
         && (!('resistanceCode' in data) || (data.resistanceCode is string && data.resistanceCode.size() <= 40))
         && (!('category' in data) || data.category in [1, 2, 3])
         && (!('applicationType' in data) || data.applicationType in ['soil', 'foliar'])
+        && (!('soilApplication' in data) || isValidSoilApplication(data.soilApplication))
         && (!('systemicType' in data) || data.systemicType in ['системний', 'контактний', 'системно-контактний', 'шлунковий', 'гормональний', 'грунтовий'])
         && (!('preCare' in data) || data.preCare is bool)
         && (!('rateHome' in data) || (data.rateHome is string && data.rateHome.size() <= 120))
@@ -584,7 +606,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'productName', 'productType', 'manufacturer', 'formulation',
           'activeIngredient', 'activeIngredientEN', 'resistanceCode', 'category',
-          'applicationType', 'systemicType', 'preCare', 'rateHome', 'rateField',
+          'applicationType', 'soilApplication', 'systemicType', 'preCare', 'rateHome', 'rateField',
           'controls', 'rotDetails', 'applicationTime', 'description', 'applicationInfo',
           'crops', 'sourceType', 'sourceName', 'sourceUrl', 'updatedAt'
         ]);
@@ -711,12 +733,13 @@ service cloud.firestore {
           'descriptionUk', 'descriptionEn',
           'identificationUk', 'identificationEn',
           'differentialTipUk', 'differentialTipEn',
-          'activeIngredients', 'isCustom', 'isDeleted',
+          'activeIngredients', 'isCustom', 'isDeleted', 'habitatZone',
           'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
           'imageDataUrls', 'imageCaptions',
           'updatedByUid', 'createdAt', 'updatedAt'
         ])
         && data.category in ['diseases', 'pests', 'weeds']
+        && (!('habitatZone' in data) || data.habitatZone in ['foliar', 'soil', 'both'])
         && data.crops is list
         && data.crops.size() <= 20
         && (data.crops.size() == 0 || data.crops[0] is string)
@@ -788,7 +811,7 @@ service cloud.firestore {
           'descriptionUk', 'descriptionEn',
           'identificationUk', 'identificationEn',
           'differentialTipUk', 'differentialTipEn',
-          'activeIngredients', 'isCustom', 'isDeleted',
+          'activeIngredients', 'isCustom', 'isDeleted', 'habitatZone',
           'fungicideControlKey', 'rotDetailKey', 'insecticideControlKey', 'weedKeywords',
           'imageDataUrls', 'imageCaptions',
           'updatedByUid', 'updatedAt'

@@ -1,6 +1,18 @@
-import { CropType, Fungicide, Herbicide, Insecticide, RotDiseaseKey } from '../types';
+import {
+  CropData,
+  CropType,
+  Fungicide,
+  Herbicide,
+  Insecticide,
+  RotDiseaseKey,
+  SoilApplicationProfile,
+} from '../types';
 import { cropData } from './cropData';
 import { getEffectiveFungicideRotDetails } from './fungicideRotDetails';
+import {
+  getEffectiveSoilApplicationProfile,
+  supportsSoilApplication,
+} from './soilApplicationDetails';
 import {
   FRAC_CLASSES,
   FUNGICIDE_AI_TO_FRAC,
@@ -9,6 +21,14 @@ import {
 } from './resistanceClasses';
 
 export type CropThreatCategory = 'diseases' | 'pests' | 'weeds';
+
+/**
+ * Habitat / localization classification for pests and diseases:
+ * - 'foliar' : Листові / надземні (foliar / above-ground)
+ * - 'soil'   : Ґрунтові / кореневі (soil-dwelling / soil-borne)
+ * - 'both'   : Листові та ґрунтові (combined / both zones)
+ */
+export type ThreatHabitatZone = 'foliar' | 'soil' | 'both';
 
 export interface ActiveIngredientGuide {
   nameUk: string;
@@ -21,6 +41,7 @@ export interface ActiveIngredientGuide {
 export interface CropThreatEntry {
   id: string;
   category: CropThreatCategory;
+  habitatZone?: ThreatHabitatZone;
   nameUk: string;
   nameEn: string;
   latinName: string;
@@ -60,6 +81,8 @@ export interface MatchedCatalogProduct {
   activeIngredientEN?: string;
   code?: string;
   extraNote?: string;
+  soilApplication?: SoilApplicationProfile;
+  fromGeneralCatalog?: boolean;
 }
 
 // ============================================================================
@@ -756,6 +779,83 @@ const DISEASES_LIBRARY: Record<string, CropThreatEntry> = {
     fungicideControlKey: 'rots',
     rotDetailKey: 'phoma',
   },
+
+  pythiumDampingOff: {
+    id: 'pythiumDampingOff',
+    category: 'diseases',
+    habitatZone: 'soil',
+    nameUk: 'Чорна ніжка та пітіозні кореневі гнилі',
+    nameEn: 'Damping-Off & Pythium Root Rot',
+    latinName: 'Pythium spp. / Olpidium brassicae / Rhizoctonia solani',
+    subTypeUk: 'Ґрунтові ооміцети та гриби',
+    subTypeEn: 'Soil-borne oomycetes & fungi',
+    riskLevel: 'high',
+    descriptionUk:
+      'Комплекс ґрунтових інфекцій, що уражує проростки, розсаду в касетах і молоді рослини одразу після висадки в поле. Спалахує при перезволоженні субстрату, прохолодному ґрунті (+10…+18 °C), загущених посівах та ущільненні кореневої зони.',
+    descriptionEn:
+      'Complex of soil-borne pathogens attacking emerging seedlings and young transplants. Intensifies in waterlogged substrates, cool soils (+10–18 °C), overly dense stands, and compacted root zones.',
+    identificationUk: [
+      'Потемніння, водянисте розм’якшення й перетяжка стебла біля самої поверхні ґрунту («чорна ніжка»).',
+      'Полягання та швидке засихання сходів і розсади вогнищами на понижених або перезволожених ділянках.',
+      'Буре загнивання тонких всмоктуючих корінців, кора кореня легко знімається («злазить панчохою»).',
+      'Затримка приживлення розсади, фіолетовий або хлоротичний відтінок нижніх листків.',
+    ],
+    identificationEn: [
+      'Water-soaked darkening and constriction of the stem base right at the soil line.',
+      'Collapse and rapid death of seedlings in patches across wet or low-lying spots.',
+      'Brown rotting of feeder roots whose outer cortex sloughs off easily.',
+      'Poor transplant establishment with stunted growth and chlorotic or purplish lower leaves.',
+    ],
+    differentialTipUk:
+      'На відміну від фузаріозу, ураження локалізується зовні на корінні й кореневій шийці з водянистою перетяжкою без потемніння судин у верхній частині стебла.',
+    differentialTipEn:
+      'Unlike Fusarium wilt, damage centers externally on root tips and the stem collar with water-soaked constriction rather than internal vascular browning high up the stem.',
+    activeIngredients: [
+      { nameUk: 'Пропамокарб гідрохлорид + фосетил-Al', nameEn: 'Propamocarb HCl + fosetyl-Al', groupCode: 'FRAC U / P07', noteUk: 'Еталонний пролив розсади та фертигація проти пітіозу й фітофторозу коренів', noteEn: 'Reference seedling drench and fertigation against Pythium and Phytophthora root rot' },
+      { nameUk: 'Металаксил-М (мефеноксам)', nameEn: 'Metalaxyl-M (mefenoxam)', groupCode: 'FRAC 4', noteUk: 'Системний захист кореневої зони від ооміцетів через крапельний полив', noteEn: 'Systemic root-zone oomycete protection via drip irrigation' },
+      { nameUk: 'Азоксистробін / флудиоксоніл', nameEn: 'Azoxystrobin / fludioxonil', groupCode: 'FRAC 11 / 12', noteUk: 'Контроль супутнього ризоктоніозу при внесенні в рядок або проливі', noteEn: 'Controls accompanying Rhizoctonia via in-furrow or drench application' },
+      { nameUk: 'Trichoderma harzianum / Bacillus subtilis', nameEn: 'Trichoderma harzianum / Bacillus subtilis', groupCode: 'FRAC BM02', noteUk: 'Біологічна колонізація ризосфери в касетах та при висадці', noteEn: 'Biological rhizosphere colonization in trays and at transplanting' },
+    ],
+    fungicideControlKey: 'rootRots',
+  },
+
+  verticilliumWilt: {
+    id: 'verticilliumWilt',
+    category: 'diseases',
+    habitatZone: 'soil',
+    nameUk: 'Вертицильозне в’янення',
+    nameEn: 'Verticillium Wilt',
+    latinName: 'Verticillium dahliae / Verticillium albo-atrum',
+    subTypeUk: 'Ґрунтова судинна хвороба',
+    subTypeEn: 'Soil-borne vascular disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечне ґрунтове судинне захворювання пасльонових (особливо баклажана, томата, перцю, картоплі) та гарбузових. Збудник утворює мікросклероції, які зберігаються в ґрунті до 10 років. Проникає крізь кореневі волоски й закупорює провідні судини, особливо інтенсивно в помірно прохолодну погоду (+18…+24 °C).',
+    descriptionEn:
+      'Destructive soil-borne vascular wilt of eggplant, tomato, pepper, potato, and cucurbits. Microsclerotia persist in soil up to 10 years, entering via root tips and plugging xylem vessels especially at moderate temperatures (+18–24 °C).',
+    identificationUk: [
+      'V-подібне пожовтіння і некроз країв нижніх листків, які поступово скручуються та засихають.',
+      'Денне підв’ядання рослини у спеку з частковим відновленням тургору вночі на початкових стадіях.',
+      'На поздовжньому зрізі нижньої частини стебла судини мають світло-коричневе або буре забарвлення.',
+      'Відставання у рості, дрібні плоди, передчасне відмирання куща під час наливу врожаю.',
+    ],
+    identificationEn: [
+      'V-shaped yellowing and marginal necrosis on lower leaves that curl and dry upward.',
+      'Daytime wilting under heat with partial overnight turgor recovery in early stages.',
+      'Light brown to tan vascular discoloration visible in longitudinal slices near the stem base.',
+      'Stunted canopy, undersized fruits, and premature plant decline during fruit bulking.',
+    ],
+    differentialTipUk:
+      'На відміну від фузаріозу, вертицильоз активніший у прохолодніші періоди (+20…+24 °C), найчастіше дає симетричні V-подібні хлорози з краю листка і вражає баклажан сильніше за інші пасльонові.',
+    differentialTipEn:
+      'Unlike Fusarium wilt, Verticillium favors cooler soils (+20–24 °C), typically produces V-shaped marginal chlorosis, and is especially severe on eggplant.',
+    activeIngredients: [
+      { nameUk: 'Тиофанат-метил (пролив / фертигація)', nameEn: 'Thiophanate-methyl (drench / fertigation)', groupCode: 'FRAC 1', noteUk: 'Профілактичне внесення у кореневу зону після висадки та на старті цвітіння', noteEn: 'Preventive root-zone drench after transplanting and at early bloom' },
+      { nameUk: 'Флутриафол / азоксистробін (фертигація)', nameEn: 'Flutriafol / azoxystrobin (fertigation)', groupCode: 'FRAC 3 / 11', noteUk: 'Стримування розвитку інфекції в прикореневій зоні на ранніх фазах', noteEn: 'Suppresses early root-zone colonization via fertigation' },
+      { nameUk: 'Trichoderma spp. / мікоризні біопрепарати', nameEn: 'Trichoderma spp. / bio-antagonists', groupCode: 'FRAC BM02', noteUk: 'Заселення ризосфери в сівозміні з мінімум 4-річним поверненням пасльонових', noteEn: 'Rhizosphere biocontrol combined with 4+ year rotation and resistant rootstocks' },
+    ],
+    fungicideControlKey: 'rootRots',
+  },
 };
 
 // ============================================================================
@@ -1215,6 +1315,119 @@ const PESTS_LIBRARY: Record<string, CropThreatEntry> = {
       { nameUk: 'Спінеторам / метоксифенозид', nameEn: 'Spinetoram / methoxyfenozide', groupCode: 'IRAC 5 / 18', noteUk: 'Ефективні в ротації, безпечні для трихограми', noteEn: 'Strong rotation options compatible with Trichogramma' },
     ],
     insecticideControlKey: 'lepidoptera',
+  },
+
+  moleCricket: {
+    id: 'moleCricket',
+    category: 'pests',
+    habitatZone: 'soil',
+    nameUk: 'Вовчок звичайний (капустянка)',
+    nameEn: 'European Mole Cricket',
+    latinName: 'Gryllotalpa gryllotalpa',
+    subTypeUk: 'Ґрунтовий поліфаг (прямокрилі)',
+    subTypeEn: 'Soil polyphagous pest (Orthoptera)',
+    riskLevel: 'high',
+    descriptionUk:
+      'Великий ґрунтовий шкідник (35–50 мм) з потужними копальними передніми ногами. Живе у верхньому шарі вологого, багатого на перегній ґрунту. Перегризає підземні частини стебел розсади, виїдає насіння, вигризає глибокі порожнини в бульбах картоплі та коренеплодах моркви й буряка.',
+    descriptionEn:
+      'Large soil-dwelling insect (35–50 mm) with powerful digging forelegs inhabiting moist, humus-rich soils. Cuts transplant stems below ground, consumes germinating seeds, and chews large cavities into potato tubers and root vegetables.',
+    identificationUk: [
+      'Характерні звивисті поверхневі ходи-валики пухкого ґрунту після поливу або дощу та круглі вхідні отвори діаметром 1–1,5 см.',
+      'Раптове в’янення та випадання свіжовисадженої розсади — стебло перегризене на глибині 1–3 см під землею.',
+      'Грубі вигризені дупла з нерівними краями у бульбах картоплі, коренеплодах моркви й буряка.',
+      'Виявлення дорослих темно-бурих комах або личинок у гніздових камерах на глибині 10–20 см.',
+    ],
+    identificationEn: [
+      'Distinctive raised sinuous soil ridges after rain or irrigation with 1–1.5 cm round burrow openings.',
+      'Sudden wilting and collapse of freshly transplanted seedlings with stems severed 1–3 cm below ground.',
+      'Large jagged cavities chewed into potato tubers, carrots, and table beets.',
+      'Presence of 35–50 mm brown adults or nymphs in underground brood chambers at 10–20 cm depth.',
+    ],
+    differentialTipUk:
+      'На відміну від дротяників, які роблять вузькі наскрізні ходи, капустянка вигризає широкі дупла і завжди залишає поверхневі валики розпушеної землі.',
+    differentialTipEn:
+      'Unlike wireworms that bore narrow tunnels, mole crickets chew wide cavities and leave raised surface burrows across damp beds.',
+    activeIngredients: [
+      { nameUk: 'Тефлутрин (гранули в ґрунт)', nameEn: 'Tefluthrin (soil granules)', groupCode: 'IRAC 3A', noteUk: 'Внесення в рядок при посіві або висадці розсади із газовою фазою в ґрунті', noteEn: 'In-furrow soil granules with protective soil-vapor halo' },
+      { nameUk: 'Тіаметоксам / імідаклоприд (принади та пролив)', nameEn: 'Thiamethoxam / imidacloprid (baits & drench)', groupCode: 'IRAC 4A', noteUk: 'Протруєння принад, замочування коріння розсади або фертигація в осередках', noteEn: 'Treated baits, root dips, or targeted drip fertigation' },
+      { nameUk: 'Фіпроніл / біфентрин (ґрунтове внесення)', nameEn: 'Fipronil / bifenthrin (soil)', groupCode: 'IRAC 2B / 3A', noteUk: 'Бар’єрний захист прикореневої зони у вогнищах високої чисельності', noteEn: 'Root-zone barrier treatment in high-infestation hotspots' },
+    ],
+    insecticideControlKey: 'coleoptera',
+  },
+
+  cutworms: {
+    id: 'cutworms',
+    category: 'pests',
+    habitatZone: 'soil',
+    nameUk: 'Підгризаючі совки (озима, оклична, іпсилон)',
+    nameEn: 'Cutworms (Turnip Moth, Black Cutworm)',
+    latinName: 'Agrotis segetum / Agrotis exclamationis / Agrotis ipsilon',
+    subTypeUk: 'Ґрунтові лускокрилі (гусениці)',
+    subTypeEn: 'Soil-dwelling Lepidoptera larvae',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечні ґрунтові гусениці, що ведуть нічний спосіб життя: вдень ховаються у верхньому шарі ґрунту на глибині 2–5 см біля рослин, а вночі підгризають стебла сходів і розсади на рівні ґрунту або вигризають ямки в коренеплодах та бульбах.',
+    descriptionEn:
+      'Nocturnal soil-dwelling caterpillars that hide 2–5 cm deep in soil near plants during daytime and emerge at night to sever seedling stems at ground level or gouge tubers and root crops.',
+    identificationUk: [
+      'Свіжовисаджена розсада або сходи зрізані вночі біля самої кореневої шийки (часто зрізані листки частково затягнуті в норку).',
+      'Землисто-сірі або оливково-бурі «жирні» гусениці довжиною до 40–50 мм, які при дотику миттєво скручуються в щільне кільце.',
+      'Глибокі округлі виїмки у верхній частині коренеплодів моркви, буряка та бульб картоплі.',
+      'Масові випади рослин на забур’янених ділянках (особливо після лободи, березки, щириці).',
+    ],
+    identificationEn: [
+      'Seedlings or transplants cleanly severed at the soil line overnight, sometimes pulled partly into burrows.',
+      'Smooth, greasy gray-brown caterpillars (up to 40–50 mm) curling tightly into a C-shape when disturbed.',
+      'Deep rounded feeding pits gouged near the crowns of carrots, beets, and potato tubers.',
+      'Clustered stand losses especially on weedy fields or after dense weed flushes.',
+    ],
+    differentialTipUk:
+      'На відміну від листогризучих совок (бавовникової, капустяної), підгризаючі гусениці не сидять удень на листках — шукайте їх у ґрунті в радіусі 5–10 см від зрізаної рослини.',
+    differentialTipEn:
+      'Unlike foliar armyworms/bollworms, cutworms hide underground by day — dig 2–5 cm deep within 10 cm of freshly cut stems to confirm.',
+    activeIngredients: [
+      { nameUk: 'Тефлутрин / лямбда-цигалотрин (ґрунтове та вечірнє внесення)', nameEn: 'Tefluthrin / lambda-cyhalothrin', groupCode: 'IRAC 3A', noteUk: 'Внесення гранул у рядок або вечірнє обприскування по основі стебел і ґрунту', noteEn: 'In-furrow granules or dusk spray directed at stem bases and soil surface' },
+      { nameUk: 'Хлорантраніліпрол / ціантраніліпрол', nameEn: 'Chlorantraniliprole / cyantraniliprole', groupCode: 'IRAC 28', noteUk: 'Пролив розсади, фертигація або обприскування проти молодих гусениць', noteEn: 'Transplant drench, fertigation, or foliar spray targeting young larvae' },
+      { nameUk: 'Емамектин бензоат / індоксакарб', nameEn: 'Emamectin benzoate / indoxacarb', groupCode: 'IRAC 6 / 22A', noteUk: 'Вечірня обробка при виході гусениць на поверхню ґрунту', noteEn: 'Evening application when larvae surface to feed' },
+    ],
+    insecticideControlKey: 'lepidoptera',
+  },
+
+  rootKnotNematode: {
+    id: 'rootKnotNematode',
+    category: 'pests',
+    habitatZone: 'soil',
+    nameUk: 'Галлова та стеблова нематоди',
+    nameEn: 'Root-Knot & Stem Nematodes',
+    latinName: 'Meloidogyne spp. / Ditylenchus dipsaci',
+    subTypeUk: 'Ґрунтові фітонематоди',
+    subTypeEn: 'Soil-dwelling plant nematodes',
+    riskLevel: 'high',
+    descriptionUk:
+      'Мікроскопічні ґрунтові черви, що паразитують на кореневій системі томата, огірка, перцю, моркви, картоплі (галлові нематоди) та у тканинах цибулі й часнику (стеблова нематода). Порушують водопостачання, викликають деформацію коренеплодів і відкривають ворота для фузаріозу.',
+    descriptionEn:
+      'Microscopic soil roundworms parasitizing roots of tomato, cucumber, pepper, carrot, and potato (root-knot nematodes) or bulbs of onion and garlic (stem nematode). Disrupt water uptake, deform marketable roots, and predispose crops to Fusarium.',
+    identificationUk: [
+      'Характерні округлі або веретеноподібні здуття — галли («вузлики») на корінні, що не знімаються руками (на відміну від бульбочок бобових).',
+      'Вогнищеве пригнічення росту («лисини» на полі), хлороз та денне в’янення рослин навіть за достатньої вологості ґрунту.',
+      'На моркві — розгалуження («бородатість») і горбкуватість коренеплодів, повна втрата товарності.',
+      'На цибулі й часнику — потовщення й скручування пера, розтріскування донця, трухляве руйнування зубків при зберіганні.',
+    ],
+    identificationEn: [
+      'Characteristic knotted swellings (galls) integrated directly into root tissue that do not rub off.',
+      'Patchy stunting and midday wilting even in well-irrigated beds.',
+      'Forked, hairy, knobby carrot roots losing marketable shape.',
+      'Swollen twisted allium leaves, cracked basal plates, and mealy decay of garlic cloves in storage.',
+    ],
+    differentialTipUk:
+      'На капусті здуття коренів частіше спричиняє кіла (суцільні м’ясисті нарости), тоді як галли нематод дрібніші, чоткоподібні й трапляються на томаті, огірку, моркві й перці.',
+    differentialTipEn:
+      'On brassicas large clubbed roots indicate clubroot disease, whereas nematode galls are bead-like root knots common on tomato, cucurbits, carrot, and pepper.',
+    activeIngredients: [
+      { nameUk: 'Флуопірам (нематицидне внесення в ґрунт / фертигація)', nameEn: 'Fluopyram (nematicide soil / drip)', groupCode: 'FRAC 7 / Nematicide', noteUk: 'Сучасне крапельне внесення перед висадкою та на старті вегетації', noteEn: 'Modern drip-irrigation nematicide applied at planting and early establishment' },
+      { nameUk: 'Оксаміл / фостіазат (ґрунтове внесення)', nameEn: 'Oxamyl / fosthiazate (soil)', groupCode: 'IRAC 1A / 1B', noteUk: 'Професійний ґрунтовий контроль нематод при високій щільності популяції', noteEn: 'Professional soil nematicide control under high soil populations' },
+      { nameUk: 'Paecilomyces lilacinus / Bacillus firmus (біонематициди)', nameEn: 'Purpureocillium lilacinum / Bacillus firmus', groupCode: 'Bio-nematicide', noteUk: 'Зниження запасу яєць і личинок нематод у ґрунті в інтегрованих системах', noteEn: 'Reduces nematode egg and juvenile load in integrated soil programs' },
+    ],
   },
 };
 
@@ -1737,8 +1950,8 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
       'Ключові ризики: фітофтороз, альтернаріоз, бактеріози, бавовникова совка та томатна міль (Tuta absoluta).',
     summaryEn:
       'Key threats: late blight, early blight, bacterial spot, bollworm, and tomato leafminer (Tuta absoluta).',
-    diseaseIds: ['phytophthora', 'alternaria', 'bacteriosis', 'septoria', 'anthracnose', 'grayMold', 'fusarium', 'cladosporium', 'powderyMildew'],
-    pestIds: ['tutaAbsoluta', 'lepidopteraNoctuids', 'aphids', 'thrips', 'whiteflies', 'mites', 'coloradoBeetle'],
+    diseaseIds: ['phytophthora', 'alternaria', 'bacteriosis', 'septoria', 'anthracnose', 'grayMold', 'fusarium', 'verticilliumWilt', 'pythiumDampingOff', 'cladosporium', 'powderyMildew'],
+    pestIds: ['tutaAbsoluta', 'lepidopteraNoctuids', 'aphids', 'thrips', 'whiteflies', 'mites', 'coloradoBeetle', 'cutworms', 'moleCricket', 'rootKnotNematode'],
     weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'portulaca', 'ambrosia', 'elymus', 'convolvulus'],
   },
   {
@@ -1746,11 +1959,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Пасльонові (Solanaceae)',
     familyEn: 'Solanaceae (Nightshade family)',
     summaryUk:
-      'Ключові ризики: бактеріози, фузаріоз, антракноз, борошниста роса, трипси, попелиці й бавовникова совка.',
+      'Ключові ризики: бактеріози, фузаріоз, вертицильоз, антракноз, борошниста роса, трипси, попелиці й совки.',
     summaryEn:
-      'Key threats: bacterial spot, Fusarium wilt, anthracnose, powdery mildew, thrips, aphids, and bollworm.',
-    diseaseIds: ['bacteriosis', 'fusarium', 'anthracnose', 'alternaria', 'powderyMildew', 'grayMold', 'whiteMold', 'phytophthora'],
-    pestIds: ['thrips', 'aphids', 'lepidopteraNoctuids', 'whiteflies', 'mites', 'tutaAbsoluta', 'cornBorer'],
+      'Key threats: bacterial spot, Fusarium & Verticillium wilt, anthracnose, powdery mildew, thrips, aphids, and bollworm.',
+    diseaseIds: ['bacteriosis', 'fusarium', 'verticilliumWilt', 'pythiumDampingOff', 'anthracnose', 'alternaria', 'powderyMildew', 'grayMold', 'whiteMold', 'phytophthora'],
+    pestIds: ['thrips', 'aphids', 'lepidopteraNoctuids', 'whiteflies', 'mites', 'tutaAbsoluta', 'cornBorer', 'cutworms', 'moleCricket', 'rootKnotNematode'],
     weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'convolvulus'],
   },
   {
@@ -1758,11 +1971,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Капустяні / Хрестоцвіті (Brassicaceae)',
     familyEn: 'Brassicaceae (Crucifer family)',
     summaryUk:
-      'Ключові ризики: судинний бактеріоз, альтернаріоз, пероноспороз, кіла, капустяна міль, блішки й трипси.',
+      'Ключові ризики: судинний бактеріоз, альтернаріоз, пероноспороз, кіла, чорна ніжка, капустяна міль, блішки й капустянка.',
     summaryEn:
-      'Key threats: black rot, Alternaria, downy mildew, clubroot, diamondback moth, flea beetles, and thrips.',
-    diseaseIds: ['bacteriosis', 'alternaria', 'downyMildew', 'clubroot', 'whiteMold', 'grayMold', 'fusarium', 'phoma'],
-    pestIds: ['cabbageMoth', 'fleaBeetles', 'thrips', 'aphids', 'whiteflies', 'lepidopteraNoctuids', 'rootFlies'],
+      'Key threats: black rot, Alternaria, downy mildew, clubroot, damping-off, diamondback moth, flea beetles, and mole cricket.',
+    diseaseIds: ['bacteriosis', 'alternaria', 'downyMildew', 'clubroot', 'pythiumDampingOff', 'whiteMold', 'grayMold', 'fusarium', 'phoma'],
+    pestIds: ['cabbageMoth', 'fleaBeetles', 'thrips', 'aphids', 'whiteflies', 'lepidopteraNoctuids', 'rootFlies', 'cutworms', 'moleCricket'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'mustardRadish', 'galinsoga', 'cirsium', 'elymus'],
   },
   {
@@ -1770,11 +1983,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Цибулеві (Amaryllidaceae)',
     familyEn: 'Amaryllidaceae (Allium family)',
     summaryUk:
-      'Ключові ризики: пероноспороз, стемпфіліоз, альтернаріоз, шийкова гниль, тютюновий трипс і цибулева муха.',
+      'Ключові ризики: пероноспороз, стемпфіліоз, альтернаріоз, шийкова гниль, тютюновий трипс, цибулева муха й нематода.',
     summaryEn:
-      'Key threats: downy mildew, Stemphylium leaf blight, Alternaria, neck rot, onion thrips, and onion fly.',
-    diseaseIds: ['downyMildew', 'stemphylium', 'alternaria', 'grayMold', 'fusarium', 'bacteriosis', 'rust'],
-    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids', 'wireworms'],
+      'Key threats: downy mildew, Stemphylium leaf blight, Alternaria, neck rot, onion thrips, onion fly, and stem nematode.',
+    diseaseIds: ['downyMildew', 'stemphylium', 'alternaria', 'grayMold', 'fusarium', 'pythiumDampingOff', 'bacteriosis', 'rust'],
+    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids', 'wireworms', 'cutworms', 'rootKnotNematode'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'solanumNigrum', 'capsellaStellaria', 'polygonumGalium', 'cirsium', 'elymus'],
   },
   {
@@ -1782,11 +1995,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Зонтичні (Apiaceae)',
     familyEn: 'Apiaceae (Umbellifer family)',
     summaryUk:
-      'Ключові ризики: альтернаріоз, борошниста роса, біла гниль, церкоспороз, морквяна муха, попелиці й дротяники.',
+      'Ключові ризики: альтернаріоз, борошниста роса, біла гниль, церкоспороз, морквяна муха, галлова нематода й дротяники.',
     summaryEn:
-      'Key threats: Alternaria leaf blight, powdery mildew, Sclerotinia white mold, Cercospora, carrot fly, aphids, and wireworms.',
-    diseaseIds: ['alternaria', 'powderyMildew', 'whiteMold', 'cercospora', 'phoma', 'fusarium', 'grayMold'],
-    pestIds: ['rootFlies', 'aphids', 'wireworms', 'lepidopteraNoctuids', 'mites'],
+      'Key threats: Alternaria leaf blight, powdery mildew, Sclerotinia white mold, Cercospora, carrot fly, root-knot nematode, and wireworms.',
+    diseaseIds: ['alternaria', 'powderyMildew', 'whiteMold', 'cercospora', 'phoma', 'fusarium', 'pythiumDampingOff', 'grayMold'],
+    pestIds: ['rootFlies', 'aphids', 'wireworms', 'cutworms', 'moleCricket', 'rootKnotNematode', 'lepidopteraNoctuids', 'mites'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'ambrosia', 'galinsoga', 'portulaca', 'capsellaStellaria', 'polygonumGalium', 'elymus'],
   },
   {
@@ -1794,11 +2007,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Гарбузові (Cucurbitaceae — огірок, кабачок, гарбуз)',
     familyEn: 'Cucurbitaceae (Cucumber, Zucchini, Squash)',
     summaryUk:
-      'Ключові ризики: пероноспороз, борошниста роса, антракноз, кутастий бактеріоз, попелиці, трипси, білокрилка й кліщі.',
+      'Ключові ризики: пероноспороз, борошниста роса, антракноз, кутастий бактеріоз, пітіозні кореневі гнилі, попелиці, трипси й кліщі.',
     summaryEn:
-      'Key threats: downy mildew, powdery mildew, anthracnose, angular leaf spot, aphids, thrips, whiteflies, and spider mites.',
-    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'bacteriosis', 'alternaria', 'grayMold', 'whiteMold', 'fusarium'],
-    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids'],
+      'Key threats: downy mildew, powdery mildew, anthracnose, angular leaf spot, Pythium root rot, aphids, thrips, and spider mites.',
+    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'bacteriosis', 'alternaria', 'grayMold', 'whiteMold', 'fusarium', 'pythiumDampingOff', 'verticilliumWilt'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids', 'moleCricket', 'rootKnotNematode'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'elymus', 'convolvulus'],
   },
   {
@@ -1806,11 +2019,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Пасльонові (Solanaceae)',
     familyEn: 'Solanaceae (Nightshade family)',
     summaryUk:
-      'Ключові ризики: павутинний кліщ, колорадський жук, білокрилка, фузаріоз/вертицильоз, фітофтороз та антракноз.',
+      'Ключові ризики: павутинний кліщ, колорадський жук, білокрилка, вертицильоз, фузаріоз, фітофтороз та антракноз.',
     summaryEn:
-      'Key threats: spider mites, Colorado potato beetle, whiteflies, Fusarium wilt, late blight, and anthracnose.',
-    diseaseIds: ['fusarium', 'alternaria', 'phytophthora', 'anthracnose', 'grayMold', 'whiteMold', 'powderyMildew', 'bacteriosis'],
-    pestIds: ['mites', 'coloradoBeetle', 'whiteflies', 'aphids', 'thrips', 'lepidopteraNoctuids', 'tutaAbsoluta'],
+      'Key threats: spider mites, Colorado potato beetle, whiteflies, Verticillium & Fusarium wilt, late blight, and anthracnose.',
+    diseaseIds: ['verticilliumWilt', 'fusarium', 'pythiumDampingOff', 'alternaria', 'phytophthora', 'anthracnose', 'grayMold', 'whiteMold', 'powderyMildew', 'bacteriosis'],
+    pestIds: ['mites', 'coloradoBeetle', 'whiteflies', 'aphids', 'thrips', 'lepidopteraNoctuids', 'tutaAbsoluta', 'cutworms', 'moleCricket', 'rootKnotNematode'],
     weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'elymus'],
   },
   {
@@ -1818,11 +2031,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Амарантові (Amaranthaceae)',
     familyEn: 'Amaranthaceae (Beet family)',
     summaryUk:
-      'Ключові ризики: церкоспороз, фомоз, пероноспороз, коренеїд сходів, бурякові блішки, попелиці й совки.',
+      'Ключові ризики: церкоспороз, фомоз, пероноспороз, коренеїд сходів, бурякові блішки, підгризаючі совки й дротяники.',
     summaryEn:
-      'Key threats: Cercospora leaf spot, Phoma rot, downy mildew, damping-off, beet flea beetles, aphids, and cutworms.',
-    diseaseIds: ['cercospora', 'phoma', 'downyMildew', 'powderyMildew', 'fusarium', 'alternaria'],
-    pestIds: ['fleaBeetles', 'aphids', 'lepidopteraNoctuids', 'wireworms'],
+      'Key threats: Cercospora leaf spot, Phoma rot, downy mildew, damping-off, beet flea beetles, cutworms, and wireworms.',
+    diseaseIds: ['cercospora', 'phoma', 'downyMildew', 'pythiumDampingOff', 'powderyMildew', 'fusarium', 'alternaria'],
+    pestIds: ['fleaBeetles', 'aphids', 'lepidopteraNoctuids', 'cutworms', 'wireworms', 'moleCricket'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'polygonumGalium', 'mustardRadish', 'portulaca', 'cirsium', 'elymus'],
   },
   {
@@ -1833,8 +2046,8 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
       'Ключові ризики: септоріоз, церкоспороз, біла та сіра гниль, фомоз, попелиці, морквяна муха й кліщі.',
     summaryEn:
       'Key threats: Septoria late blight, Cercospora early blight, white/gray mold, Phoma, aphids, carrot fly, and mites.',
-    diseaseIds: ['septoria', 'cercospora', 'whiteMold', 'grayMold', 'phoma', 'powderyMildew', 'bacteriosis'],
-    pestIds: ['aphids', 'rootFlies', 'mites', 'thrips', 'lepidopteraNoctuids'],
+    diseaseIds: ['septoria', 'cercospora', 'whiteMold', 'grayMold', 'phoma', 'pythiumDampingOff', 'powderyMildew', 'bacteriosis'],
+    pestIds: ['aphids', 'rootFlies', 'mites', 'thrips', 'lepidopteraNoctuids', 'moleCricket'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'capsellaStellaria', 'portulaca', 'ambrosia', 'elymus'],
   },
   {
@@ -1842,11 +2055,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Пасльонові (Solanaceae)',
     familyEn: 'Solanaceae (Nightshade family)',
     summaryUk:
-      'Ключові ризики: фітофтороз, альтернаріоз, ризоктоніоз (чорна парша), колорадський жук, попелиці й дротяники.',
+      'Ключові ризики: фітофтороз, альтернаріоз, ризоктоніоз (чорна парша), вертицильоз, колорадський жук, дротяники й капустянка.',
     summaryEn:
-      'Key threats: late blight, early blight, Rhizoctonia black scurf, Colorado potato beetle, aphids, and wireworms.',
-    diseaseIds: ['phytophthora', 'alternaria', 'rhizoctoniaPotato', 'fusarium', 'whiteMold', 'bacteriosis'],
-    pestIds: ['coloradoBeetle', 'wireworms', 'aphids', 'lepidopteraNoctuids', 'fleaBeetles', 'tutaAbsoluta'],
+      'Key threats: late blight, early blight, Rhizoctonia black scurf, Verticillium wilt, Colorado potato beetle, wireworms, and mole cricket.',
+    diseaseIds: ['phytophthora', 'alternaria', 'rhizoctoniaPotato', 'verticilliumWilt', 'fusarium', 'whiteMold', 'bacteriosis'],
+    pestIds: ['coloradoBeetle', 'wireworms', 'moleCricket', 'cutworms', 'rootKnotNematode', 'aphids', 'lepidopteraNoctuids', 'fleaBeetles', 'tutaAbsoluta'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'solanumNigrum', 'galinsoga', 'ambrosia', 'polygonumGalium', 'elymus', 'cirsium'],
   },
   {
@@ -1854,11 +2067,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Злакові (Poaceae — цукрова кукурудза)',
     familyEn: 'Poaceae (Sweet Corn)',
     summaryUk:
-      'Ключові ризики: гельмінтоспоріоз, пухирчаста сажка, іржа, бавовникова совка, стебловий метелик і дротяники.',
+      'Ключові ризики: гельмінтоспоріоз, пухирчаста сажка, іржа, бавовникова совка, стебловий метелик, підгризаючі совки і дротяники.',
     summaryEn:
-      'Key threats: Northern corn leaf blight, common smut, rust, earworm/bollworm, European corn borer, and wireworms.',
-    diseaseIds: ['cornSmutBlight', 'rust', 'fusarium'],
-    pestIds: ['cornBorer', 'lepidopteraNoctuids', 'wireworms', 'aphids', 'fleaBeetles'],
+      'Key threats: Northern corn leaf blight, common smut, rust, earworm/bollworm, European corn borer, cutworms, and wireworms.',
+    diseaseIds: ['cornSmutBlight', 'rust', 'fusarium', 'pythiumDampingOff'],
+    pestIds: ['cornBorer', 'lepidopteraNoctuids', 'cutworms', 'wireworms', 'aphids', 'fleaBeetles'],
     weedIds: ['echinochloa', 'setaria', 'chenopodium', 'amaranthus', 'ambrosia', 'solanumNigrum', 'convolvulus', 'cirsium', 'elymus'],
   },
   {
@@ -1866,11 +2079,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Гарбузові (Cucurbitaceae)',
     familyEn: 'Cucurbitaceae (Cucurbit family)',
     summaryUk:
-      'Ключові ризики: антракноз, фузаріозне в’янення, пероноспороз, борошниста роса, баштанна попелиця, кліщі й трипси.',
+      'Ключові ризики: антракноз, фузаріозне в’янення, пероноспороз, борошниста роса, баштанна попелиця, кліщі й дротяники.',
     summaryEn:
-      'Key threats: anthracnose, Fusarium wilt, downy mildew, powdery mildew, melon aphid, spider mites, and thrips.',
-    diseaseIds: ['anthracnose', 'fusarium', 'downyMildew', 'powderyMildew', 'alternaria', 'bacteriosis'],
-    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'wireworms'],
+      'Key threats: anthracnose, Fusarium wilt, downy mildew, powdery mildew, melon aphid, spider mites, and wireworms.',
+    diseaseIds: ['anthracnose', 'fusarium', 'verticilliumWilt', 'pythiumDampingOff', 'downyMildew', 'powderyMildew', 'alternaria', 'bacteriosis'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'wireworms', 'cutworms'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'ambrosia', 'convolvulus', 'elymus'],
   },
   {
@@ -1881,8 +2094,8 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
       'Ключові ризики: пероноспороз, борошниста роса, антракноз, фузаріоз, баштанна попелиця, павутинний кліщ і трипси.',
     summaryEn:
       'Key threats: downy mildew, powdery mildew, anthracnose, Fusarium wilt, melon aphid, spider mites, and thrips.',
-    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'fusarium', 'alternaria', 'bacteriosis'],
-    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids'],
+    diseaseIds: ['downyMildew', 'powderyMildew', 'anthracnose', 'fusarium', 'verticilliumWilt', 'pythiumDampingOff', 'alternaria', 'bacteriosis'],
+    pestIds: ['aphids', 'mites', 'thrips', 'whiteflies', 'lepidopteraNoctuids', 'wireworms'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'ambrosia', 'convolvulus', 'elymus'],
   },
   {
@@ -1890,11 +2103,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Айстрові (Asteraceae)',
     familyEn: 'Asteraceae (Lettuce family)',
     summaryUk:
-      'Ключові ризики: пероноспороз (Bremia), біла та сіра гнилі, бактеріози, попелиці, трипси й підгризаючі совки.',
+      'Ключові ризики: пероноспороз (Bremia), біла та сіра гнилі, чорна ніжка, бактеріози, попелиці, трипси й підгризаючі совки.',
     summaryEn:
-      'Key threats: downy mildew (Bremia), Sclerotinia drop, gray mold, bacterial rot, aphids, thrips, and cutworms.',
-    diseaseIds: ['downyMildew', 'whiteMold', 'grayMold', 'bacteriosis', 'fusarium'],
-    pestIds: ['aphids', 'thrips', 'lepidopteraNoctuids', 'whiteflies'],
+      'Key threats: downy mildew (Bremia), Sclerotinia drop, damping-off, gray mold, bacterial rot, aphids, thrips, and cutworms.',
+    diseaseIds: ['downyMildew', 'whiteMold', 'grayMold', 'pythiumDampingOff', 'bacteriosis', 'fusarium'],
+    pestIds: ['aphids', 'thrips', 'cutworms', 'lepidopteraNoctuids', 'whiteflies', 'moleCricket'],
     weedIds: ['capsellaStellaria', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'galinsoga', 'portulaca'],
   },
   {
@@ -1906,7 +2119,7 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     summaryEn:
       'Key threats: rust, Stemphylium leaf blight, downy mildew, Alternaria, onion thrips, and leek/allium flies.',
     diseaseIds: ['rust', 'stemphylium', 'downyMildew', 'alternaria', 'grayMold', 'fusarium'],
-    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids'],
+    pestIds: ['thrips', 'rootFlies', 'lepidopteraNoctuids', 'aphids', 'rootKnotNematode'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'galinsoga', 'portulaca', 'polygonumGalium', 'elymus'],
   },
   {
@@ -1918,7 +2131,7 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     summaryEn:
       'Key threats: flea beetles, cabbage root fly, diamondback moth, clubroot, downy mildew, and black rot.',
     diseaseIds: ['downyMildew', 'clubroot', 'alternaria', 'bacteriosis', 'whiteMold', 'phoma'],
-    pestIds: ['fleaBeetles', 'rootFlies', 'cabbageMoth', 'aphids', 'wireworms'],
+    pestIds: ['fleaBeetles', 'rootFlies', 'cabbageMoth', 'aphids', 'wireworms', 'cutworms'],
     weedIds: ['chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'capsellaStellaria', 'mustardRadish', 'galinsoga', 'elymus'],
   },
   {
@@ -1926,11 +2139,11 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Цибулеві (Amaryllidaceae)',
     familyEn: 'Amaryllidaceae (Allium family)',
     summaryUk:
-      'Ключові ризики: іржа, фузаріоз донця, стемпфіліоз, пероноспороз, біла гниль, цибулева муха та трипси.',
+      'Ключові ризики: іржа, фузаріоз донця, стемпфіліоз, пероноспороз, біла гниль, стеблова нематода, цибулева муха та трипси.',
     summaryEn:
-      'Key threats: rust, Fusarium basal rot, Stemphylium, downy mildew, white rot, onion fly, and thrips.',
+      'Key threats: rust, Fusarium basal rot, Stemphylium, downy mildew, white rot, stem nematode, onion fly, and thrips.',
     diseaseIds: ['rust', 'fusarium', 'stemphylium', 'downyMildew', 'alternaria', 'grayMold', 'whiteMold'],
-    pestIds: ['rootFlies', 'thrips', 'mites', 'wireworms', 'lepidopteraNoctuids'],
+    pestIds: ['rootFlies', 'rootKnotNematode', 'thrips', 'mites', 'wireworms', 'lepidopteraNoctuids'],
     weedIds: ['capsellaStellaria', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'polygonumGalium', 'mustardRadish', 'cirsium', 'elymus'],
   },
 ];
@@ -1997,6 +2210,118 @@ export function getCropThreatsByCategory(
     .filter((entry): entry is CropThreatEntry => Boolean(entry));
 }
 
+export const DEFAULT_DISEASES_COUNT = Object.keys(DISEASES_LIBRARY).length;
+export const DEFAULT_PESTS_COUNT = Object.keys(PESTS_LIBRARY).length;
+
+export const BUILT_IN_HABITAT_ZONES: Record<string, ThreatHabitatZone> = {
+  // Diseases — Foliar / above-ground
+  phytophthora: 'foliar',
+  alternaria: 'foliar',
+  downyMildew: 'foliar',
+  powderyMildew: 'foliar',
+  grayMold: 'foliar',
+  bacteriosis: 'foliar',
+  anthracnose: 'foliar',
+  septoria: 'foliar',
+  stemphylium: 'foliar',
+  cercospora: 'foliar',
+  cladosporium: 'foliar',
+  rust: 'foliar',
+  cornSmutBlight: 'foliar',
+  // Diseases — Soil / root-borne
+  fusarium: 'soil',
+  clubroot: 'soil',
+  rhizoctoniaPotato: 'soil',
+  pythiumDampingOff: 'soil',
+  verticilliumWilt: 'soil',
+  // Diseases — Combined foliar & soil
+  whiteMold: 'both',
+  phoma: 'both',
+
+  // Pests — Foliar / above-ground
+  aphids: 'foliar',
+  thrips: 'foliar',
+  whiteflies: 'foliar',
+  mites: 'foliar',
+  tutaAbsoluta: 'foliar',
+  cabbageMoth: 'foliar',
+  coloradoBeetle: 'foliar',
+  fleaBeetles: 'foliar',
+  cornBorer: 'foliar',
+  // Pests — Soil-dwelling
+  wireworms: 'soil',
+  rootFlies: 'soil',
+  moleCricket: 'soil',
+  cutworms: 'soil',
+  rootKnotNematode: 'soil',
+  // Pests — Combined foliar & soil
+  lepidopteraNoctuids: 'both',
+};
+
+export function getEffectiveThreatHabitatZone(
+  entry: Pick<CropThreatEntry, 'id' | 'category' | 'habitatZone' | 'subTypeUk' | 'nameUk' | 'latinName'>
+): ThreatHabitatZone {
+  if (entry.habitatZone === 'foliar' || entry.habitatZone === 'soil' || entry.habitatZone === 'both') {
+    return entry.habitatZone;
+  }
+  const builtInZone = BUILT_IN_HABITAT_ZONES[entry.id];
+  if (builtInZone) return builtInZone;
+
+  const text = `${entry.nameUk || ''} ${entry.subTypeUk || ''} ${entry.latinName || ''}`.toLowerCase();
+  const looksSoil =
+    /ґрунт|грунт|корен|кіла|ризоктон|фузаріоз|вертицильоз|пітіоз|чорна ніжка|дротян|хрущ|вовчок|капустянк|нематод|підгризаюч|кореневої|муха \(цибулева|морквяна|капустяна муха|soil|root|wireworm|cutworm|nematode|clubroot|fusarium|verticillium|pythium|rhizoctonia/.test(
+      text
+    );
+  const looksFoliar =
+    /листов|листя|попелиц|трипс|білокрил|кліщ|міль|жук|блішк|фітофтор|альтернаріоз|пероноспор|борошнист|септоріоз|церкоспор|кладоспор|іржа|антракноз|бактеріоз|foliar|leaf/.test(
+      text
+    );
+
+  if (looksSoil && looksFoliar) return 'both';
+  if (looksSoil) return 'soil';
+  return 'foliar';
+}
+
+export function getHabitatZoneLabel(
+  zone: ThreatHabitatZone,
+  category: CropThreatCategory,
+  language: 'uk' | 'en',
+  short = false
+): string {
+  const isUk = language === 'uk';
+  if (category === 'pests') {
+    if (zone === 'soil') {
+      return short
+        ? isUk ? 'Ґрунтовий' : 'Soil'
+        : isUk ? 'Ґрунтовий шкідник' : 'Soil pest';
+    }
+    if (zone === 'both') {
+      return short
+        ? isUk ? 'Листовий + ґрунтовий' : 'Foliar + soil'
+        : isUk ? 'Листовий та ґрунтовий' : 'Foliar & soil pest';
+    }
+    return short
+      ? isUk ? 'Листовий' : 'Foliar'
+      : isUk ? 'Листовий шкідник' : 'Foliar pest';
+  }
+  if (category === 'diseases') {
+    if (zone === 'soil') {
+      return short
+        ? isUk ? 'Ґрунтова' : 'Soil-borne'
+        : isUk ? 'Ґрунтова / коренева' : 'Soil / root disease';
+    }
+    if (zone === 'both') {
+      return short
+        ? isUk ? 'Листова + ґрунтова' : 'Foliar + soil'
+        : isUk ? 'Листова та ґрунтова' : 'Foliar & soil-borne';
+    }
+    return short
+      ? isUk ? 'Листова' : 'Foliar'
+      : isUk ? 'Листова / надземна' : 'Foliar / above-ground';
+  }
+  return isUk ? 'Бур’ян' : 'Weed';
+}
+
 export function getMergedCropThreatsByCategory(
   crop: CropType,
   category: CropThreatCategory,
@@ -2013,18 +2338,23 @@ export function getMergedCropThreatsByCategory(
       if (cloud.isDeleted) continue;
       if (cloud.category !== category) continue;
       if (!cloud.crops.includes(crop)) continue;
-      result.push({
+      const merged = {
         ...builtIn,
         ...cloud,
         id: builtIn.id,
         crops: cloud.crops,
         isCustom: false,
         isOverridden: true,
+      };
+      result.push({
+        ...merged,
+        habitatZone: getEffectiveThreatHabitatZone(merged),
       });
     } else {
       seenIds.add(builtIn.id);
       result.push({
         ...builtIn,
+        habitatZone: getEffectiveThreatHabitatZone(builtIn),
         crops: getDefaultCropsForThreat(builtIn.id, category),
         isCustom: false,
         isOverridden: false,
@@ -2045,15 +2375,295 @@ export function getMergedCropThreatsByCategory(
 
   for (const entry of extraEntries) {
     const builtIn = getBuiltInThreatById(entry.id);
-    result.push({
+    const merged = {
       ...(builtIn || {}),
       ...entry,
       isCustom: !builtIn,
       isOverridden: Boolean(builtIn),
+    };
+    result.push({
+      ...merged,
+      habitatZone: getEffectiveThreatHabitatZone(merged),
     });
   }
 
   return result;
+}
+
+/**
+ * Returns ALL unique non-deleted threats (built-in + cloud overrides + custom)
+ * for a given category across all crops — powers the dedicated Pests & Diseases Databases.
+ */
+export function getAllMergedThreatsByCategory(
+  category: CropThreatCategory,
+  cloudEntries: Record<string, CloudCropReferenceEntry>
+): ResolvedCropThreatEntry[] {
+  const library =
+    category === 'diseases'
+      ? DISEASES_LIBRARY
+      : category === 'pests'
+      ? PESTS_LIBRARY
+      : WEEDS_LIBRARY;
+
+  const result: ResolvedCropThreatEntry[] = [];
+  const seenIds = new Set<string>();
+
+  for (const builtIn of Object.values(library)) {
+    seenIds.add(builtIn.id);
+    const cloud = cloudEntries[builtIn.id];
+    if (cloud) {
+      if (cloud.isDeleted) continue;
+      if (cloud.category !== category) continue;
+      const merged = {
+        ...builtIn,
+        ...cloud,
+        id: builtIn.id,
+        crops: cloud.crops,
+        isCustom: false,
+        isOverridden: true,
+      };
+      result.push({
+        ...merged,
+        habitatZone: getEffectiveThreatHabitatZone(merged),
+      });
+    } else {
+      result.push({
+        ...builtIn,
+        habitatZone: getEffectiveThreatHabitatZone(builtIn),
+        crops: getDefaultCropsForThreat(builtIn.id, category),
+        isCustom: false,
+        isOverridden: false,
+      });
+    }
+  }
+
+  for (const entry of Object.values(cloudEntries)) {
+    if (seenIds.has(entry.id)) continue;
+    if (entry.isDeleted) continue;
+    if (entry.category !== category) continue;
+    const builtIn = getBuiltInThreatById(entry.id);
+    const merged = {
+      ...(builtIn || {}),
+      ...entry,
+      isCustom: !builtIn,
+      isOverridden: Boolean(builtIn),
+    };
+    result.push({
+      ...merged,
+      habitatZone: getEffectiveThreatHabitatZone(merged),
+    });
+  }
+
+  return result.sort((a, b) => a.nameUk.localeCompare(b.nameUk, 'uk'));
+}
+
+export interface CrossCropMatchedProduct extends MatchedCatalogProduct {
+  productType: 'fungicide' | 'insecticide' | 'herbicide';
+  soilApplication: SoilApplicationProfile;
+  matchedCrops: CropType[];
+}
+
+/**
+ * Aggregates effective catalog products for a threat across all its affected crops
+ * (including user custom products when effectiveCropData is passed), enriched with
+ * each product's soil-application profile.
+ */
+export function getMatchedCatalogProductsAcrossCrops(
+  threat: ResolvedCropThreatEntry,
+  effectiveCropData: Record<CropType, CropData> = cropData
+): CrossCropMatchedProduct[] {
+  const targetCrops =
+    threat.crops && threat.crops.length > 0 ? threat.crops : Object.values(CropType);
+
+  const inferred = inferProgramThreatControlMatch(threat);
+  const effectiveRotKey = threat.rotDetailKey || inferred?.rotDetailKey;
+  const effectiveFungicideKey = threat.fungicideControlKey || inferred?.fungicideControlKey;
+  const effectiveInsecticideKey = threat.insecticideControlKey || inferred?.insecticideControlKey;
+
+  const aiTokens = threat.activeIngredients
+    .flatMap((ai) => `${ai.nameUk} ${ai.nameEn}`.split(/[/+,()]/))
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part.length >= 5);
+
+  const matchesByActiveIngredient = (aiUk?: string, aiEn?: string): boolean => {
+    if (aiTokens.length === 0) return false;
+    const haystack = `${aiUk || ''} ${aiEn || ''}`.toLowerCase();
+    return aiTokens.some((tok) => haystack.includes(tok));
+  };
+
+  const byKey = new Map<string, CrossCropMatchedProduct>();
+
+  const upsert = (crop: CropType, item: Omit<CrossCropMatchedProduct, 'matchedCrops'>) => {
+    const key = item.productName.trim().toLowerCase();
+    if (!key) return;
+    const existing = byKey.get(key);
+    if (existing) {
+      if (!existing.matchedCrops.includes(crop)) {
+        existing.matchedCrops.push(crop);
+      }
+      if (
+        existing.soilApplication.capability === 'none' &&
+        item.soilApplication.capability !== 'none'
+      ) {
+        existing.soilApplication = item.soilApplication;
+      }
+      return;
+    }
+    byKey.set(key, {
+      ...item,
+      matchedCrops: [crop],
+    });
+  };
+
+  const effectiveZone = getEffectiveThreatHabitatZone(threat);
+  const isSoilPest = threat.category === 'pests' && effectiveZone === 'soil';
+  const isNematodePest =
+    isSoilPest &&
+    (threat.id === 'rootKnotNematode' ||
+      /нематод|nematod|meloidogyne|ditylenchus/i.test(
+        `${threat.nameUk} ${threat.nameEn} ${threat.latinName} ${threat.subTypeUk}`
+      ));
+
+  const scanCrops = (cropsToScan: CropType[]) => {
+    for (const crop of cropsToScan) {
+      const data = effectiveCropData[crop];
+      if (!data) continue;
+
+      if (threat.category === 'diseases') {
+        for (const f of data.fungicides || []) {
+          let matched = false;
+          if (effectiveRotKey) {
+            const rotDetails = getEffectiveFungicideRotDetails(f.productName, f.rotDetails);
+            if (rotDetails && rotDetails[effectiveRotKey]) matched = true;
+            else if (effectiveFungicideKey === 'rootRots' && f.controls?.rootRots) matched = true;
+          } else if (effectiveFungicideKey && f.controls?.[effectiveFungicideKey]) {
+            matched = true;
+          } else if (!effectiveFungicideKey && !effectiveRotKey) {
+            matched = matchesByActiveIngredient(f.activeIngredient, f.activeIngredientEN);
+          }
+          if (!matched) continue;
+
+          const resolved = resolveGroupCodeForIngredient('diseases', f.activeIngredient, f.fracCode);
+          const soilApplication = getEffectiveSoilApplicationProfile({
+            productName: f.productName,
+            productType: 'fungicide',
+            applicationType: f.applicationType,
+            soilApplication: f.soilApplication,
+          });
+          upsert(crop, {
+            productName: f.productName,
+            activeIngredient: formatIngredientDisplayName(f.activeIngredient),
+            activeIngredientEN: f.activeIngredientEN
+              ? formatIngredientDisplayName(f.activeIngredientEN)
+              : undefined,
+            code: resolved.groupCode || undefined,
+            extraNote:
+              effectiveZone === 'soil' && supportsSoilApplication(soilApplication) && soilApplication.soilRate
+                ? soilApplication.soilRate
+                : f.rateField || f.rateHome || undefined,
+            productType: 'fungicide',
+            soilApplication,
+          });
+        }
+      } else if (threat.category === 'pests') {
+        if (!isNematodePest) {
+          for (const i of data.insecticides || []) {
+            const soilApplication = getEffectiveSoilApplicationProfile({
+              productName: i.productName,
+              productType: 'insecticide',
+              applicationType: i.applicationType,
+              soilApplication: i.soilApplication,
+            });
+            if (isSoilPest && !supportsSoilApplication(soilApplication)) continue;
+
+            const matchedByControl = effectiveInsecticideKey
+              ? Boolean(i.controls?.[effectiveInsecticideKey])
+              : false;
+            const matchedByAi = matchesByActiveIngredient(i.activeIngredient, i.activeIngredientEN);
+            const matched = isSoilPest
+              ? matchedByControl || matchedByAi
+              : effectiveInsecticideKey
+              ? matchedByControl
+              : matchedByAi;
+            if (!matched) continue;
+
+            const resolved = resolveGroupCodeForIngredient('pests', i.activeIngredient, i.iracCode);
+            upsert(crop, {
+              productName: i.productName,
+              activeIngredient: formatIngredientDisplayName(i.activeIngredient),
+              activeIngredientEN: i.activeIngredientEN
+                ? formatIngredientDisplayName(i.activeIngredientEN)
+                : undefined,
+              code: resolved.groupCode || undefined,
+              extraNote:
+                isSoilPest && soilApplication.soilRate
+                  ? soilApplication.soilRate
+                  : i.rateField || i.rateHome || undefined,
+              productType: 'insecticide',
+              soilApplication,
+            });
+          }
+        }
+
+        // Also surface soil nematicides (e.g. Веранго / Велум) or soil insecto-fungicide tuber treatments (e.g. Селест Топ)
+        if (isSoilPest) {
+          for (const f of data.fungicides || []) {
+            const soilApplication = getEffectiveSoilApplicationProfile({
+              productName: f.productName,
+              productType: 'fungicide',
+              applicationType: f.applicationType,
+              soilApplication: f.soilApplication,
+            });
+            if (!supportsSoilApplication(soilApplication)) continue;
+            const normName = f.productName.trim().toLowerCase();
+            const matchedByAi = matchesByActiveIngredient(f.activeIngredient, f.activeIngredientEN);
+            const isNematodeProduct =
+              isNematodePest &&
+              (matchedByAi || /веранго|велум|немат/i.test(normName));
+            const isInsectoFungicideSoil =
+              !isNematodePest &&
+              (/селест топ/i.test(normName) ||
+                (/тіаметоксам|імідаклоприд|клотіанідин|thiamethoxam|imidacloprid|clothianidin/i.test(
+                  `${f.activeIngredient} ${f.activeIngredientEN || ''}`
+                ) &&
+                  matchedByAi));
+            if (!isNematodeProduct && !isInsectoFungicideSoil) continue;
+
+            const resolved = resolveGroupCodeForIngredient('diseases', f.activeIngredient, f.fracCode);
+            upsert(crop, {
+              productName: f.productName,
+              activeIngredient: formatIngredientDisplayName(f.activeIngredient),
+              activeIngredientEN: f.activeIngredientEN
+                ? formatIngredientDisplayName(f.activeIngredientEN)
+                : undefined,
+              code: resolved.groupCode || undefined,
+              extraNote: soilApplication.soilRate || f.rateField || f.rateHome || undefined,
+              productType: 'fungicide',
+              soilApplication,
+            });
+          }
+        }
+      }
+    }
+  };
+
+  scanCrops(targetCrops);
+  if (isSoilPest && byKey.size === 0) {
+    scanCrops(Object.values(CropType));
+  }
+
+  const list = Array.from(byKey.values());
+  list.sort((a, b) => {
+    if (effectiveZone === 'soil') {
+      const rank = (cap: SoilApplicationProfile['capability']) =>
+        cap === 'soil_only' ? 0 : cap === 'dual' ? 1 : 2;
+      const diff = rank(a.soilApplication.capability) - rank(b.soilApplication.capability);
+      if (diff !== 0) return diff;
+    }
+    return a.productName.localeCompare(b.productName, 'uk');
+  });
+
+  return list.slice(0, 32);
 }
 
 export interface InferredThreatProgramMatch {
@@ -2474,9 +3084,10 @@ export function inferProgramThreatControlMatch(input: {
  */
 export function getMatchedCatalogProductsForThreat(
   crop: CropType,
-  threat: CropThreatEntry
+  threat: CropThreatEntry,
+  effectiveCropData: Record<CropType, CropData> = cropData
 ): MatchedCatalogProduct[] {
-  const data = cropData[crop];
+  const data = effectiveCropData[crop];
   if (!data) return [];
 
   const dedupe = (items: MatchedCatalogProduct[]): MatchedCatalogProduct[] => {
@@ -2499,6 +3110,7 @@ export function getMatchedCatalogProductsForThreat(
     threat.weedKeywords && threat.weedKeywords.length > 0
       ? threat.weedKeywords
       : inferred?.weedKeywords || [];
+  const effectiveZone = getEffectiveThreatHabitatZone(threat);
 
   // Helper to match products by active ingredient text for admin-created custom threats
   const aiTokens = threat.activeIngredients
@@ -2536,6 +3148,12 @@ export function getMatchedCatalogProductsForThreat(
       })
       .map((f) => {
         const resolved = resolveGroupCodeForIngredient('diseases', f.activeIngredient, f.fracCode);
+        const soilApplication = getEffectiveSoilApplicationProfile({
+          productName: f.productName,
+          productType: 'fungicide',
+          applicationType: f.applicationType,
+          soilApplication: f.soilApplication,
+        });
         return {
           productName: f.productName,
           activeIngredient: formatIngredientDisplayName(f.activeIngredient),
@@ -2543,13 +3161,160 @@ export function getMatchedCatalogProductsForThreat(
             ? formatIngredientDisplayName(f.activeIngredientEN)
             : undefined,
           code: resolved.groupCode || undefined,
-          extraNote: f.rateField || f.rateHome || undefined,
+          extraNote:
+            effectiveZone === 'soil' && supportsSoilApplication(soilApplication) && soilApplication.soilRate
+              ? soilApplication.soilRate
+              : f.rateField || f.rateHome || undefined,
+          soilApplication,
         };
       });
-    return dedupe(matched).slice(0, 24);
+    const deduped = dedupe(matched);
+    if (effectiveZone === 'soil') {
+      deduped.sort((a, b) => {
+        const rank = (cap?: SoilApplicationProfile['capability']) =>
+          cap === 'soil_only' ? 0 : cap === 'dual' ? 1 : 2;
+        const diff = rank(a.soilApplication?.capability) - rank(b.soilApplication?.capability);
+        if (diff !== 0) return diff;
+        return a.productName.localeCompare(b.productName, 'uk');
+      });
+    }
+    return deduped.slice(0, 24);
   }
 
   if (threat.category === 'pests') {
+    const isSoilPest = effectiveZone === 'soil';
+    const isNematodePest =
+      isSoilPest &&
+      (threat.id === 'rootKnotNematode' ||
+        /нематод|nematod|meloidogyne|ditylenchus/i.test(
+          `${threat.nameUk} ${threat.nameEn} ${threat.latinName} ${threat.subTypeUk}`
+        ));
+
+    const collectSoilPestProductsForCropData = (
+      targetData: CropData,
+      fromGeneralCatalog: boolean
+    ): MatchedCatalogProduct[] => {
+      const found: MatchedCatalogProduct[] = [];
+
+      if (!isNematodePest) {
+        for (const i of targetData.insecticides || []) {
+          const soilApplication = getEffectiveSoilApplicationProfile({
+            productName: i.productName,
+            productType: 'insecticide',
+            applicationType: i.applicationType,
+            soilApplication: i.soilApplication,
+          });
+          if (!supportsSoilApplication(soilApplication)) continue;
+
+          const matchedByControl = effectiveInsecticideKey
+            ? Boolean(i.controls?.[effectiveInsecticideKey])
+            : false;
+          const matchedByAi = matchesByActiveIngredient(i.activeIngredient, i.activeIngredientEN);
+          if (!matchedByControl && !matchedByAi) continue;
+
+          const resolved = resolveGroupCodeForIngredient('pests', i.activeIngredient, i.iracCode);
+          found.push({
+            productName: i.productName,
+            activeIngredient: formatIngredientDisplayName(i.activeIngredient),
+            activeIngredientEN: i.activeIngredientEN
+              ? formatIngredientDisplayName(i.activeIngredientEN)
+              : undefined,
+            code: resolved.groupCode || undefined,
+            extraNote: soilApplication.soilRate || i.rateField || i.rateHome || undefined,
+            soilApplication,
+            ...(fromGeneralCatalog ? { fromGeneralCatalog: true } : {}),
+          });
+        }
+      }
+
+      // Include soil nematicides (e.g. Веранго / Велум) and soil insecto-fungicide tuber treatments (e.g. Селест Топ)
+      for (const f of targetData.fungicides || []) {
+        const soilApplication = getEffectiveSoilApplicationProfile({
+          productName: f.productName,
+          productType: 'fungicide',
+          applicationType: f.applicationType,
+          soilApplication: f.soilApplication,
+        });
+        if (!supportsSoilApplication(soilApplication)) continue;
+
+        const normName = f.productName.trim().toLowerCase();
+        const matchedByAi = matchesByActiveIngredient(f.activeIngredient, f.activeIngredientEN);
+        const isNematodeProduct =
+          isNematodePest && (matchedByAi || /веранго|велум|немат/i.test(normName));
+        const isInsectoFungicideSoil =
+          !isNematodePest &&
+          (/селест топ/i.test(normName) ||
+            (/тіаметоксам|імідаклоприд|клотіанідин|thiamethoxam|imidacloprid|clothianidin/i.test(
+              `${f.activeIngredient} ${f.activeIngredientEN || ''}`
+            ) &&
+              matchedByAi));
+
+        if (!isNematodeProduct && !isInsectoFungicideSoil) continue;
+
+        const resolved = resolveGroupCodeForIngredient('diseases', f.activeIngredient, f.fracCode);
+        found.push({
+          productName: f.productName,
+          activeIngredient: formatIngredientDisplayName(f.activeIngredient),
+          activeIngredientEN: f.activeIngredientEN
+            ? formatIngredientDisplayName(f.activeIngredientEN)
+            : undefined,
+          code: resolved.groupCode || undefined,
+          extraNote: soilApplication.soilRate || f.rateField || f.rateHome || undefined,
+          soilApplication,
+          ...(fromGeneralCatalog ? { fromGeneralCatalog: true } : {}),
+        });
+      }
+
+      return found;
+    };
+
+    if (isSoilPest) {
+      let matched = collectSoilPestProductsForCropData(data, false);
+
+      // If no specific soil products were listed directly on this crop, fallback to any soil_only insecticides on this crop (for non-nematodes)
+      if (matched.length === 0 && !isNematodePest) {
+        for (const i of data.insecticides || []) {
+          const soilApplication = getEffectiveSoilApplicationProfile({
+            productName: i.productName,
+            productType: 'insecticide',
+            applicationType: i.applicationType,
+            soilApplication: i.soilApplication,
+          });
+          if (soilApplication.capability !== 'soil_only') continue;
+          const resolved = resolveGroupCodeForIngredient('pests', i.activeIngredient, i.iracCode);
+          matched.push({
+            productName: i.productName,
+            activeIngredient: formatIngredientDisplayName(i.activeIngredient),
+            activeIngredientEN: i.activeIngredientEN
+              ? formatIngredientDisplayName(i.activeIngredientEN)
+              : undefined,
+            code: resolved.groupCode || undefined,
+            extraNote: soilApplication.soilRate || i.rateField || i.rateHome || undefined,
+            soilApplication,
+          });
+        }
+      }
+
+      // Final fallback across the full catalog so soil pests (e.g. nematodes) always get soil-application product recommendations
+      if (matched.length === 0) {
+        for (const otherCrop of Object.values(CropType)) {
+          const otherData = effectiveCropData[otherCrop];
+          if (!otherData) continue;
+          matched.push(...collectSoilPestProductsForCropData(otherData, true));
+        }
+      }
+
+      const dedupedSoil = dedupe(matched);
+      dedupedSoil.sort((a, b) => {
+        const rank = (cap?: SoilApplicationProfile['capability']) =>
+          cap === 'soil_only' ? 0 : cap === 'dual' ? 1 : 2;
+        const diff = rank(a.soilApplication?.capability) - rank(b.soilApplication?.capability);
+        if (diff !== 0) return diff;
+        return a.productName.localeCompare(b.productName, 'uk');
+      });
+      return dedupedSoil.slice(0, 24);
+    }
+
     const insecticides: Insecticide[] = data.insecticides || [];
     const matched = insecticides
       .filter((i) =>
@@ -2559,6 +3324,12 @@ export function getMatchedCatalogProductsForThreat(
       )
       .map((i) => {
         const resolved = resolveGroupCodeForIngredient('pests', i.activeIngredient, i.iracCode);
+        const soilApplication = getEffectiveSoilApplicationProfile({
+          productName: i.productName,
+          productType: 'insecticide',
+          applicationType: i.applicationType,
+          soilApplication: i.soilApplication,
+        });
         return {
           productName: i.productName,
           activeIngredient: formatIngredientDisplayName(i.activeIngredient),
@@ -2567,6 +3338,7 @@ export function getMatchedCatalogProductsForThreat(
             : undefined,
           code: resolved.groupCode || undefined,
           extraNote: i.rateField || i.rateHome || undefined,
+          soilApplication,
         };
       });
     return dedupe(matched).slice(0, 24);
@@ -2578,6 +3350,12 @@ export function getMatchedCatalogProductsForThreat(
     const keywords = effectiveWeedKeywords.map((k) => k.toLowerCase());
     const matched: MatchedCatalogProduct[] = [];
     for (const h of herbicides) {
+      const soilApplication = getEffectiveSoilApplicationProfile({
+        productName: h.productName,
+        productType: 'herbicide',
+        applicationTime: h.applicationTime,
+        soilApplication: h.soilApplication,
+      });
       if (hasKeywords) {
         const sensitive = (h.spectrum?.sensitive || []).map((w) => w.toLowerCase());
         const moderate = (h.spectrum?.moderatelySensitive || []).map((w) => w.toLowerCase());
@@ -2592,6 +3370,7 @@ export function getMatchedCatalogProductsForThreat(
               : undefined,
             code: h.applicationTime ? `${h.applicationTime}` : undefined,
             extraNote: isSensitive ? 'чутливий' : 'помірно чутливий',
+            soilApplication,
           });
         }
       } else if (matchesByActiveIngredient(h.activeIngredient, h.activeIngredientEN)) {
@@ -2602,6 +3381,7 @@ export function getMatchedCatalogProductsForThreat(
             ? formatIngredientDisplayName(h.activeIngredientEN)
             : undefined,
           code: h.applicationTime ? `${h.applicationTime}` : undefined,
+          soilApplication,
         });
       }
     }

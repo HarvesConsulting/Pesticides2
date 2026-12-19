@@ -466,6 +466,10 @@
           "description": "Application method for fungicides and insecticides.",
           "enum": ["soil", "foliar"]
         },
+        "soilApplication": {
+          "type": "object",
+          "description": "Structured soil application profile: capability (none | soil_only | dual), optional methods array (up to 6 allowed method keys), optional soilRate (maxLength 120), optional soilNote (maxLength 300)."
+        },
         "systemicType": {
           "type": "string",
           "description": "Insecticide systemic action type.",
@@ -1172,6 +1176,11 @@
         "isDeleted": {
           "type": "boolean",
           "description": "Optional tombstone flag allowing administrator to hide a built-in entry."
+        },
+        "habitatZone": {
+          "type": "string",
+          "description": "Optional localization classification for pests and diseases: foliar (above-ground), soil (soil-dwelling / root-borne), or both.",
+          "enum": ["foliar", "soil", "both"]
         },
         "fungicideControlKey": {
           "type": "string",

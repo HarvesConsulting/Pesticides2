@@ -24,9 +24,11 @@ import {
   FungicideRotDetails,
   ProductControlsMap,
   RotDiseaseKey,
+  SoilApplicationProfile,
   SystemicType,
 } from '../types';
 import { ROT_DISEASE_KEYS } from '../data/fungicideRotDetails';
+import { sanitizeSoilApplicationProfile } from '../data/soilApplicationDetails';
 
 const CUSTOM_PRODUCTS_COLLECTION = 'custom_products';
 
@@ -97,6 +99,7 @@ export interface SaveCustomProductInput {
   rateField?: string;
   controls?: ProductControlsMap;
   rotDetails?: FungicideRotDetails;
+  soilApplication?: SoilApplicationProfile;
   applicationTime?: 'до' | 'після' | 'до/після';
   description?: string;
   applicationInfo?: string;
@@ -183,6 +186,7 @@ export function sanitizeCustomProductInput(input: SaveCustomProductInput) {
   const controls = sanitizeControls(input.controls);
   const rotDetails =
     productType === 'fungicide' ? sanitizeRotDetails(input.rotDetails) : undefined;
+  const soilApplication = sanitizeSoilApplicationProfile(input.soilApplication);
   const applicationTime =
     productType === 'herbicide' &&
     (input.applicationTime === 'до' || input.applicationTime === 'після' || input.applicationTime === 'до/після')
@@ -212,6 +216,7 @@ export function sanitizeCustomProductInput(input: SaveCustomProductInput) {
     rateField,
     controls,
     rotDetails,
+    soilApplication,
     applicationTime,
     description,
     applicationInfo,
@@ -246,6 +251,7 @@ function buildCreatePayload(uid: string, clean: ReturnType<typeof sanitizeCustom
   if (clean.rateField) payload.rateField = clean.rateField;
   if (clean.controls) payload.controls = clean.controls;
   if (clean.rotDetails !== undefined) payload.rotDetails = clean.rotDetails;
+  if (clean.soilApplication) payload.soilApplication = clean.soilApplication;
   if (clean.applicationTime) payload.applicationTime = clean.applicationTime;
   if (clean.description) payload.description = clean.description;
   if (clean.applicationInfo) payload.applicationInfo = clean.applicationInfo;
@@ -272,6 +278,7 @@ function buildUpdatePayload(clean: ReturnType<typeof sanitizeCustomProductInput>
     rateField: clean.rateField || deleteField(),
     controls: clean.controls || deleteField(),
     rotDetails: clean.rotDetails !== undefined ? clean.rotDetails : deleteField(),
+    soilApplication: clean.soilApplication || deleteField(),
     applicationTime: clean.applicationTime || deleteField(),
     description: clean.description || deleteField(),
     applicationInfo: clean.applicationInfo || deleteField(),
@@ -328,6 +335,10 @@ function mapCustomProductsSnapshot(
       rotDetails:
         data.rotDetails && typeof data.rotDetails === 'object'
           ? sanitizeRotDetails(data.rotDetails as FungicideRotDetails)
+          : undefined,
+      soilApplication:
+        data.soilApplication && typeof data.soilApplication === 'object'
+          ? sanitizeSoilApplicationProfile(data.soilApplication as SoilApplicationProfile)
           : undefined,
       applicationTime:
         data.applicationTime === 'до' ||

@@ -17,6 +17,7 @@ import {
   ActiveIngredientGuide,
   CloudCropReferenceEntry,
   CropThreatCategory,
+  ThreatHabitatZone,
 } from '../data/cropsReferenceData';
 
 const COLLECTION_NAME = 'crop_reference_entries';
@@ -50,6 +51,7 @@ function sanitizeImageCaptions(raw: unknown, photoCount: number): string[] {
 
 const VALID_CROPS = new Set<string>(Object.values(CropType));
 const VALID_CATEGORIES = new Set<CropThreatCategory>(['diseases', 'pests', 'weeds']);
+const VALID_HABITAT_ZONES = new Set<ThreatHabitatZone>(['foliar', 'soil', 'both']);
 const VALID_FUNGICIDE_KEYS = new Set(['bacteriosis', 'phytophthora', 'rots', 'rootRots']);
 const VALID_INSECTICIDE_KEYS = new Set([
   'aphids',
@@ -131,9 +133,15 @@ function mapDocToEntry(id: string, data: DocumentData): CloudCropReferenceEntry 
   const imageDataUrls = sanitizeImageDataUrls(data.imageDataUrls);
   const imageCaptions = sanitizeImageCaptions(data.imageCaptions, imageDataUrls.length);
 
+  const rawHabitat =
+    typeof data.habitatZone === 'string' && VALID_HABITAT_ZONES.has(data.habitatZone as ThreatHabitatZone)
+      ? (data.habitatZone as ThreatHabitatZone)
+      : undefined;
+
   const entry: CloudCropReferenceEntry = {
     id,
     category: rawCategory,
+    ...(rawHabitat ? { habitatZone: rawHabitat } : {}),
     crops,
     nameUk,
     nameEn: String(data.nameEn || '').trim() || nameUk,
@@ -212,6 +220,7 @@ export async function fetchCropReferenceEntries(): Promise<Record<string, CloudC
 export interface SaveCropReferenceEntryInput {
   id?: string;
   category: CropThreatCategory;
+  habitatZone?: ThreatHabitatZone;
   crops: CropType[];
   nameUk: string;
   nameEn?: string;
@@ -323,6 +332,15 @@ export async function saveCropReferenceEntry(
     basePayload.isDeleted = false;
   }
 
+  const normalizedHabitatZone: ThreatHabitatZone | undefined =
+    input.habitatZone && VALID_HABITAT_ZONES.has(input.habitatZone)
+      ? input.habitatZone
+      : undefined;
+
+  if (normalizedHabitatZone) {
+    basePayload.habitatZone = normalizedHabitatZone;
+  }
+
   if (input.fungicideControlKey && VALID_FUNGICIDE_KEYS.has(input.fungicideControlKey)) {
     basePayload.fungicideControlKey = input.fungicideControlKey;
   }
@@ -373,6 +391,7 @@ export async function saveCropReferenceEntry(
   return {
     id: entryId,
     category,
+    ...(normalizedHabitatZone ? { habitatZone: normalizedHabitatZone } : {}),
     crops,
     nameUk,
     nameEn,

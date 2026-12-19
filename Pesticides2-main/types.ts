@@ -28,6 +28,23 @@ export enum ProblemType {
 
 export type PlotType = 'home' | 'field';
 
+export type SoilApplicationCapability = 'none' | 'soil_only' | 'dual';
+
+export type SoilApplicationMethodKey =
+  | 'fertigation'
+  | 'seedlingDrench'
+  | 'inFurrow'
+  | 'soilSpray'
+  | 'incorporation'
+  | 'tuberTreatment';
+
+export interface SoilApplicationProfile {
+  capability: SoilApplicationCapability;
+  methods?: SoilApplicationMethodKey[];
+  soilRate?: string;
+  soilNote?: string;
+}
+
 export interface Herbicide {
   productName: string;
   manufacturer?: string;
@@ -39,6 +56,7 @@ export interface Herbicide {
   registrationWorld?: '+' | '-';
   description: string;
   applicationInfo: string;
+  soilApplication?: SoilApplicationProfile;
   spectrum: {
     sensitive: string[];
     moderatelySensitive: string[];
@@ -69,6 +87,7 @@ export interface Fungicide {
   fracCode?: string;
   category: 1 | 2 | 3; // 1: contact, 2: systemic, 3: biological
   applicationType: 'soil' | 'foliar';
+  soilApplication?: SoilApplicationProfile;
   rateHome?: string;
   rateField?: string;
   controls: {
@@ -90,6 +109,7 @@ export interface Insecticide {
   activeIngredientEN?: string;
   iracCode?: string;
   applicationType: 'soil' | 'foliar';
+  soilApplication?: SoilApplicationProfile;
   systemicType?: SystemicType;
   rateHome?: string;
   rateField?: string;
@@ -339,6 +359,7 @@ export interface CustomProductEntry {
   resistanceCode?: string;
   category?: 1 | 2 | 3;
   applicationType?: 'soil' | 'foliar';
+  soilApplication?: SoilApplicationProfile;
   systemicType?: SystemicType;
   preCare?: boolean;
   rateHome?: string;
@@ -386,6 +407,7 @@ export interface UnifiedCatalogCropDetail {
   rateField?: string;
   rateHome?: string;
   applicationInfo?: string;
+  soilApplication?: SoilApplicationProfile;
   controls?: ProductControlsMap;
   rotDetails?: FungicideRotDetails;
   description?: string;
@@ -400,6 +422,7 @@ export interface UnifiedCatalogProduct {
   activeIngredientEN?: string;
   resistanceCode?: string;
   applicationType?: 'soil' | 'foliar';
+  soilApplication?: SoilApplicationProfile;
   category?: 1 | 2 | 3;
   systemicType?: SystemicType;
   preCare?: boolean;
@@ -581,6 +604,8 @@ export type AppSection =
   | 'compatibilityDb'
   | 'priceDb'
   | 'productDb'
+  | 'pestsDb'
+  | 'diseasesDb'
   | 'stateRegistryDb'
   | 'euRegistryDb';
 
