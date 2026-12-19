@@ -7,14 +7,6 @@ import { MenuIcon } from './icons/MenuIcon';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from '../contexts/LanguageContext';
 
-interface TopProductItem {
-  name: string;
-  activeIngredientEN: string;
-  categoryLabel: string;
-  categoryTone: string;
-  url?: string;
-}
-
 interface HeaderProps {
   activeSection: AppSection;
   canGoBack?: boolean;
@@ -144,7 +136,6 @@ const Header: React.FC<HeaderProps> = ({
   const [renameFarmError, setRenameFarmError] = useState<string | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isGuideMenuOpen, setIsGuideMenuOpen] = useState(false);
-  const [isTickerPaused, setIsTickerPaused] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
   const dbDropdownCloseTimerRef = useRef<number | null>(null);
@@ -487,8 +478,8 @@ const Header: React.FC<HeaderProps> = ({
   const navTabCls = (isActive: boolean) =>
     `inline-flex items-center h-11 px-0.5 text-[13.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
       isActive
-        ? 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-400 font-semibold'
-        : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-medium'
+        ? 'border-emerald-700 dark:border-emerald-400 text-emerald-900 dark:text-emerald-300 font-semibold'
+        : 'border-transparent text-slate-700 dark:text-slate-300 hover:text-emerald-950 dark:hover:text-white font-medium'
     }`;
 
   const dbItems: Array<{
@@ -525,65 +516,11 @@ const Header: React.FC<HeaderProps> = ({
     },
   ];
 
-  const topProducts: TopProductItem[] = [
-    { name: 'Зорвек Інкантія', activeIngredientEN: 'oxathiapiprolin + famoxadone', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700 dark:text-sky-400' },
-    { name: 'Ридоміл Голд Р', activeIngredientEN: 'metalaxyl-m + copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700 dark:text-sky-400' },
-    { name: 'Сігнум', activeIngredientEN: 'boscalid + pyraclostrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700 dark:text-sky-400' },
-    { name: 'Квадріс', activeIngredientEN: 'azoxystrobin', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700 dark:text-sky-400' },
-    { name: 'Медян Екстра', activeIngredientEN: 'copper oxychloride', categoryLabel: t('landingCatFungicidesTop'), categoryTone: 'text-blue-700 dark:text-sky-400' },
-
-    { name: 'Белт', activeIngredientEN: 'flubendiamide', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700 dark:text-rose-400' },
-    { name: 'Радіант', activeIngredientEN: 'spinetoram', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700 dark:text-rose-400' },
-    { name: 'Проклейм', activeIngredientEN: 'emamectin benzoate', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700 dark:text-rose-400' },
-    { name: 'Мовенто', activeIngredientEN: 'spirotetramat', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700 dark:text-rose-400' },
-    { name: 'Кораген', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatInsecticidesTop'), categoryTone: 'text-rose-700 dark:text-rose-400' },
-
-    { name: 'Зенкор', activeIngredientEN: 'metribuzin', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700 dark:text-amber-400' },
-    { name: 'Тітус', activeIngredientEN: 'rimsulfuron', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700 dark:text-amber-400' },
-    { name: 'Челендж', activeIngredientEN: 'aclonifen', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700 dark:text-amber-400' },
-    { name: 'Фузілад Форте', activeIngredientEN: 'fluazifop-P-butyl', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700 dark:text-amber-400' },
-    { name: 'Гезагард', activeIngredientEN: 'prometryn', categoryLabel: t('landingCatHerbicidesTop'), categoryTone: 'text-amber-700 dark:text-amber-400' },
-
-    { name: 'Камбаліо® Смарт', activeIngredientEN: 'fluxapyroxad + pyraclostrobin', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700 dark:text-violet-400', url: 'https://www.cropscience.bayer.ua/Products/Fungicides/KambalioSmart' },
-    { name: 'Акваті', activeIngredientEN: 'prosulfocarb', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700 dark:text-violet-400', url: 'https://www.syngenta.ua/akvati-800-ec-ke-novynka-vid-synhenta' },
-    { name: 'Ріджбек', activeIngredientEN: 'isocycloseram', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700 dark:text-violet-400', url: 'https://www.corteva.com.ua/products-and-solutions/crop-protection/ridgeback.html' },
-    { name: 'Вантакор', activeIngredientEN: 'chlorantraniliprole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700 dark:text-violet-400', url: 'https://fmc.com/ua/uk/products/insecticides/vantacor/' },
-    { name: 'Міравіс® Нео', activeIngredientEN: 'azoxystrobin + pydiflumetofen + propiconazole', categoryLabel: t('landingCatNewTop'), categoryTone: 'text-violet-700 dark:text-violet-400', url: 'https://www.syngenta.ua/sites/g/files/kgtney1466/files/media/document/2023/12/22/%D0%BA%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3_%D0%BD%D0%BE%D0%B2%D0%B8%D0%BD%D0%BE%D0%BA_%D0%BA.pdf' },
-  ];
-
-  const getProductSearchUrl = (product: TopProductItem): string => {
-    if (product.url) return product.url;
-    const query = encodeURIComponent(`${product.name} ціна купити`);
-    return `https://www.google.com/search?q=${query}`;
-  };
-
-  const renderTickerSet = (keyPrefix: string) =>
-    topProducts.map((product) => {
-      const displayName = language === 'uk' ? product.name : product.activeIngredientEN;
-      return (
-        <a
-          key={`${keyPrefix}-${product.name}`}
-          href={getProductSearchUrl(product)}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`${product.categoryLabel}: ${displayName} — ${t('findPrice')}`}
-          className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
-        >
-          <span className={`font-semibold ${product.categoryTone}`}>
-            {product.categoryLabel}
-          </span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400">{displayName}</span>
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">↗</span>
-        </a>
-      );
-    });
-
   return (
     <>
-      <header className="w-full bg-white/95 dark:bg-[#0e1526]/95 backdrop-blur-md sticky top-0 z-40 transition-colors">
+      <header className="w-full bg-emerald-100/95 dark:bg-[#0d1f1c]/95 backdrop-blur-md sticky top-0 z-40 transition-colors">
         {/* ROW 1: Brand + Global Actions */}
-        <div className="border-b border-slate-100 dark:border-slate-800/80">
+        <div className="border-b border-emerald-200/80 dark:border-emerald-900/60">
           <div className="agro-app-header-bar max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 h-13 sm:h-14 flex items-center justify-between gap-2 sm:gap-4">
             {/* Left: History + Shield Mark + Full Title */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -1040,7 +977,7 @@ const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* ROW 2: Primary Section Navigation Tabs (Desktop & Tablet) */}
-        <div className="hidden md:block border-b border-slate-200/80 dark:border-slate-800/90 bg-white dark:bg-[#0e1526]">
+        <div className="hidden md:block border-b border-emerald-200/90 dark:border-emerald-900/70 bg-emerald-50/95 dark:bg-[#0b1917]/95">
           <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
             <nav
               aria-label={t('navGroupMain')}
@@ -1065,8 +1002,8 @@ const Header: React.FC<HeaderProps> = ({
                     title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
                     className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                       isFarmMenuOpen
-                        ? 'border-emerald-300 dark:border-emerald-500/45 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
-                        : 'border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-[#162033] hover:bg-slate-100 dark:hover:bg-[#1e2a42] hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100'
+                        ? 'border-emerald-400 dark:border-emerald-500/45 bg-white dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                        : 'border-emerald-200/90 dark:border-emerald-800/70 bg-white/90 dark:bg-[#132623] hover:bg-white dark:hover:bg-[#19322d] hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-800 dark:text-slate-100'
                     }`}
                   >
                     <svg
@@ -1422,19 +1359,18 @@ const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {/* ROW 3: Mobile Farm Switcher + Desktop Running TOP Products Ticker */}
-      <div className="w-full bg-slate-50/75 dark:bg-[#0b1120] border-b border-slate-200 dark:border-slate-800/80 relative z-30 transition-colors">
-        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 h-9 sm:h-10 flex items-center gap-2 sm:gap-3">
-          {/* Mobile-only Inline Farm Selector (on md+ it lives in the top menu right after Home) */}
-          {(activeFarmProfile || onOpenFarmManager) && (
-            <div ref={mobileFarmMenuRef} className="relative shrink-0 md:hidden">
+      {/* ROW 3: Mobile-only Inline Farm Selector (on md+ it lives in the top menu right after Home) */}
+      {(activeFarmProfile || onOpenFarmManager) && (
+        <div className="md:hidden w-full bg-emerald-50/95 dark:bg-[#0b1917] border-b border-emerald-200/90 dark:border-emerald-900/70 relative z-30 transition-colors">
+          <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 h-9 sm:h-10 flex items-center gap-2">
+            <div ref={mobileFarmMenuRef} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsFarmMenuOpen((prev) => !prev)}
                 aria-expanded={isFarmMenuOpen}
                 aria-haspopup="menu"
                 title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
-                className="inline-flex items-center gap-1.5 h-8 px-1.5 -ml-1.5 rounded-md hover:bg-slate-200/60 dark:hover:bg-slate-800/80 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex items-center gap-1.5 h-8 px-1.5 -ml-1.5 rounded-md hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1482,34 +1418,9 @@ const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
             </div>
-          )}
-
-          {/* Running TOP Products Ticker */}
-          <div className="hidden md:flex items-center flex-1 min-w-0 gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 pr-2">
-              {t('landingTopProductsLabel')}
-            </span>
-
-            <div className="marquee-container flex-1 min-w-0 overflow-hidden">
-              <div className={`marquee-track items-center ${isTickerPaused ? 'is-paused' : ''}`}>
-                <div className="flex items-center">{renderTickerSet('a')}</div>
-                <div className="flex items-center" aria-hidden="true">{renderTickerSet('b')}</div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsTickerPaused((prev) => !prev)}
-              aria-pressed={isTickerPaused}
-              aria-label={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
-              title={isTickerPaused ? t('landingTickerPlay') : t('landingTickerPause')}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              {isTickerPaused ? '▶' : '❚❚'}
-            </button>
           </div>
         </div>
-      </div>
+      )}
     </>
   );
 };

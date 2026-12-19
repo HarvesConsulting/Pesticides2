@@ -13,6 +13,7 @@ import CollectiveAgronomistPage, {
   UnsavedChangesGuard,
 } from './components/CollectiveAgronomistPage';
 import Footer from './components/Footer';
+import TopProductsTicker from './components/TopProductsTicker';
 import AboutModal from './components/AboutModal';
 import AskModal from './components/AskModal';
 import SupportModal from './components/SupportModal';
@@ -3651,6 +3652,7 @@ const App: React.FC = () => {
         {renderCurrentPage()}
       </main>
       <Footer isLandingPage={currentPage === 'landing'} />
+      <TopProductsTicker />
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />
       <AskModal
         isOpen={isAskModalOpen}
