@@ -110,12 +110,13 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
   initialArea = '',
   freeStockItems = [],
 }) => {
+  const hasFreeStock = freeStockItems.length > 0;
   const [period, setPeriod] = useState<string>('90');
   const [isPreCare, setIsPreCare] = useState(false);
   const [isAdamaOnly, setIsAdamaOnly] = useState(false);
   const [isUaLawOnly, setIsUaLawOnly] = useState(false);
   const [isEuLawOnly, setIsEuLawOnly] = useState(false);
-  const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(true);
+  const [prioritizeFreeStock, setPrioritizeFreeStock] = useState(hasFreeStock);
   const [optionalArea, setOptionalArea] = useState(initialArea);
   const [activeTooltip, setActiveTooltip] = useState<TooltipId | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
@@ -128,11 +129,18 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
       setIsAdamaOnly(false);
       setIsUaLawOnly(false);
       setIsEuLawOnly(false);
-      setPrioritizeFreeStock(true);
+      setPrioritizeFreeStock(hasFreeStock);
       setOptionalArea(initialArea);
       setActiveTooltip(null);
     }
   }, [isOpen, initialArea]);
+
+  useEffect(() => {
+    if (!hasFreeStock) {
+      setPrioritizeFreeStock(false);
+      setActiveTooltip((prev) => (prev === 'freeStock' ? null : prev));
+    }
+  }, [hasFreeStock]);
 
   useEffect(() => {
     if (!isOpen || !activeTooltip) return;
@@ -157,7 +165,7 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
         numericPeriod,
         isPreCare,
         isAdamaOnly,
-        prioritizeFreeStock,
+        hasFreeStock ? prioritizeFreeStock : false,
         optionalArea.trim(),
         isUaLawOnly,
         isEuLawOnly
@@ -254,33 +262,33 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
             />
           </div>
 
-          <div className="mb-2.5 p-3 bg-teal-50 rounded-lg border border-teal-200">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <input
-                  id="free-stock-checkbox"
-                  type="checkbox"
-                  checked={prioritizeFreeStock}
-                  onChange={(e) => setPrioritizeFreeStock(e.target.checked)}
-                  className="h-4.5 w-4.5 text-teal-600 focus:ring-teal-500 border-slate-300 rounded shrink-0"
-                />
-                <label
-                  htmlFor="free-stock-checkbox"
-                  className="text-slate-900 font-semibold select-none cursor-pointer text-sm leading-snug"
-                >
-                  {t('freeStockPriorityTitle')}
-                </label>
-                <SettingTooltip
-                  id="freeStock"
-                  activeTooltip={activeTooltip}
-                  setActiveTooltip={setActiveTooltip}
-                  ariaLabel={t('settingHintLabel', { setting: t('freeStockPriorityTitle') })}
-                  placement="bottom"
-                  align="right"
-                  content={
-                    <div className="space-y-1.5">
-                      <p>{t('freeStockPriorityDesc')}</p>
-                      {freeStockItems.length > 0 ? (
+          {hasFreeStock && (
+            <div className="mb-2.5 p-3 bg-teal-50 rounded-lg border border-teal-200">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <input
+                    id="free-stock-checkbox"
+                    type="checkbox"
+                    checked={prioritizeFreeStock}
+                    onChange={(e) => setPrioritizeFreeStock(e.target.checked)}
+                    className="h-4.5 w-4.5 text-teal-600 focus:ring-teal-500 border-slate-300 rounded shrink-0"
+                  />
+                  <label
+                    htmlFor="free-stock-checkbox"
+                    className="text-slate-900 font-semibold select-none cursor-pointer text-sm leading-snug"
+                  >
+                    {t('freeStockPriorityTitle')}
+                  </label>
+                  <SettingTooltip
+                    id="freeStock"
+                    activeTooltip={activeTooltip}
+                    setActiveTooltip={setActiveTooltip}
+                    ariaLabel={t('settingHintLabel', { setting: t('freeStockPriorityTitle') })}
+                    placement="bottom"
+                    align="right"
+                    content={
+                      <div className="space-y-1.5">
+                        <p>{t('freeStockPriorityDesc')}</p>
                         <p className="text-teal-300 font-medium">
                           {t('freeStockAvailableForCropLabel', {
                             crop: cropType ? t(cropType) : '',
@@ -292,20 +300,16 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
                             .join(', ')}
                           {freeStockItems.length > 4 ? ` +${freeStockItems.length - 4}` : ''}
                         </p>
-                      ) : (
-                        <p className="text-slate-300">{t('freeStockNoneForCropHint')}</p>
-                      )}
-                    </div>
-                  }
-                />
-              </div>
-              {freeStockItems.length > 0 && (
+                      </div>
+                    }
+                  />
+                </div>
                 <span className="text-xs font-bold text-teal-800 tabular-nums shrink-0">
                   ({freeStockItems.length})
                 </span>
-              )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="mb-2.5 p-3 bg-green-50 rounded-lg border border-green-100">
             <div className="flex items-center justify-between gap-2">
@@ -488,10 +492,10 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
             <div className="space-y-2.5 text-xs text-slate-600">
               <p>{t('integratedModalDesc')}</p>
               <p>{t('freeStockOptionalAreaHint')}</p>
-              <div className="pt-1 border-t border-slate-200">
-                <p className="font-semibold text-teal-900">{t('freeStockPriorityTitle')}:</p>
-                <p className="mt-0.5">{t('freeStockPriorityDesc')}</p>
-                {freeStockItems.length > 0 ? (
+              {hasFreeStock && (
+                <div className="pt-1 border-t border-slate-200">
+                  <p className="font-semibold text-teal-900">{t('freeStockPriorityTitle')}:</p>
+                  <p className="mt-0.5">{t('freeStockPriorityDesc')}</p>
                   <div className="mt-1.5">
                     <div className="font-semibold text-teal-800 mb-1">
                       {t('freeStockAvailableForCropLabel', {
@@ -515,10 +519,8 @@ const IntegratedSystemModal: React.FC<IntegratedSystemModalProps> = ({
                       )}
                     </div>
                   </div>
-                ) : (
-                  <p className="mt-1 text-slate-500">{t('freeStockNoneForCropHint')}</p>
-                )}
-              </div>
+                </div>
+              )}
               <div className="pt-1 border-t border-slate-200">
                 <p className="font-semibold text-green-800">{t('preCareTitle')}:</p>
                 <p className="mt-0.5">{t('preCareDescription')}. {t('preCareTooltip')}</p>
