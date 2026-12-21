@@ -30,8 +30,8 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 const AGRONOMIST_SYSTEM_INSTRUCTIONS: Record<'uk' | 'en', string> = {
-  uk: 'Ти — ШІ-асистент для застосунку "Система захисту овочевих культур". Надавай короткі та корисні відповіді на питання про овочівництво, захист рослин та функції застосунку. Завжди відповідай мовою запиту користувача.',
-  en: 'You are an AI assistant for the "Vegetable Protection System" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user\'s question.',
+  uk: 'Ти — ШІ-асистент для застосунку "Crop Protection". Надавай короткі та корисні відповіді на питання про овочівництво, захист рослин та функції застосунку. Завжди відповідай мовою запиту користувача.',
+  en: 'You are an AI assistant for the "Crop Protection" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user\'s question.',
 };
 
 export async function generateAgronomistChatReply(params: {

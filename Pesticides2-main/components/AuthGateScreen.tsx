@@ -163,7 +163,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   const handleNativeShare = async () => {
     const shared = await shareLinkNatively(
       targetShareUrl,
-      isUk ? 'Система захисту овочевих культур' : 'Vegetable Protection System'
+      'Crop Protection'
     );
     if (!shared) {
       await handleCopyLink();
@@ -235,7 +235,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   </svg>
                 </div>
                 <span className="font-bold text-sm text-slate-900 dark:text-white leading-tight truncate">
-                  {isUk ? 'Система захисту овочів' : 'Vegetable Protection'}
+                  Crop Protection
                 </span>
               </div>
 
@@ -534,7 +534,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               </svg>
             </div>
             <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
-              {isUk ? 'Система захисту овочевих культур' : 'Vegetable Protection System'}
+              Crop Protection
             </span>
           </div>
 

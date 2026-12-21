@@ -247,7 +247,7 @@ const AboutProgramPage: React.FC<AboutProgramPageProps> = ({
               <span>{isUk ? 'Польві та овочеві культури' : 'Field & Vegetable Crops'}</span>
             </div>
             <h1 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
-              {isUk ? 'Про програму «Система захисту рослин»' : 'About Plant Protection System'}
+              {isUk ? 'Про програму «Crop Protection»' : 'About Crop Protection'}
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
               {isUk
