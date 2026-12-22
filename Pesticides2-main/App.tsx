@@ -3716,6 +3716,7 @@ const App: React.FC = () => {
         onMigrateLocalToCloud={handleMigrateLocalToCloud}
         farmCount={farmProfiles.length}
         onOpenFarmManager={() => setIsFarmModalOpen(true)}
+        onOpenMoreTools={() => setIsSidebarOpen(true)}
         stats={{
           savedPlansCount: savedPlans.length,
           operationalPlansCount: activeOperationalPlans.length,

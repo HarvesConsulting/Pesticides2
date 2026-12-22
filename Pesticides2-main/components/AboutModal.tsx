@@ -47,9 +47,31 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
               <EmailIcon />
               <a href="mailto:lashyn.aleksandr@gmail.com" className="hover:underline">lashyn.aleksandr@gmail.com</a>
             </div>
-            <div className="flex items-center text-gray-600">
+            <div className="flex items-center text-gray-600 mb-2">
               <InstagramIcon />
               <a href="https://www.instagram.com/harvest.consulting/" target="_blank" rel="noopener noreferrer" className="hover:underline">harvest.consulting</a>
+            </div>
+            <div className="flex items-center text-gray-600">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 mr-2 text-gray-500 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />
+              </svg>
+              <a
+                href="https://harvest-ovochi.knowingiris5.chatgpt.site/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline break-all"
+              >
+                harvest-ovochi.knowingiris5.chatgpt.site
+              </a>
             </div>
           </div>
         </div>

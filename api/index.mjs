@@ -59584,8 +59584,8 @@ function getGeminiClient() {
   return cachedClient;
 }
 var AGRONOMIST_SYSTEM_INSTRUCTIONS = {
-  uk: '\u0422\u0438 \u2014 \u0428\u0406-\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u0434\u043B\u044F \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443 "\u0421\u0438\u0441\u0442\u0435\u043C\u0430 \u0437\u0430\u0445\u0438\u0441\u0442\u0443 \u043E\u0432\u043E\u0447\u0435\u0432\u0438\u0445 \u043A\u0443\u043B\u044C\u0442\u0443\u0440". \u041D\u0430\u0434\u0430\u0432\u0430\u0439 \u043A\u043E\u0440\u043E\u0442\u043A\u0456 \u0442\u0430 \u043A\u043E\u0440\u0438\u0441\u043D\u0456 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0456 \u043D\u0430 \u043F\u0438\u0442\u0430\u043D\u043D\u044F \u043F\u0440\u043E \u043E\u0432\u043E\u0447\u0456\u0432\u043D\u0438\u0446\u0442\u0432\u043E, \u0437\u0430\u0445\u0438\u0441\u0442 \u0440\u043E\u0441\u043B\u0438\u043D \u0442\u0430 \u0444\u0443\u043D\u043A\u0446\u0456\u0457 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443. \u0417\u0430\u0432\u0436\u0434\u0438 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0439 \u043C\u043E\u0432\u043E\u044E \u0437\u0430\u043F\u0438\u0442\u0443 \u043A\u043E\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447\u0430.',
-  en: `You are an AI assistant for the "Vegetable Protection System" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user's question.`
+  uk: '\u0422\u0438 \u2014 \u0428\u0406-\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u0434\u043B\u044F \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443 "Crop Protection". \u041D\u0430\u0434\u0430\u0432\u0430\u0439 \u043A\u043E\u0440\u043E\u0442\u043A\u0456 \u0442\u0430 \u043A\u043E\u0440\u0438\u0441\u043D\u0456 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0456 \u043D\u0430 \u043F\u0438\u0442\u0430\u043D\u043D\u044F \u043F\u0440\u043E \u043E\u0432\u043E\u0447\u0456\u0432\u043D\u0438\u0446\u0442\u0432\u043E, \u0437\u0430\u0445\u0438\u0441\u0442 \u0440\u043E\u0441\u043B\u0438\u043D \u0442\u0430 \u0444\u0443\u043D\u043A\u0446\u0456\u0457 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443. \u0417\u0430\u0432\u0436\u0434\u0438 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0439 \u043C\u043E\u0432\u043E\u044E \u0437\u0430\u043F\u0438\u0442\u0443 \u043A\u043E\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447\u0430.',
+  en: `You are an AI assistant for the "Crop Protection" application. Provide concise and helpful answers to questions about vegetable farming, crop protection, and application features. Always answer in the language of the user's question.`
 };
 async function generateAgronomistChatReply(params) {
   const question = params.question.trim().slice(0, 2e3);
@@ -59618,6 +59618,918 @@ async function generateAgronomistChatReply(params) {
     throw new Error("\u041C\u043E\u0434\u0435\u043B\u044C \u043D\u0435 \u043F\u043E\u0432\u0435\u0440\u043D\u0443\u043B\u0430 \u0442\u0435\u043A\u0441\u0442\u043E\u0432\u043E\u0457 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0456. \u0421\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u0435\u0440\u0435\u0444\u043E\u0440\u043C\u0443\u043B\u044E\u0432\u0430\u0442\u0438 \u0437\u0430\u043F\u0438\u0442.");
   }
   return replyText;
+}
+
+// server/eppoService.ts
+var EPPO_BASE_URL = "https://gd.eppo.int";
+var EPPO_REQUEST_TIMEOUT_MS = 1e4;
+var EPPO_PHOTO_TIMEOUT_MS = 1e4;
+var EPPO_MAX_PHOTO_BYTES = 15e5;
+var EPPO_PREFER_THUMB_ABOVE_BYTES = 85e4;
+var EPPO_CODE_REGEX = /^[A-Z0-9]{4,8}$/;
+var EPPO_PHOTO_PATH_REGEX = /^\/media\/data\/taxon\/[A-Z0-9]\/[A-Z0-9]{4,8}\/pics\/(?:1024x0|220x130)\/\d+\.(?:jpg|jpeg|png)$/i;
+var EPPO_USER_AGENT = "Mozilla/5.0 (compatible; CropProtectionBot/1.0; +https://gd.eppo.int/)";
+var GEMINI_MODEL = "gemini-4-hydrogen";
+var UK_TO_LATIN_HINTS = [
+  // Diseases
+  { keywords: ["\u0444\u0456\u0442\u043E\u0444\u0442\u043E\u0440\u043E\u0437", "\u0444\u0438\u0442\u043E\u0444\u0442\u043E\u0440\u043E\u0437", "\u0444\u0456\u0442\u043E\u0444\u0442\u043E\u0440\u0430"], latin: ["Phytophthora infestans"], category: "diseases" },
+  { keywords: ["\u0430\u043B\u044C\u0442\u0435\u0440\u043D\u0430\u0440\u0456\u043E\u0437", "\u0430\u043B\u044C\u0442\u0435\u0440\u043D\u0430\u0440\u0438\u043E\u0437", "\u0441\u0443\u0445\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C"], latin: ["Alternaria solani", "Alternaria dauci", "Alternaria brassicicola"], category: "diseases" },
+  { keywords: ["\u043F\u0435\u0440\u043E\u043D\u043E\u0441\u043F\u043E\u0440\u043E\u0437", "\u043D\u0435\u0441\u043F\u0440\u0430\u0432\u0436\u043D\u044F \u0431\u043E\u0440\u043E\u0448\u043D\u0438\u0441\u0442\u0430 \u0440\u043E\u0441\u0430", "\u043B\u043E\u0436\u043D\u0430\u044F \u043C\u0443\u0447\u043D\u0438\u0441\u0442\u0430\u044F \u0440\u043E\u0441\u0430"], latin: ["Pseudoperonospora cubensis", "Peronospora destructor", "Hyaloperonospora parasitica"], category: "diseases" },
+  { keywords: ["\u0431\u043E\u0440\u043E\u0448\u043D\u0438\u0441\u0442\u0430 \u0440\u043E\u0441\u0430", "\u043C\u0443\u0447\u043D\u0438\u0441\u0442\u0430\u044F \u0440\u043E\u0441\u0430", "\u043E\u0457\u0434\u0456\u0443\u043C"], latin: ["Podosphaera xanthii", "Erysiphe cichoracearum", "Leveillula taurica"], category: "diseases" },
+  { keywords: ["\u043A\u043B\u0430\u0434\u043E\u0441\u043F\u043E\u0440\u0456\u043E\u0437", "\u043A\u043B\u0430\u0434\u043E\u0441\u043F\u043E\u0440\u0438\u043E\u0437", "\u0431\u0443\u0440\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C", "\u043E\u043B\u0438\u0432\u043A\u043E\u0432\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C"], latin: ["Fulvia fulva", "Passalora fulva", "Cladosporium cucumerinum"], category: "diseases" },
+  { keywords: ["\u0441\u0435\u043F\u0442\u043E\u0440\u0456\u043E\u0437", "\u0441\u0435\u043F\u0442\u043E\u0440\u0438\u043E\u0437", "\u0431\u0456\u043B\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C"], latin: ["Septoria lycopersici", "Septoria apiicola"], category: "diseases" },
+  { keywords: ["\u0444\u0443\u0437\u0430\u0440\u0456\u043E\u0437", "\u0444\u0443\u0437\u0430\u0440\u0438\u043E\u0437", "\u0444\u0443\u0437\u0430\u0440\u0456\u043E\u0437\u043D\u0435 \u0432\u2019\u044F\u043D\u0435\u043D\u043D\u044F", "\u0444\u0443\u0437\u0430\u0440\u0456\u043E\u0437\u043D\u0435 \u0432'\u044F\u043D\u0435\u043D\u043D\u044F"], latin: ["Fusarium oxysporum"], category: "diseases" },
+  { keywords: ["\u0432\u0435\u0440\u0442\u0438\u0446\u0438\u043B\u044C\u043E\u0437", "\u0432\u0435\u0440\u0442\u0438\u0446\u0438\u043B\u043B\u0435\u0437", "\u0432\u0435\u0440\u0442\u0438\u0446\u0438\u043B\u044C\u043E\u0437\u043D\u0435 \u0432\u2019\u044F\u043D\u0435\u043D\u043D\u044F"], latin: ["Verticillium dahliae", "Verticillium albo-atrum"], category: "diseases" },
+  { keywords: ["\u0431\u0456\u043B\u0430 \u0433\u043D\u0438\u043B\u044C", "\u0431\u0435\u043B\u0430\u044F \u0433\u043D\u0438\u043B\u044C", "\u0441\u043A\u043B\u0435\u0440\u043E\u0442\u0438\u043D\u0456\u043E\u0437", "\u0441\u043A\u043B\u0435\u0440\u043E\u0442\u0438\u043D\u0438\u043E\u0437"], latin: ["Sclerotinia sclerotiorum"], category: "diseases" },
+  { keywords: ["\u0441\u0456\u0440\u0430 \u0433\u043D\u0438\u043B\u044C", "\u0441\u0435\u0440\u0430\u044F \u0433\u043D\u0438\u043B\u044C", "\u0431\u043E\u0442\u0440\u0438\u0442\u0438\u0441", "\u0431\u043E\u0442\u0440\u0456\u0442\u0456\u0441"], latin: ["Botrytis cinerea"], category: "diseases" },
+  { keywords: ["\u0448\u0438\u0439\u043A\u043E\u0432\u0430 \u0433\u043D\u0438\u043B\u044C", "\u0448\u0435\u0439\u043A\u043E\u0432\u0430\u044F \u0433\u043D\u0438\u043B\u044C"], latin: ["Botrytis allii", "Botrytis aclada"], category: "diseases" },
+  { keywords: ["\u0430\u043D\u0442\u0440\u0430\u043A\u043D\u043E\u0437"], latin: ["Colletotrichum coccodes", "Colletotrichum orbiculare"], category: "diseases" },
+  { keywords: ["\u0444\u043E\u043C\u043E\u0437", "\u0441\u0443\u0445\u0430 \u0433\u043D\u0438\u043B\u044C \u043A\u0430\u043F\u0443\u0441\u0442\u0438"], latin: ["Plenodomus lingam", "Leptosphaeria maculans", "Phoma"], category: "diseases" },
+  { keywords: ["\u043A\u0438\u043B\u0430 \u043A\u0430\u043F\u0443\u0441\u0442\u0438", "\u043A\u0438\u043B\u0430"], latin: ["Plasmodiophora brassicae"], category: "diseases" },
+  { keywords: ["\u0431\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0438\u0439 \u0440\u0430\u043A"], latin: ["Clavibacter michiganensis"], category: "diseases" },
+  { keywords: ["\u0447\u043E\u0440\u043D\u0430 \u0431\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C", "\u0431\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C"], latin: ["Xanthomonas vesicatoria", "Pseudomonas syringae"], category: "diseases" },
+  { keywords: ["\u0441\u0443\u0434\u0438\u043D\u043D\u0438\u0439 \u0431\u0430\u043A\u0442\u0435\u0440\u0456\u043E\u0437"], latin: ["Xanthomonas campestris"], category: "diseases" },
+  { keywords: ["\u043C\u2019\u044F\u043A\u0430 \u0431\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u0433\u043D\u0438\u043B\u044C", "\u043C\u043E\u043A\u0440\u0430 \u0433\u043D\u0438\u043B\u044C", "\u0431\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u0433\u043D\u0438\u043B\u044C"], latin: ["Pectobacterium carotovorum"], category: "diseases" },
+  { keywords: ["\u0447\u043E\u0440\u043D\u0430 \u043D\u0456\u0436\u043A\u0430", "\u0447\u0435\u0440\u043D\u0430\u044F \u043D\u043E\u0436\u043A\u0430"], latin: ["Rhizoctonia solani", "Pythium ultimum", "Pectobacterium atrosepticum"], category: "diseases" },
+  { keywords: ["\u0440\u0438\u0437\u043E\u043A\u0442\u043E\u043D\u0456\u043E\u0437", "\u0440\u0438\u0437\u043E\u043A\u0442\u043E\u043D\u0438\u043E\u0437"], latin: ["Rhizoctonia solani"], category: "diseases" },
+  { keywords: ["\u043F\u0430\u0440\u0448\u0430 \u0437\u0432\u0438\u0447\u0430\u0439\u043D\u0430", "\u043F\u0430\u0440\u0448\u0430 \u043A\u0430\u0440\u0442\u043E\u043F\u043B\u0456"], latin: ["Streptomyces scabies"], category: "diseases" },
+  { keywords: ["\u0441\u0440\u0456\u0431\u043B\u044F\u0441\u0442\u0430 \u043F\u0430\u0440\u0448\u0430"], latin: ["Helminthosporium solani"], category: "diseases" },
+  { keywords: ["\u043F\u043E\u0440\u043E\u0448\u0438\u0441\u0442\u0430 \u043F\u0430\u0440\u0448\u0430"], latin: ["Spongospora subterranea"], category: "diseases" },
+  { keywords: ["\u0440\u0430\u043A \u043A\u0430\u0440\u0442\u043E\u043F\u043B\u0456"], latin: ["Synchytrium endobioticum"], category: "diseases" },
+  { keywords: ["\u0446\u0435\u0440\u043A\u043E\u0441\u043F\u043E\u0440\u043E\u0437"], latin: ["Cercospora beticola", "Cercospora capsici"], category: "diseases" },
+  { keywords: ["\u0441\u0442\u0435\u043C\u0444\u0456\u043B\u0456\u043E\u0437", "\u0441\u0442\u0435\u043C\u0444\u0438\u043B\u0438\u043E\u0437"], latin: ["Stemphylium vesicarium", "Stemphylium solani"], category: "diseases" },
+  { keywords: ["\u0430\u0441\u043A\u043E\u0445\u0456\u0442\u043E\u0437", "\u0430\u0441\u043A\u043E\u0445\u0438\u0442\u043E\u0437"], latin: ["Didymella bryoniae", "Ascochyta"], category: "diseases" },
+  { keywords: ["\u0456\u0440\u0436\u0430", "\u0440\u0436\u0430\u0432\u0447\u0438\u043D\u0430"], latin: ["Puccinia allii", "Puccinia porri"], category: "diseases" },
+  { keywords: ["\u043F\u0456\u0442\u0456\u043E\u0437", "\u043F\u0438\u0442\u0438\u043E\u0437", "\u043A\u043E\u0440\u0435\u043D\u0435\u0432\u0430 \u0433\u043D\u0438\u043B\u044C"], latin: ["Pythium ultimum", "Pythium aphanidermatum"], category: "diseases" },
+  { keywords: ["\u043C\u043E\u0437\u0430\u0457\u043A\u0430 \u0442\u043E\u043C\u0430\u0442\u0456\u0432", "\u0432\u0456\u0440\u0443\u0441 \u0442\u044E\u0442\u044E\u043D\u043E\u0432\u043E\u0457 \u043C\u043E\u0437\u0430\u0457\u043A\u0438"], latin: ["Tobacco mosaic virus", "Tomato mosaic virus"], category: "diseases" },
+  { keywords: ["\u043C\u043E\u0437\u0430\u0457\u043A\u0430 \u043E\u0433\u0456\u0440\u043A\u0430", "\u043E\u0433\u0456\u0440\u043A\u043E\u0432\u0430 \u043C\u043E\u0437\u0430\u0457\u043A\u0430"], latin: ["Cucumber mosaic virus"], category: "diseases" },
+  { keywords: ["\u0431\u0440\u043E\u043D\u0437\u043E\u0432\u0456\u0441\u0442\u044C \u0442\u043E\u043C\u0430\u0442\u0456\u0432", "\u0432\u0456\u0440\u0443\u0441 \u0431\u0440\u043E\u043D\u0437\u043E\u0432\u043E\u0441\u0442\u0456"], latin: ["Tomato spotted wilt virus"], category: "diseases" },
+  { keywords: ["\u0436\u043E\u0432\u0442\u0435 \u0441\u043A\u0440\u0443\u0447\u0443\u0432\u0430\u043D\u043D\u044F \u043B\u0438\u0441\u0442\u044F"], latin: ["Tomato yellow leaf curl virus"], category: "diseases" },
+  { keywords: ["\u0441\u0442\u043E\u043B\u0431\u0443\u0440", "\u0444\u0456\u0442\u043E\u043F\u043B\u0430\u0437\u043C\u043E\u0437"], latin: ["Candidatus Phytoplasma solani"], category: "diseases" },
+  { keywords: ["\u0440\u043E\u0436\u0435\u0432\u0430 \u0433\u043D\u0438\u043B\u044C \u043A\u043E\u0440\u0435\u043D\u0456\u0432", "\u0440\u043E\u0436\u0435\u0432\u0430 \u0433\u043D\u0438\u043B\u044C"], latin: ["Setophoma terrestris", "Phytophthora erythroseptica"], category: "diseases" },
+  // Pests (foliar & soil)
+  { keywords: ["\u043A\u043E\u043B\u043E\u0440\u0430\u0434\u0441\u044C\u043A\u0438\u0439 \u0436\u0443\u043A", "\u043A\u043E\u043B\u043E\u0440\u0430\u0434\u0441\u043A\u0438\u0439 \u0436\u0443\u043A"], latin: ["Leptinotarsa decemlineata"], category: "pests" },
+  { keywords: ["\u0442\u043E\u043C\u0430\u0442\u043D\u0430 \u043C\u0456\u043B\u044C", "\u0442\u043E\u043C\u0430\u0442\u043D\u0430\u044F \u043C\u043E\u043B\u044C", "\u0442\u0443\u0442\u0430 \u0430\u0431\u0441\u043E\u043B\u044E\u0442\u0430"], latin: ["Phthorimaea absoluta", "Tuta absoluta"], category: "pests" },
+  { keywords: ["\u043A\u0430\u0440\u0442\u043E\u043F\u043B\u044F\u043D\u0430 \u043C\u0456\u043B\u044C"], latin: ["Phthorimaea operculella"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u043C\u0456\u043B\u044C", "\u043A\u0430\u043F\u0443\u0441\u0442\u043D\u0430\u044F \u043C\u043E\u043B\u044C"], latin: ["Plutella xylostella"], category: "pests" },
+  { keywords: ["\u0446\u0438\u0431\u0443\u043B\u0435\u0432\u0430 \u043C\u0456\u043B\u044C"], latin: ["Acrolepiopsis assectella"], category: "pests" },
+  { keywords: ["\u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0430 \u0442\u0435\u043F\u043B\u0438\u0447\u043D\u0430", "\u0442\u0435\u043F\u043B\u0438\u0447\u043D\u0430 \u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0430"], latin: ["Trialeurodes vaporariorum"], category: "pests" },
+  { keywords: ["\u0442\u044E\u0442\u044E\u043D\u043E\u0432\u0430 \u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0430", "\u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0430", "\u0431\u0435\u043B\u043E\u043A\u0440\u044B\u043B\u043A\u0430"], latin: ["Bemisia tabaci", "Trialeurodes vaporariorum"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0430"], latin: ["Aleyrodes proletella"], category: "pests" },
+  { keywords: ["\u0442\u044E\u0442\u044E\u043D\u043E\u0432\u0438\u0439 \u0442\u0440\u0438\u043F\u0441", "\u0446\u0438\u0431\u0443\u043B\u0435\u0432\u0438\u0439 \u0442\u0440\u0438\u043F\u0441", "\u0442\u0440\u0438\u043F\u0441"], latin: ["Thrips tabaci", "Frankliniella occidentalis"], category: "pests" },
+  { keywords: ["\u0437\u0430\u0445\u0456\u0434\u043D\u0438\u0439 \u043A\u0432\u0456\u0442\u043A\u043E\u0432\u0438\u0439 \u0442\u0440\u0438\u043F\u0441", "\u043A\u0430\u043B\u0456\u0444\u043E\u0440\u043D\u0456\u0439\u0441\u044C\u043A\u0438\u0439 \u0442\u0440\u0438\u043F\u0441"], latin: ["Frankliniella occidentalis"], category: "pests" },
+  { keywords: ["\u043F\u0430\u0432\u0443\u0442\u0438\u043D\u043D\u0438\u0439 \u043A\u043B\u0456\u0449", "\u043F\u0430\u0443\u0442\u0438\u043D\u043D\u044B\u0439 \u043A\u043B\u0435\u0449", "\u043A\u043B\u0456\u0449"], latin: ["Tetranychus urticae"], category: "pests" },
+  { keywords: ["\u0456\u0440\u0436\u0435\u0432\u0438\u0439 \u043A\u043B\u0456\u0449", "\u0442\u043E\u043C\u0430\u0442\u043D\u0438\u0439 \u0456\u0440\u0436\u0430\u0432\u0438\u0439 \u043A\u043B\u0456\u0449"], latin: ["Aculops lycopersici"], category: "pests" },
+  { keywords: ["\u043F\u0435\u0440\u0441\u0438\u043A\u043E\u0432\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F", "\u0437\u0435\u043B\u0435\u043D\u0430 \u043F\u0435\u0440\u0441\u0438\u043A\u043E\u0432\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F"], latin: ["Myzus persicae"], category: "pests" },
+  { keywords: ["\u0431\u0430\u0448\u0442\u0430\u043D\u043D\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F", "\u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F", "\u0442\u043B\u044F"], latin: ["Aphis gossypii", "Myzus persicae", "Brevicoryne brassicae"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F"], latin: ["Brevicoryne brassicae"], category: "pests" },
+  { keywords: ["\u0431\u043E\u0431\u043E\u0432\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F", "\u0431\u0443\u0440\u044F\u043A\u043E\u0432\u0430 \u043F\u043E\u043F\u0435\u043B\u0438\u0446\u044F"], latin: ["Aphis fabae"], category: "pests" },
+  { keywords: ["\u0431\u0430\u0432\u043E\u0432\u043D\u0438\u043A\u043E\u0432\u0430 \u0441\u043E\u0432\u043A\u0430", "\u0445\u043B\u043E\u043F\u043A\u043E\u0432\u0430\u044F \u0441\u043E\u0432\u043A\u0430"], latin: ["Helicoverpa armigera"], category: "pests" },
+  { keywords: ["\u043E\u0437\u0438\u043C\u0430 \u0441\u043E\u0432\u043A\u0430", "\u043F\u0456\u0434\u0433\u0440\u0438\u0437\u0430\u044E\u0447\u0430 \u0441\u043E\u0432\u043A\u0430", "\u043E\u0437\u0438\u043C\u0430\u044F \u0441\u043E\u0432\u043A\u0430"], latin: ["Agrotis segetum", "Agrotis ipsilon"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u0441\u043E\u0432\u043A\u0430", "\u0441\u043E\u0432\u043A\u0430"], latin: ["Mamestra brassicae", "Helicoverpa armigera"], category: "pests" },
+  { keywords: ["\u0434\u0440\u043E\u0442\u044F\u043D\u0438\u043A", "\u0434\u0440\u043E\u0442\u044F\u043D\u0438\u043A\u0438", "\u043F\u0440\u043E\u0432\u043E\u043B\u043E\u0447\u043D\u0438\u043A", "\u043A\u043E\u0432\u0430\u043B\u0438\u043A"], latin: ["Agriotes lineatus", "Agriotes obscurus", "Agriotes sputator"], category: "pests" },
+  { keywords: ["\u0442\u0440\u0430\u0432\u043D\u0435\u0432\u0438\u0439 \u0445\u0440\u0443\u0449", "\u043B\u0438\u0447\u0438\u043D\u043A\u0430 \u0445\u0440\u0443\u0449\u0430", "\u0445\u0440\u0443\u0449", "\u043C\u0430\u0439\u0441\u043A\u0438\u0439 \u0436\u0443\u043A"], latin: ["Melolontha melolontha"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u043A\u0430", "\u0432\u043E\u0432\u0447\u043E\u043A", "\u043C\u0435\u0434\u0432\u0435\u0434\u043A\u0430"], latin: ["Gryllotalpa gryllotalpa"], category: "pests" },
+  { keywords: ["\u0446\u0438\u0431\u0443\u043B\u0435\u0432\u0430 \u043C\u0443\u0445\u0430", "\u043B\u0443\u043A\u043E\u0432\u0430\u044F \u043C\u0443\u0445\u0430"], latin: ["Delia antiqua"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u043C\u0443\u0445\u0430", "\u0432\u0435\u0441\u043D\u044F\u043D\u0430 \u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0430 \u043C\u0443\u0445\u0430"], latin: ["Delia radicum"], category: "pests" },
+  { keywords: ["\u043C\u043E\u0440\u043A\u0432\u044F\u043D\u0430 \u043C\u0443\u0445\u0430", "\u043C\u043E\u0440\u043A\u043E\u0432\u043D\u0430\u044F \u043C\u0443\u0445\u0430"], latin: ["Chamaepsila rosae", "Psila rosae"], category: "pests" },
+  { keywords: ["\u043F\u0430\u0440\u043E\u0441\u0442\u043A\u043E\u0432\u0430 \u043C\u0443\u0445\u0430"], latin: ["Delia platura"], category: "pests" },
+  { keywords: ["\u043C\u0456\u043D\u0443\u044E\u0447\u0430 \u043C\u0443\u0445\u0430", "\u043C\u0456\u043D\u0435\u0440", "\u043F\u0430\u0441\u043B\u0435\u043D\u043E\u0432\u0438\u0439 \u043C\u0456\u043D\u0435\u0440"], latin: ["Liriomyza huidobrensis", "Liriomyza trifolii", "Liriomyza bryoniae"], category: "pests" },
+  { keywords: ["\u0445\u0440\u0435\u0441\u0442\u043E\u0446\u0432\u0456\u0442\u0430 \u0431\u043B\u0456\u0448\u043A\u0430", "\u0445\u0440\u0435\u0441\u0442\u043E\u0446\u0432\u0456\u0442\u0456 \u0431\u043B\u0456\u0448\u043A\u0438", "\u0431\u043B\u0456\u0448\u043A\u0430", "\u0431\u043B\u043E\u0448\u043A\u0430"], latin: ["Phyllotreta nemorum", "Phyllotreta undulata", "Phyllotreta atra"], category: "pests" },
+  { keywords: ["\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0438\u0439 \u0431\u0456\u043B\u0430\u043D", "\u0431\u0456\u043B\u0430\u043D", "\u0431\u0456\u043B\u0430\u043D\u0438"], latin: ["Pieris brassicae", "Pieris rapae"], category: "pests" },
+  { keywords: ["\u043F\u0440\u0438\u0445\u043E\u0432\u0430\u043D\u043E\u0445\u043E\u0431\u043E\u0442\u043D\u0438\u043A", "\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0438\u0439 \u043F\u0440\u0438\u0445\u043E\u0432\u0430\u043D\u043E\u0445\u043E\u0431\u043E\u0442\u043D\u0438\u043A", "\u0441\u043A\u0440\u044B\u0442\u043D\u043E\u0445\u043E\u0431\u043E\u0442\u043D\u0438\u043A"], latin: ["Ceutorhynchus pallidactylus", "Ceutorhynchus obstrictus", "Ceutorhynchus assimilis"], category: "pests" },
+  { keywords: ["\u0446\u0438\u0431\u0443\u043B\u0435\u0432\u0438\u0439 \u043F\u0440\u0438\u0445\u043E\u0432\u0430\u043D\u043E\u0445\u043E\u0431\u043E\u0442\u043D\u0438\u043A"], latin: ["Ceutorhynchus suturalis"], category: "pests" },
+  { keywords: ["\u0433\u0430\u043B\u043E\u0432\u0430 \u043D\u0435\u043C\u0430\u0442\u043E\u0434\u0430", "\u043D\u0435\u043C\u0430\u0442\u043E\u0434\u0430"], latin: ["Meloidogyne incognita", "Meloidogyne hapla", "Globodera rostochiensis"], category: "pests" },
+  { keywords: ["\u0437\u043E\u043B\u043E\u0442\u0438\u0441\u0442\u0430 \u043A\u0430\u0440\u0442\u043E\u043F\u043B\u044F\u043D\u0430 \u043D\u0435\u043C\u0430\u0442\u043E\u0434\u0430", "\u043A\u0430\u0440\u0442\u043E\u043F\u043B\u044F\u043D\u0430 \u043D\u0435\u043C\u0430\u0442\u043E\u0434\u0430"], latin: ["Globodera rostochiensis"], category: "pests" },
+  { keywords: ["\u0441\u0442\u0435\u0431\u043B\u043E\u0432\u0430 \u043D\u0435\u043C\u0430\u0442\u043E\u0434\u0430"], latin: ["Ditylenchus dipsaci"], category: "pests" },
+  { keywords: ["\u0441\u043B\u0438\u043C\u0430\u043A", "\u0441\u043B\u0438\u043C\u0430\u043A\u0438", "\u0441\u043B\u0438\u0437\u043D\u0438"], latin: ["Deroceras reticulatum", "Arion vulgaris"], category: "pests" },
+  { keywords: ["\u0445\u0440\u0435\u0441\u0442\u043E\u0446\u0432\u0456\u0442\u0438\u0439 \u043A\u043B\u043E\u043F", "\u043A\u0430\u043F\u0443\u0441\u0442\u044F\u043D\u0438\u0439 \u043A\u043B\u043E\u043F", "\u043A\u043B\u043E\u043F"], latin: ["Eurydema oleracea", "Lygus rugulipennis", "Nezara viridula"], category: "pests" },
+  { keywords: ["\u0431\u0443\u0440\u044F\u043A\u043E\u0432\u0438\u0439 \u0434\u043E\u0432\u0433\u043E\u043D\u043E\u0441\u0438\u043A", "\u0434\u043E\u0432\u0433\u043E\u043D\u043E\u0441\u0438\u043A"], latin: ["Asproparthenis punctiventris", "Bothynoderes punctiventris"], category: "pests" },
+  { keywords: ["\u0431\u0443\u0440\u044F\u043A\u043E\u0432\u0430 \u0449\u0438\u0442\u043E\u043D\u043E\u0441\u043A\u0430", "\u0449\u0438\u0442\u043E\u043D\u043E\u0441\u043A\u0430"], latin: ["Cassida nebulosa"], category: "pests" },
+  { keywords: ["\u0446\u0438\u043A\u0430\u0434\u043A\u0430"], latin: ["Hyalesthes obsoletus", "Empoasca decipiens"], category: "pests" },
+  { keywords: ["\u043A\u0443\u043A\u0443\u0440\u0443\u0434\u0437\u044F\u043D\u0438\u0439 \u043C\u0435\u0442\u0435\u043B\u0438\u043A", "\u0441\u0442\u0435\u0431\u043B\u043E\u0432\u0438\u0439 \u043C\u0435\u0442\u0435\u043B\u0438\u043A"], latin: ["Ostrinia nubilalis"], category: "pests" },
+  // Weeds
+  { keywords: ["\u0430\u043C\u0431\u0440\u043E\u0437\u0456\u044F", "\u0430\u043C\u0431\u0440\u043E\u0437\u0438\u044F"], latin: ["Ambrosia artemisiifolia"], category: "weeds" },
+  { keywords: ["\u043B\u043E\u0431\u043E\u0434\u0430 \u0431\u0456\u043B\u0430", "\u043B\u043E\u0431\u043E\u0434\u0430", "\u043C\u0430\u0440\u044C \u0431\u0435\u043B\u0430\u044F"], latin: ["Chenopodium album"], category: "weeds" },
+  { keywords: ["\u0449\u0438\u0440\u0438\u0446\u044F", "\u0449\u0438\u0440\u0438\u0446\u0430"], latin: ["Amaranthus retroflexus"], category: "weeds" },
+  { keywords: ["\u043F\u0438\u0440\u0456\u0439 \u043F\u043E\u0432\u0437\u0443\u0447\u0438\u0439", "\u043F\u0438\u0440\u0456\u0439", "\u043F\u044B\u0440\u0435\u0439"], latin: ["Elytrigia repens", "Elymus repens"], category: "weeds" },
+  { keywords: ["\u0431\u0435\u0440\u0435\u0437\u043A\u0430 \u043F\u043E\u043B\u044C\u043E\u0432\u0430", "\u0431\u0435\u0440\u0435\u0437\u043A\u0430", "\u0432\u044C\u044E\u043D\u043E\u043A"], latin: ["Convolvulus arvensis"], category: "weeds" },
+  { keywords: ["\u043E\u0441\u043E\u0442 \u0440\u043E\u0436\u0435\u0432\u0438\u0439", "\u043E\u0441\u043E\u0442 \u043F\u043E\u043B\u044C\u043E\u0432\u0438\u0439", "\u043E\u0441\u043E\u0442"], latin: ["Cirsium arvense", "Sonchus arvensis"], category: "weeds" },
+  { keywords: ["\u043F\u0430\u0441\u043B\u0456\u043D \u0447\u043E\u0440\u043D\u0438\u0439", "\u043F\u0430\u0441\u043B\u0435\u043D \u0447\u0435\u0440\u043D\u044B\u0439"], latin: ["Solanum nigrum"], category: "weeds" },
+  { keywords: ["\u043A\u0443\u0440\u044F\u0447\u0435 \u043F\u0440\u043E\u0441\u043E", "\u043F\u043B\u043E\u0441\u043A\u0443\u0445\u0430", "\u0435\u0436\u043E\u0432\u043D\u0438\u043A"], latin: ["Echinochloa crus-galli"], category: "weeds" },
+  { keywords: ["\u043C\u0438\u0448\u0456\u0439", "\u0449\u0435\u0442\u0438\u043D\u043D\u0438\u043A"], latin: ["Setaria viridis", "Setaria pumila"], category: "weeds" },
+  { keywords: ["\u0434\u0443\u0440\u043C\u0430\u043D \u0437\u0432\u0438\u0447\u0430\u0439\u043D\u0438\u0439", "\u0434\u0443\u0440\u043C\u0430\u043D"], latin: ["Datura stramonium"], category: "weeds" },
+  { keywords: ["\u043F\u043E\u0440\u0442\u0443\u043B\u0430\u043A \u0433\u043E\u0440\u043E\u0434\u043D\u0456\u0439", "\u043F\u043E\u0440\u0442\u0443\u043B\u0430\u043A"], latin: ["Portulaca oleracea"], category: "weeds" },
+  { keywords: ["\u0437\u0456\u0440\u043E\u0447\u043D\u0438\u043A \u0441\u0435\u0440\u0435\u0434\u043D\u0456\u0439", "\u043C\u043E\u043A\u0440\u0438\u0446\u044F"], latin: ["Stellaria media"], category: "weeds" },
+  { keywords: ["\u0433\u0430\u043B\u0456\u043D\u0441\u043E\u0433\u0430", "\u0433\u0430\u043B\u0438\u043D\u0441\u043E\u0433\u0430", "\u0430\u043C\u0435\u0440\u0438\u043A\u0430\u043D\u043A\u0430"], latin: ["Galinsoga parviflora"], category: "weeds" },
+  { keywords: ["\u0433\u0456\u0440\u0447\u0430\u043A", "\u0433\u043E\u0440\u0435\u0446"], latin: ["Persicaria maculosa", "Polygonum aviculare"], category: "weeds" },
+  { keywords: ["\u0442\u0430\u043B\u0430\u0431\u0430\u043D \u043F\u043E\u043B\u044C\u043E\u0432\u0438\u0439", "\u0442\u0430\u043B\u0430\u0431\u0430\u043D"], latin: ["Thlaspi arvense"], category: "weeds" },
+  { keywords: ["\u0433\u0440\u0438\u0446\u0438\u043A\u0438 \u0437\u0432\u0438\u0447\u0430\u0439\u043D\u0456", "\u0433\u0440\u0438\u0446\u0438\u043A\u0438"], latin: ["Capsella bursa-pastoris"], category: "weeds" },
+  { keywords: ["\u043F\u0456\u0434\u043C\u0430\u0440\u0435\u043D\u043D\u0438\u043A \u0447\u0456\u043F\u043A\u0438\u0439", "\u043F\u0456\u0434\u043C\u0430\u0440\u0435\u043D\u043D\u0438\u043A"], latin: ["Galium aparine"], category: "weeds" },
+  { keywords: ["\u0432\u043E\u0432\u0447\u043E\u043A \u0441\u043E\u043D\u044F\u0448\u043D\u0438\u043A\u043E\u0432\u0438\u0439", "\u0437\u0430\u0440\u0430\u0437\u0438\u0445\u0430"], latin: ["Phelipanche ramosa", "Orobanche cumana"], category: "weeds" },
+  { keywords: ["\u043F\u043E\u0432\u0438\u0442\u0438\u0446\u044F", "\u043F\u043E\u0432\u0438\u043B\u0438\u043A\u0430"], latin: ["Cuscuta campestris"], category: "weeds" }
+];
+var HOST_UK_NAMES = {
+  "solanum lycopersicum": "\u0422\u043E\u043C\u0430\u0442",
+  "solanum tuberosum": "\u041A\u0430\u0440\u0442\u043E\u043F\u043B\u044F",
+  "solanum melongena": "\u0411\u0430\u043A\u043B\u0430\u0436\u0430\u043D",
+  "capsicum annuum": "\u041F\u0435\u0440\u0435\u0446\u044C \u0441\u043E\u043B\u043E\u0434\u043A\u0438\u0439",
+  "cucumis sativus": "\u041E\u0433\u0456\u0440\u043E\u043A",
+  "cucurbita pepo": "\u041A\u0430\u0431\u0430\u0447\u043E\u043A / \u0433\u0430\u0440\u0431\u0443\u0437",
+  "citrullus lanatus": "\u041A\u0430\u0432\u0443\u043D",
+  "cucumis melo": "\u0414\u0438\u043D\u044F",
+  "brassica oleracea": "\u041A\u0430\u043F\u0443\u0441\u0442\u0430",
+  "brassica rapa": "\u041F\u0435\u043A\u0456\u043D\u0441\u044C\u043A\u0430 \u043A\u0430\u043F\u0443\u0441\u0442\u0430 / \u0440\u0456\u043F\u0430",
+  "brassica napus": "\u0420\u0456\u043F\u0430\u043A",
+  "allium cepa": "\u0426\u0438\u0431\u0443\u043B\u044F \u0440\u0456\u043F\u0447\u0430\u0441\u0442\u0430",
+  "allium sativum": "\u0427\u0430\u0441\u043D\u0438\u043A",
+  "allium porrum": "\u0426\u0438\u0431\u0443\u043B\u044F-\u043F\u043E\u0440\u0435\u0439",
+  "daucus carota": "\u041C\u043E\u0440\u043A\u0432\u0430",
+  "beta vulgaris": "\u0411\u0443\u0440\u044F\u043A",
+  "lactuca sativa": "\u0421\u0430\u043B\u0430\u0442",
+  "pisum sativum": "\u0413\u043E\u0440\u043E\u0445",
+  "phaseolus vulgaris": "\u041A\u0432\u0430\u0441\u043E\u043B\u044F",
+  "zea mays": "\u041A\u0443\u043A\u0443\u0440\u0443\u0434\u0437\u0430",
+  "raphanus sativus": "\u0420\u0435\u0434\u0438\u0441",
+  "apium graveolens": "\u0421\u0435\u043B\u0435\u0440\u0430",
+  "petroselinum crispum": "\u041F\u0435\u0442\u0440\u0443\u0448\u043A\u0430",
+  "spinacia oleracea": "\u0428\u043F\u0438\u043D\u0430\u0442"
+};
+function decodeHtmlEntities(text3) {
+  return text3.replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&ndash;/gi, "\u2013").replace(/&mdash;/gi, "\u2014").replace(/&#(\d+);/g, (_m, dec) => {
+    const code = Number.parseInt(dec, 10);
+    return Number.isFinite(code) && code >= 32 && code <= 1114111 ? String.fromCodePoint(code) : " ";
+  }).replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+    const code = Number.parseInt(hex, 16);
+    return Number.isFinite(code) && code >= 32 && code <= 1114111 ? String.fromCodePoint(code) : " ";
+  });
+}
+function stripHtml(html3) {
+  return decodeHtmlEntities(
+    html3.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(?:p|div|li|tr|h1|h2|h3|h4|h5|h6)>/gi, "\n").replace(/<[^>]+>/g, " ")
+  ).replace(/[ \t\r\f\v]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+}
+function cleanSingleLine(text3) {
+  return stripHtml(text3).replace(/\s+/g, " ").trim();
+}
+function categoryToEppoTypeParam(category) {
+  if (category === "diseases") return "3";
+  if (category === "pests") return "2";
+  if (category === "weeds") return "1";
+  return "0";
+}
+function isValidEppoCode(code) {
+  return EPPO_CODE_REGEX.test(code.trim().toUpperCase());
+}
+function isValidEppoPhotoPath(photoPath) {
+  return EPPO_PHOTO_PATH_REGEX.test(photoPath.trim());
+}
+async function fetchEppoText(pathWithQuery) {
+  if (!pathWithQuery.startsWith("/")) {
+    throw new Error("\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u0448\u043B\u044F\u0445 \u0434\u043E \u0440\u0435\u0441\u0443\u0440\u0441\u0443 EPPO.");
+  }
+  const url = `${EPPO_BASE_URL}${pathWithQuery}`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      "User-Agent": EPPO_USER_AGENT,
+      Accept: "text/html,application/json;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9"
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(EPPO_REQUEST_TIMEOUT_MS)
+  });
+  const finalHost = new URL(response.url).hostname.toLowerCase();
+  if (finalHost !== "gd.eppo.int") {
+    throw new Error("\u0417\u0430\u0431\u043E\u0440\u043E\u043D\u0435\u043D\u0435 \u043F\u0435\u0440\u0435\u043D\u0430\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044F \u0437\u0430 \u043C\u0435\u0436\u0456 gd.eppo.int.");
+  }
+  const text3 = await response.text();
+  return { ok: response.ok, status: response.status, text: text3 };
+}
+async function queryEppoAjax(term, typeParam, matchMode) {
+  const cleaned = term.trim().slice(0, 120);
+  if (cleaned.length < 2) return [];
+  const qs = new URLSearchParams({
+    k: cleaned,
+    s: "1",
+    m: matchMode,
+    t: typeParam,
+    l: ""
+  });
+  try {
+    const res = await fetchEppoText(`/ajax/search?${qs.toString()}`);
+    if (!res.ok) return [];
+    const parsed = JSON.parse(res.text);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+function normalizeQuery(text3) {
+  return text3.toLowerCase().replace(/[’'`]/g, "'").replace(/[()[\],.;:!?]/g, " ").replace(/\s+/g, " ").trim();
+}
+function inferLatinFromDictionary(query, category) {
+  const norm = normalizeQuery(query);
+  if (!norm) return [];
+  const matches = [];
+  for (const entry of UK_TO_LATIN_HINTS) {
+    for (const kw of entry.keywords) {
+      const nkw = normalizeQuery(kw);
+      if (norm === nkw) {
+        matches.push({ score: 100 + (entry.category === category ? 10 : 0), latin: entry.latin });
+      } else if (norm.includes(nkw) || nkw.length >= 5 && nkw.includes(norm)) {
+        matches.push({
+          score: nkw.length + (entry.category === category ? 10 : 0),
+          latin: entry.latin
+        });
+      }
+    }
+  }
+  matches.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const m2 of matches) {
+    for (const l of m2.latin) {
+      if (!out.includes(l)) out.push(l);
+    }
+  }
+  return out.slice(0, 5);
+}
+function hasLatinLetters(text3) {
+  return /[a-zA-Z]{3,}/.test(text3);
+}
+function hasCyrillicLetters(text3) {
+  return /[а-яА-ЯіІїЇєЄґҐ]{2,}/.test(text3);
+}
+function getOptionalGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI2({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build"
+      }
+    }
+  });
+}
+async function resolveLatinTermsWithGemini(nameUk, category) {
+  const ai = getOptionalGeminiClient();
+  if (!ai) return [];
+  const catHint = category === "diseases" ? "plant disease / pathogen (fungus, oomycete, bacterium, virus)" : category === "pests" ? "agricultural pest (insect, mite, nematode, slug)" : category === "weeds" ? "agricultural weed plant" : "agricultural pest, plant disease, or weed";
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Given the Ukrainian/Russian agricultural ${catHint} name: "${nameUk.slice(0, 120)}". Return ONLY up to 3 most likely scientific Latin binomial names (one per line, no numbering, no extra text) suitable for searching in the EPPO Global Database (gd.eppo.int).`
+            }
+          ]
+        }
+      ]
+    });
+    const text3 = (response.text || "").trim();
+    if (!text3) return [];
+    return text3.split(/\r?\n/).map((line) => line.replace(/^[-*•\d.)\s]+/, "").replace(/[^a-zA-Z\s-]/g, "").trim()).filter((line) => line.length >= 4 && line.length <= 80).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+function mapRawAjaxToCandidates(items) {
+  const byCode = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const code = typeof item.e === "string" ? item.e.trim().toUpperCase() : "";
+    const label = typeof item.f === "string" ? cleanSingleLine(item.f) : "";
+    if (!code || !isValidEppoCode(code) || !label) continue;
+    const existing = byCode.get(code);
+    const candidate = {
+      eppoCode: code,
+      scientificName: item.sc ? label : existing?.scientificName || label,
+      matchedLabel: label,
+      taxonType: typeof item.t === "string" ? item.t : existing?.taxonType || "",
+      isPreferred: Boolean(item.p),
+      eppoUrl: `${EPPO_BASE_URL}/taxon/${code}`
+    };
+    if (!existing || candidate.isPreferred && !existing.isPreferred) {
+      byCode.set(code, candidate);
+    }
+  }
+  return Array.from(byCode.values());
+}
+async function searchEppoTaxa(params) {
+  const rawQuery = (params.query || "").trim().slice(0, 140);
+  const rawLatin = (params.latinName || "").trim().slice(0, 140);
+  const limit = Math.max(1, Math.min(12, Number(params.limit) || 8));
+  const preferredType = categoryToEppoTypeParam(params.category);
+  const searchTerms = [];
+  const pushTerm = (term) => {
+    const cleaned = term.trim();
+    if (cleaned.length >= 2 && !searchTerms.some((t2) => t2.toLowerCase() === cleaned.toLowerCase())) {
+      searchTerms.push(cleaned);
+    }
+  };
+  if (rawLatin && isValidEppoCode(rawLatin) && !rawLatin.includes(" ")) {
+    pushTerm(rawLatin.toUpperCase());
+  }
+  if (rawQuery && isValidEppoCode(rawQuery) && !rawQuery.includes(" ")) {
+    pushTerm(rawQuery.toUpperCase());
+  }
+  if (rawLatin) {
+    const cleanLatin = rawLatin.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+    pushTerm(cleanLatin);
+    const words = cleanLatin.split(" ").filter((w) => w.length >= 3);
+    if (words.length >= 2) {
+      pushTerm(`${words[0]} ${words[1]}`);
+    }
+  }
+  if (rawQuery) {
+    for (const latin of inferLatinFromDictionary(rawQuery, params.category)) {
+      pushTerm(latin);
+    }
+    if (hasLatinLetters(rawQuery)) {
+      const latinMatches = rawQuery.match(/[A-Za-z][A-Za-z\s-]{2,}/g) || [];
+      for (const lm of latinMatches) {
+        pushTerm(lm.trim());
+      }
+    }
+    pushTerm(rawQuery);
+    const strippedParens = rawQuery.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+    if (strippedParens && strippedParens !== rawQuery) {
+      pushTerm(strippedParens);
+    }
+  }
+  const collected = [];
+  let queryUsed = searchTerms[0] || rawLatin || rawQuery;
+  const tryTerm = async (term) => {
+    let items = await queryEppoAjax(term, preferredType, "1");
+    if (items.length === 0) {
+      items = await queryEppoAjax(term, preferredType, "3");
+    }
+    if (items.length === 0 && preferredType !== "0") {
+      items = await queryEppoAjax(term, "0", "1");
+      if (items.length === 0) {
+        items = await queryEppoAjax(term, "0", "3");
+      }
+    }
+    if (items.length > 0 && collected.length === 0) {
+      queryUsed = term;
+    }
+    collected.push(...items);
+  };
+  for (const term of searchTerms.slice(0, 5)) {
+    await tryTerm(term);
+    if (mapRawAjaxToCandidates(collected).length >= 5) break;
+  }
+  if (collected.length === 0 && rawQuery && hasCyrillicLetters(rawQuery)) {
+    const aiLatinTerms = await resolveLatinTermsWithGemini(rawQuery, params.category);
+    for (const aiTerm of aiLatinTerms) {
+      await tryTerm(aiTerm);
+      if (collected.length > 0) break;
+    }
+  }
+  if (collected.length === 0 && rawLatin) {
+    const genus = rawLatin.trim().split(/\s+/)[0];
+    if (genus && genus.length >= 4) {
+      await tryTerm(genus);
+    }
+  }
+  const candidates = mapRawAjaxToCandidates(collected).sort((a, b) => {
+    const qLower = queryUsed.toLowerCase();
+    const aExact = a.scientificName.toLowerCase() === qLower ? 2 : a.scientificName.toLowerCase().startsWith(qLower) ? 1 : 0;
+    const bExact = b.scientificName.toLowerCase() === qLower ? 2 : b.scientificName.toLowerCase().startsWith(qLower) ? 1 : 0;
+    if (aExact !== bExact) return bExact - aExact;
+    if (a.isPreferred !== b.isPreferred) return a.isPreferred ? -1 : 1;
+    return a.scientificName.localeCompare(b.scientificName);
+  }).slice(0, limit);
+  return { queryUsed, candidates };
+}
+function parseEppoOverviewHtml(html3, fallbackCode) {
+  let scientificName = "";
+  let authority = "";
+  const prefMatch = html3.match(/Preferred\s+name:\s*<\/strong>([\s\S]{1,200}?)<\/li>/i);
+  if (prefMatch) {
+    scientificName = cleanSingleLine(prefMatch[1]);
+  }
+  if (!scientificName) {
+    const h2Match = html3.match(/<h2[^>]*>([\s\S]{1,300}?)<\/h2>/i);
+    if (h2Match) {
+      const italicMatch = h2Match[1].match(/<(?:i|em)[^>]*>([\s\S]*?)<\/(?:i|em)>/i);
+      scientificName = cleanSingleLine(italicMatch ? italicMatch[1] : h2Match[1]).replace(/\([A-Z0-9]{4,8}\)\s*$/i, "").trim();
+    }
+  }
+  if (!scientificName) {
+    const titleTagMatch = html3.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (titleTagMatch) {
+      scientificName = cleanSingleLine(titleTagMatch[1]).replace(/\([A-Z0-9]{4,8}\)[\s\S]*$/i, "").replace(/\|\s*EPPO[\s\S]*$/i, "").trim();
+    }
+  }
+  const authMatch = html3.match(/Authority:\s*<\/strong>([\s\S]{1,160}?)<\/li>/i);
+  if (authMatch) {
+    authority = cleanSingleLine(authMatch[1]);
+  }
+  let commonNameEn = "";
+  const tbCommonMatch = html3.match(/<table[^>]*id=["']tbcommon["'][^>]*>([\s\S]*?)<\/table>/i);
+  if (tbCommonMatch) {
+    const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+    let rowMatch;
+    while ((rowMatch = rowRegex.exec(tbCommonMatch[1])) !== null) {
+      const cells = Array.from(rowMatch[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)).map(
+        (m2) => cleanSingleLine(m2[1])
+      );
+      if (cells.length >= 2 && /^english$/i.test(cells[1])) {
+        commonNameEn = cells[0];
+        break;
+      }
+      if (cells.length >= 2 && /^english$/i.test(cells[0])) {
+        commonNameEn = cells[1];
+        break;
+      }
+    }
+  }
+  const taxonomy = [];
+  const taxSection = html3.match(
+    /<span>\s*Taxonomy\s*<\/span>[\s\S]{0,4000}?(?:<\/ul>|<\/table>|<div class="process-meta">)/i
+  );
+  if (taxSection) {
+    const liMatches = taxSection[0].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi);
+    for (const m2 of liMatches) {
+      const line = cleanSingleLine(m2[1]);
+      if (!line || line.length > 100) continue;
+      const parts = line.split(/[:–-]/);
+      if (parts.length >= 2) {
+        taxonomy.push({ rank: parts[0].trim(), name: parts.slice(1).join(" ").trim() });
+      } else {
+        taxonomy.push({ rank: "", name: line });
+      }
+      if (taxonomy.length >= 8) break;
+    }
+  }
+  const hasDatasheet = new RegExp(`/taxon/${fallbackCode}/datasheet`, "i").test(html3);
+  let overviewPhotoPath;
+  const imgMatch = html3.match(/\/media\/data\/taxon\/[A-Z0-9]\/[A-Z0-9]{4,8}\/pics\/(?:1024x0|220x130)\/\d+\.(?:jpg|jpeg|png)/i);
+  if (imgMatch && isValidEppoPhotoPath(imgMatch[0])) {
+    overviewPhotoPath = imgMatch[0];
+  }
+  return {
+    scientificName: scientificName || fallbackCode,
+    authority,
+    commonNameEn,
+    taxonomy,
+    hasDatasheet,
+    overviewPhotoPath
+  };
+}
+function parseEppoPhotosHtml(html3) {
+  const photos = [];
+  const seen = /* @__PURE__ */ new Set();
+  const elementRegex = /<div[^>]*class=["'][^"']*\belement\b[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
+  let match2;
+  while ((match2 = elementRegex.exec(html3)) !== null) {
+    const block = match2[1];
+    const fullMatch = block.match(
+      /href=["'](\/media\/data\/taxon\/[A-Z0-9]\/[A-Z0-9]{4,8}\/pics\/1024x0\/\d+\.(?:jpg|jpeg|png))["']/i
+    );
+    const thumbMatch = block.match(
+      /src=["'](\/media\/data\/taxon\/[A-Z0-9]\/[A-Z0-9]{4,8}\/pics\/220x130\/\d+\.(?:jpg|jpeg|png))["']/i
+    );
+    const fullPath = fullMatch?.[1] || "";
+    const thumbPath = thumbMatch?.[1] || fullPath.replace("/pics/1024x0/", "/pics/220x130/");
+    if (!fullPath || !isValidEppoPhotoPath(fullPath) || seen.has(fullPath)) continue;
+    seen.add(fullPath);
+    const pMatch = block.match(/<div[^>]*class=["'][^"']*pcap[^"']*["'][^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i);
+    const courtesyMatch = block.match(/Courtesy:<\/strong>([\s\S]*?)<\/small>/i);
+    const caption = pMatch ? cleanSingleLine(pMatch[1]).slice(0, 200) : "";
+    const courtesy = courtesyMatch ? cleanSingleLine(courtesyMatch[1]).slice(0, 120) : "";
+    photos.push({
+      fullPath,
+      thumbPath: isValidEppoPhotoPath(thumbPath) ? thumbPath : fullPath,
+      caption,
+      courtesy
+    });
+    if (photos.length >= 9) break;
+  }
+  if (photos.length === 0) {
+    const allFull = html3.matchAll(
+      /(\/media\/data\/taxon\/[A-Z0-9]\/[A-Z0-9]{4,8}\/pics\/1024x0\/\d+\.(?:jpg|jpeg|png))/gi
+    );
+    for (const m2 of allFull) {
+      const fullPath = m2[1];
+      if (!isValidEppoPhotoPath(fullPath) || seen.has(fullPath)) continue;
+      seen.add(fullPath);
+      const thumbPath = fullPath.replace("/pics/1024x0/", "/pics/220x130/");
+      photos.push({
+        fullPath,
+        thumbPath: isValidEppoPhotoPath(thumbPath) ? thumbPath : fullPath,
+        caption: "",
+        courtesy: "EPPO Global Database"
+      });
+      if (photos.length >= 6) break;
+    }
+  }
+  return photos;
+}
+function extractDatasheetSection(html3, headings) {
+  for (const heading of headings) {
+    const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(
+      `<h[2-5][^>]*>\\s*(?:<[^>]+>\\s*)*${escaped}[\\s\\S]{0,140}?<\\/h[2-5]>([\\s\\S]{10,4800}?)(?=<h[2-5][^>]*>|<\\/section>|$)`,
+      "i"
+    );
+    const match2 = html3.match(regex);
+    if (match2) {
+      const text3 = stripHtml(match2[1]).replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
+      if (text3.length >= 20) {
+        return text3.slice(0, 1600);
+      }
+    }
+  }
+  return "";
+}
+function parseEppoDatasheetHtml(html3) {
+  if (!html3 || html3.length < 500 || /no\s+datasheet\s+available/i.test(html3)) {
+    return null;
+  }
+  const symptoms = extractDatasheetSection(html3, ["Symptoms", "Damage", "Symptoms and damage"]);
+  const morphology = extractDatasheetSection(html3, ["Morphology", "Description"]);
+  const biology = extractDatasheetSection(html3, ["Biology", "Life cycle"]);
+  const detection = extractDatasheetSection(html3, [
+    "Detection and inspection methods",
+    "Detection and identification",
+    "Identification"
+  ]);
+  const economicImpact = extractDatasheetSection(html3, ["Economic Impact", "Impact"]);
+  const control = extractDatasheetSection(html3, ["Control", "Management"]);
+  if (!symptoms && !morphology && !biology && !detection && !economicImpact) {
+    return null;
+  }
+  return { symptoms, morphology, biology, detection, economicImpact, control };
+}
+function parseEppoHostsHtml(html3) {
+  const hosts = [];
+  const seen = /* @__PURE__ */ new Set();
+  const tableMatch = html3.match(/<table[^>]*id=["']dttable["'][^>]*>([\s\S]*?)<\/table>/i);
+  const scope = tableMatch ? tableMatch[1] : html3;
+  const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+  let m2;
+  while ((m2 = rowRegex.exec(scope)) !== null) {
+    const firstTd = m2[1].match(/<td[^>]*>([\s\S]*?)<\/td>/i);
+    if (!firstTd) continue;
+    const hostName = cleanSingleLine(firstTd[1]);
+    if (!hostName || hostName.length < 3 || hostName.length > 80) continue;
+    const key = hostName.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    hosts.push(hostName);
+    if (hosts.length >= 25) break;
+  }
+  return hosts;
+}
+function inferSubTypeFromTaxonomy(taxonomy, category) {
+  const joined = taxonomy.map((t2) => t2.name.toLowerCase()).join(" ");
+  if (joined.includes("oomycota") || joined.includes("chromista") || joined.includes("peronospor")) {
+    return { uk: "\u041E\u043E\u043C\u0456\u0446\u0435\u0442\u0438 (\u043D\u0435\u0441\u043F\u0440\u0430\u0432\u0436\u043D\u0456 \u0433\u0440\u0438\u0431\u0438)", en: "Oomycetes" };
+  }
+  if (joined.includes("bacteria") || joined.includes("proteobacteria") || joined.includes("actinobacteria")) {
+    return { uk: "\u0411\u0430\u043A\u0442\u0435\u0440\u0456\u043E\u0437", en: "Bacterial disease" };
+  }
+  if (joined.includes("virus") || joined.includes("viridae") || joined.includes("viroid")) {
+    return { uk: "\u0412\u0456\u0440\u0443\u0441\u043D\u0435 \u0437\u0430\u0445\u0432\u043E\u0440\u044E\u0432\u0430\u043D\u043D\u044F", en: "Viral disease" };
+  }
+  if (joined.includes("fungi") || joined.includes("ascomycota") || joined.includes("basidiomycota")) {
+    return { uk: "\u0413\u0440\u0438\u0431\u043A\u043E\u0432\u0430 \u0445\u0432\u043E\u0440\u043E\u0431\u0430", en: "Fungal disease" };
+  }
+  if (joined.includes("lepidoptera")) {
+    return { uk: "\u041B\u0443\u0441\u043A\u043E\u043A\u0440\u0438\u043B\u0456 (\u0433\u0443\u0441\u0435\u043D\u0438\u0446\u0456 / \u043C\u043E\u043B\u0456 / \u0441\u043E\u0432\u043A\u0438)", en: "Lepidoptera (moths / caterpillars)" };
+  }
+  if (joined.includes("coleoptera")) {
+    return { uk: "\u0416\u043E\u0440\u0441\u0442\u043A\u043E\u043A\u0440\u0438\u043B\u0456 (\u0436\u0443\u043A\u0438 / \u043B\u0438\u0447\u0438\u043D\u043A\u0438)", en: "Coleoptera (beetles / larvae)" };
+  }
+  if (joined.includes("hemiptera") || joined.includes("homoptera")) {
+    return { uk: "\u0421\u0438\u0441\u043D\u0456 \u0448\u043A\u0456\u0434\u043D\u0438\u043A\u0438 (\u043F\u043E\u043F\u0435\u043B\u0438\u0446\u0456 / \u0431\u0456\u043B\u043E\u043A\u0440\u0438\u043B\u043A\u0438 / \u043A\u043B\u043E\u043F\u0438)", en: "Hemiptera (sucking pests)" };
+  }
+  if (joined.includes("thysanoptera")) {
+    return { uk: "\u0422\u0440\u0438\u043F\u0441\u0438", en: "Thrips (Thysanoptera)" };
+  }
+  if (joined.includes("diptera")) {
+    return { uk: "\u0414\u0432\u043E\u043A\u0440\u0438\u043B\u0456 (\u043C\u0443\u0445\u0438 / \u043C\u0456\u043D\u0435\u0440\u0438)", en: "Diptera (flies / leafminers)" };
+  }
+  if (joined.includes("arachnida") || joined.includes("acari") || joined.includes("trombidiformes")) {
+    return { uk: "\u041A\u043B\u0456\u0449\u0456", en: "Mites (Acari)" };
+  }
+  if (joined.includes("nematoda")) {
+    return { uk: "\u041D\u0435\u043C\u0430\u0442\u043E\u0434\u0438", en: "Nematodes" };
+  }
+  if (joined.includes("mollusca") || joined.includes("gastropoda")) {
+    return { uk: "\u041C\u043E\u043B\u044E\u0441\u043A\u0438 (\u0441\u043B\u0438\u043C\u0430\u043A\u0438)", en: "Molluscs (slugs)" };
+  }
+  if (joined.includes("plantae") || joined.includes("magnoliophyta") || category === "weeds") {
+    return { uk: "\u0411\u0443\u0440\u2019\u044F\u043D (EPPO)", en: "Weed plant" };
+  }
+  if (category === "pests") return { uk: "\u0428\u043A\u0456\u0434\u043D\u0438\u043A (EPPO)", en: "Agricultural pest" };
+  return { uk: "\u0425\u0432\u043E\u0440\u043E\u0431\u0430 \u0440\u043E\u0441\u043B\u0438\u043D (EPPO)", en: "Plant disease" };
+}
+function splitIntoSentences(text3, maxItems) {
+  if (!text3) return [];
+  const raw = text3.split(/(?<=[.!?])\s+/).map((s2) => s2.trim()).filter((s2) => s2.length >= 18 && s2.length <= 360);
+  return raw.slice(0, maxItems);
+}
+function formatVegetableHostsUk(hosts) {
+  const mapped = [];
+  for (const h2 of hosts) {
+    const key = h2.toLowerCase();
+    const uk = HOST_UK_NAMES[key];
+    if (uk && !mapped.includes(uk)) {
+      mapped.push(uk);
+    }
+  }
+  if (mapped.length > 0) return mapped.slice(0, 8);
+  return hosts.slice(0, 6);
+}
+async function synthesizeUkrainianWithGemini(params) {
+  const ai = getOptionalGeminiClient();
+  if (!ai) return null;
+  const sourceContext = [
+    `Scientific name: ${params.scientificName} (EPPO code: ${params.eppoCode})`,
+    params.commonNameEn ? `English common name: ${params.commonNameEn}` : "",
+    params.preferredNameUk ? `Ukrainian name: ${params.preferredNameUk}` : "",
+    params.taxonomySummary ? `Taxonomy: ${params.taxonomySummary}` : "",
+    params.hosts.length > 0 ? `EPPO host plants: ${params.hosts.slice(0, 10).join(", ")}` : "",
+    params.datasheet?.biology ? `EPPO Biology: ${params.datasheet.biology.slice(0, 900)}` : "",
+    params.datasheet?.economicImpact ? `EPPO Impact: ${params.datasheet.economicImpact.slice(0, 500)}` : "",
+    params.datasheet?.symptoms ? `EPPO Symptoms: ${params.datasheet.symptoms.slice(0, 900)}` : "",
+    params.datasheet?.morphology ? `EPPO Morphology: ${params.datasheet.morphology.slice(0, 700)}` : "",
+    params.datasheet?.detection ? `EPPO Detection: ${params.datasheet.detection.slice(0, 500)}` : "",
+    params.photoCaptions.length > 0 ? `EPPO Photo captions: ${params.photoCaptions.slice(0, 5).join(" | ")}` : ""
+  ].filter(Boolean).join("\n");
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `You are an agronomist preparing a concise Ukrainian field reference card from EPPO Global Database data.
+Using ONLY the EPPO facts below (and standard agronomic facts about this exact taxon), return a STRICT valid JSON object (no markdown fences) with keys:
+- "descriptionUk": concise, informative Ukrainian agronomic description (2-4 sentences, max 600 chars) covering harmfulness, biology/conditions, and host plants.
+- "identificationUk": array of 3-4 short Ukrainian bullet strings (max 220 chars each) describing key visual symptoms / morphology to identify in the field.
+- "differentialTipUk": 1 short Ukrainian diagnostic tip (max 260 chars) on field inspection or distinguishing signs.
+
+EPPO Data:
+${sourceContext}`
+            }
+          ]
+        }
+      ]
+    });
+    const raw = (response.text || "").trim();
+    if (!raw) return null;
+    const jsonText = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    const parsed = JSON.parse(jsonText);
+    const descriptionUk = typeof parsed.descriptionUk === "string" ? parsed.descriptionUk.trim().slice(0, 2200) : "";
+    const identificationUk = Array.isArray(parsed.identificationUk) ? parsed.identificationUk.filter((item) => typeof item === "string" && item.trim().length >= 5).map((item) => item.trim().slice(0, 380)).slice(0, 6) : [];
+    const differentialTipUk = typeof parsed.differentialTipUk === "string" ? parsed.differentialTipUk.trim().slice(0, 750) : "";
+    if (!descriptionUk || identificationUk.length === 0) return null;
+    return { descriptionUk, identificationUk, differentialTipUk };
+  } catch {
+    return null;
+  }
+}
+async function fetchEppoPhotoAsDataUrl(photoPath) {
+  const cleaned = photoPath.trim();
+  if (!isValidEppoPhotoPath(cleaned)) {
+    throw new Error("\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u0448\u043B\u044F\u0445 \u0434\u043E \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0456\u0457 EPPO.");
+  }
+  const downloadOne = async (pathToFetch) => {
+    const url = `${EPPO_BASE_URL}${pathToFetch}`;
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "User-Agent": EPPO_USER_AGENT,
+        Accept: "image/jpeg,image/png,image/webp,*/*;q=0.5"
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(EPPO_PHOTO_TIMEOUT_MS)
+    });
+    const finalHost = new URL(response.url).hostname.toLowerCase();
+    if (finalHost !== "gd.eppo.int") {
+      throw new Error("\u0417\u0430\u0431\u043E\u0440\u043E\u043D\u0435\u043D\u0435 \u043F\u0435\u0440\u0435\u043D\u0430\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044F \u0444\u043E\u0442\u043E \u0437\u0430 \u043C\u0435\u0436\u0456 gd.eppo.int.");
+    }
+    if (!response.ok) {
+      throw new Error(`EPPO \u043F\u043E\u0432\u0435\u0440\u043D\u0443\u0432 \u0441\u0442\u0430\u0442\u0443\u0441 ${response.status} \u043F\u0440\u0438 \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0435\u043D\u043D\u0456 \u0444\u043E\u0442\u043E.`);
+    }
+    const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (contentType !== "image/jpeg" && contentType !== "image/png" && contentType !== "image/webp") {
+      throw new Error("\u041E\u0442\u0440\u0438\u043C\u0430\u043D\u043E \u043D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u043D\u044F \u0437 EPPO.");
+    }
+    const arrayBuf = await response.arrayBuffer();
+    if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > EPPO_MAX_PHOTO_BYTES) {
+      throw new Error("\u0420\u043E\u0437\u043C\u0456\u0440 \u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u043D\u044F EPPO \u043F\u0435\u0440\u0435\u0432\u0438\u0449\u0443\u0454 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0438\u0439 \u043B\u0456\u043C\u0456\u0442.");
+    }
+    const base64 = Buffer.from(arrayBuf).toString("base64");
+    return {
+      dataUrl: `data:${contentType};base64,${base64}`,
+      byteLength: arrayBuf.byteLength,
+      usedPath: pathToFetch
+    };
+  };
+  try {
+    const result = await downloadOne(cleaned);
+    if (result.byteLength > EPPO_PREFER_THUMB_ABOVE_BYTES && cleaned.includes("/pics/1024x0/")) {
+      const thumbPath = cleaned.replace("/pics/1024x0/", "/pics/220x130/");
+      if (isValidEppoPhotoPath(thumbPath)) {
+        try {
+          return await downloadOne(thumbPath);
+        } catch {
+          return result;
+        }
+      }
+    }
+    return result;
+  } catch (err) {
+    if (cleaned.includes("/pics/1024x0/")) {
+      const thumbPath = cleaned.replace("/pics/1024x0/", "/pics/220x130/");
+      if (isValidEppoPhotoPath(thumbPath)) {
+        return await downloadOne(thumbPath);
+      }
+    }
+    throw err;
+  }
+}
+async function fetchEppoTaxonProfile(params) {
+  const code = params.eppoCode.trim().toUpperCase();
+  if (!isValidEppoCode(code)) {
+    throw new Error("\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u043A\u043E\u0434 EPPO.");
+  }
+  const maxPhotos = Math.max(0, Math.min(3, params.maxPhotos ?? 3));
+  const [overviewRes, photosRes, datasheetRes, hostsRes] = await Promise.all([
+    fetchEppoText(`/taxon/${code}`),
+    fetchEppoText(`/taxon/${code}/photos`).catch(() => ({ ok: false, status: 404, text: "" })),
+    fetchEppoText(`/taxon/${code}/datasheet`).catch(() => ({ ok: false, status: 404, text: "" })),
+    fetchEppoText(`/taxon/${code}/hosts`).catch(() => ({ ok: false, status: 404, text: "" }))
+  ]);
+  if (!overviewRes.ok) {
+    throw new Error(`\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u043E\u0442\u0440\u0438\u043C\u0430\u0442\u0438 \u043A\u0430\u0440\u0442\u043A\u0443 EPPO \u0434\u043B\u044F \u043A\u043E\u0434\u0443 ${code}.`);
+  }
+  const overview = parseEppoOverviewHtml(overviewRes.text, code);
+  let photos = photosRes.ok ? parseEppoPhotosHtml(photosRes.text) : [];
+  if (photos.length === 0 && overview.overviewPhotoPath) {
+    const fullPath = overview.overviewPhotoPath.replace("/pics/220x130/", "/pics/1024x0/");
+    const thumbPath = overview.overviewPhotoPath.replace("/pics/1024x0/", "/pics/220x130/");
+    photos = [
+      {
+        fullPath: isValidEppoPhotoPath(fullPath) ? fullPath : overview.overviewPhotoPath,
+        thumbPath: isValidEppoPhotoPath(thumbPath) ? thumbPath : overview.overviewPhotoPath,
+        caption: overview.scientificName,
+        courtesy: "EPPO Global Database"
+      }
+    ];
+  }
+  const datasheet = datasheetRes.ok ? parseEppoDatasheetHtml(datasheetRes.text) : null;
+  const hosts = hostsRes.ok ? parseEppoHostsHtml(hostsRes.text) : [];
+  const taxonomySummary = overview.taxonomy.map((t2) => t2.rank ? `${t2.rank}: ${t2.name}` : t2.name).slice(0, 5).join(" \u203A ");
+  const subType = inferSubTypeFromTaxonomy(overview.taxonomy, params.category);
+  const descEnParts = [];
+  if (datasheet?.biology) {
+    descEnParts.push(splitIntoSentences(datasheet.biology, 2).join(" "));
+  }
+  if (datasheet?.economicImpact) {
+    descEnParts.push(splitIntoSentences(datasheet.economicImpact, 1).join(" "));
+  }
+  if (descEnParts.length === 0) {
+    const hostListEn = hosts.length > 0 ? ` Main hosts: ${hosts.slice(0, 6).join(", ")}.` : "";
+    descEnParts.push(
+      `${overview.scientificName}${overview.commonNameEn ? ` (${overview.commonNameEn})` : ""} \u2014 EPPO Global Database entry (${code}).${taxonomySummary ? ` Taxonomy: ${taxonomySummary}.` : ""}${hostListEn}`
+    );
+  }
+  const descriptionEn = descEnParts.join(" ").trim().slice(0, 2200);
+  const identEnCandidates = [];
+  if (datasheet?.symptoms) {
+    identEnCandidates.push(...splitIntoSentences(datasheet.symptoms, 3));
+  }
+  if (datasheet?.morphology && identEnCandidates.length < 4) {
+    identEnCandidates.push(...splitIntoSentences(datasheet.morphology, 2));
+  }
+  if (identEnCandidates.length === 0) {
+    for (const p of photos.slice(0, 3)) {
+      if (p.caption && p.caption.length >= 10) {
+        identEnCandidates.push(p.caption);
+      }
+    }
+  }
+  if (identEnCandidates.length === 0) {
+    identEnCandidates.push(
+      `Inspect host plants (${hosts.slice(0, 4).join(", ") || "susceptible crops"}) for characteristic symptoms of ${overview.scientificName} (EPPO ${code}).`
+    );
+  }
+  const identificationEn = identEnCandidates.slice(0, 5);
+  const differentialTipEn = (datasheet?.detection ? splitIntoSentences(datasheet.detection, 1)[0] || "" : `EPPO Global Database reference: https://gd.eppo.int/taxon/${code}`).slice(0, 750);
+  const photoCaptions = photos.map((p) => p.caption).filter(Boolean);
+  const [aiUk, downloadedPhotos] = await Promise.all([
+    synthesizeUkrainianWithGemini({
+      scientificName: overview.scientificName,
+      commonNameEn: overview.commonNameEn,
+      preferredNameUk: params.preferredNameUk,
+      eppoCode: code,
+      taxonomySummary,
+      hosts,
+      datasheet,
+      photoCaptions,
+      category: params.category
+    }),
+    Promise.all(
+      photos.slice(0, maxPhotos).map(async (photo) => {
+        try {
+          const fetched = await fetchEppoPhotoAsDataUrl(photo.fullPath);
+          return { ...photo, dataUrl: fetched.dataUrl };
+        } catch {
+          return photo;
+        }
+      })
+    )
+  ]);
+  const mergedPhotos = [
+    ...downloadedPhotos,
+    ...photos.slice(maxPhotos)
+  ];
+  const ukHosts = formatVegetableHostsUk(hosts);
+  const fallbackDescUkParts = [
+    `${params.preferredNameUk ? `${params.preferredNameUk} (` : ""}${overview.scientificName}${params.preferredNameUk ? ")" : ""}${overview.commonNameEn ? ` \u2014 ${overview.commonNameEn}` : ""} (\u043A\u043E\u0434 EPPO: ${code}).`,
+    taxonomySummary ? `\u0421\u0438\u0441\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430 EPPO: ${taxonomySummary}.` : "",
+    ukHosts.length > 0 ? `\u041E\u0441\u043D\u043E\u0432\u043D\u0456 \u0440\u043E\u0441\u043B\u0438\u043D\u0438-\u0436\u0438\u0432\u0438\u0442\u0435\u043B\u0456 \u0437\u0430 EPPO: ${ukHosts.join(", ")}.` : "",
+    datasheet?.symptoms ? `\u0421\u0438\u043C\u043F\u0442\u043E\u043C\u0438 (EPPO): ${splitIntoSentences(datasheet.symptoms, 2).join(" ")}` : ""
+  ].filter(Boolean);
+  const descriptionUk = (aiUk?.descriptionUk || fallbackDescUkParts.join(" ")).slice(0, 2200);
+  const fallbackIdentUk = [];
+  if (datasheet?.symptoms) {
+    fallbackIdentUk.push(...splitIntoSentences(datasheet.symptoms, 2));
+  }
+  if (datasheet?.morphology && fallbackIdentUk.length < 3) {
+    fallbackIdentUk.push(...splitIntoSentences(datasheet.morphology, 1));
+  }
+  if (fallbackIdentUk.length === 0) {
+    for (const p of photos.slice(0, 3)) {
+      if (p.caption && p.caption.length >= 8) {
+        fallbackIdentUk.push(`\u0424\u043E\u0442\u043E EPPO: ${p.caption}`);
+      }
+    }
+  }
+  if (fallbackIdentUk.length === 0) {
+    fallbackIdentUk.push(
+      `\u0414\u0456\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 \u0437\u0430 \u0434\u043E\u0432\u0456\u0434\u043D\u0438\u043A\u043E\u043C EPPO Global Database (${code}) \u2014 \u043E\u0433\u043B\u044F\u0434 \u0443\u0440\u0430\u0436\u0435\u043D\u0438\u0445 \u043E\u0440\u0433\u0430\u043D\u0456\u0432 \u043D\u0430 \u0440\u043E\u0441\u043B\u0438\u043D\u0430\u0445-\u0436\u0438\u0432\u0438\u0442\u0435\u043B\u044F\u0445 (${ukHosts.slice(0, 4).join(", ") || "\u043E\u0432\u043E\u0447\u0435\u0432\u0456 \u043A\u0443\u043B\u044C\u0442\u0443\u0440\u0438"}).`
+    );
+  }
+  const identificationUk = aiUk && aiUk.identificationUk.length > 0 ? aiUk.identificationUk : fallbackIdentUk.slice(0, 5);
+  const differentialTipUk = (aiUk?.differentialTipUk || `\u0414\u0436\u0435\u0440\u0435\u043B\u043E \u0434\u0456\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0438: EPPO Global Database (\u043A\u043E\u0434 ${code}, gd.eppo.int/taxon/${code}).`).slice(0, 750);
+  return {
+    eppoCode: code,
+    eppoUrl: `${EPPO_BASE_URL}/taxon/${code}`,
+    scientificName: overview.scientificName,
+    authority: overview.authority || void 0,
+    commonNameEn: overview.commonNameEn || void 0,
+    taxonomySummary: taxonomySummary || void 0,
+    subTypeUk: subType.uk,
+    subTypeEn: subType.en,
+    descriptionUk,
+    descriptionEn,
+    identificationUk,
+    identificationEn,
+    differentialTipUk,
+    differentialTipEn,
+    hosts: hosts.slice(0, 12),
+    hasDatasheet: overview.hasDatasheet || Boolean(datasheet),
+    photos: mergedPhotos
+  };
+}
+async function lookupEppoForThreat(params) {
+  const query = (params.nameUk || params.nameEn || "").trim();
+  const latinName = (params.latinName || "").trim();
+  if (!query && !latinName) {
+    throw new Error("\u0412\u043A\u0430\u0436\u0456\u0442\u044C \u043D\u0430\u0437\u0432\u0443 \u0430\u0431\u043E \u043B\u0430\u0442\u0438\u043D\u0441\u044C\u043A\u0443 \u043D\u0430\u0437\u0432\u0443 \u0434\u043B\u044F \u043F\u043E\u0448\u0443\u043A\u0443 \u0432 EPPO.");
+  }
+  const { queryUsed, candidates } = await searchEppoTaxa({
+    query: query || latinName,
+    latinName: latinName || void 0,
+    category: params.category,
+    limit: 8
+  });
+  if (candidates.length === 0) {
+    return { queryUsed, candidates: [], profile: null };
+  }
+  const top = candidates[0];
+  try {
+    const profile = await fetchEppoTaxonProfile({
+      eppoCode: top.eppoCode,
+      preferredNameUk: params.nameUk?.trim() || void 0,
+      category: params.category,
+      maxPhotos: params.maxPhotos ?? 3
+    });
+    return { queryUsed, candidates, profile };
+  } catch {
+    return { queryUsed, candidates, profile: null };
+  }
 }
 
 // server/apiRoutes.ts
@@ -59711,7 +60623,7 @@ async function dispatchApiRequest(params) {
     };
   }
   const isAiRoute = path3 === "/api/ai/chat";
-  const isHeavyRoute = method === "POST" && (path3.startsWith("/api/prices/") || path3.startsWith("/api/products/") || path3 === "/api/eu-pesticides/sync");
+  const isHeavyRoute = method === "POST" && (path3.startsWith("/api/prices/") || path3.startsWith("/api/products/") || path3.startsWith("/api/eppo/") || path3 === "/api/eu-pesticides/sync");
   const bucketKey = isAiRoute ? "ai" : isHeavyRoute ? "heavy" : "read";
   const limitPerMin = isAiRoute ? 15 : isHeavyRoute ? 25 : 90;
   if (!checkRateLimit(clientIp, bucketKey, limitPerMin)) {
@@ -60001,6 +60913,100 @@ async function dispatchApiRequest(params) {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0432\u0438\u043A\u043E\u043D\u0430\u0442\u0438 \u043F\u043E\u0448\u0443\u043A \u0430\u043D\u0430\u043B\u043E\u0433\u0456\u0432 \u0432 \u0456\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0456.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path3 === "/api/eppo/search") {
+    try {
+      const query = typeof body.query === "string" ? body.query.trim().slice(0, 140) : "";
+      const latinName = typeof body.latinName === "string" ? body.latinName.trim().slice(0, 140) : "";
+      const rawCat = typeof body.category === "string" ? body.category.trim() : "";
+      const category = rawCat === "diseases" || rawCat === "pests" || rawCat === "weeds" ? rawCat : void 0;
+      const limit = typeof body.limit === "number" && Number.isFinite(body.limit) ? Math.max(1, Math.min(12, Math.floor(body.limit))) : 8;
+      if (!query && !latinName) {
+        return {
+          status: 400,
+          payload: { error: "\u0412\u043A\u0430\u0436\u0456\u0442\u044C \u043D\u0430\u0437\u0432\u0443 \u0430\u0431\u043E \u043B\u0430\u0442\u0438\u043D\u0441\u044C\u043A\u0443 \u043D\u0430\u0437\u0432\u0443 \u0434\u043B\u044F \u043F\u043E\u0448\u0443\u043A\u0443 \u0432 EPPO." }
+        };
+      }
+      const result = await searchEppoTaxa({ query, latinName, category, limit });
+      return {
+        status: 200,
+        payload: { ...result, searchedAt: (/* @__PURE__ */ new Date()).toISOString() }
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0432\u0438\u043A\u043E\u043D\u0430\u0442\u0438 \u043F\u043E\u0448\u0443\u043A \u0443 EPPO Global Database.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path3 === "/api/eppo/lookup") {
+    try {
+      const nameUk = typeof body.nameUk === "string" ? body.nameUk.trim().slice(0, 140) : "";
+      const nameEn = typeof body.nameEn === "string" ? body.nameEn.trim().slice(0, 140) : "";
+      const latinName = typeof body.latinName === "string" ? body.latinName.trim().slice(0, 140) : "";
+      const rawCat = typeof body.category === "string" ? body.category.trim() : "";
+      const category = rawCat === "diseases" || rawCat === "pests" || rawCat === "weeds" ? rawCat : void 0;
+      const maxPhotos = typeof body.maxPhotos === "number" && Number.isFinite(body.maxPhotos) ? Math.max(0, Math.min(3, Math.floor(body.maxPhotos))) : 3;
+      if (!nameUk && !nameEn && !latinName) {
+        return {
+          status: 400,
+          payload: { error: "\u0412\u043A\u0430\u0436\u0456\u0442\u044C \u043D\u0430\u0437\u0432\u0443 \u0445\u0432\u043E\u0440\u043E\u0431\u0438 \u0447\u0438 \u0448\u043A\u0456\u0434\u043D\u0438\u043A\u0430 \u0434\u043B\u044F \u043F\u043E\u0448\u0443\u043A\u0443 \u043D\u0430 EPPO." }
+        };
+      }
+      const result = await lookupEppoForThreat({
+        nameUk,
+        nameEn,
+        latinName,
+        category,
+        maxPhotos
+      });
+      return {
+        status: 200,
+        payload: { ...result, fetchedAt: (/* @__PURE__ */ new Date()).toISOString() }
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u0434\u0430\u043D\u0456 \u0437 EPPO Global Database.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path3 === "/api/eppo/taxon") {
+    try {
+      const eppoCode = typeof body.eppoCode === "string" ? body.eppoCode.trim().toUpperCase() : "";
+      if (!isValidEppoCode(eppoCode)) {
+        return { status: 400, payload: { error: "\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u043A\u043E\u0434 EPPO." } };
+      }
+      const preferredNameUk = typeof body.preferredNameUk === "string" ? body.preferredNameUk.trim().slice(0, 140) : void 0;
+      const rawCat = typeof body.category === "string" ? body.category.trim() : "";
+      const category = rawCat === "diseases" || rawCat === "pests" || rawCat === "weeds" ? rawCat : void 0;
+      const maxPhotos = typeof body.maxPhotos === "number" && Number.isFinite(body.maxPhotos) ? Math.max(0, Math.min(3, Math.floor(body.maxPhotos))) : 3;
+      const profile = await fetchEppoTaxonProfile({
+        eppoCode,
+        preferredNameUk,
+        category,
+        maxPhotos
+      });
+      return {
+        status: 200,
+        payload: { profile, fetchedAt: (/* @__PURE__ */ new Date()).toISOString() }
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u043A\u0430\u0440\u0442\u043A\u0443 EPPO.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path3 === "/api/eppo/photo") {
+    try {
+      const photoPath = typeof body.photoPath === "string" ? body.photoPath.trim() : "";
+      if (!isValidEppoPhotoPath(photoPath)) {
+        return { status: 400, payload: { error: "\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0438\u0439 \u0448\u043B\u044F\u0445 \u0434\u043E \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0456\u0457 EPPO." } };
+      }
+      const result = await fetchEppoPhotoAsDataUrl(photoPath);
+      return {
+        status: 200,
+        payload: result
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0456\u044E \u0437 EPPO.";
       return { status: 502, payload: { error: message } };
     }
   }

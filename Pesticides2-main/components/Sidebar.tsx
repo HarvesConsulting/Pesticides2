@@ -502,25 +502,6 @@ const Sidebar: React.FC<SidebarProps> = ({
               <li>
                 <button
                   type="button"
-                  onClick={handleOpenSavedPlans}
-                  className={itemCls(activeSection === 'savedSystems')}
-                >
-                  <span className="flex items-center min-w-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                    </svg>
-                    <span className="truncate text-left">{t('menuSavedSystems')}</span>
-                  </span>
-                  {savedPlansCount > 0 && (
-                    <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">
-                      {savedPlansCount}
-                    </span>
-                  )}
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
                   onClick={handleOpenSystemsAnalytics}
                   className={itemCls(activeSection === 'systemsAnalytics')}
                 >
@@ -547,6 +528,25 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {templatesCount > 0 && (
                     <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
                       {templatesCount}
+                    </span>
+                  )}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={handleOpenSavedPlans}
+                  className={itemCls(activeSection === 'savedSystems')}
+                >
+                  <span className="flex items-center min-w-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                    <span className="truncate text-left">{t('menuSavedSystems')}</span>
+                  </span>
+                  {savedPlansCount > 0 && (
+                    <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">
+                      {savedPlansCount}
                     </span>
                   )}
                 </button>

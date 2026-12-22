@@ -18,6 +18,24 @@ import {
   SaveCropReferenceEntryInput,
 } from '../services/cropsReferenceDbService';
 import { compressChatImageFile } from '../services/communityChatDbService';
+import {
+  BugwoodPhotoItem,
+  compressDataUrlForFirestore,
+  EppoPhotoItem,
+  EppoSearchCandidate,
+  EppoTaxonProfile,
+  fetchBugwoodPhotoClient,
+  fetchEppoPhotoClient,
+  fetchEppoTaxonClient,
+  fetchGbifPhotoClient,
+  formatBugwoodPhotoCaption,
+  formatEppoPhotoCaption,
+  formatGbifPhotoCaption,
+  GbifPhotoItem,
+  lookupEppoForThreatClient,
+  searchBugwoodPhotosClient,
+  searchGbifPhotosClient,
+} from '../services/eppoClientService';
 
 interface CropThreatEditorModalProps {
   isOpen: boolean;
@@ -89,11 +107,44 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'reset' | null>(null);
 
+  // Auxiliary admin reference databases: EPPO (gd.eppo.int) + Bugwood (images.bugwood.org) + GBIF (gbif.org)
+  const [refDbTab, setRefDbTab] = useState<'eppo' | 'bugwood' | 'gbif'>('eppo');
+  const [refSearchQuery, setRefSearchQuery] = useState('');
+  const [eppoLoading, setEppoLoading] = useState(false);
+  const [eppoError, setEppoError] = useState<string | null>(null);
+  const [eppoNotice, setEppoNotice] = useState<string | null>(null);
+  const [eppoCandidates, setEppoCandidates] = useState<EppoSearchCandidate[]>([]);
+  const [eppoProfile, setEppoProfile] = useState<EppoTaxonProfile | null>(null);
+  const [eppoApplyingPhotoPath, setEppoApplyingPhotoPath] = useState<string | null>(null);
+
+  const [bugwoodLoading, setBugwoodLoading] = useState(false);
+  const [bugwoodError, setBugwoodError] = useState<string | null>(null);
+  const [bugwoodQueryUsed, setBugwoodQueryUsed] = useState('');
+  const [bugwoodTotal, setBugwoodTotal] = useState(0);
+  const [bugwoodPhotos, setBugwoodPhotos] = useState<BugwoodPhotoItem[]>([]);
+  const [bugwoodApplyingImgnum, setBugwoodApplyingImgnum] = useState<string | null>(null);
+
+  const [gbifLoading, setGbifLoading] = useState(false);
+  const [gbifError, setGbifError] = useState<string | null>(null);
+  const [gbifQueryUsed, setGbifQueryUsed] = useState('');
+  const [gbifTaxonUrl, setGbifTaxonUrl] = useState<string | null>(null);
+  const [gbifTotal, setGbifTotal] = useState(0);
+  const [gbifPhotos, setGbifPhotos] = useState<GbifPhotoItem[]>([]);
+  const [gbifApplyingKey, setGbifApplyingKey] = useState<string | null>(null);
+
+  // Photos section source selector (available in edit & create modes)
+  const [showPhotoSourceMenu, setShowPhotoSourceMenu] = useState(false);
+  const [photoPickerSource, setPhotoPickerSource] = useState<'eppo' | 'bugwood' | 'gbif' | null>(
+    null
+  );
+  const [photoPickerQuery, setPhotoPickerQuery] = useState('');
+
   const activeIngredientsSectionRef = useRef<HTMLDivElement | null>(null);
   const photosSectionRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const userTouchedAiRef = useRef<boolean>(false);
   const lastAutoFillSignatureRef = useRef<string>('');
+  const refDbAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -104,6 +155,31 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     setCatalogScope('selectedCrops');
     userTouchedAiRef.current = mode === 'edit';
     lastAutoFillSignatureRef.current = '';
+    setRefDbTab('eppo');
+    setRefSearchQuery('');
+    setEppoLoading(false);
+    setEppoError(null);
+    setEppoNotice(null);
+    setEppoCandidates([]);
+    setEppoProfile(null);
+    setEppoApplyingPhotoPath(null);
+    setBugwoodLoading(false);
+    setBugwoodError(null);
+    setBugwoodQueryUsed('');
+    setBugwoodTotal(0);
+    setBugwoodPhotos([]);
+    setBugwoodApplyingImgnum(null);
+    setGbifLoading(false);
+    setGbifError(null);
+    setGbifQueryUsed('');
+    setGbifTaxonUrl(null);
+    setGbifTotal(0);
+    setGbifPhotos([]);
+    setGbifApplyingKey(null);
+    setShowPhotoSourceMenu(false);
+    setPhotoPickerSource(null);
+    setPhotoPickerQuery('');
+    refDbAbortRef.current?.abort();
 
     if (mode === 'edit' && initialEntry) {
       setCategory(initialEntry.category);
@@ -271,8 +347,6 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
     setActiveIngredients(autoSuggestedControl.activeIngredients.slice(0, 14));
   }, [isOpen, category, crops, autoSuggestedControl]);
 
-  if (!isOpen) return null;
-
   const toggleCrop = (crop: CropType) => {
     setCrops((prev) =>
       prev.includes(crop) ? prev.filter((item) => item !== crop) : [...prev, crop]
@@ -437,6 +511,420 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
       next[index] = value;
       return next;
     });
+  };
+
+  useEffect(() => {
+    return () => {
+      refDbAbortRef.current?.abort();
+    };
+  }, []);
+
+  if (!isOpen) return null;
+
+  const applyEppoProfileToForm = (
+    profile: EppoTaxonProfile,
+    options?: { overwriteText?: boolean }
+  ) => {
+    const overwrite = Boolean(options?.overwriteText);
+
+    if (overwrite || !latinName.trim()) {
+      setLatinName(profile.scientificName);
+    }
+    if (profile.commonNameEn && (overwrite || !nameEn.trim())) {
+      setNameEn(profile.commonNameEn);
+    }
+    if (profile.subTypeUk && (overwrite || !subTypeUk.trim())) {
+      setSubTypeUk(profile.subTypeUk);
+      if (profile.subTypeEn) setSubTypeEn(profile.subTypeEn);
+    }
+    if (profile.descriptionUk && (overwrite || !descriptionUk.trim())) {
+      setDescriptionUk(profile.descriptionUk);
+      if (profile.descriptionEn) setDescriptionEn(profile.descriptionEn);
+    }
+    const existingCleanSigns = identificationUk.map((s) => s.trim()).filter(Boolean);
+    if (profile.identificationUk.length > 0 && (overwrite || existingCleanSigns.length === 0)) {
+      setIdentificationUk(profile.identificationUk);
+      if (profile.identificationEn.length > 0) {
+        setIdentificationEn(profile.identificationEn);
+      }
+    }
+    if (profile.differentialTipUk && (overwrite || !differentialTipUk.trim())) {
+      setDifferentialTipUk(profile.differentialTipUk);
+      if (profile.differentialTipEn) setDifferentialTipEn(profile.differentialTipEn);
+    }
+
+    setEppoNotice(
+      isUk
+        ? `Дані з EPPO (${profile.eppoCode}: ${profile.scientificName}) перенесено у форму картки.`
+        : `Data from EPPO (${profile.eppoCode}: ${profile.scientificName}) applied to the form.`
+    );
+  };
+
+  const runAuxiliaryDatabaseSearch = async (
+    target: 'all' | 'eppo' | 'bugwood' | 'gbif' = 'all',
+    customQuery?: string
+  ) => {
+    const manualQ = (customQuery !== undefined ? customQuery : refSearchQuery).trim();
+    const qUk = manualQ || nameUk.trim();
+    const qLatin =
+      manualQ && /[a-zA-Z]{3,}/.test(manualQ)
+        ? manualQ
+        : latinName.trim();
+
+    if (qUk.length < 2 && qLatin.length < 2) {
+      const msg = isUk
+        ? 'Введіть назву або латинську назву (мінімум 2 символи) для пошуку в EPPO, Bugwood та GBIF.'
+        : 'Enter a name or Latin name (at least 2 characters) to search EPPO, Bugwood, and GBIF.';
+      if (target === 'all' || target === 'eppo') setEppoError(msg);
+      if (target === 'all' || target === 'bugwood') setBugwoodError(msg);
+      if (target === 'all' || target === 'gbif') setGbifError(msg);
+      return;
+    }
+
+    refDbAbortRef.current?.abort();
+    const controller = new AbortController();
+    refDbAbortRef.current = controller;
+
+    const tasks: Promise<void>[] = [];
+
+    if (target === 'all' || target === 'eppo') {
+      setEppoLoading(true);
+      setEppoError(null);
+      setEppoNotice(null);
+      tasks.push(
+        lookupEppoForThreatClient(
+          {
+            nameUk: qUk || undefined,
+            nameEn: nameEn.trim() || undefined,
+            latinName: qLatin || undefined,
+            category,
+            maxPhotos: MAX_REFERENCE_PHOTOS,
+          },
+          controller.signal
+        )
+          .then((result) => {
+            if (controller.signal.aborted) return;
+            setEppoCandidates(result.candidates);
+            setEppoProfile(result.profile);
+            if (!result.profile) {
+              setEppoNotice(
+                isUk
+                  ? `На gd.eppo.int не знайдено збігів для «${qLatin || qUk}». Спробуйте латинську назву.`
+                  : `No EPPO matches found for "${qLatin || qUk}". Try the Latin scientific name.`
+              );
+            }
+          })
+          .catch((err) => {
+            if (controller.signal.aborted) return;
+            setEppoError(
+              err instanceof Error
+                ? err.message
+                : isUk
+                ? 'Не вдалося звернутися до EPPO Global Database.'
+                : 'Failed to query EPPO Global Database.'
+            );
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setEppoLoading(false);
+          })
+      );
+    }
+
+    if (target === 'all' || target === 'bugwood') {
+      setBugwoodLoading(true);
+      setBugwoodError(null);
+      tasks.push(
+        searchBugwoodPhotosClient(
+          {
+            query: qUk || undefined,
+            latinName: qLatin || undefined,
+            category,
+            limit: 9,
+          },
+          controller.signal
+        )
+          .then((result) => {
+            if (controller.signal.aborted) return;
+            setBugwoodQueryUsed(result.queryUsed);
+            setBugwoodTotal(result.totalRecords);
+            setBugwoodPhotos(result.photos);
+          })
+          .catch((err) => {
+            if (controller.signal.aborted) return;
+            setBugwoodError(
+              err instanceof Error
+                ? err.message
+                : isUk
+                ? 'Не вдалося знайти фото на images.bugwood.org.'
+                : 'Failed to search photos on images.bugwood.org.'
+            );
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setBugwoodLoading(false);
+          })
+      );
+    }
+
+    if (target === 'all' || target === 'gbif') {
+      setGbifLoading(true);
+      setGbifError(null);
+      tasks.push(
+        searchGbifPhotosClient(
+          {
+            query: qUk || undefined,
+            latinName: qLatin || undefined,
+            category,
+            limit: 9,
+          },
+          controller.signal
+        )
+          .then((result) => {
+            if (controller.signal.aborted) return;
+            setGbifQueryUsed(result.queryUsed);
+            setGbifTaxonUrl(result.taxonUrl || null);
+            setGbifTotal(result.totalOccurrences);
+            setGbifPhotos(result.photos);
+          })
+          .catch((err) => {
+            if (controller.signal.aborted) return;
+            setGbifError(
+              err instanceof Error
+                ? err.message
+                : isUk
+                ? 'Не вдалося знайти фото на gbif.org.'
+                : 'Failed to search photos on gbif.org.'
+            );
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setGbifLoading(false);
+          })
+      );
+    }
+
+    await Promise.all(tasks);
+  };
+
+  const handleSelectEppoCandidate = async (candidate: EppoSearchCandidate) => {
+    refDbAbortRef.current?.abort();
+    const controller = new AbortController();
+    refDbAbortRef.current = controller;
+    setEppoLoading(true);
+    setEppoError(null);
+    try {
+      const { profile } = await fetchEppoTaxonClient(
+        {
+          eppoCode: candidate.eppoCode,
+          preferredNameUk: nameUk.trim() || undefined,
+          category,
+          maxPhotos: MAX_REFERENCE_PHOTOS,
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      setEppoProfile(profile);
+      setEppoNotice(
+        isUk
+          ? `Відкрито картку EPPO: ${profile.scientificName} (${profile.eppoCode}).`
+          : `Loaded EPPO record: ${profile.scientificName} (${profile.eppoCode}).`
+      );
+      // Also refresh Bugwood and GBIF photo galleries for the selected scientific name in parallel
+      setBugwoodLoading(true);
+      setBugwoodError(null);
+      searchBugwoodPhotosClient(
+        { latinName: profile.scientificName, category, limit: 9 },
+        controller.signal
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          setBugwoodQueryUsed(res.queryUsed);
+          setBugwoodTotal(res.totalRecords);
+          setBugwoodPhotos(res.photos);
+        })
+        .catch(() => {
+          /* keep existing photos if secondary Bugwood refresh fails */
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setBugwoodLoading(false);
+        });
+
+      setGbifLoading(true);
+      setGbifError(null);
+      searchGbifPhotosClient(
+        { latinName: profile.scientificName, category, limit: 9 },
+        controller.signal
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          setGbifQueryUsed(res.queryUsed);
+          setGbifTaxonUrl(res.taxonUrl || null);
+          setGbifTotal(res.totalOccurrences);
+          setGbifPhotos(res.photos);
+        })
+        .catch(() => {
+          /* keep existing photos if secondary GBIF refresh fails */
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setGbifLoading(false);
+        });
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setEppoError(
+        err instanceof Error
+          ? err.message
+          : isUk
+          ? 'Не вдалося завантажити таксон EPPO.'
+          : 'Failed to load EPPO taxon.'
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setEppoLoading(false);
+      }
+    }
+  };
+
+  const handleAddSingleEppoPhoto = async (photo: EppoPhotoItem) => {
+    if (imageDataUrls.length >= MAX_REFERENCE_PHOTOS) {
+      setLocalError(
+        isUk
+          ? `Дозволено максимум ${MAX_REFERENCE_PHOTOS} фотографії. Видаліть зайве фото, щоб додати інше.`
+          : `Maximum ${MAX_REFERENCE_PHOTOS} photos allowed.`
+      );
+      return;
+    }
+    setEppoApplyingPhotoPath(photo.fullPath);
+    setLocalError(null);
+    try {
+      let rawDataUrl = photo.dataUrl;
+      if (!rawDataUrl) {
+        const fetched = await fetchEppoPhotoClient(photo.fullPath);
+        rawDataUrl = fetched.dataUrl;
+      }
+      const safeUrl = await compressDataUrlForFirestore(rawDataUrl);
+      if (!safeUrl) {
+        throw new Error(
+          isUk ? 'Не вдалося оптимізувати фотографію EPPO.' : 'Could not optimize EPPO photo.'
+        );
+      }
+      const caption = formatEppoPhotoCaption(photo, eppoProfile?.scientificName || latinName);
+      setImageDataUrls((prev) => [...prev, safeUrl].slice(0, MAX_REFERENCE_PHOTOS));
+      setImageCaptions((prev) => {
+        const aligned = imageDataUrls.map((_, idx) => prev[idx] ?? '');
+        return [...aligned, caption].slice(0, MAX_REFERENCE_PHOTOS);
+      });
+    } catch (err) {
+      setEppoError(
+        err instanceof Error
+          ? err.message
+          : isUk
+          ? 'Не вдалося додати фото з EPPO.'
+          : 'Failed to add photo from EPPO.'
+      );
+    } finally {
+      setEppoApplyingPhotoPath(null);
+    }
+  };
+
+  const handleAddBugwoodPhoto = async (photo: BugwoodPhotoItem) => {
+    if (imageDataUrls.length >= MAX_REFERENCE_PHOTOS) {
+      setLocalError(
+        isUk
+          ? `Дозволено максимум ${MAX_REFERENCE_PHOTOS} фотографії. Видаліть зайве фото, щоб додати інше.`
+          : `Maximum ${MAX_REFERENCE_PHOTOS} photos allowed.`
+      );
+      return;
+    }
+    setBugwoodApplyingImgnum(photo.imgnum);
+    setLocalError(null);
+    setBugwoodError(null);
+    try {
+      const fetched = await fetchBugwoodPhotoClient(photo.imgnum, '768x512');
+      const safeUrl = await compressDataUrlForFirestore(fetched.dataUrl);
+      if (!safeUrl) {
+        throw new Error(
+          isUk ? 'Не вдалося оптимізувати фото з Bugwood.' : 'Could not optimize Bugwood photo.'
+        );
+      }
+      const caption = formatBugwoodPhotoCaption(photo);
+      setImageDataUrls((prev) => [...prev, safeUrl].slice(0, MAX_REFERENCE_PHOTOS));
+      setImageCaptions((prev) => {
+        const aligned = imageDataUrls.map((_, idx) => prev[idx] ?? '');
+        return [...aligned, caption].slice(0, MAX_REFERENCE_PHOTOS);
+      });
+    } catch (err) {
+      setBugwoodError(
+        err instanceof Error
+          ? err.message
+          : isUk
+          ? 'Не вдалося завантажити фото з Bugwood.'
+          : 'Failed to download photo from Bugwood.'
+      );
+    } finally {
+      setBugwoodApplyingImgnum(null);
+    }
+  };
+
+  const handleAddGbifPhoto = async (photo: GbifPhotoItem) => {
+    if (imageDataUrls.length >= MAX_REFERENCE_PHOTOS) {
+      setLocalError(
+        isUk
+          ? `Дозволено максимум ${MAX_REFERENCE_PHOTOS} фотографії. Видаліть зайве фото, щоб додати інше.`
+          : `Maximum ${MAX_REFERENCE_PHOTOS} photos allowed.`
+      );
+      return;
+    }
+    const key = `${photo.occurrenceKey}:${photo.mediaHash}`;
+    setGbifApplyingKey(key);
+    setLocalError(null);
+    setGbifError(null);
+    try {
+      const fetched = await fetchGbifPhotoClient(photo.occurrenceKey, photo.mediaHash, '800x');
+      const safeUrl = await compressDataUrlForFirestore(fetched.dataUrl);
+      if (!safeUrl) {
+        throw new Error(
+          isUk ? 'Не вдалося оптимізувати фото з GBIF.' : 'Could not optimize GBIF photo.'
+        );
+      }
+      const caption = formatGbifPhotoCaption(photo);
+      setImageDataUrls((prev) => [...prev, safeUrl].slice(0, MAX_REFERENCE_PHOTOS));
+      setImageCaptions((prev) => {
+        const aligned = imageDataUrls.map((_, idx) => prev[idx] ?? '');
+        return [...aligned, caption].slice(0, MAX_REFERENCE_PHOTOS);
+      });
+    } catch (err) {
+      setGbifError(
+        err instanceof Error
+          ? err.message
+          : isUk
+          ? 'Не вдалося завантажити фото з GBIF.'
+          : 'Failed to download photo from GBIF.'
+      );
+    } finally {
+      setGbifApplyingKey(null);
+    }
+  };
+
+  const handleChoosePhotoSource = (source: 'device' | 'eppo' | 'bugwood' | 'gbif') => {
+    setShowPhotoSourceMenu(false);
+    if (source === 'device') {
+      setPhotoPickerSource(null);
+      photoInputRef.current?.click();
+      return;
+    }
+
+    setPhotoPickerSource(source);
+    const defaultQ = photoPickerQuery.trim() || latinName.trim() || nameUk.trim();
+    if (!photoPickerQuery.trim() && defaultQ) {
+      setPhotoPickerQuery(defaultQ);
+    }
+
+    const needsFetch =
+      (source === 'eppo' && !eppoProfile && !eppoLoading) ||
+      (source === 'bugwood' && bugwoodPhotos.length === 0 && !bugwoodLoading) ||
+      (source === 'gbif' && gbifPhotos.length === 0 && !gbifLoading);
+
+    if (needsFetch && defaultQ.length >= 2) {
+      void runAuxiliaryDatabaseSearch(source, defaultQ);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -773,6 +1261,528 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
             </div>
           </div>
 
+          {/* Auxiliary Admin Reference Databases (create mode only): EPPO + Bugwood Images + GBIF */}
+          {mode === 'create' && (
+            <div className="rounded-xl border border-sky-200/90 dark:border-sky-500/35 bg-sky-50/55 dark:bg-sky-950/20 p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-sky-950 dark:text-sky-200">
+                      {isUk
+                        ? 'Додаткові бази для адміністратора (EPPO + Bugwood + GBIF)'
+                        : 'Auxiliary admin databases (EPPO + Bugwood + GBIF)'}
+                    </span>
+                    <a
+                      href={eppoProfile?.eppoUrl || 'https://gd.eppo.int/'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 underline hover:text-sky-900 dark:hover:text-sky-100"
+                    >
+                      gd.eppo.int
+                    </a>
+                    <span className="text-slate-300 dark:text-slate-600">·</span>
+                    <a
+                      href="https://images.bugwood.org/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 underline hover:text-emerald-900 dark:hover:text-emerald-100"
+                    >
+                      images.bugwood.org
+                    </a>
+                    <span className="text-slate-300 dark:text-slate-600">·</span>
+                    <a
+                      href={gbifTaxonUrl || 'https://www.gbif.org/'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 underline hover:text-teal-900 dark:hover:text-teal-100"
+                    >
+                      gbif.org
+                    </a>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
+                    {isUk
+                      ? 'Використовуйте EPPO для довідкової інформації (латинь, систематика, опис, ознаки), а Bugwood Images та GBIF — для підбору фотографій у картку.'
+                      : 'Use EPPO as a reference database (Latin name, taxonomy, description, signs) and Bugwood Images or GBIF to pick photos for the card.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Search Bar */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={refSearchQuery}
+                  onChange={(e) => setRefSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void runAuxiliaryDatabaseSearch('all');
+                    }
+                  }}
+                  placeholder={
+                    isUk
+                      ? `Запит для пошуку (або залиште порожнім — візьметься «${
+                          latinName.trim() || nameUk.trim() || 'назва вище'
+                        }»)`
+                      : `Search query (or leave empty to use "${
+                          latinName.trim() || nameUk.trim() || 'name above'
+                        }")`
+                  }
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1526] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    eppoLoading ||
+                    bugwoodLoading ||
+                    gbifLoading ||
+                    (refSearchQuery.trim().length < 2 &&
+                      nameUk.trim().length < 2 &&
+                      latinName.trim().length < 2)
+                  }
+                  onClick={() => void runAuxiliaryDatabaseSearch('all')}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-colors disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                >
+                  {eppoLoading || bugwoodLoading || gbifLoading ? (
+                    <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"
+                      />
+                    </svg>
+                  )}
+                  <span>
+                    {eppoLoading || bugwoodLoading || gbifLoading
+                      ? isUk
+                        ? 'Пошук…'
+                        : 'Searching…'
+                      : isUk
+                      ? 'Знайти в EPPO + Bugwood + GBIF'
+                      : 'Search EPPO + Bugwood + GBIF'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Source Switcher Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-sky-200/70 dark:border-sky-500/25 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setRefDbTab('eppo')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    refDbTab === 'eppo'
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-white dark:bg-[#11192b] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                  }`}
+                >
+                  {isUk ? 'EPPO (довідник)' : 'EPPO (reference)'}
+                  {eppoProfile ? ` · ${eppoProfile.eppoCode}` : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRefDbTab('bugwood')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    refDbTab === 'bugwood'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white dark:bg-[#11192b] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                  }`}
+                >
+                  {isUk ? 'Bugwood Images (фото)' : 'Bugwood Images (photos)'}
+                  {bugwoodPhotos.length > 0 ? ` (${bugwoodPhotos.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRefDbTab('gbif')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    refDbTab === 'gbif'
+                      ? 'bg-teal-600 text-white'
+                      : 'bg-white dark:bg-[#11192b] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-teal-400'
+                  }`}
+                >
+                  {isUk ? 'GBIF (фото)' : 'GBIF (photos)'}
+                  {gbifPhotos.length > 0 ? ` (${gbifPhotos.length})` : ''}
+                </button>
+              </div>
+
+              {/* EPPO Reference Tab */}
+              {refDbTab === 'eppo' && (
+                <div className="space-y-2.5">
+                  {eppoError && (
+                    <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                      {eppoError}
+                    </div>
+                  )}
+
+                  {eppoNotice && !eppoError && (
+                    <div className="rounded-lg border border-sky-200 dark:border-sky-500/35 bg-white/85 dark:bg-[#0e1526] px-3 py-2 text-xs font-medium text-sky-900 dark:text-sky-200">
+                      {eppoNotice}
+                    </div>
+                  )}
+
+                  {eppoCandidates.length > 1 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                        {isUk ? 'Варіанти в базі EPPO:' : 'EPPO candidates:'}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {eppoCandidates.slice(0, 6).map((cand) => {
+                          const isSelected = eppoProfile?.eppoCode === cand.eppoCode;
+                          return (
+                            <button
+                              key={cand.eppoCode}
+                              type="button"
+                              disabled={eppoLoading}
+                              onClick={() => void handleSelectEppoCandidate(cand)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                isSelected
+                                  ? 'bg-sky-600 text-white border-sky-600'
+                                  : 'bg-white dark:bg-[#11192b] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                              }`}
+                            >
+                              <span className="italic">{cand.scientificName}</span>
+                              <span className="ml-1 opacity-75">({cand.eppoCode})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {eppoProfile ? (
+                    <div className="rounded-xl border border-sky-200/80 dark:border-sky-500/30 bg-white/95 dark:bg-[#11192b] p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                            <span className="italic">{eppoProfile.scientificName}</span>
+                            <span className="ml-2 text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
+                              {eppoProfile.eppoCode}
+                            </span>
+                          </div>
+                          {eppoProfile.commonNameEn && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {eppoProfile.commonNameEn}
+                              {eppoProfile.subTypeUk ? ` · ${eppoProfile.subTypeUk}` : ''}
+                            </div>
+                          )}
+                          <a
+                            href={eppoProfile.eppoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block text-[11px] font-semibold text-sky-700 dark:text-sky-300 underline"
+                          >
+                            {isUk ? 'Відкрити картку на gd.eppo.int ↗' : 'Open on gd.eppo.int ↗'}
+                          </a>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyEppoProfileToForm(eppoProfile, { overwriteText: false })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                          >
+                            {isUk ? 'Заповнити порожні поля' : 'Fill empty fields'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyEppoProfileToForm(eppoProfile, { overwriteText: true })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-300 dark:border-sky-500/40 text-sky-800 dark:text-sky-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 transition-colors"
+                          >
+                            {isUk ? 'Підставити опис та ознаки' : 'Apply description & signs'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Reference Preview Text for Admin */}
+                      <div className="rounded-lg bg-slate-50 dark:bg-[#0e1526] border border-slate-200/80 dark:border-slate-800 p-2.5 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                        <p className="leading-relaxed line-clamp-4">{eppoProfile.descriptionUk}</p>
+                        {eppoProfile.identificationUk.length > 0 && (
+                          <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                            {eppoProfile.identificationUk.slice(0, 3).map((sign, i) => (
+                              <li key={i}>{sign}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      {eppoProfile.photos.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                            {isUk
+                              ? `Фото з EPPO (${eppoProfile.photos.length}):`
+                              : `EPPO photos (${eppoProfile.photos.length}):`}
+                          </div>
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                            {eppoProfile.photos.slice(0, 4).map((photo) => {
+                              const isAddingThis = eppoApplyingPhotoPath === photo.fullPath;
+                              return (
+                                <div
+                                  key={photo.fullPath}
+                                  className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1526] flex flex-col"
+                                >
+                                  {photo.dataUrl ? (
+                                    <img
+                                      src={photo.dataUrl}
+                                      alt={photo.caption || eppoProfile.scientificName}
+                                      className="w-full h-16 object-cover"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-16 flex items-center justify-center text-[10px] text-slate-400 px-1 text-center">
+                                      EPPO Photo
+                                    </div>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isAddingThis || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                    }
+                                    onClick={() => void handleAddSingleEppoPhoto(photo)}
+                                    className="w-full py-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-500/15 disabled:opacity-45 border-t border-slate-200 dark:border-slate-700"
+                                  >
+                                    {isAddingThis
+                                      ? isUk
+                                        ? 'Завантаження…'
+                                        : 'Loading…'
+                                      : isUk
+                                      ? '+ Додати фото'
+                                      : '+ Add photo'}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    !eppoLoading &&
+                    !eppoError &&
+                    !eppoNotice && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                        {isUk
+                          ? 'Введіть назву хвороби чи шкідника та натисніть «Знайти в EPPO + Bugwood + GBIF», щоб переглянути довідкові дані EPPO.'
+                          : 'Enter a disease or pest name and click "Search EPPO + Bugwood + GBIF" to browse EPPO reference data.'}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+
+              {/* Bugwood Images Photo Selection Tab */}
+              {refDbTab === 'bugwood' && (
+                <div className="space-y-2.5">
+                  {bugwoodError && (
+                    <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                      {bugwoodError}
+                    </div>
+                  )}
+
+                  {bugwoodPhotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                        <span>
+                          {isUk
+                            ? `Знайдено на Bugwood Images за запитом «${bugwoodQueryUsed}» (усього в базі: ${bugwoodTotal}). Оберіть фото для картки:`
+                            : `Bugwood Images results for "${bugwoodQueryUsed}" (${bugwoodTotal} total). Select photos to add:`}
+                        </span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {imageDataUrls.length}/{MAX_REFERENCE_PHOTOS}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {bugwoodPhotos.map((photo) => {
+                          const isAdding = bugwoodApplyingImgnum === photo.imgnum;
+                          return (
+                            <div
+                              key={photo.imgnum}
+                              className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] flex flex-col"
+                            >
+                              {photo.thumbDataUrl ? (
+                                <img
+                                  src={photo.thumbDataUrl}
+                                  alt={photo.commonName || photo.scientificName || photo.imgnum}
+                                  className="w-full h-24 object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-24 flex items-center justify-center text-[11px] text-slate-400 bg-slate-100 dark:bg-[#0e1526]">
+                                  #{photo.imgnum}
+                                </div>
+                              )}
+                              <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate italic">
+                                    {photo.scientificName || photo.commonName || `#${photo.imgnum}`}
+                                  </div>
+                                  {photo.photographer && (
+                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                      {photo.photographer}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                                  <a
+                                    href={photo.detailUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] font-medium text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300 underline"
+                                  >
+                                    Bugwood ↗
+                                  </a>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isAdding || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                    }
+                                    onClick={() => void handleAddBugwoodPhoto(photo)}
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-45 transition-colors"
+                                  >
+                                    {isAdding
+                                      ? isUk
+                                        ? 'Завантаження…'
+                                        : 'Adding…'
+                                      : isUk
+                                      ? '+ Додати фото'
+                                      : '+ Add photo'}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    !bugwoodLoading &&
+                    !bugwoodError && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                        {bugwoodQueryUsed
+                          ? isUk
+                            ? `На images.bugwood.org не знайдено фото за запитом «${bugwoodQueryUsed}». Спробуйте ввести латинську або англійську назву.`
+                            : `No Bugwood Images photos found for "${bugwoodQueryUsed}". Try entering a Latin or English name.`
+                          : isUk
+                          ? 'Натисніть «Знайти в EPPO + Bugwood + GBIF», щоб підібрати реальні фотографії з бази images.bugwood.org.'
+                          : 'Click "Search EPPO + Bugwood + GBIF" to browse real photos from images.bugwood.org.'}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+
+              {/* GBIF Photo Selection Tab */}
+              {refDbTab === 'gbif' && (
+                <div className="space-y-2.5">
+                  {gbifError && (
+                    <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                      {gbifError}
+                    </div>
+                  )}
+
+                  {gbifPhotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                        <span>
+                          {isUk
+                            ? `Знайдено на GBIF за запитом «${gbifQueryUsed}» (усього спостережень із фото: ${gbifTotal}). Оберіть фото для картки:`
+                            : `GBIF results for "${gbifQueryUsed}" (${gbifTotal} observations with images). Select photos to add:`}
+                        </span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {imageDataUrls.length}/{MAX_REFERENCE_PHOTOS}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {gbifPhotos.map((photo) => {
+                          const key = `${photo.occurrenceKey}:${photo.mediaHash}`;
+                          const isAdding = gbifApplyingKey === key;
+                          return (
+                            <div
+                              key={key}
+                              className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] flex flex-col"
+                            >
+                              {photo.thumbDataUrl ? (
+                                <img
+                                  src={photo.thumbDataUrl}
+                                  alt={photo.scientificName || `GBIF ${photo.occurrenceKey}`}
+                                  className="w-full h-24 object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-24 flex items-center justify-center text-[11px] text-slate-400 bg-slate-100 dark:bg-[#0e1526]">
+                                  GBIF #{photo.occurrenceKey}
+                                </div>
+                              )}
+                              <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate italic">
+                                    {photo.scientificName || `GBIF #${photo.occurrenceKey}`}
+                                  </div>
+                                  {(photo.creator || photo.publisher) && (
+                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                      {photo.creator || photo.publisher}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                                  <a
+                                    href={photo.occurrenceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] font-medium text-slate-500 hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300 underline"
+                                  >
+                                    GBIF ↗
+                                  </a>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isAdding || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                    }
+                                    onClick={() => void handleAddGbifPhoto(photo)}
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-45 transition-colors"
+                                  >
+                                    {isAdding
+                                      ? isUk
+                                        ? 'Завантаження…'
+                                        : 'Adding…'
+                                      : isUk
+                                      ? '+ Додати фото'
+                                      : '+ Add photo'}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    !gbifLoading &&
+                    !gbifError && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                        {gbifQueryUsed
+                          ? isUk
+                            ? `На gbif.org не знайдено фото за запитом «${gbifQueryUsed}». Спробуйте ввести латинську назву.`
+                            : `No GBIF photos found for "${gbifQueryUsed}". Try entering a Latin scientific name.`
+                          : isUk
+                          ? 'Натисніть «Знайти в EPPO + Bugwood + GBIF», щоб підібрати реальні фотографії з бази gbif.org.'
+                          : 'Click "Search EPPO + Bugwood + GBIF" to browse real photos from gbif.org.'}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               {isUk ? 'Підтип / група' : 'Subtype / group'}
@@ -856,7 +1866,7 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                     : 'Upload up to 3 real photos and optionally add a caption to each.'}
                 </p>
               </div>
-              <div>
+              <div className="relative">
                 <input
                   ref={photoInputRef}
                   type="file"
@@ -868,7 +1878,8 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                 <button
                   type="button"
                   disabled={isCompressingPhoto || imageDataUrls.length >= MAX_REFERENCE_PHOTOS}
-                  onClick={() => photoInputRef.current?.click()}
+                  onClick={() => setShowPhotoSourceMenu((prev) => !prev)}
+                  aria-expanded={showPhotoSourceMenu}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {isCompressingPhoto ? (
@@ -887,9 +1898,442 @@ const CropThreatEditorModal: React.FC<CropThreatEditorModalProps> = ({
                       ? 'Додати фото'
                       : 'Add photo'}
                   </span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className={`w-3.5 h-3.5 transition-transform ${showPhotoSourceMenu ? 'rotate-180' : ''}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
                 </button>
               </div>
             </div>
+
+            {/* 4-Source Selector Bar (shown on clicking "Додати фото") */}
+            {showPhotoSourceMenu && imageDataUrls.length < MAX_REFERENCE_PHOTOS && (
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-white dark:bg-[#11192b] p-3 space-y-2 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {isUk ? 'Оберіть джерело фотографії' : 'Choose photo source'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPhotoSourceMenu(false)}
+                    className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    aria-label={isUk ? 'Закрити вибір джерела' : 'Close source menu'}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleChoosePhotoSource('device')}
+                    className="flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e1526] hover:border-emerald-400 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/10 text-left transition-colors"
+                  >
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {isUk ? 'З пристрою' : 'From device'}
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      JPG / PNG / WebP
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChoosePhotoSource('eppo')}
+                    className="flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-lg border border-sky-200 dark:border-sky-500/35 bg-sky-50/60 dark:bg-sky-950/25 hover:border-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-500/15 text-left transition-colors"
+                  >
+                    <span className="text-xs font-bold text-sky-900 dark:text-sky-200">
+                      {isUk ? 'З EPPO' : 'From EPPO'}
+                    </span>
+                    <span className="text-[10px] text-sky-700/80 dark:text-sky-300/80">
+                      gd.eppo.int
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChoosePhotoSource('bugwood')}
+                    className="flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-lg border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50/60 dark:bg-emerald-950/25 hover:border-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-emerald-500/15 text-left transition-colors"
+                  >
+                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                      {isUk ? 'З Bugwood' : 'From Bugwood'}
+                    </span>
+                    <span className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80">
+                      images.bugwood.org
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChoosePhotoSource('gbif')}
+                    className="flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-lg border border-teal-200 dark:border-teal-500/35 bg-teal-50/60 dark:bg-teal-950/25 hover:border-teal-400 hover:bg-teal-100/60 dark:hover:bg-teal-500/15 text-left transition-colors"
+                  >
+                    <span className="text-xs font-bold text-teal-900 dark:text-teal-200">
+                      {isUk ? 'З GBIF' : 'From GBIF'}
+                    </span>
+                    <span className="text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                      gbif.org
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Inline Photo Browser for EPPO / Bugwood / GBIF (works in both Edit and Create modes) */}
+            {photoPickerSource && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleChoosePhotoSource('eppo')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        photoPickerSource === 'eppo'
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-100 dark:bg-[#0e1526] text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-sky-500/15'
+                      }`}
+                    >
+                      EPPO
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChoosePhotoSource('bugwood')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        photoPickerSource === 'bugwood'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 dark:bg-[#0e1526] text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
+                      }`}
+                    >
+                      Bugwood
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChoosePhotoSource('gbif')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        photoPickerSource === 'gbif'
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-slate-100 dark:bg-[#0e1526] text-slate-600 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-teal-500/15'
+                      }`}
+                    >
+                      GBIF
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoPickerSource(null)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  >
+                    {isUk ? 'Закрити ×' : 'Close ×'}
+                  </button>
+                </div>
+
+                {/* Inline Source Search */}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={photoPickerQuery}
+                    onChange={(e) => setPhotoPickerQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void runAuxiliaryDatabaseSearch(photoPickerSource, photoPickerQuery);
+                      }
+                    }}
+                    placeholder={
+                      isUk
+                        ? `Пошук фото (напр. ${latinName.trim() || nameUk.trim() || 'Phytophthora infestans'})`
+                        : `Search photos (e.g. ${latinName.trim() || nameUk.trim() || 'Phytophthora infestans'})`
+                    }
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0e1526] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      (photoPickerSource === 'eppo' && eppoLoading) ||
+                      (photoPickerSource === 'bugwood' && bugwoodLoading) ||
+                      (photoPickerSource === 'gbif' && gbifLoading) ||
+                      (photoPickerQuery.trim().length < 2 &&
+                        nameUk.trim().length < 2 &&
+                        latinName.trim().length < 2)
+                    }
+                    onClick={() =>
+                      void runAuxiliaryDatabaseSearch(photoPickerSource, photoPickerQuery)
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white disabled:opacity-45 shrink-0"
+                  >
+                    {(photoPickerSource === 'eppo' && eppoLoading) ||
+                    (photoPickerSource === 'bugwood' && bugwoodLoading) ||
+                    (photoPickerSource === 'gbif' && gbifLoading) ? (
+                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    ) : null}
+                    <span>{isUk ? 'Знайти фото' : 'Search photos'}</span>
+                  </button>
+                </div>
+
+                {/* EPPO inline photo results */}
+                {photoPickerSource === 'eppo' && (
+                  <div className="space-y-2">
+                    {eppoError && (
+                      <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                        {eppoError}
+                      </div>
+                    )}
+                    {eppoCandidates.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {eppoCandidates.slice(0, 6).map((cand) => {
+                          const isSelected = eppoProfile?.eppoCode === cand.eppoCode;
+                          return (
+                            <button
+                              key={cand.eppoCode}
+                              type="button"
+                              disabled={eppoLoading}
+                              onClick={() => void handleSelectEppoCandidate(cand)}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                                isSelected
+                                  ? 'bg-sky-600 text-white border-sky-600'
+                                  : 'bg-slate-50 dark:bg-[#0e1526] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                              }`}
+                            >
+                              <span className="italic">{cand.scientificName}</span>
+                              <span className="ml-1 opacity-75">({cand.eppoCode})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {eppoProfile && eppoProfile.photos.length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {eppoProfile.photos.slice(0, 6).map((photo) => {
+                          const isAddingThis = eppoApplyingPhotoPath === photo.fullPath;
+                          return (
+                            <div
+                              key={photo.fullPath}
+                              className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1526] flex flex-col"
+                            >
+                              {photo.dataUrl ? (
+                                <img
+                                  src={photo.dataUrl}
+                                  alt={photo.caption || eppoProfile.scientificName}
+                                  className="w-full h-24 object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-24 flex items-center justify-center text-[11px] text-slate-400">
+                                  EPPO
+                                </div>
+                              )}
+                              <div className="p-2 flex items-center justify-between gap-1.5 border-t border-slate-200/80 dark:border-slate-800">
+                                <a
+                                  href={eppoProfile.eppoUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10px] text-slate-500 hover:text-sky-700 dark:text-slate-400 underline truncate"
+                                >
+                                  EPPO ↗
+                                </a>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    isAddingThis || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                  }
+                                  onClick={() => void handleAddSingleEppoPhoto(photo)}
+                                  className="px-2 py-1 rounded-md text-[10px] font-semibold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-45 shrink-0"
+                                >
+                                  {isAddingThis
+                                    ? isUk
+                                      ? 'Додавання…'
+                                      : 'Adding…'
+                                    : isUk
+                                    ? '+ Додати'
+                                    : '+ Add'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      !eppoLoading &&
+                      !eppoError && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                          {eppoProfile
+                            ? isUk
+                              ? `Для таксона ${eppoProfile.scientificName} (${eppoProfile.eppoCode}) на EPPO немає доступних фотографій. Спробуйте Bugwood або GBIF.`
+                              : `No EPPO photos available for ${eppoProfile.scientificName}. Try Bugwood or GBIF.`
+                            : eppoNotice ||
+                              (isUk
+                                ? 'Натисніть «Знайти фото», щоб завантажити світлини з gd.eppo.int.'
+                                : 'Click "Search photos" to load images from gd.eppo.int.')}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {/* Bugwood inline photo results */}
+                {photoPickerSource === 'bugwood' && (
+                  <div className="space-y-2">
+                    {bugwoodError && (
+                      <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                        {bugwoodError}
+                      </div>
+                    )}
+                    {bugwoodPhotos.length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {bugwoodPhotos.map((photo) => {
+                          const isAdding = bugwoodApplyingImgnum === photo.imgnum;
+                          return (
+                            <div
+                              key={photo.imgnum}
+                              className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1526] flex flex-col"
+                            >
+                              {photo.thumbDataUrl ? (
+                                <img
+                                  src={photo.thumbDataUrl}
+                                  alt={photo.commonName || photo.scientificName || photo.imgnum}
+                                  className="w-full h-24 object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-24 flex items-center justify-center text-[11px] text-slate-400">
+                                  #{photo.imgnum}
+                                </div>
+                              )}
+                              <div className="p-2 flex-1 flex flex-col justify-between gap-1.5 border-t border-slate-200/80 dark:border-slate-800">
+                                <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate italic">
+                                  {photo.scientificName || photo.commonName || `#${photo.imgnum}`}
+                                </div>
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <a
+                                    href={photo.detailUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] text-slate-500 hover:text-emerald-700 dark:text-slate-400 underline"
+                                  >
+                                    Bugwood ↗
+                                  </a>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isAdding || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                    }
+                                    onClick={() => void handleAddBugwoodPhoto(photo)}
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-45"
+                                  >
+                                    {isAdding
+                                      ? isUk
+                                        ? 'Додавання…'
+                                        : 'Adding…'
+                                      : isUk
+                                      ? '+ Додати'
+                                      : '+ Add'}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      !bugwoodLoading &&
+                      !bugwoodError && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                          {bugwoodQueryUsed
+                            ? isUk
+                              ? `На images.bugwood.org не знайдено фото за запитом «${bugwoodQueryUsed}». Спробуйте латинську назву або GBIF.`
+                              : `No Bugwood photos found for "${bugwoodQueryUsed}". Try a Latin name or GBIF.`
+                            : isUk
+                            ? 'Натисніть «Знайти фото», щоб завантажити світлини з images.bugwood.org.'
+                            : 'Click "Search photos" to load images from images.bugwood.org.'}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {/* GBIF inline photo results */}
+                {photoPickerSource === 'gbif' && (
+                  <div className="space-y-2">
+                    {gbifError && (
+                      <div className="rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+                        {gbifError}
+                      </div>
+                    )}
+                    {gbifPhotos.length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {gbifPhotos.map((photo) => {
+                          const key = `${photo.occurrenceKey}:${photo.mediaHash}`;
+                          const isAdding = gbifApplyingKey === key;
+                          return (
+                            <div
+                              key={key}
+                              className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e1526] flex flex-col"
+                            >
+                              {photo.thumbDataUrl ? (
+                                <img
+                                  src={photo.thumbDataUrl}
+                                  alt={photo.scientificName || `GBIF ${photo.occurrenceKey}`}
+                                  className="w-full h-24 object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-24 flex items-center justify-center text-[11px] text-slate-400">
+                                  GBIF #{photo.occurrenceKey}
+                                </div>
+                              )}
+                              <div className="p-2 flex-1 flex flex-col justify-between gap-1.5 border-t border-slate-200/80 dark:border-slate-800">
+                                <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate italic">
+                                  {photo.scientificName || `GBIF #${photo.occurrenceKey}`}
+                                </div>
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <a
+                                    href={photo.occurrenceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] text-slate-500 hover:text-teal-700 dark:text-slate-400 underline"
+                                  >
+                                    GBIF ↗
+                                  </a>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isAdding || imageDataUrls.length >= MAX_REFERENCE_PHOTOS
+                                    }
+                                    onClick={() => void handleAddGbifPhoto(photo)}
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-45"
+                                  >
+                                    {isAdding
+                                      ? isUk
+                                        ? 'Додавання…'
+                                        : 'Adding…'
+                                      : isUk
+                                      ? '+ Додати'
+                                      : '+ Add'}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      !gbifLoading &&
+                      !gbifError && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                          {gbifQueryUsed
+                            ? isUk
+                              ? `На gbif.org не знайдено фото за запитом «${gbifQueryUsed}». Спробуйте латинську назву або Bugwood.`
+                              : `No GBIF photos found for "${gbifQueryUsed}". Try a Latin name or Bugwood.`
+                            : isUk
+                            ? 'Натисніть «Знайти фото», щоб завантажити світлини з gbif.org.'
+                            : 'Click "Search photos" to load images from gbif.org.'}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {imageDataUrls.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

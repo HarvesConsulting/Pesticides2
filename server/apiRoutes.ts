@@ -14,6 +14,28 @@ import {
 import { findAnalogsOnline } from './analogScraper.ts';
 import { getEuActiveSubstancesDataset } from './euPesticidesService.ts';
 import { generateAgronomistChatReply, type AiChatHistoryItem } from './geminiService.ts';
+import {
+  fetchEppoPhotoAsDataUrl,
+  fetchEppoTaxonProfile,
+  isValidEppoCode,
+  isValidEppoPhotoPath,
+  lookupEppoForThreat,
+  searchEppoTaxa,
+  type EppoThreatCategory,
+} from './eppoService.ts';
+import {
+  fetchBugwoodPhotoAsDataUrl,
+  isValidBugwoodImageNumber,
+  searchBugwoodPhotos,
+  type BugwoodImageSize,
+} from './bugwoodService.ts';
+import {
+  fetchGbifPhotoAsDataUrl,
+  isValidGbifMediaHash,
+  isValidGbifOccurrenceKey,
+  searchGbifPhotos,
+  type GbifImageSize,
+} from './gbifService.ts';
 
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map<string, number[]>();
@@ -163,6 +185,9 @@ export async function dispatchApiRequest(params: {
     method === 'POST' &&
     (path.startsWith('/api/prices/') ||
       path.startsWith('/api/products/') ||
+      path.startsWith('/api/eppo/') ||
+      path.startsWith('/api/bugwood/') ||
+      path.startsWith('/api/gbif/') ||
       path === '/api/eu-pesticides/sync');
   const bucketKey = isAiRoute ? 'ai' : isHeavyRoute ? 'heavy' : 'read';
   const limitPerMin = isAiRoute ? 15 : isHeavyRoute ? 25 : 90;
@@ -530,6 +555,232 @@ export async function dispatchApiRequest(params: {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Не вдалося виконати пошук аналогів в інтернеті.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/eppo/search') {
+    try {
+      const query = typeof body.query === 'string' ? body.query.trim().slice(0, 140) : '';
+      const latinName = typeof body.latinName === 'string' ? body.latinName.trim().slice(0, 140) : '';
+      const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+      const category: EppoThreatCategory | undefined =
+        rawCat === 'diseases' || rawCat === 'pests' || rawCat === 'weeds' ? rawCat : undefined;
+      const limit =
+        typeof body.limit === 'number' && Number.isFinite(body.limit)
+          ? Math.max(1, Math.min(12, Math.floor(body.limit)))
+          : 8;
+
+      if (!query && !latinName) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву або латинську назву для пошуку в EPPO.' },
+        };
+      }
+
+      const result = await searchEppoTaxa({ query, latinName, category, limit });
+      return {
+        status: 200,
+        payload: { ...result, searchedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося виконати пошук у EPPO Global Database.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/eppo/lookup') {
+    try {
+      const nameUk = typeof body.nameUk === 'string' ? body.nameUk.trim().slice(0, 140) : '';
+      const nameEn = typeof body.nameEn === 'string' ? body.nameEn.trim().slice(0, 140) : '';
+      const latinName = typeof body.latinName === 'string' ? body.latinName.trim().slice(0, 140) : '';
+      const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+      const category: EppoThreatCategory | undefined =
+        rawCat === 'diseases' || rawCat === 'pests' || rawCat === 'weeds' ? rawCat : undefined;
+      const maxPhotos =
+        typeof body.maxPhotos === 'number' && Number.isFinite(body.maxPhotos)
+          ? Math.max(0, Math.min(3, Math.floor(body.maxPhotos)))
+          : 3;
+
+      if (!nameUk && !nameEn && !latinName) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву хвороби чи шкідника для пошуку на EPPO.' },
+        };
+      }
+
+      const result = await lookupEppoForThreat({
+        nameUk,
+        nameEn,
+        latinName,
+        category,
+        maxPhotos,
+      });
+      return {
+        status: 200,
+        payload: { ...result, fetchedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити дані з EPPO Global Database.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/eppo/taxon') {
+    try {
+      const eppoCode = typeof body.eppoCode === 'string' ? body.eppoCode.trim().toUpperCase() : '';
+      if (!isValidEppoCode(eppoCode)) {
+        return { status: 400, payload: { error: 'Некоректний код EPPO.' } };
+      }
+      const preferredNameUk =
+        typeof body.preferredNameUk === 'string' ? body.preferredNameUk.trim().slice(0, 140) : undefined;
+      const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+      const category: EppoThreatCategory | undefined =
+        rawCat === 'diseases' || rawCat === 'pests' || rawCat === 'weeds' ? rawCat : undefined;
+      const maxPhotos =
+        typeof body.maxPhotos === 'number' && Number.isFinite(body.maxPhotos)
+          ? Math.max(0, Math.min(3, Math.floor(body.maxPhotos)))
+          : 3;
+
+      const profile = await fetchEppoTaxonProfile({
+        eppoCode,
+        preferredNameUk,
+        category,
+        maxPhotos,
+      });
+      return {
+        status: 200,
+        payload: { profile, fetchedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити картку EPPO.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/eppo/photo') {
+    try {
+      const photoPath = typeof body.photoPath === 'string' ? body.photoPath.trim() : '';
+      if (!isValidEppoPhotoPath(photoPath)) {
+        return { status: 400, payload: { error: 'Некоректний шлях до фотографії EPPO.' } };
+      }
+      const result = await fetchEppoPhotoAsDataUrl(photoPath);
+      return {
+        status: 200,
+        payload: result,
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити фотографію з EPPO.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/bugwood/search') {
+    try {
+      const query = typeof body.query === 'string' ? body.query.trim().slice(0, 140) : '';
+      const latinName =
+        typeof body.latinName === 'string' ? body.latinName.trim().slice(0, 140) : '';
+      const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+      const category: EppoThreatCategory | undefined =
+        rawCat === 'diseases' || rawCat === 'pests' || rawCat === 'weeds' ? rawCat : undefined;
+      const limit =
+        typeof body.limit === 'number' && Number.isFinite(body.limit)
+          ? Math.max(1, Math.min(12, Math.floor(body.limit)))
+          : 9;
+
+      if (!query && !latinName) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву або латинську назву для пошуку фото на Bugwood.' },
+        };
+      }
+
+      const result = await searchBugwoodPhotos({ query, latinName, category, limit });
+      return {
+        status: 200,
+        payload: { ...result, searchedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося виконати пошук фото на images.bugwood.org.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/bugwood/photo') {
+    try {
+      const imgnum = typeof body.imgnum === 'string' ? body.imgnum.trim() : '';
+      if (!isValidBugwoodImageNumber(imgnum)) {
+        return { status: 400, payload: { error: 'Некоректний номер фотографії Bugwood.' } };
+      }
+      const size: BugwoodImageSize = body.size === '384x256' ? '384x256' : '768x512';
+      const result = await fetchBugwoodPhotoAsDataUrl(imgnum, size);
+      return {
+        status: 200,
+        payload: result,
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити фотографію з Bugwood.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/gbif/search') {
+    try {
+      const query = typeof body.query === 'string' ? body.query.trim().slice(0, 140) : '';
+      const latinName =
+        typeof body.latinName === 'string' ? body.latinName.trim().slice(0, 140) : '';
+      const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+      const category: EppoThreatCategory | undefined =
+        rawCat === 'diseases' || rawCat === 'pests' || rawCat === 'weeds' ? rawCat : undefined;
+      const limit =
+        typeof body.limit === 'number' && Number.isFinite(body.limit)
+          ? Math.max(1, Math.min(12, Math.floor(body.limit)))
+          : 9;
+
+      if (!query && !latinName) {
+        return {
+          status: 400,
+          payload: { error: 'Вкажіть назву або латинську назву для пошуку фото на GBIF.' },
+        };
+      }
+
+      const result = await searchGbifPhotos({ query, latinName, category, limit });
+      return {
+        status: 200,
+        payload: { ...result, searchedAt: new Date().toISOString() },
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося виконати пошук фото на gbif.org.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/gbif/photo') {
+    try {
+      const occurrenceKey =
+        typeof body.occurrenceKey === 'string' ? body.occurrenceKey.trim() : '';
+      const mediaHash =
+        typeof body.mediaHash === 'string' ? body.mediaHash.trim().toLowerCase() : '';
+      if (!isValidGbifOccurrenceKey(occurrenceKey) || !isValidGbifMediaHash(mediaHash)) {
+        return { status: 400, payload: { error: 'Некоректний ідентифікатор медіа GBIF.' } };
+      }
+      const size: GbifImageSize =
+        body.size === '300x' ? '300x' : body.size === '600x' ? '600x' : '800x';
+      const result = await fetchGbifPhotoAsDataUrl(occurrenceKey, mediaHash, size);
+      return {
+        status: 200,
+        payload: result,
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Не вдалося завантажити фотографію з GBIF.';
       return { status: 502, payload: { error: message } };
     }
   }
