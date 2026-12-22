@@ -148,9 +148,9 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   const [scheduleViewMode, setScheduleViewMode] = useState<'table' | 'calendar'>('table');
   const [selectedFieldFilter, setSelectedFieldFilter] = useState<string>('ALL');
   const [selectedCropFilter, setSelectedCropFilter] = useState<string>('ALL');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<
-    OperationalTreatmentStatus | 'ALL'
-  >('ALL');
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'ALL' | 'planned' | 'executed'>(
+    'ALL'
+  );
   const [procurementStatusFilter, setProcurementStatusFilter] = useState<
     ProcurementRequestStatus | 'ALL'
   >('ALL');
@@ -260,14 +260,108 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     [filteredOperationalPlans, savedPlans, compatibilityDb, effectiveCropData]
   );
 
+  const plannedFilterCount =
+    scheduleBundle.statusCounts.planned + scheduleBundle.statusCounts.planned_modified;
+  const executedFilterCount =
+    scheduleBundle.statusCounts.executed + scheduleBundle.statusCounts.executed_modified;
+
   const weeksAfterStatus = useMemo((): OperationalWeekScheduleBucket[] => {
     if (selectedStatusFilter === 'ALL') return scheduleBundle.weeks;
     return scheduleBundle.weeks
-      .map((week) => ({
-        ...week,
-        events: week.events.filter((ev) => ev.status === selectedStatusFilter),
-      }))
-      .filter((week) => week.events.length > 0);
+      .map((week) => {
+        const filteredEvents = week.events.filter((ev) =>
+          selectedStatusFilter === 'planned'
+            ? ev.status === 'planned' || ev.status === 'planned_modified'
+            : ev.status === 'executed' || ev.status === 'executed_modified'
+        );
+        if (filteredEvents.length === 0) return null;
+
+        const fieldsMap = new Map<
+          string,
+          {
+            operationalPlanId: string;
+            fieldName: string;
+            cropType: CropType;
+            area: number;
+            areaUnit: 'соток' | 'га';
+          }
+        >();
+        const productTotalsMap = new Map<
+          string,
+          {
+            productName: string;
+            product: Product;
+            manufacturer: string;
+            totalValue: number;
+            unit: string;
+          }
+        >();
+        const statusCounts: Record<OperationalTreatmentStatus, number> = {
+          planned: 0,
+          planned_modified: 0,
+          executed: 0,
+          executed_modified: 0,
+        };
+
+        filteredEvents.forEach((ev) => {
+          statusCounts[ev.status] = (statusCounts[ev.status] || 0) + 1;
+          const fKey = `${ev.operationalPlanId}::${ev.fieldName}::${ev.cropType}::${ev.area}::${ev.areaUnit}`;
+          if (!fieldsMap.has(fKey)) {
+            fieldsMap.set(fKey, {
+              operationalPlanId: ev.operationalPlanId,
+              fieldName: ev.fieldName,
+              cropType: ev.cropType,
+              area: ev.area,
+              areaUnit: ev.areaUnit,
+            });
+          }
+
+          if (ev.treatment.isCancelled) return;
+          const activeItems =
+            ev.status === 'executed_modified' && ev.actualProductItems.length > 0
+              ? ev.actualProductItems
+              : ev.products;
+
+          activeItems.forEach(({ product, amount, manufacturer }) => {
+            if (!amount) return;
+            let normalizedVal = amount.value;
+            let normalizedUnit = amount.unit;
+            if (normalizedUnit === 'kg') {
+              normalizedVal *= 1000;
+              normalizedUnit = 'g';
+            } else if (normalizedUnit === 'l') {
+              normalizedVal *= 1000;
+              normalizedUnit = 'ml';
+            }
+            const pKey = `${product.productName}__${normalizedUnit}`;
+            const existing = productTotalsMap.get(pKey);
+            if (existing) {
+              existing.totalValue += normalizedVal;
+            } else {
+              productTotalsMap.set(pKey, {
+                productName: product.productName,
+                product,
+                manufacturer,
+                totalValue: normalizedVal,
+                unit: normalizedUnit,
+              });
+            }
+          });
+        });
+
+        return {
+          ...week,
+          events: filteredEvents,
+          fieldsSummary: Array.from(fieldsMap.values()).sort((a, b) =>
+            a.fieldName.localeCompare(b.fieldName)
+          ),
+          productTotals: Array.from(productTotalsMap.values()).sort((a, b) =>
+            a.productName.localeCompare(b.productName)
+          ),
+          statusCounts,
+        };
+      })
+      .filter((week): week is OperationalWeekScheduleBucket => week !== null);
   }, [scheduleBundle.weeks, selectedStatusFilter]);
 
   useEffect(() => {
@@ -1243,19 +1337,40 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
             {activeSubTab === 'schedules' && (
               <>
-                <select
-                  value={selectedStatusFilter}
-                  onChange={(e) =>
-                    setSelectedStatusFilter(e.target.value as OperationalTreatmentStatus | 'ALL')
-                  }
-                  className="px-3 py-2 min-h-[40px] border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                <div
+                  role="group"
+                  aria-label={language === 'uk' ? 'Фільтр за статусом обробки' : 'Treatment status filter'}
+                  className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-[#0e1526] border border-slate-200 dark:border-slate-700 shrink-0 gap-1"
                 >
-                  <option value="ALL">{t('opAllStatusesFilter')}</option>
-                  <option value="planned">{t('opStatusPlanned')}</option>
-                  <option value="planned_modified">{t('opStatusPlannedModified')}</option>
-                  <option value="executed">{t('opStatusExecuted')}</option>
-                  <option value="executed_modified">{t('opStatusExecutedModified')}</option>
-                </select>
+                  <button
+                    type="button"
+                    aria-pressed={selectedStatusFilter === 'planned'}
+                    onClick={() =>
+                      setSelectedStatusFilter((prev) => (prev === 'planned' ? 'ALL' : 'planned'))
+                    }
+                    className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap tabular-nums transition-colors ${
+                      selectedStatusFilter === 'planned'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-[#162038] text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40'
+                    }`}
+                  >
+                    {t('opStatusPlanned')} ({plannedFilterCount})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={selectedStatusFilter === 'executed'}
+                    onClick={() =>
+                      setSelectedStatusFilter((prev) => (prev === 'executed' ? 'ALL' : 'executed'))
+                    }
+                    className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap tabular-nums transition-colors ${
+                      selectedStatusFilter === 'executed'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-[#162038] text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    }`}
+                  >
+                    {t('opStatusExecuted')} ({executedFilterCount})
+                  </button>
+                </div>
 
                 {weeksAfterStatus.length > 0 && (
                   <select
