@@ -55,7 +55,7 @@ import { getEffectiveCompatibilityRules, getPlanProductUsageCounts } from '../se
 import { User } from 'firebase/auth';
 import { OnboardingBuilderStage } from './OnboardingGuideOverlay';
 
-type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
+type Step = 'plot' | 'crop' | 'problem' | 'results' | 'weeklySchedules' | 'compatibilityDb' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'weedsDb' | 'threatsDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems';
 
 interface ReplacementContext {
   treatmentIndex: number;
@@ -150,7 +150,7 @@ interface CollectiveAgronomistPageProps {
   onSaveCustomProduct: (input: SaveCustomProductInput, existingId?: string) => Promise<void>;
   onSaveCustomProductsBatch: (items: SaveCustomProductInput[]) => Promise<number>;
   onDeleteCustomProduct: (productId: string) => Promise<void>;
-  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
+  requestedSection?: 'builder' | 'compatibilityDb' | 'weeklySchedules' | 'templates' | 'priceDb' | 'stockDb' | 'productDb' | 'pestsDb' | 'diseasesDb' | 'weedsDb' | 'threatsDb' | 'stateRegistryDb' | 'euRegistryDb' | 'systemsAnalytics' | 'savedSystems' | null;
   onRequestedSectionHandled?: () => void;
   requestedPlanningLevel?: PlanningLevel | null;
   onRequestedPlanningLevelHandled?: () => void;
@@ -898,6 +898,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         requestedSection === 'productDb' ||
         requestedSection === 'pestsDb' ||
         requestedSection === 'diseasesDb' ||
+        requestedSection === 'weedsDb' ||
+        requestedSection === 'threatsDb' ||
         requestedSection === 'systemsAnalytics' ||
         requestedSection === 'weeklySchedules'
       ) {
@@ -2148,6 +2150,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       case 'productDb':
       case 'pestsDb':
       case 'diseasesDb':
+      case 'weedsDb':
+      case 'threatsDb':
       case 'systemsAnalytics':
         if (secondaryReturnStep === 'results' && integratedPlan) {
           setStep('results');
@@ -2239,6 +2243,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         target.step === 'productDb' ||
         target.step === 'pestsDb' ||
         target.step === 'diseasesDb' ||
+        target.step === 'weedsDb' ||
+        target.step === 'threatsDb' ||
         target.step === 'stateRegistryDb' ||
         target.step === 'euRegistryDb' ||
         target.step === 'systemsAnalytics' ||
@@ -2668,25 +2674,30 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           />
         );
       case 'pestsDb':
-        return (
-          <ThreatDatabaseView
-            mode="pests"
-            onSwitchMode={(nextMode) =>
-              setStep(nextMode === 'pests' ? 'pestsDb' : 'diseasesDb')
-            }
-            customProducts={customProducts}
-            isAdmin={isAdmin}
-            cloudUserUid={cloudUserUid}
-            onQuotaExceeded={onQuotaExceeded}
-            onOpenProductDb={() => setStep('productDb')}
-          />
-        );
       case 'diseasesDb':
+      case 'weedsDb':
+      case 'threatsDb': {
+        const threatMode =
+          step === 'pestsDb'
+            ? 'pests'
+            : step === 'diseasesDb'
+            ? 'diseases'
+            : step === 'weedsDb'
+            ? 'weeds'
+            : 'all';
         return (
           <ThreatDatabaseView
-            mode="diseases"
+            mode={threatMode}
             onSwitchMode={(nextMode) =>
-              setStep(nextMode === 'pests' ? 'pestsDb' : 'diseasesDb')
+              setStep(
+                nextMode === 'pests'
+                  ? 'pestsDb'
+                  : nextMode === 'diseases'
+                  ? 'diseasesDb'
+                  : nextMode === 'weeds'
+                  ? 'weedsDb'
+                  : 'threatsDb'
+              )
             }
             customProducts={customProducts}
             isAdmin={isAdmin}
@@ -2695,6 +2706,7 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onOpenProductDb={() => setStep('productDb')}
           />
         );
+      }
       case 'stateRegistryDb':
         return (
           <StateRegistryDatabaseView

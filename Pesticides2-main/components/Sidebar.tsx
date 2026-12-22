@@ -40,6 +40,8 @@ interface SidebarProps {
   totalCatalogProductsCount?: number;
   pestsDbCount?: number;
   diseasesDbCount?: number;
+  weedsDbCount?: number;
+  threatsDbCount?: number;
   stateRegistryCount?: number;
   euRegistryCount?: number;
   onOpenBaseLevel?: () => void;
@@ -51,6 +53,8 @@ interface SidebarProps {
   onOpenProductDb?: () => void;
   onOpenPestsDb?: () => void;
   onOpenDiseasesDb?: () => void;
+  onOpenWeedsDb?: () => void;
+  onOpenThreatsDb?: () => void;
   onOpenStateRegistryDb?: () => void;
   onOpenEuRegistryDb?: () => void;
   onOpenChat?: () => void;
@@ -76,6 +80,8 @@ const DATABASE_SECTIONS: AppSection[] = [
   'productDb',
   'pestsDb',
   'diseasesDb',
+  'weedsDb',
+  'threatsDb',
   'stateRegistryDb',
   'euRegistryDb',
 ];
@@ -104,6 +110,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   totalCatalogProductsCount = 0,
   pestsDbCount = 0,
   diseasesDbCount = 0,
+  weedsDbCount = 0,
+  threatsDbCount = 0,
   stateRegistryCount = 13360,
   euRegistryCount = 1486,
   onOpenBaseLevel,
@@ -115,6 +123,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenProductDb,
   onOpenPestsDb,
   onOpenDiseasesDb,
+  onOpenWeedsDb,
+  onOpenThreatsDb,
   onOpenStateRegistryDb,
   onOpenEuRegistryDb,
   onOpenChat,
@@ -235,6 +245,24 @@ const Sidebar: React.FC<SidebarProps> = ({
   const handleOpenDiseasesDb = () => {
     if (onOpenDiseasesDb) {
       onOpenDiseasesDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenWeedsDb = () => {
+    if (onOpenWeedsDb) {
+      onOpenWeedsDb();
+    } else {
+      onNavigate('builder');
+    }
+    onClose();
+  };
+
+  const handleOpenThreatsDb = () => {
+    if (onOpenThreatsDb) {
+      onOpenThreatsDb();
     } else {
       onNavigate('builder');
     }
@@ -631,12 +659,12 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <li>
                       <button
                         type="button"
-                        onClick={handleOpenPestsDb}
-                        className={subItemCls(activeSection === 'pestsDb')}
+                        onClick={handleOpenThreatsDb}
+                        className={subItemCls(activeSection === 'threatsDb')}
                       >
-                        <span className="truncate text-left">{t('menuPestsDb')}</span>
+                        <span className="truncate text-left">{t('menuThreatsDb')}</span>
                         <span className="text-xs text-slate-400 tabular-nums shrink-0">
-                          {pestsDbCount}
+                          {threatsDbCount}
                         </span>
                       </button>
                     </li>
@@ -649,6 +677,30 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <span className="truncate text-left">{t('menuDiseasesDb')}</span>
                         <span className="text-xs text-slate-400 tabular-nums shrink-0">
                           {diseasesDbCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenPestsDb}
+                        className={subItemCls(activeSection === 'pestsDb')}
+                      >
+                        <span className="truncate text-left">{t('menuPestsDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {pestsDbCount}
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleOpenWeedsDb}
+                        className={subItemCls(activeSection === 'weedsDb')}
+                      >
+                        <span className="truncate text-left">{t('menuWeedsDb')}</span>
+                        <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                          {weedsDbCount}
                         </span>
                       </button>
                     </li>

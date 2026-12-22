@@ -2212,6 +2212,7 @@ export function getCropThreatsByCategory(
 
 export const DEFAULT_DISEASES_COUNT = Object.keys(DISEASES_LIBRARY).length;
 export const DEFAULT_PESTS_COUNT = Object.keys(PESTS_LIBRARY).length;
+export const DEFAULT_WEEDS_COUNT = Object.keys(WEEDS_LIBRARY).length;
 
 export const BUILT_IN_HABITAT_ZONES: Record<string, ThreatHabitatZone> = {
   // Diseases — Foliar / above-ground
@@ -2643,12 +2644,76 @@ export function getMatchedCatalogProductsAcrossCrops(
             });
           }
         }
+      } else if (threat.category === 'weeds') {
+        const effectiveWeedKeywords =
+          threat.weedKeywords && threat.weedKeywords.length > 0
+            ? threat.weedKeywords
+            : inferred?.weedKeywords && inferred.weedKeywords.length > 0
+            ? inferred.weedKeywords
+            : [threat.nameUk.split('(')[0].trim()].filter((k) => k.length >= 3);
+        const normalizedKeywords = effectiveWeedKeywords
+          .map((k) => k.normalize('NFC').trim().toLowerCase())
+          .filter(Boolean);
+
+        for (const h of data.herbicides || []) {
+          const soilApplication = getEffectiveSoilApplicationProfile({
+            productName: h.productName,
+            productType: 'herbicide',
+            applicationTime: h.applicationTime,
+            soilApplication: h.soilApplication,
+          });
+          const sensitive = (h.spectrum?.sensitive || []).map((w) =>
+            String(w).normalize('NFC').trim().toLowerCase()
+          );
+          const moderate = (h.spectrum?.moderatelySensitive || []).map((w) =>
+            String(w).normalize('NFC').trim().toLowerCase()
+          );
+          const isSensitive =
+            normalizedKeywords.length > 0 &&
+            sensitive.some((w) => normalizedKeywords.some((kw) => w.includes(kw)));
+          const isModerate =
+            !isSensitive &&
+            normalizedKeywords.length > 0 &&
+            moderate.some((w) => normalizedKeywords.some((kw) => w.includes(kw)));
+          const isAiMatch =
+            !isSensitive &&
+            !isModerate &&
+            normalizedKeywords.length === 0 &&
+            matchesByActiveIngredient(h.activeIngredient, h.activeIngredientEN);
+
+          if (!isSensitive && !isModerate && !isAiMatch) continue;
+
+          const timingLabel =
+            h.applicationTime === 'до'
+              ? 'До сходів'
+              : h.applicationTime === 'після'
+              ? 'Після сходів'
+              : h.applicationTime
+              ? 'До / після сходів'
+              : undefined;
+
+          upsert(crop, {
+            productName: h.productName,
+            activeIngredient: formatIngredientDisplayName(h.activeIngredient),
+            activeIngredientEN: h.activeIngredientEN
+              ? formatIngredientDisplayName(h.activeIngredientEN)
+              : undefined,
+            code: timingLabel,
+            extraNote: isSensitive
+              ? 'чутливий'
+              : isModerate
+              ? 'помірно чутливий'
+              : undefined,
+            productType: 'herbicide',
+            soilApplication,
+          });
+        }
       }
     }
   };
 
   scanCrops(targetCrops);
-  if (isSoilPest && byKey.size === 0) {
+  if ((isSoilPest || threat.category === 'weeds') && byKey.size === 0) {
     scanCrops(Object.values(CropType));
   }
 
@@ -2658,6 +2723,11 @@ export function getMatchedCatalogProductsAcrossCrops(
       const rank = (cap: SoilApplicationProfile['capability']) =>
         cap === 'soil_only' ? 0 : cap === 'dual' ? 1 : 2;
       const diff = rank(a.soilApplication.capability) - rank(b.soilApplication.capability);
+      if (diff !== 0) return diff;
+    }
+    if (threat.category === 'weeds') {
+      const sensRank = (note?: string) => (note === 'чутливий' ? 0 : note === 'помірно чутливий' ? 1 : 2);
+      const diff = sensRank(a.extraNote) - sensRank(b.extraNote);
       if (diff !== 0) return diff;
     }
     return a.productName.localeCompare(b.productName, 'uk');

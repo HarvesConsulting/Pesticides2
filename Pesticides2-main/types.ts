@@ -609,6 +609,8 @@ export type AppSection =
   | 'productDb'
   | 'pestsDb'
   | 'diseasesDb'
+  | 'weedsDb'
+  | 'threatsDb'
   | 'stateRegistryDb'
   | 'euRegistryDb';
 

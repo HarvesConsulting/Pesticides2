@@ -6,7 +6,6 @@ import {
   CROP_REFERENCE_PROFILES,
   CropThreatCategory,
   deriveActiveIngredientsFromCatalogProducts,
-  getAllMergedThreatsByCategory,
   getEffectiveThreatHabitatZone,
   getHabitatZoneLabel,
   getMatchedCatalogProductsAcrossCrops,
@@ -14,6 +13,16 @@ import {
   ResolvedCropThreatEntry,
   ThreatHabitatZone,
 } from '../data/cropsReferenceData';
+import {
+  buildCompiledThreatsCsv,
+  buildCompiledThreatsJson,
+  getCompiledProgramThreatCounts,
+  getCompiledProgramThreats,
+  getWeedLifeFormGroup,
+  getWeedLifeFormLabel,
+  UnifiedThreatDbMode,
+  WeedLifeFormGroup,
+} from '../data/programThreatsDatabase';
 import {
   getSoilCapabilityShortLabel,
   getSoilMethodLabel,
@@ -29,8 +38,8 @@ import {
 import CropThreatEditorModal from './CropThreatEditorModal';
 
 interface ThreatDatabaseViewProps {
-  mode: 'pests' | 'diseases';
-  onSwitchMode: (nextMode: 'pests' | 'diseases') => void;
+  mode: UnifiedThreatDbMode;
+  onSwitchMode: (nextMode: UnifiedThreatDbMode) => void;
   customProducts: CustomProductEntry[];
   isAdmin?: boolean;
   cloudUserUid?: string | null;
@@ -39,7 +48,20 @@ interface ThreatDatabaseViewProps {
 }
 
 type HabitatFilter = 'all' | ThreatHabitatZone;
+type WeedGroupFilter = 'all' | WeedLifeFormGroup;
 type RiskFilter = 'all' | 'high' | 'medium';
+
+function triggerBrowserFileDownload(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
   mode,
@@ -58,6 +80,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [habitatFilter, setHabitatFilter] = useState<HabitatFilter>('all');
+  const [weedGroupFilter, setWeedGroupFilter] = useState<WeedGroupFilter>('all');
   const [cropFilter, setCropFilter] = useState<'all' | CropType>('all');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -78,9 +101,10 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
-  // Reset filters when switching between pests and diseases databases
+  // Reset sub-filters when switching database modes
   useEffect(() => {
     setHabitatFilter('all');
+    setWeedGroupFilter('all');
     setCropFilter('all');
     setRiskFilter('all');
     setSearchQuery('');
@@ -124,9 +148,14 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
     [customProducts]
   );
 
+  const tabCounts = useMemo(
+    () => getCompiledProgramThreatCounts(cloudEntries, effectiveCropData),
+    [cloudEntries, effectiveCropData]
+  );
+
   const allEntries = useMemo(
-    () => getAllMergedThreatsByCategory(mode, cloudEntries),
-    [mode, cloudEntries]
+    () => getCompiledProgramThreats(mode, cloudEntries, effectiveCropData),
+    [mode, cloudEntries, effectiveCropData]
   );
 
   const counts = useMemo(() => {
@@ -134,32 +163,47 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
     let soil = 0;
     let both = 0;
     let high = 0;
+    let annualBroadleaf = 0;
+    let annualGrass = 0;
+    let perennial = 0;
+
     for (const item of allEntries) {
-      const zone = getEffectiveThreatHabitatZone(item);
-      if (zone === 'foliar') foliar += 1;
-      else if (zone === 'soil') soil += 1;
-      else both += 1;
       if (item.riskLevel === 'high') high += 1;
+      if (item.category === 'weeds') {
+        const g = getWeedLifeFormGroup(item);
+        if (g === 'annualGrass') annualGrass += 1;
+        else if (g === 'perennial') perennial += 1;
+        else annualBroadleaf += 1;
+      } else {
+        const zone = getEffectiveThreatHabitatZone(item);
+        if (zone === 'foliar') foliar += 1;
+        else if (zone === 'soil') soil += 1;
+        else both += 1;
+      }
     }
+
     return {
       total: allEntries.length,
       foliar,
       soil,
       both,
       high,
+      annualBroadleaf,
+      annualGrass,
+      perennial,
     };
   }, [allEntries]);
-
-  const otherModeCount = useMemo(() => {
-    const otherCategory: CropThreatCategory = mode === 'pests' ? 'diseases' : 'pests';
-    return getAllMergedThreatsByCategory(otherCategory, cloudEntries).length;
-  }, [mode, cloudEntries]);
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allEntries.filter((item) => {
-      const zone = getEffectiveThreatHabitatZone(item);
-      if (habitatFilter !== 'all' && zone !== habitatFilter) return false;
+      if (mode === 'pests' || mode === 'diseases') {
+        const zone = getEffectiveThreatHabitatZone(item);
+        if (habitatFilter !== 'all' && zone !== habitatFilter) return false;
+      } else if (mode === 'weeds') {
+        const group = getWeedLifeFormGroup(item);
+        if (weedGroupFilter !== 'all' && group !== weedGroupFilter) return false;
+      }
       if (cropFilter !== 'all' && !item.crops.includes(cropFilter)) return false;
       if (riskFilter !== 'all' && item.riskLevel !== riskFilter) return false;
       if (!q) return true;
@@ -182,7 +226,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
         cropNames.includes(q)
       );
     });
-  }, [allEntries, habitatFilter, cropFilter, riskFilter, searchQuery, t]);
+  }, [allEntries, mode, habitatFilter, weedGroupFilter, cropFilter, riskFilter, searchQuery, t]);
 
   const matchedProductsByThreatId = useMemo(() => {
     const map: Record<string, ReturnType<typeof getMatchedCatalogProductsAcrossCrops>> = {};
@@ -210,6 +254,40 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
     }
     setExpandedIds(next);
   };
+
+  const handleExportCsv = useCallback(() => {
+    const csv = buildCompiledThreatsCsv(
+      filteredEntries,
+      matchedProductsByThreatId,
+      language,
+      (crop) => t(crop)
+    );
+    const suffix = mode === 'all' ? 'all-threats' : mode;
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    triggerBrowserFileDownload(csv, `program-database-${suffix}-${dateStamp}.csv`, 'text/csv;charset=utf-8;');
+    setStatusBanner(
+      isUk
+        ? `Експортовано ${filteredEntries.length} записів у CSV.`
+        : `Exported ${filteredEntries.length} records to CSV.`
+    );
+  }, [filteredEntries, matchedProductsByThreatId, language, t, mode, isUk]);
+
+  const handleExportJson = useCallback(() => {
+    const json = buildCompiledThreatsJson(
+      filteredEntries,
+      matchedProductsByThreatId,
+      language,
+      (crop) => t(crop)
+    );
+    const suffix = mode === 'all' ? 'all-threats' : mode;
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    triggerBrowserFileDownload(json, `program-database-${suffix}-${dateStamp}.json`, 'application/json;charset=utf-8;');
+    setStatusBanner(
+      isUk
+        ? `Експортовано ${filteredEntries.length} записів у JSON.`
+        : `Exported ${filteredEntries.length} records to JSON.`
+    );
+  }, [filteredEntries, matchedProductsByThreatId, language, t, mode, isUk]);
 
   const openCreateModal = useCallback(() => {
     setSaveError(null);
@@ -315,7 +393,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
       setIsSaving(true);
       setSaveError(null);
       try {
-        if (isBuiltInThreatId(entry.id)) {
+        if (isBuiltInThreatId(entry.id) || entry.id.startsWith('weed_')) {
           const existsInCloud = Boolean(cloudEntries[entry.id]);
           const saved = await saveCropReferenceEntry(
             cloudUserUid,
@@ -371,61 +449,84 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
     [isAdmin, cloudUserUid, cloudEntries, isUk]
   );
 
+  const isAll = mode === 'all';
   const isPests = mode === 'pests';
-  const titleText = isPests
+  const isDiseases = mode === 'diseases';
+  const isWeeds = mode === 'weeds';
+
+  const titleText = isAll
+    ? isUk
+      ? 'Зведена база: хвороби, шкідники та бур’яни'
+      : 'Complete Threats Database: Diseases, Pests & Weeds'
+    : isPests
     ? isUk
       ? 'База даних шкідників'
       : 'Pests Database'
+    : isDiseases
+    ? isUk
+      ? 'База даних хвороб'
+      : 'Diseases Database'
     : isUk
-    ? 'База даних хвороб'
-    : 'Diseases Database';
+    ? 'База даних бур’янів'
+    : 'Weeds Database';
 
-  const subtitleText = isPests
+  const subtitleText = isAll
+    ? isUk
+      ? 'Повна база всіх хвороб, шкідників і бур’янів, зібрана з довідників культур, матриць фунгіцидів, інсектицидів і спектрів гербіцидів програми.'
+      : 'Complete unified catalog of all diseases, pests, and weeds compiled across crop references, fungicide/insecticide matrices, and herbicide spectra.'
+    : isPests
     ? isUk
       ? 'Класифікація овочевих шкідників на листових, ґрунтових та змішаних із діагностикою й ефективними препаратами.'
       : 'Vegetable pests classified as foliar, soil-dwelling, or combined with diagnostics and effective products.'
+    : isDiseases
+    ? isUk
+      ? 'Класифікація хвороб овочевих культур на листові, ґрунтові (кореневі) та змішані з переліком діючих речовин і фунгіцидів.'
+      : 'Vegetable diseases classified as foliar, soil/root-borne, or combined with effective active ingredients and fungicides.'
     : isUk
-    ? 'Класифікація хвороб овочевих культур на листові, ґрунтові (кореневі) та змішані з переліком діючих речовин і фунгіцидів.'
-    : 'Vegetable diseases classified as foliar, soil/root-borne, or combined with effective active ingredients and fungicides.';
+    ? 'Усі види бур’янів, зібрані зі спектрів гербіцидів та довідника культур програми: біогрупи, діагностика й чутливі препарати.'
+    : 'All weed species compiled from the program’s herbicide spectra and crop references, grouped by biology with matching herbicides.';
 
-  const habitatOptions: Array<{
-    key: HabitatFilter;
-    label: string;
-    count: number;
-  }> = [
-    {
-      key: 'all',
-      label: isUk ? 'Усі' : 'All',
-      count: counts.total,
-    },
-    {
-      key: 'foliar',
-      label: isPests
-        ? isUk
-          ? 'Листові'
-          : 'Foliar'
-        : isUk
-        ? 'Листові'
-        : 'Foliar',
-      count: counts.foliar,
-    },
+  const habitatOptions: Array<{ key: HabitatFilter; label: string; count: number }> = [
+    { key: 'all', label: isUk ? 'Усі' : 'All', count: counts.total },
+    { key: 'foliar', label: isUk ? 'Листові' : 'Foliar', count: counts.foliar },
     {
       key: 'soil',
-      label: isPests
-        ? isUk
-          ? 'Ґрунтові'
-          : 'Soil'
-        : isUk
-        ? 'Ґрунтові'
-        : 'Soil-borne',
+      label: isPests ? (isUk ? 'Ґрунтові' : 'Soil') : isUk ? 'Ґрунтові' : 'Soil-borne',
       count: counts.soil,
     },
+    { key: 'both', label: isUk ? 'Листові + ґрунтові' : 'Foliar + soil', count: counts.both },
+  ];
+
+  const weedGroupOptions: Array<{ key: WeedGroupFilter; label: string; count: number }> = [
+    { key: 'all', label: isUk ? 'Усі бур’яни' : 'All weeds', count: counts.total },
     {
-      key: 'both',
-      label: isUk ? 'Листові + ґрунтові' : 'Foliar + soil',
-      count: counts.both,
+      key: 'annualBroadleaf',
+      label: isUk ? 'Однорічні дводольні' : 'Annual broadleaves',
+      count: counts.annualBroadleaf,
+    },
+    {
+      key: 'annualGrass',
+      label: isUk ? 'Однорічні злакові' : 'Annual grasses',
+      count: counts.annualGrass,
+    },
+    {
+      key: 'perennial',
+      label: isUk ? 'Багаторічні / дворічні' : 'Perennials / biennials',
+      count: counts.perennial,
     },
   ];
+
+  const getCategoryLabel = (cat: CropThreatCategory): string => {
+    if (cat === 'diseases') return isUk ? 'Хвороба' : 'Disease';
+    if (cat === 'pests') return isUk ? 'Шкідник' : 'Pest';
+    return isUk ? 'Бур’ян' : 'Weed';
+  };
+
+  const getCategoryTextTone = (cat: CropThreatCategory): string => {
+    if (cat === 'diseases') return 'text-rose-700 dark:text-rose-300';
+    if (cat === 'pests') return 'text-amber-700 dark:text-amber-300';
+    return 'text-emerald-700 dark:text-emerald-300';
+  };
 
   const getZoneTextTone = (zone: ThreatHabitatZone): string => {
     if (zone === 'soil') return 'text-amber-700 dark:text-amber-300';
@@ -433,20 +534,23 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
     return 'text-emerald-700 dark:text-emerald-300';
   };
 
-  const getZoneDotColor = (zone: ThreatHabitatZone): string => {
-    if (zone === 'soil') return 'bg-amber-600 dark:bg-amber-400';
-    if (zone === 'both') return 'bg-indigo-600 dark:bg-indigo-400';
-    return 'bg-emerald-600 dark:bg-emerald-400';
+  const getWeedGroupTextTone = (group: WeedLifeFormGroup): string => {
+    if (group === 'perennial') return 'text-amber-700 dark:text-amber-300';
+    if (group === 'annualGrass') return 'text-sky-700 dark:text-sky-300';
+    return 'text-emerald-700 dark:text-emerald-300';
   };
+
+  const createModalInitialCategory: CropThreatCategory =
+    mode === 'pests' ? 'pests' : mode === 'weeds' ? 'weeds' : 'diseases';
 
   return (
     <div className="space-y-5">
       {/* Header & Mode Switcher */}
       <div className="bg-white dark:bg-[#11192b] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
                 {titleText}
               </h2>
               {isLoadingCloud && (
@@ -460,44 +564,77 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {/* Switch between Pests DB and Diseases DB */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Segmented Mode Switcher: All / Diseases / Pests / Weeds */}
             <div
-              className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200/80 dark:border-slate-800"
+              className="inline-flex flex-wrap items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200/80 dark:border-slate-800"
               role="tablist"
               aria-label={isUk ? 'Вибір бази даних' : 'Select database'}
             >
+              {(
+                [
+                  { id: 'all', label: isUk ? 'Усі' : 'All', count: tabCounts.total },
+                  { id: 'diseases', label: isUk ? 'Хвороби' : 'Diseases', count: tabCounts.diseases },
+                  { id: 'pests', label: isUk ? 'Шкідники' : 'Pests', count: tabCounts.pests },
+                  { id: 'weeds', label: isUk ? 'Бур’яни' : 'Weeds', count: tabCounts.weeds },
+                ] as Array<{ id: UnifiedThreatDbMode; label: string; count: number }>
+              ).map((tab) => {
+                const selected = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => onSwitchMode(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      selected
+                        ? 'bg-white dark:bg-[#19243b] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab.label}{' '}
+                    <span className="text-slate-400 dark:text-slate-500 tabular-nums">
+                      ({tab.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Export Controls */}
+            <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
-                role="tab"
-                aria-selected={isPests}
-                onClick={() => onSwitchMode('pests')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                  isPests
-                    ? 'bg-white dark:bg-[#19243b] text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                onClick={handleExportCsv}
+                disabled={filteredEntries.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162038] hover:border-emerald-500 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
+                title={isUk ? 'Завантажити базу у форматі CSV для Excel' : 'Download database as CSV'}
               >
-                {isUk ? 'Шкідники' : 'Pests'}{' '}
-                <span className="text-slate-400 dark:text-slate-500 tabular-nums">
-                  ({isPests ? counts.total : otherModeCount})
-                </span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"
+                  />
+                </svg>
+                <span>{isUk ? 'CSV' : 'CSV'}</span>
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={!isPests}
-                onClick={() => onSwitchMode('diseases')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                  !isPests
-                    ? 'bg-white dark:bg-[#19243b] text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                onClick={handleExportJson}
+                disabled={filteredEntries.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162038] hover:border-emerald-500 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
+                title={isUk ? 'Завантажити базу у форматі JSON' : 'Download database as JSON'}
               >
-                {isUk ? 'Хвороби' : 'Diseases'}{' '}
-                <span className="text-slate-400 dark:text-slate-500 tabular-nums">
-                  ({!isPests ? counts.total : otherModeCount})
-                </span>
+                <span>JSON</span>
               </button>
             </div>
 
@@ -505,7 +642,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -522,9 +659,17 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                     ? isUk
                       ? 'Додати шкідника'
                       : 'Add pest'
+                    : isDiseases
+                    ? isUk
+                      ? 'Додати хворобу'
+                      : 'Add disease'
+                    : isWeeds
+                    ? isUk
+                      ? 'Додати бур’ян'
+                      : 'Add weed'
                     : isUk
-                    ? 'Додати хворобу'
-                    : 'Add disease'}
+                    ? 'Додати запис'
+                    : 'Add entry'}
                 </span>
               </button>
             )}
@@ -533,49 +678,148 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
 
         {/* Unboxed Tabular Metrics Strip */}
         <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-2 sm:grid-cols-5 gap-4">
-          <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {isUk ? 'Усього в базі' : 'Total entries'}
-            </div>
-            <div className="text-xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
-              {counts.total}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{isPests ? (isUk ? 'Листові шкідники' : 'Foliar pests') : isUk ? 'Листові хвороби' : 'Foliar diseases'}</span>
-            </div>
-            <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
-              {counts.foliar}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>{isPests ? (isUk ? 'Ґрунтові шкідники' : 'Soil pests') : isUk ? 'Ґрунтові хвороби' : 'Soil diseases'}</span>
-            </div>
-            <div className="text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums mt-0.5">
-              {counts.soil}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-indigo-500" />
-              <span>{isUk ? 'Листові + ґрунтові' : 'Combined'}</span>
-            </div>
-            <div className="text-xl font-bold text-indigo-700 dark:text-indigo-300 tabular-nums mt-0.5">
-              {counts.both}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {isUk ? 'Високий ризик втрат' : 'High yield risk'}
-            </div>
-            <div className="text-xl font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
-              {counts.high}
-            </div>
-          </div>
+          {isAll ? (
+            <>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Усього в базі' : 'Total compiled'}
+                </div>
+                <div className="text-xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+                  {tabCounts.total}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Хвороби' : 'Diseases'}
+                </div>
+                <div className="text-xl font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
+                  {tabCounts.diseases}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Шкідники' : 'Pests'}
+                </div>
+                <div className="text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums mt-0.5">
+                  {tabCounts.pests}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Бур’яни' : 'Weeds'}
+                </div>
+                <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
+                  {tabCounts.weeds}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Високий ризик втрат' : 'High yield risk'}
+                </div>
+                <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
+                  {counts.high}
+                </div>
+              </div>
+            </>
+          ) : isWeeds ? (
+            <>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Усього бур’янів' : 'Total weeds'}
+                </div>
+                <div className="text-xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+                  {counts.total}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Однорічні дводольні' : 'Annual broadleaves'}
+                </div>
+                <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
+                  {counts.annualBroadleaf}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Однорічні злакові' : 'Annual grasses'}
+                </div>
+                <div className="text-xl font-bold text-sky-700 dark:text-sky-300 tabular-nums mt-0.5">
+                  {counts.annualGrass}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Багаторічні / дворічні' : 'Perennials / biennials'}
+                </div>
+                <div className="text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums mt-0.5">
+                  {counts.perennial}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Високий ризик втрат' : 'High yield risk'}
+                </div>
+                <div className="text-xl font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
+                  {counts.high}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Усього в базі' : 'Total entries'}
+                </div>
+                <div className="text-xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+                  {counts.total}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isPests
+                    ? isUk
+                      ? 'Листові шкідники'
+                      : 'Foliar pests'
+                    : isUk
+                    ? 'Листові хвороби'
+                    : 'Foliar diseases'}
+                </div>
+                <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
+                  {counts.foliar}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isPests
+                    ? isUk
+                      ? 'Ґрунтові шкідники'
+                      : 'Soil pests'
+                    : isUk
+                    ? 'Ґрунтові хвороби'
+                    : 'Soil diseases'}
+                </div>
+                <div className="text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums mt-0.5">
+                  {counts.soil}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Листові + ґрунтові' : 'Combined'}
+                </div>
+                <div className="text-xl font-bold text-indigo-700 dark:text-indigo-300 tabular-nums mt-0.5">
+                  {counts.both}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {isUk ? 'Високий ризик втрат' : 'High yield risk'}
+                </div>
+                <div className="text-xl font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
+                  {counts.high}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -586,7 +830,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
           <button
             type="button"
             onClick={() => setStatusBanner(null)}
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline"
+            className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
           >
             {isUk ? 'Закрити' : 'Dismiss'}
           </button>
@@ -596,41 +840,86 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
       {/* Filter Bar */}
       <div className="bg-white dark:bg-[#11192b] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Interactive Segmented Habitat Classification Filter */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {habitatOptions.map((opt) => {
-              const active = habitatFilter === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setHabitatFilter(opt.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
-                    active
-                      ? opt.key === 'soil'
-                        ? 'bg-amber-600 text-white border-amber-600'
-                        : opt.key === 'foliar'
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : opt.key === 'both'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                      : 'bg-white dark:bg-[#0d1424] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  <span className={`ml-1.5 tabular-nums ${active ? 'opacity-85' : 'text-slate-400 dark:text-slate-500'}`}>
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Interactive Sub-classification Filter */}
+          {isWeeds ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {weedGroupOptions.map((opt) => {
+                const active = weedGroupFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setWeedGroupFilter(opt.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? opt.key === 'perennial'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : opt.key === 'annualGrass'
+                          ? 'bg-sky-600 text-white border-sky-600'
+                          : opt.key === 'annualBroadleaf'
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                        : 'bg-white dark:bg-[#0d1424] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span
+                      className={`ml-1.5 tabular-nums ${
+                        active ? 'opacity-85' : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : isPests || isDiseases ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {habitatOptions.map((opt) => {
+                const active = habitatFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setHabitatFilter(opt.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? opt.key === 'soil'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : opt.key === 'foliar'
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : opt.key === 'both'
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                        : 'bg-white dark:bg-[#0d1424] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span
+                      className={`ml-1.5 tabular-nums ${
+                        active ? 'opacity-85' : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+              {isUk
+                ? `Показано записів: ${filteredEntries.length} із ${allEntries.length}`
+                : `Showing ${filteredEntries.length} of ${allEntries.length} records`}
+            </div>
+          )}
 
           <button
             type="button"
             onClick={toggleExpandAll}
             disabled={filteredEntries.length === 0}
-            className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors disabled:opacity-40 cursor-pointer"
+            className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors disabled:opacity-40 whitespace-nowrap cursor-pointer"
           >
             {allExpanded
               ? isUk
@@ -664,13 +953,21 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
-                isPests
+                isAll
+                  ? isUk
+                    ? 'Пошук хвороби, шкідника чи бур’яну за назвою, латиною, культурою або д.р.…'
+                    : 'Search disease, pest, or weed by name, Latin name, crop, or active ingredient…'
+                  : isPests
                   ? isUk
                     ? 'Пошук шкідника за назвою, латиною, культурою або д.р.…'
                     : 'Search pest by name, Latin name, crop, or active ingredient…'
+                  : isDiseases
+                  ? isUk
+                    ? 'Пошук хвороби за назвою, латиною, культурою або д.р.…'
+                    : 'Search disease by name, Latin name, crop, or active ingredient…'
                   : isUk
-                  ? 'Пошук хвороби за назвою, латиною, культурою або д.р.…'
-                  : 'Search disease by name, Latin name, crop, or active ingredient…'
+                  ? 'Пошук бур’яну за назвою, латиною, культурою або гербіцидом…'
+                  : 'Search weed by name, Latin name, crop, or herbicide…'
               }
               className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0d1424] text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
@@ -722,6 +1019,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
               type="button"
               onClick={() => {
                 setHabitatFilter('all');
+                setWeedGroupFilter('all');
                 setCropFilter('all');
                 setRiskFilter('all');
                 setSearchQuery('');
@@ -735,24 +1033,32 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#0d1424] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th className="py-3 pl-4 pr-3 w-10" aria-label={isUk ? 'Розгорнути' : 'Expand'} />
-                  <th className="py-3 px-3 min-w-[220px]">
-                    {isPests
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#0d1424] text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <th className="py-3 pl-4 pr-2 w-10" aria-label={isUk ? 'Розгорнути' : 'Expand'} />
+                  <th className="py-3 px-3 min-w-[230px]">
+                    {isAll
+                      ? isUk
+                        ? 'Об’єкт та латинська назва'
+                        : 'Organism & Latin name'
+                      : isPests
                       ? isUk
                         ? 'Шкідник та латинська назва'
                         : 'Pest & Latin name'
+                      : isDiseases
+                      ? isUk
+                        ? 'Хвороба та збудник'
+                        : 'Disease & pathogen'
                       : isUk
-                      ? 'Хвороба та збудник'
-                      : 'Disease & pathogen'}
+                      ? 'Бур’ян та латинська назва'
+                      : 'Weed & Latin name'}
                   </th>
-                  <th className="py-3 px-3 min-w-[175px]">
+                  <th className="py-3 px-3 min-w-[180px]">
                     {isUk ? 'Класифікація та група' : 'Classification & group'}
                   </th>
                   <th className="py-3 px-3 min-w-[180px]">
                     {isUk ? 'Уражувані культури' : 'Affected crops'}
                   </th>
-                  <th className="py-3 px-3 min-w-[140px]">
+                  <th className="py-3 px-3 min-w-[150px]">
                     {isUk ? 'Захист у програмі' : 'Catalog protection'}
                   </th>
                   <th className="py-3 pl-3 pr-4 text-right min-w-[110px]">
@@ -762,7 +1068,9 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
                 {filteredEntries.map((entry) => {
+                  const isEntryWeed = entry.category === 'weeds';
                   const zone = getEffectiveThreatHabitatZone(entry);
+                  const weedGroup = isEntryWeed ? getWeedLifeFormGroup(entry) : null;
                   const isExpanded = Boolean(expandedIds[entry.id]);
                   const matchedProducts = matchedProductsByThreatId[entry.id] || [];
                   const effectiveAis =
@@ -807,7 +1115,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                           </span>
                         </td>
 
-                        {/* Name + Latin */}
+                        {/* Name + Latin + Unboxed Metadata */}
                         <td className="py-3.5 px-3 align-top">
                           <div className="font-semibold text-slate-900 dark:text-white leading-snug">
                             {isUk ? entry.nameUk : entry.nameEn}
@@ -818,6 +1126,16 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                             </div>
                           )}
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                            {isAll && (
+                              <>
+                                <span className={`font-semibold ${getCategoryTextTone(entry.category)}`}>
+                                  {getCategoryLabel(entry.category)}
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                                  ·
+                                </span>
+                              </>
+                            )}
                             <span
                               className={
                                 entry.riskLevel === 'high'
@@ -835,7 +1153,9 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                             </span>
                             {entry.imageDataUrls && entry.imageDataUrls.length > 0 && (
                               <>
-                                <span className="text-slate-300 dark:text-slate-600">·</span>
+                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                                  ·
+                                </span>
                                 <span className="text-slate-500 dark:text-slate-400 tabular-nums">
                                   {isUk
                                     ? `Фото: ${entry.imageDataUrls.length}`
@@ -845,7 +1165,9 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                             )}
                             {isAdmin && (entry.isCustom || entry.isOverridden) && (
                               <>
-                                <span className="text-slate-300 dark:text-slate-600">·</span>
+                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                                  ·
+                                </span>
                                 <span className="text-indigo-600 dark:text-indigo-300 font-medium">
                                   {entry.isCustom
                                     ? isUk
@@ -860,16 +1182,25 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                           </div>
                         </td>
 
-                        {/* Habitat Classification + Subtype */}
+                        {/* Classification + Subtype */}
                         <td className="py-3.5 px-3 align-top">
-                          <div
-                            className={`inline-flex items-center gap-1.5 font-semibold text-xs sm:text-[13px] ${getZoneTextTone(
-                              zone
-                            )}`}
-                          >
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${getZoneDotColor(zone)}`} />
-                            <span>{getHabitatZoneLabel(zone, entry.category, language)}</span>
-                          </div>
+                          {isEntryWeed && weedGroup ? (
+                            <div
+                              className={`font-semibold text-xs sm:text-[13px] ${getWeedGroupTextTone(
+                                weedGroup
+                              )}`}
+                            >
+                              {getWeedLifeFormLabel(weedGroup, language)}
+                            </div>
+                          ) : (
+                            <div
+                              className={`font-semibold text-xs sm:text-[13px] ${getZoneTextTone(
+                                zone
+                              )}`}
+                            >
+                              {getHabitatZoneLabel(zone, entry.category, language)}
+                            </div>
+                          )}
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             {isUk ? entry.subTypeUk : entry.subTypeEn}
                           </div>
@@ -905,7 +1236,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                               ? `Препаратів у базі: ${matchedProducts.length}`
                               : `Catalog products: ${matchedProducts.length}`}
                           </div>
-                          {zone !== 'foliar' && soilCapableProductCount > 0 && (
+                          {!isEntryWeed && zone !== 'foliar' && soilCapableProductCount > 0 && (
                             <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">
                               {isUk
                                 ? `Із ґрунтовим внесенням: ${soilCapableProductCount}`
@@ -954,12 +1285,28 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                               {/* Top bar inside expanded row */}
                               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                                  <span className={`font-semibold ${getZoneTextTone(zone)}`}>
-                                    {getHabitatZoneLabel(zone, entry.category, language)}
+                                  <span className={`font-semibold ${getCategoryTextTone(entry.category)}`}>
+                                    {getCategoryLabel(entry.category)}
                                   </span>
-                                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  {isEntryWeed && weedGroup ? (
+                                    <span className={`font-semibold ${getWeedGroupTextTone(weedGroup)}`}>
+                                      {getWeedLifeFormLabel(weedGroup, language)}
+                                    </span>
+                                  ) : (
+                                    <span className={`font-semibold ${getZoneTextTone(zone)}`}>
+                                      {getHabitatZoneLabel(zone, entry.category, language)}
+                                    </span>
+                                  )}
+                                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                    ·
+                                  </span>
                                   <span>{isUk ? entry.subTypeUk : entry.subTypeEn}</span>
-                                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                    ·
+                                  </span>
                                   <span>
                                     {isUk ? 'Культури: ' : 'Crops: '}
                                     <span className="text-slate-800 dark:text-slate-200 font-medium">
@@ -997,7 +1344,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                               {/* Description & Field Identification */}
                               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                                 <div className="lg:col-span-5 space-y-3">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                     {isUk ? 'Біологія та шкодочинність' : 'Biology & impact'}
                                   </h4>
                                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
@@ -1016,17 +1363,16 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                                 </div>
 
                                 <div className="lg:col-span-7 space-y-2.5">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                     {isUk
                                       ? 'Ознаки ідентифікації в полі'
                                       : 'Field identification signs'}
                                   </h4>
-                                  <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">
+                                  <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-200 list-disc pl-4">
                                     {(isUk ? entry.identificationUk : entry.identificationEn).map(
                                       (sign, idx) => (
-                                        <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                                          <span className="mt-2 w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-                                          <span>{sign}</span>
+                                        <li key={idx} className="leading-relaxed">
+                                          {sign}
                                         </li>
                                       )
                                     )}
@@ -1047,6 +1393,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                                             <img
                                               src={url}
                                               alt={caption || entry.nameUk}
+                                              referrerPolicy="no-referrer"
                                               className="w-full h-28 object-cover group-hover:scale-[1.03] transition-transform"
                                             />
                                             {caption && (
@@ -1065,7 +1412,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                               {/* Effective Active Ingredients */}
                               {effectiveAis.length > 0 && (
                                 <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                     {isUk
                                       ? 'Ефективні діючі речовини та класи резистентності'
                                       : 'Effective active ingredients & resistance groups'}
@@ -1098,10 +1445,10 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                               )}
 
                               {/* Matched Products from Live Catalog */}
-                              {matchedProducts.length > 0 && (
+                              {matchedProducts.length > 0 ? (
                                 <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                                       {isUk
                                         ? `Препарати в каталозі програми (${matchedProducts.length})`
                                         : `Matching catalog products (${matchedProducts.length})`}
@@ -1164,7 +1511,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                                             </span>
                                             {methodSummary && (
                                               <>
-                                                <span className="text-slate-300 dark:text-slate-700">
+                                                <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                                                   ·
                                                 </span>
                                                 <span className="text-slate-500 dark:text-slate-400">
@@ -1174,7 +1521,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                                             )}
                                             {prod.extraNote && (
                                               <>
-                                                <span className="text-slate-300 dark:text-slate-700">
+                                                <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                                                   ·
                                                 </span>
                                                 <span className="text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -1188,7 +1535,13 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
                                     })}
                                   </div>
                                 </div>
-                              )}
+                              ) : isEntryWeed ? (
+                                <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                                  {isUk
+                                    ? 'У спектрах вибіркових овочевих гербіцидів цей бур’ян зазначений переважно як стійкий — рекомендується контроль у сівозміні, міжрядними обробками або системними препаратами після збирання.'
+                                    : 'Listed predominantly as tolerant/resistant in selective vegetable herbicide spectra — manage via rotation, cultivation, or post-harvest systemic treatments.'}
+                                </div>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -1217,6 +1570,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
             <img
               src={lightboxPhoto.url}
               alt={lightboxPhoto.caption || titleText}
+              referrerPolicy="no-referrer"
               className="max-h-[82vh] max-w-full rounded-xl object-contain shadow-2xl"
             />
             {lightboxPhoto.caption && (
@@ -1240,7 +1594,7 @@ const ThreatDatabaseView: React.FC<ThreatDatabaseViewProps> = ({
         <CropThreatEditorModal
           isOpen={editorState.isOpen}
           mode={editorState.mode}
-          initialCategory={mode}
+          initialCategory={createModalInitialCategory}
           initialCrop={cropFilter === 'all' ? null : cropFilter}
           initialEntry={editorState.entry}
           focusSection={editorState.focusSection}
