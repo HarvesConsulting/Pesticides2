@@ -15,6 +15,7 @@ import { getProductResistanceSummary } from '../services/resistanceService';
 import ResistanceClassBadge from './ResistanceClassBadge';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 import CollapsibleInfo from './CollapsibleInfo';
+import BaseScheduleCalendar from './BaseScheduleCalendar';
 
 interface WeeklySchedulesViewProps {
   savedPlans: SavedPlan[];
@@ -46,6 +47,7 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
   const [selectedFieldFilter, setSelectedFieldFilter] = useState<string>('ALL');
   const [selectedCropFilter, setSelectedCropFilter] = useState<string>('ALL');
   const [selectedWeekFilter, setSelectedWeekFilter] = useState<string>('ALL');
+  const [scheduleViewMode, setScheduleViewMode] = useState<'table' | 'calendar'>('table');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
   const [exportingPdfKey, setExportingPdfKey] = useState<string | null>(null);
@@ -589,52 +591,87 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
             />
           </div>
 
-          {visibleWeeks.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+            <div
+              role="group"
+              aria-label={language === 'uk' ? 'Режим перегляду графіка' : 'Schedule view mode'}
+              className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-[#0e1526] border border-slate-200 dark:border-slate-700 shrink-0"
+            >
               <button
                 type="button"
-                onClick={() => void handleExportWeeksToPdf(visibleWeeks, 'FILTERED')}
-                disabled={exportingPdfKey !== null}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white shadow-sm whitespace-nowrap shrink-0 transition-colors"
+                onClick={() => setScheduleViewMode('table')}
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap transition-colors ${
+                  scheduleViewMode === 'table'
+                    ? 'bg-white dark:bg-[#162038] text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="w-4 h-4 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
-                <span>
-                  {exportingPdfKey === 'FILTERED'
-                    ? t('exportingPdfBtn')
-                    : selectedWeekFilter !== 'ALL'
-                      ? t('saveWeekPdfBtn')
-                      : t('saveFilteredWeeksPdfBtn')}
-                </span>
+                <span>{language === 'uk' ? 'Таблиця' : 'Table'}</span>
               </button>
               <button
                 type="button"
-                onClick={expandAllWeeks}
-                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
+                onClick={() => setScheduleViewMode('calendar')}
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap transition-colors ${
+                  scheduleViewMode === 'calendar'
+                    ? 'bg-white dark:bg-[#162038] text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                {t('expandAllWeeks')}
-              </button>
-              <button
-                type="button"
-                onClick={collapseAllWeeks}
-                className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
-              >
-                {t('collapseAllWeeks')}
+                <span>{language === 'uk' ? 'Календар' : 'Calendar'}</span>
               </button>
             </div>
-          )}
+
+            {visibleWeeks.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleExportWeeksToPdf(visibleWeeks, 'FILTERED')}
+                  disabled={exportingPdfKey !== null}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white shadow-sm whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-4 h-4 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                    />
+                  </svg>
+                  <span>
+                    {exportingPdfKey === 'FILTERED'
+                      ? t('exportingPdfBtn')
+                      : selectedWeekFilter !== 'ALL'
+                        ? t('saveWeekPdfBtn')
+                        : t('saveFilteredWeeksPdfBtn')}
+                  </span>
+                </button>
+                {scheduleViewMode === 'table' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={expandAllWeeks}
+                      className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {t('expandAllWeeks')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={collapseAllWeeks}
+                      className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {t('collapseAllWeeks')}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -672,6 +709,16 @@ const WeeklySchedulesView: React.FC<WeeklySchedulesViewProps> = ({
             <span>{t('createProtectionSystemCta')}</span>
           </button>
         </div>
+      ) : scheduleViewMode === 'calendar' ? (
+        <BaseScheduleCalendar
+          weeks={weeks}
+          selectedWeekFilter={selectedWeekFilter}
+          exportingPdfKey={exportingPdfKey}
+          onLoadPlan={onLoadPlan}
+          onExportWeekPdf={(week, triggerKey) => void handleExportWeeksToPdf([week], triggerKey)}
+          onOpenOperationalLevel={onOpenOperationalLevel}
+          getStageLabel={getStageLabel}
+        />
       ) : visibleWeeks.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center">
           <p className="text-gray-600 text-sm">{t('noFilteredWeeklyEvents')}</p>
