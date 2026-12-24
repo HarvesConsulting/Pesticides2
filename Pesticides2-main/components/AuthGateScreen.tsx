@@ -9,28 +9,39 @@ import {
   shareLinkNatively,
   wasExplicitLogoutInSession,
 } from '../utils/inAppBrowser';
+import {
+  BrowserSavedAccount,
+  loadGoogleIdentityScript,
+} from '../utils/browserAccountProfiles';
 
 export interface RememberedGoogleAccountHint {
   email: string;
   displayName?: string;
   photoURL?: string;
+  farmName?: string;
+  region?: string;
 }
 
 export interface GoogleSignInOptions {
   forceAccountPicker?: boolean;
   loginHint?: string;
   silentIfBlocked?: boolean;
+  bindLocalProfileId?: string;
 }
 
 interface AuthGateScreenProps {
   isAuthReady: boolean;
   firebaseUser: User | null;
-  rememberedAccount: RememberedGoogleAccountHint | null;
+  rememberedAccounts: BrowserSavedAccount[];
+  browserLocalProfiles: BrowserSavedAccount[];
+  oauthClientId?: string;
   isGoogleSigningIn: boolean;
   authError: string | null;
   isDarkMode: boolean;
   onToggleThemeMode: () => void;
   onSignInGoogle: (options?: GoogleSignInOptions) => Promise<User | null>;
+  onSignInGoogleIdToken: (idToken: string, bindLocalProfileId?: string) => Promise<User | null>;
+  onRemoveRememberedAccount: (email: string) => void;
   onLogout: () => void;
 }
 
@@ -44,9 +55,13 @@ function getSafeAvatarUrl(url?: string): string | null {
   }
 }
 
-function getAccountInitial(account: RememberedGoogleAccountHint): string {
-  const source = (account.displayName || account.email || 'G').trim();
-  return source.charAt(0).toUpperCase() || 'G';
+function getAccountInitials(name?: string, email?: string): string {
+  const source = (name || email || 'G').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase() || 'G';
 }
 
 const GoogleLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
@@ -70,28 +85,58 @@ const GoogleLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5
   </svg>
 );
 
+const CheckIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    aria-hidden="true"
+  >
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+  </svg>
+);
+
 const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   isAuthReady,
   firebaseUser,
-  rememberedAccount,
+  rememberedAccounts,
+  browserLocalProfiles,
+  oauthClientId,
   isGoogleSigningIn,
   authError,
   isDarkMode,
   onToggleThemeMode,
   onSignInGoogle,
+  onSignInGoogleIdToken,
+  onRemoveRememberedAccount,
   onLogout,
 }) => {
   const { language, setLanguage } = useTranslation();
   const isUk = language === 'uk';
   const isUnverifiedAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const [activeSignInAccountId, setActiveSignInAccountId] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [showDirectIosLinks, setShowDirectIosLinks] = useState(false);
   const [isAutoRedirectingToBrowser, setIsAutoRedirectingToBrowser] = useState(false);
   const [arrivedFromExternalRedirect, setArrivedFromExternalRedirect] = useState(false);
+  const [isGisButtonReady, setIsGisButtonReady] = useState(false);
+
   const hasTriggeredAutoAuthRef = useRef(false);
+  const gisButtonHostRef = useRef<HTMLDivElement | null>(null);
+  const onSignInGoogleIdTokenRef = useRef(onSignInGoogleIdToken);
+  onSignInGoogleIdTokenRef.current = onSignInGoogleIdToken;
 
   const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
+
+  useEffect(() => {
+    if (!isGoogleSigningIn) {
+      setActiveSignInAccountId(null);
+    }
+  }, [isGoogleSigningIn]);
 
   // Step 1: On first open inside Android in-app browsers (TikTok, Instagram, Facebook, etc.),
   // automatically redirect once into the system browser where the user's Google profile is saved.
@@ -114,27 +159,22 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
     return () => window.clearTimeout(timer);
   }, [isAuthReady, firebaseUser, inAppBrowser]);
 
-  // Step 2: Once opened in the regular browser (after redirect or with a saved browser profile),
-  // attempt seamless sign-in using the browser's saved Google profile without asking for login/password.
+  // Step 2: After returning from an external browser handoff (?auto_auth=1),
+  // trigger seamless sign-in automatically once.
   useEffect(() => {
     if (!isAuthReady || firebaseUser || isGoogleSigningIn) return;
     if (inAppBrowser.isInAppBrowser) return;
     if (hasTriggeredAutoAuthRef.current) return;
 
     const fromRedirect = consumeAutoAuthQueryParam();
-    if (fromRedirect) {
-      setArrivedFromExternalRedirect(true);
-    }
+    if (!fromRedirect) return;
 
-    const shouldAutoPrompt =
-      fromRedirect || (Boolean(rememberedAccount?.email) && !wasExplicitLogoutInSession());
-
-    if (!shouldAutoPrompt) return;
+    setArrivedFromExternalRedirect(true);
     hasTriggeredAutoAuthRef.current = true;
 
     void onSignInGoogle({
       forceAccountPicker: false,
-      loginHint: rememberedAccount?.email,
+      loginHint: rememberedAccounts[0]?.email,
       silentIfBlocked: true,
     });
   }, [
@@ -142,12 +182,99 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
     firebaseUser,
     isGoogleSigningIn,
     inAppBrowser.isInAppBrowser,
-    rememberedAccount,
+    rememberedAccounts,
     onSignInGoogle,
   ]);
 
-  const safeAvatarUrl =
-    rememberedAccount && !avatarFailed ? getSafeAvatarUrl(rememberedAccount.photoURL) : null;
+  // Step 3: Initialize Google Identity Services (FedCM / One Tap + personalized "Continue as <Name>" button)
+  // on first visit so Chrome/Edge/Safari surfaces the browser-saved Google account directly.
+  useEffect(() => {
+    if (!isAuthReady || firebaseUser || inAppBrowser.isInAppBrowser) return;
+    const trimmedClientId = (oauthClientId || '').trim();
+    if (!trimmedClientId) return;
+
+    let cancelled = false;
+
+    void loadGoogleIdentityScript().then((loaded) => {
+      if (cancelled || !loaded || !window.google?.accounts?.id) return;
+
+      const gis = window.google.accounts.id;
+      try {
+        gis.initialize({
+          client_id: trimmedClientId,
+          callback: (response) => {
+            if (response?.credential) {
+              setActiveSignInAccountId('gis');
+              void onSignInGoogleIdTokenRef.current(
+                response.credential,
+                browserLocalProfiles[0]?.localProfileId
+              );
+            }
+          },
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          use_fedcm_for_prompt: true,
+          context: 'signin',
+          itp_support: true,
+        });
+
+        // Probe GIS on this origin via One Tap / FedCM prompt (only show personalized GIS button
+        // if this origin is authorized for the OAuth client, preventing any origin_mismatch errors).
+        if (!wasExplicitLogoutInSession()) {
+          gis.prompt((notification) => {
+            if (cancelled) return;
+            if (notification.isDisplayed?.()) {
+              setIsGisButtonReady(true);
+              return;
+            }
+            if (notification.isNotDisplayed?.()) {
+              const reason = notification.getNotDisplayedReason?.() || '';
+              if (
+                reason === 'suppressed_by_user' ||
+                reason === 'opt_out_or_no_session' ||
+                reason === 'skipped_moment'
+              ) {
+                setIsGisButtonReady(true);
+              }
+            }
+          });
+        }
+      } catch {
+        // Fallback smoothly to Firebase Auth popup buttons
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      try {
+        window.google?.accounts?.id?.cancel();
+      } catch {
+        // ignore cleanup errors
+      }
+    };
+  }, [isAuthReady, firebaseUser, inAppBrowser.isInAppBrowser, oauthClientId, browserLocalProfiles]);
+
+  // Render Google's native personalized button ("Продовжити як <Account Name>") once GIS origin is verified
+  useEffect(() => {
+    if (!isGisButtonReady || !gisButtonHostRef.current || !window.google?.accounts?.id) return;
+    const host = gisButtonHostRef.current;
+    host.innerHTML = '';
+    const buttonWidth = Math.min(Math.max(host.clientWidth || 360, 260), 400);
+    try {
+      window.google.accounts.id.renderButton(host, {
+        type: 'standard',
+        theme: isDarkMode ? 'filled_black' : 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'rectangular',
+        logo_alignment: 'left',
+        width: buttonWidth,
+        locale: isUk ? 'uk' : 'en',
+      });
+    } catch {
+      setIsGisButtonReady(false);
+    }
+  }, [isGisButtonReady, isDarkMode, isUk]);
 
   const targetShareUrl =
     inAppBrowser.externalBrowserUrl || inAppBrowser.currentUrl || window.location.href;
@@ -161,13 +288,25 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   };
 
   const handleNativeShare = async () => {
-    const shared = await shareLinkNatively(
-      targetShareUrl,
-      'Crop Protection'
-    );
+    const shared = await shareLinkNatively(targetShareUrl, 'Crop Protection');
     if (!shared) {
       await handleCopyLink();
     }
+  };
+
+  const handleAccountClick = (account: BrowserSavedAccount) => {
+    setActiveSignInAccountId(account.id);
+    if (account.source === 'google' && account.email) {
+      void onSignInGoogle({
+        loginHint: account.email,
+        forceAccountPicker: false,
+      });
+      return;
+    }
+    void onSignInGoogle({
+      forceAccountPicker: false,
+      bindLocalProfileId: account.localProfileId,
+    });
   };
 
   const targetBrowserName = inAppBrowser.isIOS ? 'Safari' : 'Chrome';
@@ -180,6 +319,8 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
       : isUk
       ? '«Відкрити в браузері»'
       : '«Open in browser»';
+
+  const hasSavedAccounts = rememberedAccounts.length > 0 || browserLocalProfiles.length > 0;
 
   // Dedicated, distraction-free professional handoff experience for TikTok / Instagram / Facebook WebViews
   if (isAuthReady && !firebaseUser && inAppBrowser.isInAppBrowser) {
@@ -257,8 +398,8 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 {isUk
-                  ? `У ${targetBrowserName} підтягнеться ваш збережений профіль Google — вхід відбудеться миттєво, без логіна та пароля.`
-                  : `${targetBrowserName} uses your saved Google profile for instant sign-in with no password required.`}
+                  ? `У ${targetBrowserName} підтягнеться ваш збережений профіль Google — вхід відбудеться миттєво, без ручного введення даних.`
+                  : `${targetBrowserName} uses your saved Google profile for instant sign-in with no manual entry.`}
               </p>
             </div>
 
@@ -314,7 +455,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               </div>
             </div>
 
-            {/* Platform-Specific Working Actions (Zero Broken Buttons!) */}
+            {/* Platform-Specific Working Actions */}
             <div className="space-y-2.5">
               {inAppBrowser.isAndroid ? (
                 <>
@@ -374,7 +515,6 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                 </>
               ) : (
                 <>
-                  {/* iOS reliable primary action: 1-tap copy with instant feedback */}
                   <button
                     type="button"
                     onClick={() => void handleCopyLink()}
@@ -386,17 +526,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   >
                     {linkCopied ? (
                       <>
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="w-4 h-4 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                          aria-hidden="true"
-                        >
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckIcon className="w-4 h-4 shrink-0" />
                         <span>
                           {isUk
                             ? 'Посилання скопійовано — вставте в Safari'
@@ -456,7 +586,6 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                     </button>
                   )}
 
-                  {/* Optional secondary deep-link triggers for iOS apps that allow URL schemes */}
                   {(inAppBrowser.iosSafariUrl || inAppBrowser.iosChromeUrl) && (
                     <div className="pt-1 text-center">
                       <button
@@ -543,16 +672,54 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               type="button"
               onClick={onToggleThemeMode}
               className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192b] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#19243b] transition-colors"
-              aria-label={isDarkMode ? (isUk ? 'Денний режим' : 'Light mode') : (isUk ? 'Нічний режим' : 'Dark mode')}
-              title={isDarkMode ? (isUk ? 'Денний режим' : 'Light mode') : (isUk ? 'Нічний режим' : 'Dark mode')}
+              aria-label={
+                isDarkMode
+                  ? isUk
+                    ? 'Денний режим'
+                    : 'Light mode'
+                  : isUk
+                  ? 'Нічний режим'
+                  : 'Dark mode'
+              }
+              title={
+                isDarkMode
+                  ? isUk
+                    ? 'Денний режим'
+                    : 'Light mode'
+                  : isUk
+                  ? 'Нічний режим'
+                  : 'Dark mode'
+              }
             >
               {isDarkMode ? (
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4 text-amber-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+                  />
                 </svg>
               ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
+                  />
                 </svg>
               )}
             </button>
@@ -574,7 +741,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
           <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
             <div className="w-8 h-8 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
             <span className="text-sm font-medium">
-              {isUk ? 'Відновлення сесії браузера…' : 'Restoring browser session…'}
+              {isUk ? 'Відновлення профілю з браузера…' : 'Restoring browser profile…'}
             </span>
           </div>
         ) : (
@@ -598,20 +765,24 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                 </svg>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {isUk ? 'Швидкий вхід через Google' : 'Quick sign-in with Google'}
+                {isUk ? 'Вхід у профіль' : 'Sign in to your profile'}
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {isUk
-                  ? 'Без введення логіна та пароля — використовується акаунт Google, вже збережений у вашому браузері.'
-                  : 'No username or password required — uses the Google account already saved in your browser.'}
+                {hasSavedAccounts
+                  ? isUk
+                    ? 'Натисніть на ваш акаунт, збережений у браузері — дані профілю підтягнуться автоматично без ручного введення.'
+                    : 'Click your browser-saved account below — your profile data binds automatically with no manual entry.'
+                  : isUk
+                  ? 'Оберіть ваш акаунт із браузера — профіль прив’яжеться автоматично без заповнення форм, логіна та пароля.'
+                  : 'Choose your browser account — your profile binds automatically with no forms or passwords.'}
               </p>
             </div>
 
             {arrivedFromExternalRedirect && !authError && (
               <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
                 {isUk
-                  ? 'Чудово — сайт відкрито у браузері! Натисніть кнопку нижче, щоб миттєво увійти через збережений профіль Google.'
-                  : 'Great — opened in your browser! Tap below to sign in instantly with your saved Google profile.'}
+                  ? 'Чудово — сайт відкрито у браузері! Натисніть на ваш акаунт нижче, щоб миттєво увійти в профіль.'
+                  : 'Great — opened in your browser! Tap your account below to enter your profile instantly.'}
               </div>
             )}
 
@@ -652,83 +823,258 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
             )}
 
             <div className="space-y-3">
-              {rememberedAccount ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onSignInGoogle({
-                        loginHint: rememberedAccount.email,
-                        forceAccountPicker: false,
-                      })
-                    }
-                    disabled={isGoogleSigningIn}
-                    className="w-full min-h-[54px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 shadow-xs transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
-                  >
-                    {isGoogleSigningIn ? (
-                      <div className="w-full flex items-center justify-center gap-2.5 py-1">
-                        <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
-                        <span className="font-semibold text-sm text-slate-800">
-                          {isUk ? 'Виконується вхід…' : 'Signing in…'}
-                        </span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-3 min-w-0 text-left">
-                          {safeAvatarUrl ? (
-                            <img
-                              src={safeAvatarUrl}
-                              alt=""
-                              referrerPolicy="no-referrer"
-                              onError={() => setAvatarFailed(true)}
-                              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <span className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
-                              {getAccountInitial(rememberedAccount)}
-                            </span>
-                          )}
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-slate-900 truncate">
-                              {isUk
-                                ? `Продовжити як ${rememberedAccount.displayName || rememberedAccount.email.split('@')[0]}`
-                                : `Continue as ${rememberedAccount.displayName || rememberedAccount.email.split('@')[0]}`}
-                            </div>
-                            <div className="text-xs text-slate-500 truncate">
-                              {rememberedAccount.email}
-                            </div>
-                          </div>
-                        </div>
-                        <GoogleLogoIcon className="w-5 h-5 shrink-0" />
-                      </>
-                    )}
-                  </button>
+              {/* Saved Google accounts detected in browser */}
+              {rememberedAccounts.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                    {isUk ? 'Акаунти у вашому браузері' : 'Accounts in your browser'}
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void onSignInGoogle({ forceAccountPicker: true })}
-                    disabled={isGoogleSigningIn}
-                    className="w-full py-2 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors disabled:opacity-50"
-                  >
-                    {isUk ? 'Увійти через інший акаунт Google' : 'Use another Google account'}
-                  </button>
-                </>
-              ) : (
+                  {rememberedAccounts.map((account) => {
+                    const safeAvatarUrl =
+                      !failedAvatars[account.id] ? getSafeAvatarUrl(account.photoURL) : null;
+                    const isThisLoading =
+                      isGoogleSigningIn &&
+                      (activeSignInAccountId === account.id ||
+                        (activeSignInAccountId === null && rememberedAccounts[0]?.id === account.id));
+                    const metadataLine = [account.farmName, account.email]
+                      .filter(Boolean)
+                      .join(' · ');
+
+                    return (
+                      <div
+                        key={account.id}
+                        className="group flex items-stretch gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleAccountClick(account)}
+                          disabled={isGoogleSigningIn}
+                          className="flex-1 min-w-0 min-h-[58px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#152036] hover:bg-emerald-50/60 dark:hover:bg-[#1a2844] active:bg-emerald-50 disabled:opacity-60 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500/70 shadow-xs transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                        >
+                          {isThisLoading ? (
+                            <div className="w-full flex items-center justify-center gap-2.5 py-1">
+                              <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                              <span className="font-semibold text-sm text-slate-800 dark:text-slate-100">
+                                {isUk ? 'Вхід у профіль…' : 'Entering profile…'}
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-3 min-w-0 text-left">
+                                {safeAvatarUrl ? (
+                                  <img
+                                    src={safeAvatarUrl}
+                                    alt=""
+                                    referrerPolicy="no-referrer"
+                                    onError={() =>
+                                      setFailedAvatars((prev) => ({ ...prev, [account.id]: true }))
+                                    }
+                                    className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-600 shrink-0"
+                                  />
+                                ) : (
+                                  <span className="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                    {getAccountInitials(account.displayName, account.email)}
+                                  </span>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                    {account.displayName}
+                                  </div>
+                                  {metadataLine && (
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                      {metadataLine}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="hidden sm:inline text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                                  {isUk ? 'Увійти' : 'Sign in'}
+                                </span>
+                                <GoogleLogoIcon className="w-5 h-5 shrink-0" />
+                              </div>
+                            </>
+                          )}
+                        </button>
+
+                        {account.email && !isGoogleSigningIn && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveRememberedAccount(account.email!)}
+                            className="px-2 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors flex items-center justify-center shrink-0"
+                            title={
+                              isUk
+                                ? 'Прибрати акаунт зі списку цього браузера'
+                                : 'Remove account from this browser'
+                            }
+                            aria-label={
+                              isUk
+                                ? `Прибрати ${account.displayName} зі списку`
+                                : `Remove ${account.displayName}`
+                            }
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="w-4 h-4"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              aria-hidden="true"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M6 18L18 6M6 6l12 12"
+                              />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Browser-saved local profile(s) with existing farm / plans ready to bind on first sign-in */}
+              {browserLocalProfiles.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 px-0.5">
+                    {isUk
+                      ? 'Профіль, збережений у браузері (автоприв’язка)'
+                      : 'Profile saved in browser (auto-bind)'}
+                  </div>
+
+                  {browserLocalProfiles.map((localProfile) => {
+                    const isThisLoading =
+                      isGoogleSigningIn && activeSignInAccountId === localProfile.id;
+                    const recordsCount = localProfile.localRecordsCount || 0;
+                    const detailsParts = [
+                      localProfile.farmName && localProfile.farmName !== localProfile.displayName
+                        ? localProfile.farmName
+                        : undefined,
+                      localProfile.region,
+                      recordsCount > 0
+                        ? isUk
+                          ? `${recordsCount} збережених записів`
+                          : `${recordsCount} saved records`
+                        : isUk
+                        ? 'Дані профілю з браузера'
+                        : 'Browser profile data',
+                    ].filter(Boolean);
+
+                    return (
+                      <button
+                        key={localProfile.id}
+                        type="button"
+                        onClick={() => handleAccountClick(localProfile)}
+                        disabled={isGoogleSigningIn}
+                        className="w-full min-h-[58px] px-3.5 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 disabled:opacity-60 text-slate-900 dark:text-slate-100 border border-emerald-300/90 dark:border-emerald-500/40 shadow-xs transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                      >
+                        {isThisLoading ? (
+                          <div className="w-full flex items-center justify-center gap-2.5 py-1">
+                            <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                            <span className="font-semibold text-sm text-emerald-900 dark:text-emerald-100">
+                              {isUk ? 'Прив’язка профілю…' : 'Binding profile…'}
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-3 min-w-0 text-left">
+                              <span className="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                {getAccountInitials(localProfile.displayName)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  {localProfile.displayName}
+                                </div>
+                                <div className="text-xs text-emerald-800/80 dark:text-emerald-300/85 truncate">
+                                  {detailsParts.join(' · ')}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                                {isUk ? 'Увійти' : 'Sign in'}
+                              </span>
+                              <GoogleLogoIcon className="w-5 h-5 shrink-0" />
+                            </div>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Native Google Identity Services personalized button ("Продовжити як <Account Name>")
+                  auto-rendered when browser's Google session is detected on an authorized origin */}
+              {isGisButtonReady && rememberedAccounts.length === 0 && (
+                <div className="space-y-1.5">
+                  <div
+                    ref={gisButtonHostRef}
+                    className="w-full flex justify-center min-h-[44px]"
+                  />
+                </div>
+              )}
+
+              {/* Primary 1-click button when no browser accounts or GIS button are shown yet */}
+              {rememberedAccounts.length === 0 && !isGisButtonReady && (
                 <button
                   type="button"
-                  onClick={() => void onSignInGoogle({ forceAccountPicker: false })}
+                  onClick={() => {
+                    setActiveSignInAccountId('primary-google');
+                    void onSignInGoogle({
+                      forceAccountPicker: false,
+                      bindLocalProfileId: browserLocalProfiles[0]?.localProfileId,
+                    });
+                  }}
                   disabled={isGoogleSigningIn}
-                  className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 text-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-white dark:bg-[#152036] hover:bg-emerald-50/60 dark:hover:bg-[#1a2844] active:bg-emerald-50 disabled:opacity-60 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-600 hover:border-emerald-500 font-semibold text-sm sm:text-base shadow-xs transition-colors flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
                 >
-                  {isGoogleSigningIn ? (
+                  {isGoogleSigningIn && activeSignInAccountId === 'primary-google' ? (
                     <>
                       <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
-                      <span>{isUk ? 'Виконується вхід…' : 'Signing in…'}</span>
+                      <span>{isUk ? 'Вхід у профіль…' : 'Signing in…'}</span>
                     </>
                   ) : (
                     <>
                       <GoogleLogoIcon className="w-5 h-5 shrink-0" />
-                      <span>{isUk ? 'Увійти з Google' : 'Sign in with Google'}</span>
+                      <span>
+                        {isUk
+                          ? 'Увійти через акаунт браузера (Google)'
+                          : 'Sign in with browser Google account'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Switch / choose another Google account */}
+              {(rememberedAccounts.length > 0 || isGisButtonReady) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSignInAccountId('other-google');
+                    void onSignInGoogle({ forceAccountPicker: true });
+                  }}
+                  disabled={isGoogleSigningIn}
+                  className="w-full py-2.5 px-3 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-[#152036] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isGoogleSigningIn && activeSignInAccountId === 'other-google' ? (
+                    <>
+                      <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
+                      <span>{isUk ? 'Відкриття вибору акаунту…' : 'Opening account picker…'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <GoogleLogoIcon className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isUk
+                          ? 'Обрати інший акаунт Google'
+                          : 'Choose another Google account'}
+                      </span>
                     </>
                   )}
                 </button>
@@ -736,14 +1082,22 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
 
               <p className="text-center text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                 {isUk
-                  ? 'Після першого входу браузер запам’ятає ваш профіль — повторно входити не знадобиться.'
-                  : 'After your first sign-in, your browser keeps you signed in automatically.'}
+                  ? 'Дані вашого акаунту прив’язуються при першому вході — повторно нічого заповнювати не потрібно.'
+                  : 'Your account profile binds automatically on first sign-in — no manual entry needed.'}
               </p>
             </div>
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-400">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  {isUk
+                    ? 'Автоматичне перенесення імені, фото та збереженого профілю з браузера'
+                    : 'Automatic sync of your name, avatar, and browser-saved profile data'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
                   {isUk
                     ? 'Особисте хмарне збереження господарств, планів і складів'
@@ -751,19 +1105,11 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
                   {isUk
-                    ? 'Доступ із комп’ютера та смартфона без втрати даних'
-                    : 'Seamless sync across desktop and mobile without losing data'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                <span>
-                  {isUk
-                    ? 'Бази ЗЗР, моніторинг цін, реєстри України й ЄС та чат агрономів'
-                    : 'Pesticide databases, price monitoring, UA/EU registries & agronomist chat'}
+                    ? 'Доступ із комп’ютера та смартфона в один клік без пароля'
+                    : '1-click access across desktop and mobile without passwords'}
                 </span>
               </div>
             </div>

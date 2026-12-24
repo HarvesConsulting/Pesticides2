@@ -76,7 +76,20 @@ function mapDocToUserProfile(uid: string, data: Record<string, unknown>): UserPr
   };
 }
 
-export async function ensureUserProfile(user: User): Promise<UserProfile> {
+export interface EnsureUserProfileSeed {
+  displayName?: string;
+  farmName?: string;
+  roleTitle?: string;
+  region?: string;
+  phone?: string;
+  defaultAreaUnit?: 'га' | 'соток';
+  defaultPlotType?: PlotType;
+}
+
+export async function ensureUserProfile(
+  user: User,
+  browserSeed?: EnsureUserProfileSeed
+): Promise<UserProfile> {
   const docPath = `${COLLECTION_NAME}/${user.uid}`;
   const docRef = doc(db, COLLECTION_NAME, user.uid);
 
@@ -88,26 +101,50 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   }
 
   const email = (user.email || '').trim().slice(0, 200);
+  const seedDisplayName = (browserSeed?.displayName || '').trim().slice(0, 120);
+  const googleDisplayName = (user.displayName || '').trim().slice(0, 120);
   const fallbackName =
-    (user.displayName || '').trim() ||
+    googleDisplayName ||
+    seedDisplayName ||
     (email.includes('@') ? email.split('@')[0] : '') ||
     'Агроном';
   const safeDisplayName = fallbackName.slice(0, 120);
   const safePhotoUrl = sanitizeOptionalHttpsUrl(user.photoURL);
+
+  const seedFarmName = (browserSeed?.farmName || '').trim().slice(0, 140);
+  const seedRoleTitle = (browserSeed?.roleTitle || '').trim().slice(0, 100);
+  const seedRegion = (browserSeed?.region || '').trim().slice(0, 100);
+  const seedPhone = (browserSeed?.phone || '').trim().slice(0, 40);
+  const seedDefaultAreaUnit: 'га' | 'соток' =
+    browserSeed?.defaultAreaUnit === 'соток' ? 'соток' : 'га';
+  const seedDefaultPlotType: PlotType =
+    browserSeed?.defaultPlotType === 'home' ? 'home' : 'field';
 
   if (!snap.exists()) {
     const createPayload: Record<string, unknown> = {
       uid: user.uid,
       email,
       displayName: safeDisplayName,
-      defaultAreaUnit: 'га',
-      defaultPlotType: 'field',
+      defaultAreaUnit: seedDefaultAreaUnit,
+      defaultPlotType: seedDefaultPlotType,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       lastLoginAt: serverTimestamp(),
     };
     if (safePhotoUrl) {
       createPayload.photoURL = safePhotoUrl;
+    }
+    if (seedFarmName) {
+      createPayload.farmName = seedFarmName;
+    }
+    if (seedRoleTitle) {
+      createPayload.roleTitle = seedRoleTitle;
+    }
+    if (seedRegion) {
+      createPayload.region = seedRegion;
+    }
+    if (seedPhone) {
+      createPayload.phone = seedPhone;
     }
 
     try {
@@ -122,8 +159,12 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       email,
       displayName: safeDisplayName,
       photoURL: safePhotoUrl,
-      defaultAreaUnit: 'га',
-      defaultPlotType: 'field',
+      farmName: seedFarmName || undefined,
+      roleTitle: seedRoleTitle || undefined,
+      region: seedRegion || undefined,
+      phone: seedPhone || undefined,
+      defaultAreaUnit: seedDefaultAreaUnit,
+      defaultPlotType: seedDefaultPlotType,
       createdAtMs: now,
       updatedAtMs: now,
       lastLoginAtMs: now,
@@ -149,10 +190,36 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
     handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
 
+  // If the user's cloud profile is missing optional fields that are already saved in the browser,
+  // bind them cleanly in a separate profile-fields update (strictly respecting firestore.rules).
+  const missingBindPayload: Record<string, unknown> = {};
+  if (seedFarmName && (typeof existingData.farmName !== 'string' || !existingData.farmName.trim())) {
+    missingBindPayload.farmName = seedFarmName;
+  }
+  if (seedRoleTitle && (typeof existingData.roleTitle !== 'string' || !existingData.roleTitle.trim())) {
+    missingBindPayload.roleTitle = seedRoleTitle;
+  }
+  if (seedRegion && (typeof existingData.region !== 'string' || !existingData.region.trim())) {
+    missingBindPayload.region = seedRegion;
+  }
+  if (seedPhone && (typeof existingData.phone !== 'string' || !existingData.phone.trim())) {
+    missingBindPayload.phone = seedPhone;
+  }
+
+  if (Object.keys(missingBindPayload).length > 0) {
+    missingBindPayload.updatedAt = serverTimestamp();
+    try {
+      await updateDoc(docRef, missingBindPayload);
+    } catch (error) {
+      console.warn('Could not bind optional browser profile metadata:', error);
+    }
+  }
+
   return mapDocToUserProfile(user.uid, {
     ...existingData,
     ...(touchPayload.displayName ? { displayName: touchPayload.displayName } : {}),
     ...(touchPayload.photoURL ? { photoURL: touchPayload.photoURL } : {}),
+    ...missingBindPayload,
   });
 }
 

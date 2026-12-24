@@ -45,11 +45,19 @@ import {
   UserProfile,
 } from './types';
 import { useTranslation } from './contexts/LanguageContext';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   auth,
   createGoogleAuthProvider,
+  createGoogleIdTokenCredential,
   ensureBrowserAuthPersistence,
+  FIREBASE_OAUTH_CLIENT_ID,
   FIRESTORE_DATABASE_CONSOLE_URL,
   formatFirestoreUiError,
   isFirestoreQuotaError,
@@ -149,6 +157,18 @@ import {
   markExplicitLogoutInSession,
 } from './utils/inAppBrowser';
 import {
+  BrowserSavedAccount,
+  buildBindableLocalProfileAccounts,
+  detectBrowserFederatedAccount,
+  hasLocalProfileBeenBoundToUid,
+  markLocalProfileBoundToUid,
+  readRememberedGoogleAccounts,
+  removeRememberedGoogleAccount,
+  resolveBrowserProfileSeed,
+  storeBrowserFederatedAccount,
+  upsertRememberedGoogleAccount,
+} from './utils/browserAccountProfiles';
+import {
   buildLocalProfileExportBundle,
   clearLocalWorkspaceData,
   countLocalWorkspaceRecords,
@@ -191,74 +211,33 @@ interface Message {
 
 const FIRST_VISIT_HINT_DISMISSED_KEY = 'agro_first_visit_hint_dismissed_v1';
 const CHAT_VISITED_STORAGE_KEY = 'agro_chat_visited_v1';
-const REMEMBERED_GOOGLE_ACCOUNT_KEY = 'agro_last_google_account_hint_v1';
 const ONBOARDING_GUIDE_DONE_KEYS: Record<OnboardingGuideMode, string> = {
   creation: 'agro_onboarding_guide_done_v1',
   schedules: 'agro_onboarding_schedules_done_v1',
   templates: 'agro_onboarding_templates_done_v1',
 };
 
-function readRememberedGoogleAccount(): {
-  email: string;
-  displayName?: string;
-  photoURL?: string;
-} | null {
-  try {
-    const raw = localStorage.getItem(REMEMBERED_GOOGLE_ACCOUNT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      email?: unknown;
-      displayName?: unknown;
-      photoURL?: unknown;
-    };
-    const email = typeof parsed.email === 'string' ? parsed.email.trim() : '';
-    if (!email) return null;
-    return {
-      email,
-      displayName: typeof parsed.displayName === 'string' ? parsed.displayName.trim() || undefined : undefined,
-      photoURL: typeof parsed.photoURL === 'string' ? parsed.photoURL.trim() || undefined : undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function saveRememberedGoogleAccount(user: User): {
-  email: string;
-  displayName?: string;
-  photoURL?: string;
-} | null {
-  const email = user.email?.trim() || '';
-  if (!email) return null;
-  const hint = {
-    email,
-    displayName: user.displayName?.trim() || undefined,
-    photoURL: user.photoURL?.trim() || undefined,
-  };
-  try {
-    localStorage.setItem(REMEMBERED_GOOGLE_ACCOUNT_KEY, JSON.stringify(hint));
-  } catch {
-    // ignore storage errors
-  }
-  return hint;
-}
-
 const App: React.FC = () => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [rememberedGoogleAccount, setRememberedGoogleAccount] = useState<{
-    email: string;
-    displayName?: string;
-    photoURL?: string;
-  } | null>(() => readRememberedGoogleAccount());
+  const [rememberedGoogleAccounts, setRememberedGoogleAccounts] = useState<BrowserSavedAccount[]>(
+    () => readRememberedGoogleAccounts()
+  );
+  const rememberedGoogleAccount = rememberedGoogleAccounts[0] || null;
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const userProfileRef = useRef<UserProfile | null>(null);
+  const pendingBindLocalProfileIdRef = useRef<string | undefined>(undefined);
   const [localProfiles, setLocalProfiles] = useState<UserProfile[]>(() => getLocalProfiles());
   const [activeLocalProfileId, setActiveLocalProfileIdState] = useState<string>(() =>
     getActiveLocalProfileId()
   );
   const [localMigrationRevision, setLocalMigrationRevision] = useState(0);
+  const bindableLocalAccounts = useMemo(
+    () => buildBindableLocalProfileAccounts(localProfiles),
+    [localProfiles, localMigrationRevision]
+  );
   const [isFirstVisitHintDismissed, setIsFirstVisitHintDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(FIRST_VISIT_HINT_DISMISSED_KEY) === '1';
@@ -648,19 +627,65 @@ const App: React.FC = () => {
   }, [language, t]);
 
   useEffect(() => {
+    userProfileRef.current = userProfile;
+  }, [userProfile]);
+
+  const syncRememberedBrowserAccount = useCallback(
+    (user: User, profile?: UserProfile | null) => {
+      const email = user.email?.trim() || '';
+      if (!email) return;
+      const displayName = profile?.displayName?.trim() || user.displayName?.trim() || undefined;
+      const photoURL = profile?.photoURL?.trim() || user.photoURL?.trim() || undefined;
+      const updatedList = upsertRememberedGoogleAccount({
+        email,
+        displayName,
+        photoURL,
+        farmName: profile?.farmName,
+        roleTitle: profile?.roleTitle,
+        region: profile?.region,
+        phone: profile?.phone,
+        defaultAreaUnit: profile?.defaultAreaUnit,
+        defaultPlotType: profile?.defaultPlotType,
+      });
+      setRememberedGoogleAccounts(updatedList);
+      void storeBrowserFederatedAccount({
+        email,
+        displayName,
+        photoURL,
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
     localStorage.removeItem('is_auth');
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       if (user && user.emailVerified) {
-        const savedHint = saveRememberedGoogleAccount(user);
-        if (savedHint) {
-          setRememberedGoogleAccount(savedHint);
-        }
+        syncRememberedBrowserAccount(user, userProfileRef.current);
       }
       setIsAuthReady(true);
     });
     return () => unsubscribe();
-  }, []);
+  }, [syncRememberedBrowserAccount]);
+
+  // Silently detect a Google account saved in the browser's Credential Manager on first visit
+  useEffect(() => {
+    if (!isAuthReady || firebaseUser) return;
+    let cancelled = false;
+    void detectBrowserFederatedAccount().then((detected) => {
+      if (cancelled || !detected?.email) return;
+      const updated = upsertRememberedGoogleAccount({
+        email: detected.email,
+        displayName: detected.displayName,
+        photoURL: detected.photoURL,
+      });
+      setRememberedGoogleAccounts(updated);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthReady, firebaseUser]);
 
   const isAdminUser = useMemo(() => isAdminFirebaseUser(firebaseUser), [firebaseUser]);
 
@@ -886,11 +911,19 @@ const App: React.FC = () => {
     syncedBaseOpSignaturesRef.current.clear();
 
     const currentUser = auth.currentUser;
+    const browserSeedForSession = resolveBrowserProfileSeed({
+      email: currentUser?.email,
+      preferredLocalProfileId: pendingBindLocalProfileIdRef.current,
+      localProfiles,
+    });
+
     if (currentUser && currentUser.uid === cloudUserUid && ensuredProfileUidRef.current !== cloudUserUid) {
       ensuredProfileUidRef.current = cloudUserUid;
-      void ensureUserProfile(currentUser)
+      void ensureUserProfile(currentUser, browserSeedForSession)
         .then((profile) => {
+          userProfileRef.current = profile;
           setUserProfile((prev) => prev || profile);
+          syncRememberedBrowserAccount(currentUser, profile);
         })
         .catch((err) => {
           if (isFirestoreQuotaError(err)) {
@@ -907,11 +940,12 @@ const App: React.FC = () => {
         setCloudFarmProfiles(farms);
         if (farms.length === 0 && ensuredDefaultFarmUidRef.current !== cloudUserUid) {
           ensuredDefaultFarmUidRef.current = cloudUserUid;
+          const resolvedProfile = userProfileRef.current || browserSeedForSession;
           void ensureDefaultFarmProfile(cloudUserUid, {
-            farmName: userProfile?.farmName,
-            region: userProfile?.region,
-            defaultPlotType: userProfile?.defaultPlotType,
-            defaultAreaUnit: userProfile?.defaultAreaUnit,
+            farmName: resolvedProfile?.farmName,
+            region: resolvedProfile?.region,
+            defaultPlotType: resolvedProfile?.defaultPlotType,
+            defaultAreaUnit: resolvedProfile?.defaultAreaUnit,
           }).catch((err) => {
             if (isFirestoreQuotaError(err)) {
               setFirestoreQuotaExceeded(true);
@@ -1197,14 +1231,86 @@ const App: React.FC = () => {
     allSavedPlanById,
   ]);
 
+  const completeCloudSignInBinding = useCallback(
+    async (user: User, preferredLocalProfileId?: string): Promise<void> => {
+      clearExplicitLogoutInSession();
+      setFirebaseUser(user);
+      if (!user.emailVerified) return;
+
+      const resolvedLocalId = preferredLocalProfileId || pendingBindLocalProfileIdRef.current;
+      const browserSeed = resolveBrowserProfileSeed({
+        email: user.email,
+        preferredLocalProfileId: resolvedLocalId,
+        localProfiles,
+      });
+
+      ensuredProfileUidRef.current = user.uid;
+      let resolvedProfile: UserProfile | null = null;
+      try {
+        resolvedProfile = await ensureUserProfile(user, browserSeed);
+        userProfileRef.current = resolvedProfile;
+        setUserProfile(resolvedProfile);
+      } catch (profileErr) {
+        if (isFirestoreQuotaError(profileErr)) {
+          setFirestoreQuotaExceeded(true);
+        } else {
+          console.error('Failed to ensure user profile on sign-in:', profileErr);
+        }
+      }
+
+      syncRememberedBrowserAccount(user, resolvedProfile);
+
+      // On first binding with a browser-saved local profile that has unsynced records,
+      // automatically migrate them once so the user does not re-enter anything manually.
+      const sourceLocalId = browserSeed?.sourceLocalProfileId;
+      if (sourceLocalId && !hasLocalProfileBeenBoundToUid(user.uid, sourceLocalId)) {
+        const localData = loadLocalWorkspaceData(sourceLocalId);
+        const recordsCount = countLocalWorkspaceRecords(localData);
+        if (recordsCount > 0) {
+          try {
+            const rawAuthorName =
+              resolvedProfile?.displayName || user.displayName || undefined;
+            const safeAuthorName =
+              rawAuthorName && !rawAuthorName.includes('@')
+                ? rawAuthorName.trim().slice(0, 120)
+                : undefined;
+            await migrateLocalWorkspaceToCloud(
+              user.uid,
+              localData,
+              [],
+              [],
+              safeAuthorName,
+              sourceLocalId
+            );
+            clearLocalWorkspaceData(sourceLocalId);
+            setLocalFarmProfiles(getLocalFarmProfiles(sourceLocalId));
+            setLocalTemplates([]);
+            setLocalMigrationRevision((prev) => prev + 1);
+            loadedBuilderDbUidRef.current = null;
+            hasFetchedTemplatesRef.current = false;
+            setCloudDataRefreshTick((prev) => prev + 1);
+          } catch (bindErr) {
+            console.warn('Could not auto-bind local browser workspace on sign-in:', bindErr);
+          }
+        }
+        markLocalProfileBoundToUid(user.uid, sourceLocalId);
+      }
+
+      pendingBindLocalProfileIdRef.current = undefined;
+    },
+    [localProfiles, syncRememberedBrowserAccount]
+  );
+
   const handleSignInWithGoogle = useCallback(
     async (options?: {
       forceAccountPicker?: boolean;
       loginHint?: string;
       silentIfBlocked?: boolean;
+      bindLocalProfileId?: string;
     }): Promise<User | null> => {
       setIsGoogleSigningIn(true);
       setGoogleAuthError(null);
+      pendingBindLocalProfileIdRef.current = options?.bindLocalProfileId;
       try {
         await ensureBrowserAuthPersistence();
         const provider = createGoogleAuthProvider({
@@ -1214,27 +1320,10 @@ const App: React.FC = () => {
             : options?.loginHint || rememberedGoogleAccount?.email,
         });
         const result = await signInWithPopup(auth, provider);
-        clearExplicitLogoutInSession();
-        setFirebaseUser(result.user);
-        if (result.user.emailVerified) {
-          const savedHint = saveRememberedGoogleAccount(result.user);
-          if (savedHint) {
-            setRememberedGoogleAccount(savedHint);
-          }
-          ensuredProfileUidRef.current = result.user.uid;
-          try {
-            const profile = await ensureUserProfile(result.user);
-            setUserProfile(profile);
-          } catch (profileErr) {
-            if (isFirestoreQuotaError(profileErr)) {
-              setFirestoreQuotaExceeded(true);
-            } else {
-              console.error('Failed to ensure user profile on sign-in:', profileErr);
-            }
-          }
-        }
+        await completeCloudSignInBinding(result.user, options?.bindLocalProfileId);
         return result.user;
       } catch (err: unknown) {
+        pendingBindLocalProfileIdRef.current = undefined;
         const authCode =
           typeof err === 'object' && err !== null && 'code' in err
             ? String((err as { code?: unknown }).code || '')
@@ -1267,8 +1356,39 @@ const App: React.FC = () => {
         setIsGoogleSigningIn(false);
       }
     },
-    [rememberedGoogleAccount]
+    [rememberedGoogleAccount, completeCloudSignInBinding]
   );
+
+  const handleSignInWithGoogleIdToken = useCallback(
+    async (idToken: string, bindLocalProfileId?: string): Promise<User | null> => {
+      if (!idToken) return null;
+      setIsGoogleSigningIn(true);
+      setGoogleAuthError(null);
+      pendingBindLocalProfileIdRef.current = bindLocalProfileId;
+      try {
+        await ensureBrowserAuthPersistence();
+        const credential = createGoogleIdTokenCredential(idToken);
+        const result = await signInWithCredential(auth, credential);
+        await completeCloudSignInBinding(result.user, bindLocalProfileId);
+        return result.user;
+      } catch (err: unknown) {
+        pendingBindLocalProfileIdRef.current = undefined;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Не вдалося завершити вхід через акаунт браузера.';
+        setGoogleAuthError(message);
+        return null;
+      } finally {
+        setIsGoogleSigningIn(false);
+      }
+    },
+    [completeCloudSignInBinding]
+  );
+
+  const handleRemoveRememberedAccount = useCallback((email: string) => {
+    setRememberedGoogleAccounts(removeRememberedGoogleAccount(email));
+  }, []);
 
   const handleSaveUserProfile = useCallback(
     async (input: UpdateUserProfileInput): Promise<void> => {
@@ -1277,21 +1397,24 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified) {
         const previousProfileFarmName = userProfile?.farmName?.trim() || '';
         await updateUserProfile(activeUser.uid, input);
-        setUserProfile((prev) =>
-          prev
-            ? {
-                ...prev,
-                displayName: input.displayName.trim().slice(0, 120),
-                farmName: trimmedFarmName || undefined,
-                roleTitle: input.roleTitle?.trim().slice(0, 100) || undefined,
-                region: input.region?.trim().slice(0, 100) || undefined,
-                phone: input.phone?.trim().slice(0, 40) || undefined,
-                defaultAreaUnit: input.defaultAreaUnit,
-                defaultPlotType: input.defaultPlotType,
-                updatedAtMs: Date.now(),
-              }
-            : prev
-        );
+        const nextProfile: UserProfile | null = userProfile
+          ? {
+              ...userProfile,
+              displayName: input.displayName.trim().slice(0, 120),
+              farmName: trimmedFarmName || undefined,
+              roleTitle: input.roleTitle?.trim().slice(0, 100) || undefined,
+              region: input.region?.trim().slice(0, 100) || undefined,
+              phone: input.phone?.trim().slice(0, 40) || undefined,
+              defaultAreaUnit: input.defaultAreaUnit,
+              defaultPlotType: input.defaultPlotType,
+              updatedAtMs: Date.now(),
+            }
+          : null;
+        if (nextProfile) {
+          userProfileRef.current = nextProfile;
+          setUserProfile(nextProfile);
+          syncRememberedBrowserAccount(activeUser, nextProfile);
+        }
 
         // Keep default farm name in sync when user updates farm name in profile settings
         if (trimmedFarmName) {
@@ -1360,7 +1483,14 @@ const App: React.FC = () => {
         }
       }
     },
-    [firebaseUser, activeLocalProfileId, userProfile, cloudFarmProfiles, activeLocalProfile]
+    [
+      firebaseUser,
+      activeLocalProfileId,
+      userProfile,
+      cloudFarmProfiles,
+      activeLocalProfile,
+      syncRememberedBrowserAccount,
+    ]
   );
 
   const handleSelectLocalProfile = useCallback((uid: string) => {
@@ -3388,12 +3518,16 @@ const App: React.FC = () => {
       <AuthGateScreen
         isAuthReady={isAuthReady}
         firebaseUser={firebaseUser}
-        rememberedAccount={rememberedGoogleAccount}
+        rememberedAccounts={rememberedGoogleAccounts}
+        browserLocalProfiles={bindableLocalAccounts}
+        oauthClientId={FIREBASE_OAUTH_CLIENT_ID}
         isGoogleSigningIn={isGoogleSigningIn}
         authError={googleAuthError}
         isDarkMode={themeMode === 'dark'}
         onToggleThemeMode={handleToggleThemeMode}
         onSignInGoogle={handleSignInWithGoogle}
+        onSignInGoogleIdToken={handleSignInWithGoogleIdToken}
+        onRemoveRememberedAccount={handleRemoveRememberedAccount}
         onLogout={handleLogout}
       />
     );

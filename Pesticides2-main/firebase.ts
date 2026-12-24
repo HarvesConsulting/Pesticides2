@@ -78,6 +78,15 @@ export function createGoogleAuthProvider(options?: {
   return provider;
 }
 
+export const FIREBASE_OAUTH_CLIENT_ID =
+  typeof (firebaseConfig as { oAuthClientId?: unknown }).oAuthClientId === 'string'
+    ? ((firebaseConfig as { oAuthClientId?: string }).oAuthClientId || '').trim()
+    : '';
+
+export function createGoogleIdTokenCredential(idToken: string) {
+  return GoogleAuthProvider.credential(idToken);
+}
+
 export const FIRESTORE_DATABASE_CONSOLE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
 
 export enum OperationType {
