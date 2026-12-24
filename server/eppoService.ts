@@ -433,6 +433,37 @@ function mapRawAjaxToCandidates(items: RawAjaxItem[]): EppoSearchCandidate[] {
   return Array.from(byCode.values());
 }
 
+function extractLatinSpeciesVariants(input: string): string[] {
+  const results: string[] = [];
+  const push = (term: string) => {
+    const cleaned = term.replace(/\s+/g, ' ').trim();
+    if (cleaned.length >= 2 && !results.some((t) => t.toLowerCase() === cleaned.toLowerCase())) {
+      results.push(cleaned);
+    }
+  };
+
+  const withoutParens = input.replace(/\([^)]*\)/g, ' ');
+  const parts = withoutParens
+    .split(/[/,;|]+/)
+    .map((p) =>
+      p
+        .replace(/\b(?:spp?|f\.\s*sp|var|subsp|syn)\.?\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .filter((p) => p.length >= 2 && /[A-Za-z]{2,}/.test(p));
+
+  for (const part of parts) {
+    const words = part.split(' ').filter((w) => /^[A-Za-z][A-Za-z-]*$/.test(w) && w.length >= 2);
+    if (words.length >= 2) {
+      push(`${words[0]} ${words[1]}`);
+    }
+    push(part);
+  }
+
+  return results;
+}
+
 export async function resolveLatinCandidatesForQuery(params: {
   query?: string;
   latinName?: string;
@@ -449,11 +480,8 @@ export async function resolveLatinCandidatesForQuery(params: {
   };
 
   if (rawLatin) {
-    const cleanLatin = rawLatin.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-    push(cleanLatin);
-    const words = cleanLatin.split(' ').filter((w) => w.length >= 3);
-    if (words.length >= 2) {
-      push(`${words[0]} ${words[1]}`);
+    for (const variant of extractLatinSpeciesVariants(rawLatin)) {
+      push(variant);
     }
   }
 
@@ -462,6 +490,9 @@ export async function resolveLatinCandidatesForQuery(params: {
       push(latin);
     }
     if (hasLatinLetters(rawQuery)) {
+      for (const variant of extractLatinSpeciesVariants(rawQuery)) {
+        push(variant);
+      }
       const latinMatches = rawQuery.match(/[A-Za-z][A-Za-z\s-]{2,}/g) || [];
       for (const lm of latinMatches) {
         push(lm.trim());
@@ -476,7 +507,7 @@ export async function resolveLatinCandidatesForQuery(params: {
     }
   }
 
-  return out.slice(0, 5);
+  return out.slice(0, 6);
 }
 
 export async function searchEppoTaxa(params: {
@@ -507,13 +538,10 @@ export async function searchEppoTaxa(params: {
     pushTerm(rawQuery.toUpperCase());
   }
 
-  // 2. Explicit Latin name (strip parenthetical/authority suffixes if needed)
+  // 2. Explicit Latin name (split multi-species strings cleanly first)
   if (rawLatin) {
-    const cleanLatin = rawLatin.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-    pushTerm(cleanLatin);
-    const words = cleanLatin.split(' ').filter((w) => w.length >= 3);
-    if (words.length >= 2) {
-      pushTerm(`${words[0]} ${words[1]}`);
+    for (const variant of extractLatinSpeciesVariants(rawLatin)) {
+      pushTerm(variant);
     }
   }
 
@@ -522,17 +550,22 @@ export async function searchEppoTaxa(params: {
     for (const latin of inferLatinFromDictionary(rawQuery, params.category)) {
       pushTerm(latin);
     }
-    // If query itself contains Latin words, extract them
+    // If query itself contains Latin words, extract clean species variants first
     if (hasLatinLetters(rawQuery)) {
+      for (const variant of extractLatinSpeciesVariants(rawQuery)) {
+        pushTerm(variant);
+      }
       const latinMatches = rawQuery.match(/[A-Za-z][A-Za-z\s-]{2,}/g) || [];
       for (const lm of latinMatches) {
         pushTerm(lm.trim());
       }
     }
     // Also try raw query directly (handles English or Russian common names in EPPO)
-    pushTerm(rawQuery);
+    if (!rawQuery.includes('/')) {
+      pushTerm(rawQuery);
+    }
     const strippedParens = rawQuery.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (strippedParens && strippedParens !== rawQuery) {
+    if (strippedParens && strippedParens !== rawQuery && !strippedParens.includes('/')) {
       pushTerm(strippedParens);
     }
   }

@@ -91,20 +91,53 @@ async function postJson<T>(
   body: Record<string, unknown>,
   signal?: AbortSignal
 ): Promise<T> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const errMsg =
-      typeof (data as { error?: unknown }).error === 'string'
-        ? (data as { error: string }).error
-        : 'Помилка запиту до зовнішньої бази даних.';
-    throw new Error(errMsg);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new Error(
+      'Не вдалося з’єднатися із сервером API. Перевірте інтернет-з’єднання та повторіть спробу.'
+    );
   }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const data = contentType.includes('application/json')
+    ? await response.json().catch(() => null)
+    : null;
+
+  if (!response.ok) {
+    const serverError =
+      data && typeof (data as { error?: unknown }).error === 'string'
+        ? (data as { error: string }).error.trim()
+        : '';
+    if (serverError) {
+      throw new Error(serverError);
+    }
+    if (response.status === 504 || response.status === 408) {
+      throw new Error(
+        'Час очікування відповіді від зовнішньої бази даних вичерпано. Повторіть спробу.'
+      );
+    }
+    throw new Error(
+      `Помилка з’єднання із зовнішньою базою даних (HTTP ${response.status}). Спробуйте ще раз.`
+    );
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new Error('Отримано некоректну відповідь від сервера API.');
+  }
+
   return data as T;
 }
 

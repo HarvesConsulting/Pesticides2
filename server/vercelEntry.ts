@@ -17,11 +17,18 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
-function resolveApiPath(rawUrl: string | undefined): string {
+function resolveApiPath(
+  rawUrl: string | undefined,
+  reqQuery?: Record<string, string | string[] | undefined>
+): string {
   const parsed = new URL(rawUrl || '/api/health', 'http://localhost');
-  const apiPath = parsed.searchParams.get('__apiPath');
+  let apiPath = parsed.searchParams.get('__apiPath');
+  if (apiPath === null && reqQuery && reqQuery.__apiPath !== undefined) {
+    const rawParam = reqQuery.__apiPath;
+    apiPath = Array.isArray(rawParam) ? rawParam[0] ?? '' : rawParam;
+  }
   if (apiPath !== null) {
-    const clean = apiPath.replace(/^\/+/, '');
+    const clean = apiPath.replace(/^\/+/, '').replace(/^api\/+/i, '');
     return clean ? `/api/${clean}` : '/api';
   }
   return parsed.pathname || '/';
@@ -91,12 +98,15 @@ async function readJsonBody(
 }
 
 export default async function handler(
-  req: IncomingMessage & { body?: unknown },
+  req: IncomingMessage & {
+    body?: unknown;
+    query?: Record<string, string | string[] | undefined>;
+  },
   res: ServerResponse
 ): Promise<void> {
   try {
     const method = (req.method || 'GET').toUpperCase();
-    const apiPath = resolveApiPath(req.url);
+    const apiPath = resolveApiPath(req.url, req.query);
 
     let parsedBody: unknown = {};
     if (method !== 'GET' && method !== 'HEAD') {
@@ -154,7 +164,11 @@ export default async function handler(
       },
     });
     sendJson(res, result.status, result.payload);
-  } catch {
+  } catch (err) {
+    console.error(
+      '[api/index] Unhandled API error:',
+      err instanceof Error ? err.message : 'Unknown error'
+    );
     if (!res.headersSent) {
       sendJson(res, 500, { error: 'Внутрішня помилка сервера при обробці API-запиту.' });
     }

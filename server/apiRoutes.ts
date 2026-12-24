@@ -181,16 +181,24 @@ export async function dispatchApiRequest(params: {
   }
 
   const isAiRoute = path === '/api/ai/chat';
+  const isRefDbRoute =
+    method === 'POST' &&
+    (path.startsWith('/api/eppo/') ||
+      path.startsWith('/api/bugwood/') ||
+      path.startsWith('/api/gbif/'));
   const isHeavyRoute =
     method === 'POST' &&
     (path.startsWith('/api/prices/') ||
       path.startsWith('/api/products/') ||
-      path.startsWith('/api/eppo/') ||
-      path.startsWith('/api/bugwood/') ||
-      path.startsWith('/api/gbif/') ||
       path === '/api/eu-pesticides/sync');
-  const bucketKey = isAiRoute ? 'ai' : isHeavyRoute ? 'heavy' : 'read';
-  const limitPerMin = isAiRoute ? 15 : isHeavyRoute ? 25 : 90;
+  const bucketKey = isAiRoute
+    ? 'ai'
+    : isRefDbRoute
+    ? 'refdb'
+    : isHeavyRoute
+    ? 'heavy'
+    : 'read';
+  const limitPerMin = isAiRoute ? 15 : isRefDbRoute ? 45 : isHeavyRoute ? 25 : 90;
   if (!checkRateLimit(clientIp, bucketKey, limitPerMin)) {
     return {
       status: 429,

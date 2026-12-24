@@ -856,6 +856,277 @@ const DISEASES_LIBRARY: Record<string, CropThreatEntry> = {
     ],
     fungicideControlKey: 'rootRots',
   },
+
+  phomopsisEggplant: {
+    id: 'phomopsisEggplant',
+    category: 'diseases',
+    habitatZone: 'both',
+    nameUk: 'Фомопсис (суха гниль плодів та плямистість баклажана)',
+    nameEn: 'Phomopsis Blight & Fruit Rot of Eggplant',
+    latinName: 'Phomopsis vexans (Diaporthe vexans)',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Одна з найпоширеніших і найспецифічніших хвороб баклажана в Україні та світі. Уражує рослину на всіх етапах вегетації — від чорної ніжки на розсаді й раку стебла до плямистості листя та масової гнилі плодів. Спалахує за теплої вологої погоди (+25…+32 °C) після дощів або дощування; зберігається на насінні та рослинних рештках до 2–3 років.',
+    descriptionEn:
+      'One of the most destructive and specific diseases of eggplant worldwide. Attacks all plant stages from seedling damping-off and stem cankers to leaf spots and severe fruit rot under warm, humid weather (+25–32 °C). Survives on seed and crop debris for 2–3 years.',
+    identificationUk: [
+      'На розсаді й молодих рослинах — темно-бура суха перетяжка біля основи стебла, що призводить до полягання або ламкості куща.',
+      'На нижніх листках — округлі світло-сірі або коричневі плями з чіткою темною облямівкою та дрібними чорними крапками (пікнідами) всередині.',
+      'На плодах — світло-бурі вдавлені округлі м’які плями, які швидко збільшуються і вкриваються концентричними колами чорних пікнід.',
+      'Уражені плоди муміфікуються на кущі або перетворюються на буро-чорну губчасту гниль під час дозрівання та транспортування.',
+    ],
+    identificationEn: [
+      'Dark brown dry girdling cankers at the stem base of seedlings and transplants causing collapse.',
+      'Circular gray-to-tan spots with dark borders and pinpoint black pycnidia on lower leaves.',
+      'Sunken pale brown soft spots on fruits that expand rapidly with concentric zones of black pycnidia.',
+      'Infected fruits mummify on the plant or turn into brown-black spongy rot during ripening and transit.',
+    ],
+    differentialTipUk:
+      'На відміну від антракнозу, у центрі вдавленої плями фомопсису на плоді баклажана формуються численні чорні крапки-пікніди (без рожевого слизу спор).',
+    differentialTipEn:
+      'Unlike anthracnose, sunken Phomopsis fruit lesions develop dense rings of black pinpoint pycnidia without salmon-pink spore ooze.',
+    activeIngredients: [
+      { nameUk: 'Азоксистробін + дифеноконазол', nameEn: 'Azoxystrobin + difenoconazole', groupCode: 'FRAC 11 + 3', noteUk: 'Базовий системно-трансламінарний захист листя й плодів від цвітіння до наливу', noteEn: 'Core systemic/translaminar foliar and fruit protection from bloom through bulking' },
+      { nameUk: 'Дифеноконазол / тебуконазол + трифлоксистробін', nameEn: 'Difenoconazole / tebuconazole + trifloxystrobin', groupCode: 'FRAC 3 + 11', noteUk: 'Висока лікувально-профілактична ефективність при перших плямах на нижньому ярусі', noteEn: 'Strong curative and preventive control at first lower-leaf spots' },
+      { nameUk: 'Боскалід + піраклостробін', nameEn: 'Boscalid + pyraclostrobin', groupCode: 'FRAC 7 + 11', noteUk: 'Тривалий захист зав’язі й плодів у теплу вологу погоду', noteEn: 'Long residual fruit protection during warm rainy spells' },
+      { nameUk: 'Манкоцеб / хлорокис міді / гідроксид міді', nameEn: 'Mancozeb / copper oxychloride / copper hydroxide', groupCode: 'FRAC M03 / M01', noteUk: 'Контактна профілактика на розсаді та в антирезистентному чергуванні', noteEn: 'Contact protectant in seedling stage and resistance rotation' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'phoma',
+  },
+
+  stolburPhytoplasma: {
+    id: 'stolburPhytoplasma',
+    category: 'diseases',
+    habitatZone: 'foliar',
+    nameUk: 'Стовбур баклажана (фітоплазмоз)',
+    nameEn: 'Eggplant Stolbur (Phytoplasma Little Leaf)',
+    latinName: 'Candidatus Phytoplasma solani (Stolbur phytoplasma)',
+    subTypeUk: 'Фітоплазмова хвороба',
+    subTypeEn: 'Phytoplasma disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Надзвичайно поширене в південних і центральних регіонах України захворювання баклажана, яке переноситься цикадками (насамперед Hyalesthes obsoletus). Збудник зимує в кореневищах багаторічних бур’янів — особливо берізки польової та осоту. У спекотні посушливі роки може уражувати 30–70 % насаджень, роблячи плоди твердими, дерев’янистими та непридатними до споживання.',
+    descriptionEn:
+      'Widespread phytoplasma disease of eggplant across southern and central Ukraine, vectored by planthoppers and leafhoppers (mainly Hyalesthes obsoletus) from perennial weed hosts like field bindweed. Can devastate 30–70% of stands in hot dry summers, producing hard, woody, unmarketable fruits.',
+    identificationUk: [
+      'Верхнє листя дрібнішає, деформується, скручується «човником» і набуває характерного фіолетово-червонуватого (антоціанового) забарвлення по краях.',
+      'Квітки стають потворними: чашолистки сильно розростаються і зеленіють («великий бутон»), пелюстки бліднуть або зеленіють, квітки часто стерильні.',
+      'Стебло та плодоніжки дерев’яніють, кущ набуває щільного «мітлуватого» вигляду через масове відростання дрібних пагонів.',
+      'Плоди дрібні, деформовані, викривлені, всередині тверді, волокнисті, сухі й гіркі на смак.',
+    ],
+    identificationEn: [
+      'Upper leaves become small, curled, and take on a purple-reddish anthocyanin tint along margins.',
+      'Blossoms deform with hypertrophied green leaf-like sepals ("big bud") and pale/greenish sterile petals.',
+      'Stems become stiff and woody with witches’-broom proliferation of tiny axillary shoots.',
+      'Fruits stay small, crooked, hard, dry, fibrous inside, and bitter.',
+    ],
+    differentialTipUk:
+      'Прямих хімічних препаратів для лікування фітоплазми не існує — головна стратегія полягає у ранньому захисті від цикадок (червень–липень) та знищенні берізки польової по краях поля.',
+    differentialTipEn:
+      'No fungicide cures phytoplasmas directly — control hinges on early-summer leafhopper/planthopper vector control and eradicating field bindweed around field borders.',
+    activeIngredients: [
+      { nameUk: 'Ацетаміприд / тіаметоксам / імідаклоприд (контроль цикадок)', nameEn: 'Acetamiprid / thiamethoxam / imidacloprid (vector control)', groupCode: 'IRAC 4A', noteUk: 'Системні інсектициди проти цикадок-переносників у період їх масового льоту (червень–липень)', noteEn: 'Systemic insecticides targeting planthopper/leafhopper vectors during peak migration' },
+      { nameUk: 'Лямбда-цигалотрин / дельтаметрин (крайові та суцільні обробки)', nameEn: 'Lambda-cyhalothrin / deltamethrin', groupCode: 'IRAC 3A', noteUk: 'Швидкий нокдаун-ефект по краях поля та межах із бур’янами при появі цикадок', noteEn: 'Fast knockdown on field borders and stands during vector flights' },
+      { nameUk: 'Флонікамід / спіротетрамат / флупірадифурон', nameEn: 'Flonicamid / spirotetramat / flupyradifurone', groupCode: 'IRAC 29 / 23 / 4D', noteUk: 'Ефективна ротація проти сисних переносників без спалаху павутинного кліща', noteEn: 'Selective sucking-vector rotation minimizing spider mite flare-ups' },
+      { nameUk: 'Знищення резерваторів (берізка польова) + вибраковування хворих кущів', nameEn: 'Bindweed host eradication + roguing infected plants', groupCode: 'Агротехніка', noteUk: 'Ліквідація багаторічних бур’янів на узбіччях поля різко знижує запас інфекції', noteEn: 'Removing bindweed reservoirs along field margins sharply cuts infection pressure' },
+    ],
+    insecticideControlKey: 'aphids',
+  },
+
+  bacterialWiltEggplant: {
+    id: 'bacterialWiltEggplant',
+    category: 'diseases',
+    habitatZone: 'soil',
+    nameUk: 'Бактеріальне в’янення (бура гниль баклажана)',
+    nameEn: 'Bacterial Wilt of Eggplant',
+    latinName: 'Ralstonia solanacearum',
+    subTypeUk: 'Ґрунтовий бактеріоз',
+    subTypeEn: 'Soil-borne bacterial disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Небезпечне ґрунтове судинне захворювання баклажана, що викликає раптове «зелене в’янення» та загибель зовні здорових рослин у спекотну вологу погоду (+28…+35 °C). Бактерія проникає через кореневі ранки (зокрема після пошкодження нематодами або культивації), швидко розмножується у ксилемі та зберігається в ґрунті кілька років.',
+    descriptionEn:
+      'Destructive soil-borne vascular disease of eggplant causing sudden green wilting of vigorous plants in hot humid weather (+28–35 °C). Enters via root wounds or nematode damage, clogs xylem vessels rapidly, and persists in soil for years.',
+    identificationUk: [
+      'Раптове в’янення спочатку верхівкових листків, а за 2–4 дні — всього куща без попереднього пожовтіння (листя залишається зеленим).',
+      'На поперечному зрізі основи стебла судинне кільце бурого кольору, а при натисканні виділяється мутний білуватий бактеріальний слиз.',
+      'Тест у склянці з чистою водою: через 2–5 хвилин зі зрізу зануреного стебла тягнуться тонкі молочно-білі нитки бактеріального ексудату.',
+      'Спалахи часто прив’язані до понижених вологих ділянок або поширюються вздовж рядка по лінії крапельного поливу.',
+    ],
+    identificationEn: [
+      'Sudden wilting starting at shoot tips and collapsing the whole plant within 2–4 days while leaves stay green.',
+      'Cross-section of the lower stem shows brown vascular ring oozing creamy-white bacterial slime when squeezed.',
+      'Water-streaming test: placing a cut stem end in clear water yields milky-white bacterial threads within 2–5 minutes.',
+      'Outbreaks cluster in wet depressions or spread down rows along drip lines.',
+    ],
+    differentialTipUk:
+      'Тест зі склянкою води миттєво відрізняє бактеріальне в’янення (молочно-білі нитки слизу у воді та зелене в’янення) від вертицильозу й фузаріозу (слизу немає, листя спершу жовтіє).',
+    differentialTipEn:
+      'The glass-of-water ooze test instantly separates bacterial wilt (milky threads + green wilt) from Verticillium/Fusarium wilt (no bacterial streaming, progressive yellowing).',
+    activeIngredients: [
+      { nameUk: 'Гідроксид міді / хлорокис міді (профілактика та санітарія)', nameEn: 'Copper hydroxide / oxychloride (preventive)', groupCode: 'FRAC M01', noteUk: 'Обмеження поверхневого поширення при механічних травмах і після дощу', noteEn: 'Reduces secondary spread after pruning wounds and rain' },
+      { nameUk: 'Bacillus amyloliquefaciens / Bacillus subtilis / Pseudomonas fluorescens', nameEn: 'Bacillus amyloliquefaciens / B. subtilis / P. fluorescens', groupCode: 'FRAC BM02', noteUk: 'Заселення ризосфери розсади через крапельний полив для антагоністичного стримування', noteEn: 'Drip-applied rhizosphere bio-antagonists for preventive suppression' },
+      { nameUk: 'Щеплення на стійкі підщепи + контроль нематод і дренаж', nameEn: 'Resistant rootstock grafting + nematode & drainage control', groupCode: 'Агротехніка', noteUk: 'Найнадійніший метод на інфікованих полях; уникати перезволоження й повернення пасльонових 4–5 років', noteEn: 'Most reliable defense on infested fields alongside 4–5 year rotation and nematode control' },
+    ],
+    fungicideControlKey: 'bacteriosis',
+  },
+
+  cercosporaEggplant: {
+    id: 'cercosporaEggplant',
+    category: 'diseases',
+    habitatZone: 'foliar',
+    nameUk: 'Церкоспороз баклажана (бура плямистість листя)',
+    nameEn: 'Cercospora Leaf Spot of Eggplant',
+    latinName: 'Cercospora melongenae / Cercospora solani-melongenae',
+    subTypeUk: 'Грибкова хвороба',
+    subTypeEn: 'Fungal disease',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Поширена листкова грибкова хвороба баклажана у другій половині вегетації за теплої вологої погоди (+24…+30 °C) з рясними росами. Спричиняє передчасне пожовтіння й опадання листя, внаслідок чого плоди дрібнішають і отримують сонячні опіки.',
+    descriptionEn:
+      'Common mid-to-late season foliar fungal disease of eggplant under warm humid weather (+24–30 °C) and heavy dew. Causes premature defoliation, reduced fruit size, and sunscald on exposed fruit.',
+    identificationUk: [
+      'На нижніх і середніх листках утворюються дрібні хлоротичні плями, які швидко стають округлими сіро-бурими (4–10 мм) із темним краєм.',
+      'Старші плями мають світло-сірий центр і слабку зональність, часто з жовтим ореолом навколо.',
+      'На нижньому боці листка у вологу погоду помітний тонкий оливково-сірий наліт конідіального спороношення.',
+      'При масовому ураженні листки жовтіють і опадають, оголюючи кущ знизу вгору.',
+    ],
+    identificationEn: [
+      'Small chlorotic spots on lower/mid leaves turning into circular gray-brown lesions (4–10 mm) with darker borders.',
+      'Mature spots develop pale ash-gray centers, faint zoning, and surrounding yellow halos.',
+      'Fine olive-gray sporulation forms on the leaf underside under humid conditions.',
+      'Heavy infection triggers upward yellowing and leaf drop, exposing fruits to sunscald.',
+    ],
+    differentialTipUk:
+      'На відміну від альтернаріозу, плями церкоспорозу баклажана мають світліший попелясто-сірий центр, менш виражені концентричні кільця та оливково-сірий наліт зі споду.',
+    differentialTipEn:
+      'Compared to Alternaria, eggplant Cercospora lesions have paler ash-gray centers, subtler rings, and olive-gray sporulation underneath.',
+    activeIngredients: [
+      { nameUk: 'Дифеноконазол / тебуконазол', nameEn: 'Difenoconazole / tebuconazole', groupCode: 'FRAC 3', noteUk: 'Системна зупинка розвитку плямистості на ранніх симптомах', noteEn: 'Systemic arrest of leaf spot at early onset' },
+      { nameUk: 'Азоксистробін / піраклостробін / трифлоксистробін', nameEn: 'Azoxystrobin / pyraclostrobin / trifloxystrobin', groupCode: 'FRAC 11', noteUk: 'Профілактичне збереження здорового листкового апарату в чергуванні з FRAC 3/7', noteEn: 'Preventive canopy protection rotated with FRAC 3/7' },
+      { nameUk: 'Боскалід + піраклостробін / флуопірам', nameEn: 'Boscalid + pyraclostrobin / fluopyram', groupCode: 'FRAC 7 + 11', noteUk: 'Тривалий захист листя у період масового плодоношення', noteEn: 'Extended foliar protection during peak fruiting' },
+      { nameUk: 'Хлорокис міді / манкоцеб', nameEn: 'Copper oxychloride / mancozeb', groupCode: 'FRAC M01 / M03', noteUk: 'Контактна профілактика після дощів та у бакових програмах', noteEn: 'Contact protectant after rain and in resistance management' },
+    ],
+    fungicideControlKey: 'rots',
+    rotDetailKey: 'septoria',
+  },
+
+  eggplantMosaicViruses: {
+    id: 'eggplantMosaicViruses',
+    category: 'diseases',
+    habitatZone: 'foliar',
+    nameUk: 'Вірусні мозаїки та бронзовість баклажана (ВТМ, ВОМ, TSWV)',
+    nameEn: 'Eggplant Mosaic & Spotted Wilt Viruses (TMV, CMV, TSWV)',
+    latinName: 'Tobacco mosaic virus (TMV) / Cucumber mosaic virus (CMV) / Tomato spotted wilt virus (TSWV)',
+    subTypeUk: 'Вірусна хвороба',
+    subTypeEn: 'Viral disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Комплекс найпоширеніших вірусних інфекцій баклажана у відкритому та закритому ґрунті. ВТМ передається механічно (насіння, руки, ножі при зрізанні плодів), ВОМ переносять попелиці, а вірус бронзовості (TSWV) — трипси. Хворі рослини відстають у рості, скидають зав’язь і формують плямисті нетоварні плоди.',
+    descriptionEn:
+      'Major viral complex affecting field and greenhouse eggplant. TMV spreads mechanically via seed, hands, and harvest knives; CMV is vectored by aphids; TSWV is transmitted by thrips. Infected bushes stunt, drop blossoms, and yield mottled unmarketable fruit.',
+    identificationUk: [
+      'Світло- та темно-зелена мозаїчна строкатість листя, пухирчастість, зморшкуватість або ниткоподібне звуження верхніх листків.',
+      'При бронзовості (TSWV) — бронзовий або темно-бурий відтінок молодого листя, концентричні некротичні кільця та штрихи на листках і плодах.',
+      'На плодах з’являються бліді жовтуваті або вдавлені кільцеві плями, нерівномірне фіолетове забарвлення та деформація.',
+      'Загальна карликовість куща та масове опадання квіток при ранньому зараженні розсади.',
+    ],
+    identificationEn: [
+      'Light- and dark-green mosaic mottling, blistering, puckering, or shoestring narrowing of upper foliage.',
+      'With TSWV: bronzing of young leaves plus concentric necrotic rings and streaks on foliage and fruits.',
+      'Pale chlorotic or sunken ringspots, uneven purple coloration, and deformation on fruits.',
+      'Marked plant stunting and blossom drop when infected early.',
+    ],
+    differentialTipUk:
+      'Мозаїчність без некрозів і нальоту часто плутають із дефіцитом мікроелементів (Mg, Fe), але вірус вражає рослини мозаїчно-вогнищево та супроводжується деформацією листкової пластинки.',
+    differentialTipEn:
+      'Mosaic mottling without sporulation is often confused with nutrient deficiency, but viruses appear sporadically across plants with distinct leaf distortion.',
+    activeIngredients: [
+      { nameUk: 'Спінеторам / абамектин (контроль трипсів — переносників TSWV)', nameEn: 'Spinetoram / abamectin (thrips vector control)', groupCode: 'IRAC 5 / 6', noteUk: 'Захист від західного квіткового й тютюнового трипса з перших фаз', noteEn: 'Early suppression of thrips vectors of TSWV' },
+      { nameUk: 'Флонікамід / спіротетрамат / ацетаміприд (контроль попелиць — переносників ВОМ)', nameEn: 'Flonicamid / spirotetramat / acetamiprid (aphid vector control)', groupCode: 'IRAC 29 / 23 / 4A', noteUk: 'Стримування крилатих попелиць для обмеження рознесення мозаїки', noteEn: 'Suppresses winged aphids to limit CMV spread' },
+      { nameUk: 'Дезінфекція інструменту (10 % тринатрійфосфат / Virkon S) + стійкі гібриди', nameEn: 'Tool sanitization (10% TSP / Virkon S) + resistant hybrids', groupCode: 'Санітарія', noteUk: 'Регулярна обробка секаторів при зборі плодів і видалення перших хворих рослин', noteEn: 'Sanitize harvest knives regularly and rogue symptomatic plants early' },
+    ],
+    insecticideControlKey: 'thrips',
+  },
+
+  southernBlightEggplant: {
+    id: 'southernBlightEggplant',
+    category: 'diseases',
+    habitatZone: 'soil',
+    nameUk: 'Південна склероціальна гниль (прикоренева гниль баклажана)',
+    nameEn: 'Southern Blight (Sclerotium Stem Rot)',
+    latinName: 'Athelia rolfsii (Sclerotium rolfsii)',
+    subTypeUk: 'Ґрунтова грибкова хвороба',
+    subTypeEn: 'Soil-borne fungal disease',
+    riskLevel: 'high',
+    descriptionUk:
+      'Теплолюбна ґрунтова грибкова гниль, що дедалі частіше вражає баклажан у південних областях України, на крапельному зрошенні та під мульчувальною плівкою за спекотної погоди (+27…+35 °C). Гриб перегризає кору біля самої поверхні ґрунту, викликаючи швидке в’янення і загибель куща.',
+    descriptionEn:
+      'Heat-loving soil-borne fungal rot increasingly damaging eggplant under drip irrigation and plastic mulch at +27–35 °C. Girdles the stem right at the soil line, causing rapid wilting and plant collapse.',
+    identificationUk: [
+      'Раптове в’янення і пожовтіння куща у спекотну погоду при темно-бурій вдавленій гнилі стебла точно на рівні ґрунту.',
+      'Навколо кореневої шийки та на поверхні ґрунту розростається щільний білий віялоподібний міцелій.',
+      'На білому міцелії утворюються сотні дрібних круглих склероціїв розміром із гірчичне зерно (1–2 мм), спочатку білих, а згодом світло-коричневих або темно-рудих.',
+      'Нижні плоди, що торкаються ґрунту, швидко загнивають із появою такого ж білого нальоту й «гірчичних» склероціїв.',
+    ],
+    identificationEn: [
+      'Sudden wilting and yellowing in hot weather accompanied by dark brown girdling rot at the soil line.',
+      'Dense white fan-shaped mycelial mat radiating across the stem collar and surrounding soil.',
+      'Hundreds of round mustard-seed-sized sclerotia (1–2 mm), turning from white to tan/reddish-brown.',
+      'Low-hanging fruits touching soil rapidly rot with white mycelium and mustard-seed sclerotia.',
+    ],
+    differentialTipUk:
+      'Дрібні круглі коричневі склероції «як насіння гірчиці» на поверхні кореневої шийки в спеку (+30 °C) чітко відрізняють південну гниль від білої гнилі Sclerotinia (великі чорні неправильні склероції у прохолодну погоду).',
+    differentialTipEn:
+      'Round tan mustard-seed sclerotia at the stem collar in +30 °C heat clearly distinguish Southern blight from Sclerotinia white mold (large irregular black sclerotia in cooler weather).',
+    activeIngredients: [
+      { nameUk: 'Азоксистробін / пентіопірад / флутоланіл (прикореневий пролив / фертигація)', nameEn: 'Azoxystrobin / penthiopyrad / flutolanil (basal drench)', groupCode: 'FRAC 11 / 7', noteUk: 'Спрямована обробка прикореневої зони після висадки та на початку спеки', noteEn: 'Directed stem-base spray or drip application before hot peak' },
+      { nameUk: 'Боскалід + піраклостробін / флудиоксоніл + ципродиніл', nameEn: 'Boscalid + pyraclostrobin / fludioxonil + cyprodinil', groupCode: 'FRAC 7 + 11 / 12 + 9', noteUk: 'Профілактичне змочування нижньої частини стебла й прикореневої шийки', noteEn: 'Preventive drenching of lower stems and crown zone' },
+      { nameUk: 'Trichoderma harzianum / Bacillus amyloliquefaciens + глибока оранка', nameEn: 'Trichoderma harzianum / Bacillus amyloliquefaciens + deep plowing', groupCode: 'FRAC BM02', noteUk: 'Загортання склероціїв глибоко в ґрунт та біологічне пригнічення у ризосфері', noteEn: 'Deep burial of sclerotia paired with rhizosphere biocontrol' },
+    ],
+    fungicideControlKey: 'rootRots',
+    rotDetailKey: 'whiteMold',
+  },
+
+  blossomEndRotEggplant: {
+    id: 'blossomEndRotEggplant',
+    category: 'diseases',
+    habitatZone: 'foliar',
+    nameUk: 'Вершинна гниль плодів баклажана (дефіцит кальцію)',
+    nameEn: 'Blossom-End Rot of Eggplant (Calcium Deficiency)',
+    latinName: 'Physiological disorder (Ca²⁺ deficiency / Blossom-End Rot)',
+    subTypeUk: 'Фізіологічне ураження',
+    subTypeEn: 'Physiological disorder',
+    riskLevel: 'medium',
+    descriptionUk:
+      'Поширене неінфекційне порушення плодів баклажана у спекотну погоду, спричинене локальним дефіцитом кальцію в тканинах плода. Виникає через нерівномірний полив (пересушування → різкий залив), високу засоленість ґрунту (EC) або надлишок калію, магнію й амонійного азоту. Часто помилково діагностується як грибкова гниль, хоча фунгіциди проти неї не діють.',
+    descriptionEn:
+      'Common non-infectious physiological disorder of eggplant fruits in hot weather caused by localized calcium shortage during rapid fruit expansion. Triggered by erratic irrigation, high soil salinity (EC), or excess K⁺/Mg²⁺/NH₄⁺; frequently misdiagnosed as fungal fruit rot.',
+    identificationUk: [
+      'На нижній (квітковій) частині або збоку молодого плода з’являється світло-бура водяниста пляма, що швидко підсихає й вдавлюється.',
+      'Уражена ділянка стає шкірястою, сухою, темно-коричневою або майже чорною з чіткою рівною межею.',
+      'На ранній стадії на плямі немає ані міцелію, ані пікнід (вторинно пізніше може заселятися чорний альтернаріоз чи сіра гниль).',
+      'Найчастіше уражуються перші швидкоростучі плоди на кущі під час спеки понад +30 °C.',
+    ],
+    identificationEn: [
+      'Pale tan water-soaked patch appears at the blossom end or lower side of expanding fruits, quickly sinking.',
+      'Lesion turns dry, leathery, dark brown to black with a sharp, well-defined border.',
+      'Initially completely free of mycelium or pycnidia (though secondary Alternaria or Botrytis may colonize later).',
+      'Most prevalent on rapidly sizing early fruits during +30 °C heat spells.',
+    ],
+    differentialTipUk:
+      'Суха шкіряста пляма строго біля вершини плода без пікнід і спор — це дефіцит кальцію, а не фомопсис чи фітофтороз; фунгіцидні обприскування проблему не вирішать.',
+    differentialTipEn:
+      'Dry leathery lesion at the blossom end lacking pycnidia or fungal fuzz indicates calcium deficiency rather than Phomopsis or late blight; fungicides will not cure it.',
+    activeIngredients: [
+      { nameUk: 'Нітрат кальцію (фертигація у крапельний полив)', nameEn: 'Calcium nitrate (drip fertigation)', groupCode: 'Живлення Ca', noteUk: 'Регулярне внесення кальцію окремо від фосфатів і сульфатів під час наливу плодів', noteEn: 'Regular Ca fertigation separate from phosphates/sulfates during fruit sizing' },
+      { nameUk: 'Амінохелат / хелат кальцію + бор (позакоренево)', nameEn: 'Calcium amino-chelate / chelate + boron (foliar)', groupCode: 'Живлення Ca+B', noteUk: 'Швидка профілактика на молодій зав’язі кожні 7–10 днів у спеку (обприскувати ввечері)', noteEn: 'Fast preventive sprays on young fruit set every 7–10 days during heatwaves' },
+      { nameUk: 'Стабільна вологість ґрунту + баланс K : Ca : NH₄', nameEn: 'Uniform drip irrigation + balanced K : Ca : NH₄', groupCode: 'Агротехніка', noteUk: 'Не допускати пересихання кореневої зони й уникати надлишку амонійного азоту в спеку', noteEn: 'Maintain steady root-zone moisture and avoid excess ammonium nitrogen in heat' },
+    ],
+  },
 };
 
 // ============================================================================
@@ -2019,10 +2290,28 @@ export const CROP_REFERENCE_PROFILES: CropReferenceProfile[] = [
     familyUk: 'Пасльонові (Solanaceae)',
     familyEn: 'Solanaceae (Nightshade family)',
     summaryUk:
-      'Ключові ризики: павутинний кліщ, колорадський жук, білокрилка, вертицильоз, фузаріоз, фітофтороз та антракноз.',
+      'Ключові ризики: вертицильоз, фузаріоз, фомопсис, стовбур (фітоплазмоз), бактеріальне в’янення, фітофтороз, антракноз, павутинний кліщ, колорадський жук і білокрилка.',
     summaryEn:
-      'Key threats: spider mites, Colorado potato beetle, whiteflies, Verticillium & Fusarium wilt, late blight, and anthracnose.',
-    diseaseIds: ['verticilliumWilt', 'fusarium', 'pythiumDampingOff', 'alternaria', 'phytophthora', 'anthracnose', 'grayMold', 'whiteMold', 'powderyMildew', 'bacteriosis'],
+      'Key threats: Verticillium & Fusarium wilt, Phomopsis blight, stolbur phytoplasma, bacterial wilt, late blight, anthracnose, spider mites, Colorado potato beetle, and whiteflies.',
+    diseaseIds: [
+      'verticilliumWilt',
+      'fusarium',
+      'phomopsisEggplant',
+      'stolburPhytoplasma',
+      'bacterialWiltEggplant',
+      'pythiumDampingOff',
+      'alternaria',
+      'phytophthora',
+      'anthracnose',
+      'cercosporaEggplant',
+      'grayMold',
+      'whiteMold',
+      'southernBlightEggplant',
+      'powderyMildew',
+      'bacteriosis',
+      'eggplantMosaicViruses',
+      'blossomEndRotEggplant',
+    ],
     pestIds: ['mites', 'coloradoBeetle', 'whiteflies', 'aphids', 'thrips', 'lepidopteraNoctuids', 'tutaAbsoluta', 'cutworms', 'moleCricket', 'rootKnotNematode'],
     weedIds: ['solanumNigrum', 'chenopodium', 'amaranthus', 'echinochloa', 'setaria', 'portulaca', 'galinsoga', 'ambrosia', 'elymus'],
   },
@@ -2229,15 +2518,22 @@ export const BUILT_IN_HABITAT_ZONES: Record<string, ThreatHabitatZone> = {
   cladosporium: 'foliar',
   rust: 'foliar',
   cornSmutBlight: 'foliar',
+  stolburPhytoplasma: 'foliar',
+  cercosporaEggplant: 'foliar',
+  eggplantMosaicViruses: 'foliar',
+  blossomEndRotEggplant: 'foliar',
   // Diseases — Soil / root-borne
   fusarium: 'soil',
   clubroot: 'soil',
   rhizoctoniaPotato: 'soil',
   pythiumDampingOff: 'soil',
   verticilliumWilt: 'soil',
+  bacterialWiltEggplant: 'soil',
+  southernBlightEggplant: 'soil',
   // Diseases — Combined foliar & soil
   whiteMold: 'both',
   phoma: 'both',
+  phomopsisEggplant: 'both',
 
   // Pests — Foliar / above-ground
   aphids: 'foliar',
