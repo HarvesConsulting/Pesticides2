@@ -33,6 +33,7 @@ import {
   FieldCultivationType,
   FieldPassport,
   FieldSeason,
+  ForecastAdjustmentRecord,
   OperationalPlan,
   PlanningLevel,
   ProcurementRequest,
@@ -45,6 +46,7 @@ import {
   SaveFarmProfileInput,
   SaveFieldPassportInput,
   SaveFieldSeasonInput,
+  SaveForecastAdjustmentInput,
   SavedPlan,
   TankMixCompatibilityDatabase,
   UpdateUserProfileInput,
@@ -76,6 +78,10 @@ import {
   updateProtectionPlan,
   updateProtectionPlanLock,
 } from './services/planDbService';
+import {
+  saveForecastAdjustmentRecord,
+  subscribeForecastAdjustments,
+} from './services/forecastAdjustmentDbService';
 import {
   createProtectionTemplate,
   CreateProtectionTemplateInput,
@@ -373,6 +379,20 @@ const App: React.FC = () => {
   const [isFieldsLoading, setIsFieldsLoading] = useState(false);
   const [fieldsError, setFieldsError] = useState<string | null>(null);
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const [allForecastAdjustments, setAllForecastAdjustments] = useState<ForecastAdjustmentRecord[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem('agro_forecast_adjustments_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return [];
+    }
+  );
   const [initialFieldDraftRequest, setInitialFieldDraftRequest] = useState<{
     field: FieldPassport;
     season?: FieldSeason;
@@ -524,6 +544,43 @@ const App: React.FC = () => {
         ? allFields.filter((f) => f.farmId === activeFarmProfile.id)
         : allFields,
     [allFields, activeFarmProfile]
+  );
+
+  const activeForecastAdjustments = useMemo(
+    () =>
+      activeFarmProfile
+        ? allForecastAdjustments.filter(
+            (r) => !r.farmId || r.farmId === activeFarmProfile.id
+          )
+        : allForecastAdjustments,
+    [allForecastAdjustments, activeFarmProfile]
+  );
+
+  const handleSaveForecastAdjustment = useCallback(
+    async (input: SaveForecastAdjustmentInput): Promise<ForecastAdjustmentRecord> => {
+      if (isCloudAuthenticated && cloudUserUid) {
+        return saveForecastAdjustmentRecord(cloudUserUid, input);
+      }
+      const nowMs = Date.now();
+      const localRecord: ForecastAdjustmentRecord = {
+        ...input,
+        id: `fadj_local_${nowMs}_${Math.random().toString(36).slice(2, 8)}`,
+        ownerId: activeLocalProfileId || 'local',
+        createdAtMs: nowMs,
+        updatedAtMs: nowMs,
+      };
+      setAllForecastAdjustments((prev) => {
+        const next = [localRecord, ...prev].slice(0, 100);
+        try {
+          localStorage.setItem('agro_forecast_adjustments_v1', JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+      return localRecord;
+    },
+    [isCloudAuthenticated, cloudUserUid, activeLocalProfileId]
   );
 
   const activeFarmFieldSeasons = useMemo(() => {
@@ -1118,6 +1175,16 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribeForecastAdjustments = subscribeForecastAdjustments(
+      cloudUserUid,
+      (records) => {
+        setAllForecastAdjustments(records);
+      },
+      (err) => {
+        console.warn('Failed to load forecast adjustments:', err);
+      }
+    );
+
     return () => {
       unsubscribeFarms();
       unsubscribeFields();
@@ -1125,6 +1192,7 @@ const App: React.FC = () => {
       unsubscribePlans();
       unsubscribeOperationalPlans();
       unsubscribeProcurementRequests();
+      unsubscribeForecastAdjustments();
     };
   }, [isAuthReady, cloudUserUid, firestoreQuotaExceeded, handleCloudReadError]);
 
@@ -4303,6 +4371,8 @@ const App: React.FC = () => {
               onLinkBasePlanToFieldSeason={handleLinkBasePlanToFieldSeason}
               onLinkOperationalPlanToFieldSeason={handleLinkOperationalPlanToFieldSeason}
               onPromoteBasePlanToFieldPassport={handlePromoteBasePlanToFieldPassport}
+              forecastAdjustments={activeForecastAdjustments}
+              onSaveForecastAdjustment={handleSaveForecastAdjustment}
               onPromoteOpPlanToFieldPassport={handlePromoteOpPlanToFieldPassport}
               isVisible={currentPage === 'builder'}
               onActiveDraftChange={setActiveBuilderDraft}

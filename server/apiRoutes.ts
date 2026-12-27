@@ -36,6 +36,12 @@ import {
   searchGbifPhotos,
   type GbifImageSize,
 } from './gbifService.ts';
+import {
+  evaluateWeeklyScheduleWithTomatoForecaster,
+  type ForecasterTreatmentInput,
+  type ForecasterTreatmentProductInput,
+  type TomatoForecasterEvaluateRequest,
+} from './tomatoForecasterService.ts';
 
 const RATE_WINDOW_MS = 60_000;
 const rateBuckets = new Map<string, number[]>();
@@ -789,6 +795,145 @@ export async function dispatchApiRequest(params: {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Не вдалося завантажити фотографію з GBIF.';
+      return { status: 502, payload: { error: message } };
+    }
+  }
+
+  if (method === 'POST' && path === '/api/forecaster/tomato/evaluate') {
+    try {
+      if (!checkRateLimit(clientIp, 'tomato_forecaster', 20)) {
+        return {
+          status: 429,
+          payload: { error: 'Забагато запитів до прогнозної моделі. Спробуйте через хвилину.' },
+        };
+      }
+
+      const sanitizeProducts = (raw: unknown): ForecasterTreatmentProductInput[] => {
+        if (!Array.isArray(raw)) return [];
+        return raw.slice(0, 20).flatMap((item): ForecasterTreatmentProductInput[] => {
+          if (!item || typeof item !== 'object') return [];
+          const rec = item as Record<string, unknown>;
+          const productName =
+            typeof rec.productName === 'string' ? rec.productName.trim().slice(0, 140) : '';
+          if (!productName) return [];
+          const controlsRaw =
+            rec.controls && typeof rec.controls === 'object'
+              ? (rec.controls as Record<string, unknown>)
+              : undefined;
+          const rotDetailsRaw =
+            rec.rotDetails && typeof rec.rotDetails === 'object'
+              ? (rec.rotDetails as Record<string, unknown>)
+              : undefined;
+          return [
+            {
+              productName,
+              activeIngredient:
+                typeof rec.activeIngredient === 'string'
+                  ? rec.activeIngredient.trim().slice(0, 160)
+                  : undefined,
+              activeIngredientEN:
+                typeof rec.activeIngredientEN === 'string'
+                  ? rec.activeIngredientEN.trim().slice(0, 160)
+                  : undefined,
+              category:
+                typeof rec.category === 'number' && Number.isFinite(rec.category)
+                  ? rec.category
+                  : undefined,
+              applicationType: rec.applicationType === 'soil' ? 'soil' : 'foliar',
+              controls: controlsRaw
+                ? {
+                    phytophthora: Boolean(controlsRaw.phytophthora),
+                    bacteriosis: Boolean(controlsRaw.bacteriosis),
+                    rots: Boolean(controlsRaw.rots),
+                    rootRots: Boolean(controlsRaw.rootRots),
+                  }
+                : undefined,
+              rotDetails: rotDetailsRaw
+                ? {
+                    alternaria: Boolean(rotDetailsRaw.alternaria),
+                    septoria: Boolean(rotDetailsRaw.septoria),
+                    anthracnose: Boolean(rotDetailsRaw.anthracnose),
+                    grayMold: Boolean(rotDetailsRaw.grayMold),
+                    cladosporium: Boolean(rotDetailsRaw.cladosporium),
+                    powderyMildew: Boolean(rotDetailsRaw.powderyMildew),
+                  }
+                : undefined,
+            },
+          ];
+        });
+      };
+
+      const sanitizeTreatments = (raw: unknown, maxCount: number): ForecasterTreatmentInput[] => {
+        if (!Array.isArray(raw)) return [];
+        const allowedStatuses = new Set([
+          'planned',
+          'planned_modified',
+          'executed',
+          'executed_modified',
+        ]);
+        return raw.slice(0, maxCount).flatMap((item): ForecasterTreatmentInput[] => {
+          if (!item || typeof item !== 'object') return [];
+          const rec = item as Record<string, unknown>;
+          const dateISO = typeof rec.dateISO === 'string' ? rec.dateISO.trim().slice(0, 10) : '';
+          if (!dateISO) return [];
+          const rawStatus = typeof rec.status === 'string' ? rec.status : 'planned';
+          const status = (
+            allowedStatuses.has(rawStatus) ? rawStatus : 'planned'
+          ) as ForecasterTreatmentInput['status'];
+          return [
+            {
+              treatmentIndex:
+                typeof rec.treatmentIndex === 'number' && Number.isFinite(rec.treatmentIndex)
+                  ? Math.max(0, Math.floor(rec.treatmentIndex))
+                  : 0,
+              treatmentNumber:
+                typeof rec.treatmentNumber === 'number' && Number.isFinite(rec.treatmentNumber)
+                  ? Math.max(1, Math.floor(rec.treatmentNumber))
+                  : 1,
+              dateISO,
+              status,
+              isCancelled: Boolean(rec.isCancelled),
+              products: sanitizeProducts(rec.products),
+            },
+          ];
+        });
+      };
+
+      const latitude = typeof body.latitude === 'number' ? body.latitude : Number(body.latitude);
+      const longitude = typeof body.longitude === 'number' ? body.longitude : Number(body.longitude);
+
+      const evalReq: TomatoForecasterEvaluateRequest = {
+        farmId: typeof body.farmId === 'string' ? body.farmId.trim().slice(0, 128) : undefined,
+        fieldId: typeof body.fieldId === 'string' ? body.fieldId.trim().slice(0, 128) : undefined,
+        seasonId: typeof body.seasonId === 'string' ? body.seasonId.trim().slice(0, 128) : undefined,
+        latitude,
+        longitude,
+        timezone:
+          typeof body.timezone === 'string' ? body.timezone.trim().slice(0, 64) : 'Europe/Kyiv',
+        cultivationType: body.cultivationType === 'greenhouse' ? 'greenhouse' : 'open_field',
+        cropStage:
+          typeof body.cropStage === 'string' ? body.cropStage.trim().slice(0, 120) : undefined,
+        plantingDate:
+          typeof body.plantingDate === 'string' ? body.plantingDate.trim().slice(0, 10) : undefined,
+        weekStart: typeof body.weekStart === 'string' ? body.weekStart.trim().slice(0, 10) : '',
+        weekEnd: typeof body.weekEnd === 'string' ? body.weekEnd.trim().slice(0, 10) : '',
+        plannedTreatments: sanitizeTreatments(body.plannedTreatments, 60),
+        treatmentHistory: sanitizeTreatments(body.treatmentHistory, 120),
+        tomcastStrategy:
+          body.tomcastStrategy === 'standard' || body.tomcastStrategy === 'less_intensive'
+            ? body.tomcastStrategy
+            : 'intensive',
+        confirmedLateBlightNearby: Boolean(body.confirmedLateBlightNearby),
+        overheadIrrigation: Boolean(body.overheadIrrigation),
+      };
+
+      const result = await evaluateWeeklyScheduleWithTomatoForecaster(evalReq);
+      return { status: 200, payload: result };
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Не вдалося виконати оцінювання через Tomato Disease Forecaster.';
       return { status: 502, payload: { error: message } };
     }
   }

@@ -969,5 +969,63 @@ service cloud.firestore {
 
       allow delete: if isValidId(entryId) && isAdmin();
     }
+
+    function isValidForecastAdjustment(data, adjustmentId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'operationalPlanId', 'basePlanId', 'fieldName',
+          'weekKey', 'weekStart', 'weekEnd', 'analysisMode', 'evaluationStatus',
+          'modelSource', 'decision', 'summary', 'reasons', 'changes',
+          'adjacentWeekImpactNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'farmId', 'fieldId', 'seasonId',
+          'operationalPlanId', 'basePlanId', 'fieldName',
+          'weekKey', 'weekStart', 'weekEnd', 'analysisMode', 'evaluationStatus',
+          'modelSource', 'decision', 'summary', 'reasons', 'changes',
+          'adjacentWeekImpactNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == adjustmentId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('farmId' in data) || isValidId(data.farmId))
+        && (!('fieldId' in data) || isValidId(data.fieldId))
+        && (!('seasonId' in data) || isValidId(data.seasonId))
+        && isValidId(data.operationalPlanId)
+        && isValidId(data.basePlanId)
+        && data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 140
+        && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 32
+        && isIsoDateString(data.weekStart)
+        && isIsoDateString(data.weekEnd)
+        && data.analysisMode in ['forecast', 'retrospective']
+        && data.evaluationStatus in ['matches_forecast', 'needs_adjustment', 'insufficient_data']
+        && data.modelSource is string && data.modelSource.size() >= 1 && data.modelSource.size() <= 120
+        && data.decision in ['approved', 'rejected', 'manual_edit']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600
+        && data.reasons is list && data.reasons.size() <= 20
+        && (data.reasons.size() == 0 || data.reasons[0] is string)
+        && data.changes is list && data.changes.size() <= 30
+        && (data.changes.size() == 0 || data.changes[0] is map)
+        && data.adjacentWeekImpactNotes is list && data.adjacentWeekImpactNotes.size() <= 15
+        && (data.adjacentWeekImpactNotes.size() == 0 || data.adjacentWeekImpactNotes[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /forecast_adjustments/{adjustmentId} {
+      allow get: if isValidId(adjustmentId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(adjustmentId)
+        && isSignedIn()
+        && isValidForecastAdjustment(incoming(), adjustmentId)
+        && (!('fieldId' in incoming()) || ownsField(incoming().fieldId))
+        && (!('seasonId' in incoming()) || ownsFieldSeason(incoming().seasonId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(adjustmentId) && isOwner(existing().ownerId);
+    }
   }
 }

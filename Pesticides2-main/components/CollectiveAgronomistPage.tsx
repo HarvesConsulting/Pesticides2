@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, FieldCultivationType, FieldPassport, FieldSeason, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
+import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, FieldCultivationType, FieldPassport, FieldSeason, ForecastAdjustmentRecord, ProblemType, PlotType, SaveForecastAdjustmentInput, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct, isProductRegisteredInUaForCrop, isProductPermittedInEu } from '../services/planService';
 import { getTodayDateISO, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
@@ -214,6 +214,10 @@ interface CollectiveAgronomistPageProps {
   isAdmin?: boolean;
   cloudUserUid?: string | null;
   onQuotaExceeded?: () => void;
+  forecastAdjustments?: ForecastAdjustmentRecord[];
+  onSaveForecastAdjustment?: (
+    input: SaveForecastAdjustmentInput
+  ) => Promise<ForecastAdjustmentRecord | void>;
 }
 
 const ALL_FUNGICIDE_TARGETS: (keyof Fungicide['controls'])[] = ['bacteriosis', 'phytophthora', 'rots', 'rootRots'];
@@ -311,6 +315,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   isAdmin = false,
   cloudUserUid = null,
   onQuotaExceeded,
+  forecastAdjustments = [],
+  onSaveForecastAdjustment,
 }) => {
   const [planningLevel, setPlanningLevel] = useState<PlanningLevel>(() =>
     loadPlanRequest ? 'base' : requestedPlanningLevel || 'base'
@@ -3196,6 +3202,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             onLoadPlan(basePlan);
           }}
           onSwitchToBaseLevel={() => handleSwitchPlanningLevel('base')}
+          activeFarmId={activeFarmProfile?.id}
+          forecastAdjustments={forecastAdjustments}
+          onSaveForecastAdjustment={onSaveForecastAdjustment}
         />
       ) : (
         renderStep()

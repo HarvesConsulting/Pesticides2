@@ -5,6 +5,7 @@ import {
   CropType,
   FieldPassport,
   FieldSeason,
+  ForecastAdjustmentRecord,
   InterimStockDeduction,
   OperationalPlan,
   OperationalTreatment,
@@ -15,6 +16,7 @@ import {
   Product,
   ProductPriceEntry,
   ProductStockEntry,
+  SaveForecastAdjustmentInput,
   SavedPlan,
   TankMixCompatibilityDatabase,
   UnifiedCatalogProduct,
@@ -55,6 +57,7 @@ import OperationalExecutionModal, { ExecutionStockSyncPayload } from './Operatio
 import InterimTreatmentModal from './InterimTreatmentModal';
 import TankMixCalculatorModal from './TankMixCalculatorModal';
 import OperationalScheduleCalendar from './OperationalScheduleCalendar';
+import TomatoForecasterPanel from './TomatoForecasterPanel';
 import {
   convertHaToPlanArea,
   sortFieldSeasonsDesc,
@@ -104,6 +107,11 @@ interface OperationalLevelViewProps {
   onDeleteProcurementRequest: (requestId: string) => Promise<void>;
   onOpenBasePlan: (basePlan: SavedPlan) => void;
   onSwitchToBaseLevel: () => void;
+  activeFarmId?: string;
+  forecastAdjustments?: ForecastAdjustmentRecord[];
+  onSaveForecastAdjustment?: (
+    input: SaveForecastAdjustmentInput
+  ) => Promise<ForecastAdjustmentRecord | void>;
 }
 
 type OperationalSubTab = 'schedules' | 'systems' | 'procurement';
@@ -161,6 +169,9 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   onDeleteProcurementRequest,
   onOpenBasePlan,
   onSwitchToBaseLevel,
+  activeFarmId,
+  forecastAdjustments = [],
+  onSaveForecastAdjustment,
 }) => {
   const { t, language } = useTranslation();
 
@@ -1933,7 +1944,37 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
         </div>
       ) : activeSubTab === 'schedules' ? (
         scheduleViewMode === 'calendar' ? (
-          <OperationalScheduleCalendar
+          <div className="space-y-4">
+            {selectedWeekFilter !== 'ALL' && (() => {
+              const selectedCalendarWeek = weeksAfterStatus.find(
+                (w) => w.weekKey === selectedWeekFilter
+              );
+              if (!selectedCalendarWeek) return null;
+              return (
+                <TomatoForecasterPanel
+                  week={selectedCalendarWeek}
+                  operationalPlans={operationalPlans}
+                  fields={fields}
+                  fieldSeasons={fieldSeasons}
+                  farmId={activeFarmId}
+                  effectiveCropData={effectiveCropData}
+                  compatibilityDb={compatibilityDb}
+                  forecastAdjustments={forecastAdjustments}
+                  onApplyAdjustedOperationalPlan={onUpdateOperationalPlan}
+                  onSaveForecastAdjustment={onSaveForecastAdjustment}
+                  onOpenManualEditor={(opPlan, treatmentIndex, dateISO) =>
+                    setEditorContext({
+                      mode: treatmentIndex !== null ? 'edit' : 'add',
+                      operationalPlan: opPlan,
+                      treatmentIndex: treatmentIndex !== null ? treatmentIndex : undefined,
+                      initialDateISO: dateISO,
+                    })
+                  }
+                  onOpenFieldsPage={onOpenFieldsPage}
+                />
+              );
+            })()}
+            <OperationalScheduleCalendar
             weeks={weeksAfterStatus}
             operationalPlans={operationalPlans}
             productStock={productStock}
@@ -1984,6 +2025,7 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             getStageLabel={getStageLabel}
             getStatusLabel={getStatusLabel}
           />
+          </div>
         ) : visibleWeeks.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center">
             <p className="text-gray-600 text-sm">{t('noFilteredWeeklyEvents')}</p>
@@ -2110,6 +2152,31 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
 
                   {!isCollapsed && (
                     <div className="p-5 space-y-5">
+                      {/* Tomato Disease Forecaster evaluation panel — ONLY when a specific week is selected */}
+                      {selectedWeekFilter !== 'ALL' && week.weekKey === selectedWeekFilter && (
+                        <TomatoForecasterPanel
+                          week={week}
+                          operationalPlans={operationalPlans}
+                          fields={fields}
+                          fieldSeasons={fieldSeasons}
+                          farmId={activeFarmId}
+                          effectiveCropData={effectiveCropData}
+                          compatibilityDb={compatibilityDb}
+                          forecastAdjustments={forecastAdjustments}
+                          onApplyAdjustedOperationalPlan={onUpdateOperationalPlan}
+                          onSaveForecastAdjustment={onSaveForecastAdjustment}
+                          onOpenManualEditor={(opPlan, treatmentIndex, dateISO) =>
+                            setEditorContext({
+                              mode: treatmentIndex !== null ? 'edit' : 'add',
+                              operationalPlan: opPlan,
+                              treatmentIndex: treatmentIndex !== null ? treatmentIndex : undefined,
+                              initialDateISO: dateISO,
+                            })
+                          }
+                          onOpenFieldsPage={onOpenFieldsPage}
+                        />
+                      )}
+
                       {/* Weekly product demand totals */}
                       {week.productTotals.length > 0 && (
                         <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">

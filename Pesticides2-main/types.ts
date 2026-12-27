@@ -759,3 +759,46 @@ export interface SaveFieldSeasonInput {
   plantDensity?: number;
 }
 
+export type ForecastAdjustmentDecision = 'approved' | 'rejected' | 'manual_edit';
+
+export interface ForecastAdjustmentChangeItem {
+  changeType: 'reschedule_date' | 'adjust_interval' | 'add_treatment' | 'review_composition';
+  treatmentNumber: number;
+  originalDateISO?: string;
+  proposedDateISO: string;
+  originalProducts: string[];
+  proposedProducts: string[];
+  reason: string;
+  affectsAdjacentWeek: boolean;
+}
+
+export interface ForecastAdjustmentRecord {
+  id: string;
+  ownerId: string;
+  farmId?: string;
+  fieldId?: string;
+  seasonId?: string;
+  operationalPlanId: string;
+  basePlanId: string;
+  fieldName: string;
+  weekKey: string;
+  weekStart: string;
+  weekEnd: string;
+  analysisMode: 'forecast' | 'retrospective';
+  evaluationStatus: 'matches_forecast' | 'needs_adjustment' | 'insufficient_data';
+  modelSource: string;
+  decision: ForecastAdjustmentDecision;
+  summary: string;
+  reasons: string[];
+  changes: ForecastAdjustmentChangeItem[];
+  adjacentWeekImpactNotes: string[];
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export type SaveForecastAdjustmentInput = Omit<
+  ForecastAdjustmentRecord,
+  'id' | 'ownerId' | 'createdAtMs' | 'updatedAtMs'
+>;
+
+

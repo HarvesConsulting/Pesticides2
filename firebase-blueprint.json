@@ -1488,6 +1488,164 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ForecastAdjustment": {
+      "title": "ForecastAdjustment",
+      "description": "Immutable audit record of Tomato Disease Forecaster weekly evaluations and agronomist adjustment decisions applied to future operational treatments.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ForecastAdjustment document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agronomist who owns this adjustment record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmId": {
+          "type": "string",
+          "description": "Optional FarmProfile document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "description": "Optional FieldPassport document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seasonId": {
+          "type": "string",
+          "description": "Optional FieldSeason document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operationalPlanId": {
+          "type": "string",
+          "description": "OperationalPlan document ID evaluated and/or adjusted.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "basePlanId": {
+          "type": "string",
+          "description": "Parent base ProtectionPlan document ID (never modified by forecast adjustments).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldName": {
+          "type": "string",
+          "description": "Human-readable field name snapshot.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "weekKey": {
+          "type": "string",
+          "description": "ISO week key (e.g. 2026-W24).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "weekStart": {
+          "type": "string",
+          "description": "Start date of evaluated week (YYYY-MM-DD).",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "weekEnd": {
+          "type": "string",
+          "description": "End date of evaluated week (YYYY-MM-DD).",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "analysisMode": {
+          "type": "string",
+          "description": "Forecast vs retrospective analysis mode.",
+          "enum": ["forecast", "retrospective"]
+        },
+        "evaluationStatus": {
+          "type": "string",
+          "description": "Forecaster evaluation verdict.",
+          "enum": ["matches_forecast", "needs_adjustment", "insufficient_data"]
+        },
+        "modelSource": {
+          "type": "string",
+          "description": "Forecaster model identifier.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "decision": {
+          "type": "string",
+          "description": "Agronomist confirmation decision.",
+          "enum": ["approved", "rejected", "manual_edit"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise summary of the forecast adjustment.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "reasons": {
+          "type": "array",
+          "description": "List of model reasons explaining the evaluation and adjustment (max 20).",
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "changes": {
+          "type": "array",
+          "description": "Proposed or applied treatment-level changes (max 30).",
+          "items": {
+            "type": "object"
+          }
+        },
+        "adjacentWeekImpactNotes": {
+          "type": "array",
+          "description": "Explicit notes on adjacent weeks affected by the adjustment (max 15).",
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "operationalPlanId",
+        "basePlanId",
+        "fieldName",
+        "weekKey",
+        "weekStart",
+        "weekEnd",
+        "analysisMode",
+        "evaluationStatus",
+        "modelSource",
+        "decision",
+        "summary",
+        "reasons",
+        "changes",
+        "adjacentWeekImpactNotes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1586,6 +1744,12 @@
         "$ref": "#/entities/FieldSeason"
       },
       "description": "Growing seasons linked to unified field passports via fieldId and isolated per ownerId."
+    },
+    "/forecast_adjustments/{adjustmentId}": {
+      "schema": {
+        "$ref": "#/entities/ForecastAdjustment"
+      },
+      "description": "Immutable history of Tomato Disease Forecaster weekly evaluations, proposed changes, reasons, and agronomist decisions isolated per ownerId."
     }
   }
 }
