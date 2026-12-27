@@ -164,6 +164,7 @@ export async function dispatchApiRequest(params: {
     secFetchSite?: string;
     host?: string;
     forwardedHost?: string;
+    country?: string;
   };
 }): Promise<ApiDispatchResult> {
   const method = params.method.toUpperCase();
@@ -212,6 +213,11 @@ export async function dispatchApiRequest(params: {
         error: 'Забагато запитів. Зачекайте хвилину та повторіть спробу.',
       },
     };
+  }
+
+  if (method === 'GET' && path === '/api/analytics/country') {
+    const value = params.headers?.country?.trim().toUpperCase();
+    return {status:200,payload:{country:value && /^[A-Z]{2}$/.test(value) ? value : null}};
   }
 
   if (method === 'POST' && path === '/api/ai/chat') {

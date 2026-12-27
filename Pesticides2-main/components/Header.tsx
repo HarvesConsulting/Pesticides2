@@ -607,32 +607,31 @@ const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onRefreshAdminStats}
-                  disabled={isLoadingAdminStats}
                   title={
                     adminStatsError
                       ? adminStatsError
                       : language === 'uk'
-                        ? `Унікальних користувачів: ${
+                        ? `Профілів у спільній БД: ${
                             adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
                           }${
                             adminActiveUsers30dCount !== null
-                              ? ` · Активних за 30 днів: ${adminActiveUsers30dCount}`
+                              ? ` · Вхід за 30 днів: ${adminActiveUsers30dCount}`
                               : ''
-                          } (натисніть, щоб оновити)`
-                        : `Unique users: ${
+                          } (відкрити статистику)`
+                        : `Profiles in shared DB: ${
                             adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
                           }${
                             adminActiveUsers30dCount !== null
-                              ? ` · Active (30d): ${adminActiveUsers30dCount}`
+                              ? ` · Profile login (30d): ${adminActiveUsers30dCount}`
                               : ''
-                          } (click to refresh)`
+                          } (open statistics)`
                   }
                   aria-label={
                     language === 'uk'
-                      ? `Унікальних користувачів: ${
+                      ? `Профілів у спільній БД: ${
                           adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
                         }`
-                      : `Unique users: ${
+                      : `Profiles in shared DB: ${
                           adminUniqueUsersCount !== null ? adminUniqueUsersCount : '—'
                         }`
                   }

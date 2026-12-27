@@ -13,7 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { PlotType, UpdateUserProfileInput, UserProfile } from '../types';
 
 const COLLECTION_NAME = 'users';
@@ -295,13 +295,15 @@ export async function fetchAdminUniqueUsersStats(): Promise<AdminUniqueUsersStat
   const activeQuery = query(usersRef, where('lastLoginAt', '>=', thirtyDaysAgo));
 
   try {
-    const [totalSnap, activeSnap] = await Promise.all([
+    const admin = auth.currentUser;
+    const [totalSnap, activeSnap, adminSnap] = await Promise.all([
       getCountFromServer(usersRef),
       getCountFromServer(activeQuery),
+      isAdminFirebaseUser(admin) && admin ? getDoc(doc(db, COLLECTION_NAME, admin.uid)) : Promise.resolve(null),
     ]);
     return {
-      totalUniqueUsers: totalSnap.data().count,
-      activeLast30Days: activeSnap.data().count,
+      totalUniqueUsers: Math.max(0, totalSnap.data().count - (adminSnap?.exists() ? 1 : 0)),
+      activeLast30Days: Math.max(0, activeSnap.data().count - (adminSnap?.exists() && getTimestampMillis(adminSnap.data().lastLoginAt) >= thirtyDaysAgo.toMillis() ? 1 : 0)),
       fetchedAtMs: Date.now(),
     };
   } catch (error) {
