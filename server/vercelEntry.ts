@@ -150,6 +150,7 @@ export default async function handler(
       body: parsedBody,
       clientIp: clientIp || 'unknown',
       headers: {
+        country: typeof req.headers['x-vercel-ip-country'] === 'string' ? req.headers['x-vercel-ip-country'] : undefined,
         origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
         referer: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
         secFetchSite:

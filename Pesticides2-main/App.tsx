@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Header from './components/Header';
+import AdminActivityModal from './components/AdminActivityModal';
+import { recordCropActivity } from './services/cropActivityService';
 import Sidebar from './components/Sidebar';
 import LandingPage from './components/LandingPage';
 import AuthGateScreen from './components/AuthGateScreen';
@@ -413,6 +415,7 @@ const App: React.FC = () => {
   });
   const [landingForwardSection, setLandingForwardSection] = useState<AppSection | null>(null);
   const [pageBeforeAbout, setPageBeforeAbout] = useState<'landing' | 'builder'>('landing');
+  const [isAdminActivityOpen, setIsAdminActivityOpen] = useState(false);
   const [adminUsersStats, setAdminUsersStats] = useState<AdminUniqueUsersStats | null>(null);
   const [isLoadingAdminStats, setIsLoadingAdminStats] = useState(false);
   const [adminStatsError, setAdminStatsError] = useState<string | null>(null);
@@ -834,6 +837,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!isAuthReady || !isAdminUser) {
       hasLoadedAdminStatsRef.current = false;
+      setIsAdminActivityOpen(false);
       setAdminUsersStats(null);
       setAdminStatsError(null);
       return;
@@ -4488,6 +4492,22 @@ const App: React.FC = () => {
               ? 'chat'
               : builderActiveSection;
 
+  useEffect(() => {
+    if (!isAuthReady || !isCloudAuthenticated || isAdminUser || !firebaseUser || firestoreQuotaExceeded) return;
+    const record = () => {
+      if (document.visibilityState === 'visible') {
+        void recordCropActivity(firebaseUser, activeSection).catch(() => { /* Analytics must never block the app. */ });
+      }
+    };
+    record();
+    document.addEventListener('visibilitychange', record);
+    window.addEventListener('focus', record);
+    return () => {
+      document.removeEventListener('visibilitychange', record);
+      window.removeEventListener('focus', record);
+    };
+  }, [firebaseUser, isAdminUser, isAuthReady, isCloudAuthenticated, activeSection, firestoreQuotaExceeded]);
+
   const canShowOnboardingOverlay =
     isAuthReady &&
     !isFirstVisitHintOpen &&
@@ -4625,7 +4645,7 @@ const App: React.FC = () => {
         adminActiveUsers30dCount={adminUsersStats?.activeLast30Days ?? null}
         isLoadingAdminStats={isLoadingAdminStats}
         adminStatsError={adminStatsError}
-        onRefreshAdminStats={loadAdminUsersStats}
+        onRefreshAdminStats={() => setIsAdminActivityOpen(true)}
       />
       <Sidebar 
         isOpen={isSidebarOpen}
@@ -4921,6 +4941,7 @@ const App: React.FC = () => {
         onUpdateFarm={handleUpdateFarmProfile}
         onDeleteFarm={handleDeleteFarmProfile}
       />
+      {isAdminUser && isAdminActivityOpen && <AdminActivityModal language={language} onClose={() => { setIsAdminActivityOpen(false); void loadAdminUsersStats(); }} />}
       <FirstVisitHintModal
         isOpen={isFirstVisitHintOpen}
         isGoogleSigningIn={isGoogleSigningIn}

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { auth } from '../firebase';
+import { recordCropActivity } from '../services/cropActivityService';
 import {
   CropData,
   CropType,
@@ -190,6 +192,7 @@ const TomatoForecasterPanel: React.FC<TomatoForecasterPanelProps> = ({
         return;
       }
 
+      void recordCropActivity(auth.currentUser, 'forecaster').catch(() => undefined);
       const result = await runTomatoForecasterEvaluation(payload, { forceRefresh });
       setEvaluationByPlanWeek((prev) => ({ ...prev, [stateKey]: result }));
     } catch (err) {
