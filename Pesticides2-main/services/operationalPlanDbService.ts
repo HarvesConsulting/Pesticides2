@@ -141,7 +141,8 @@ export function isExecutionModifiedFromOperational(
 
 export function buildOperationalPlanFromBase(
   basePlan: SavedPlan,
-  customOperationalName?: string
+  customOperationalName?: string,
+  fieldLinkOverride?: { fieldId?: string; seasonId?: string }
 ): Omit<OperationalPlan, 'id'> {
   const clonedBaseSnapshot: Plan[] = JSON.parse(JSON.stringify(basePlan.plan || []));
   const operationalTreatments: OperationalTreatment[] = clonedBaseSnapshot.map((tr, idx) => ({
@@ -156,8 +157,19 @@ export function buildOperationalPlanFromBase(
     customOperationalName?.trim() ||
     `${(basePlan.fieldName || '').trim() || basePlan.cropType}`;
 
+  const resolvedFieldId =
+    fieldLinkOverride && 'fieldId' in fieldLinkOverride
+      ? fieldLinkOverride.fieldId
+      : basePlan.fieldId;
+  const resolvedSeasonId =
+    fieldLinkOverride && 'seasonId' in fieldLinkOverride
+      ? fieldLinkOverride.seasonId
+      : basePlan.seasonId;
+
   return {
     farmId: basePlan.farmId,
+    fieldId: resolvedFieldId,
+    seasonId: resolvedFieldId ? resolvedSeasonId : undefined,
     basePlanId: basePlan.id,
     basePlanSnapshot: clonedBaseSnapshot,
     operationalName: defaultName.slice(0, 140),
@@ -428,6 +440,8 @@ export function syncOperationalPlanWithBase(
 
   return {
     farmId: updatedBase.farmId ?? existingOp.farmId,
+    fieldId: updatedBase.fieldId || existingOp.fieldId,
+    seasonId: updatedBase.seasonId || existingOp.seasonId,
     basePlanId: updatedBase.id,
     basePlanSnapshot: nextBaseSnapshot,
     operationalName: nextOperationalName,
@@ -631,6 +645,16 @@ export function sanitizeOperationalPlanPayload(
     payload.farmId = trimmedFarmId;
   }
 
+  const trimmedFieldId = (input.fieldId || '').trim();
+  if (trimmedFieldId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFieldId)) {
+    payload.fieldId = trimmedFieldId;
+  }
+
+  const trimmedSeasonId = (input.seasonId || '').trim();
+  if (trimmedSeasonId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedSeasonId)) {
+    payload.seasonId = trimmedSeasonId;
+  }
+
   if (typeof input.period === 'number' && Number.isFinite(input.period)) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
@@ -677,6 +701,8 @@ export function subscribeOperationalPlans(
         const opPlan: OperationalPlan = {
           id: docSnap.id,
           farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
+          fieldId: typeof data.fieldId === 'string' && data.fieldId ? data.fieldId : undefined,
+          seasonId: typeof data.seasonId === 'string' && data.seasonId ? data.seasonId : undefined,
           basePlanId: String(data.basePlanId || ''),
           basePlanSnapshot: Array.isArray(data.basePlanSnapshot)
             ? (data.basePlanSnapshot as Plan[])
@@ -740,6 +766,8 @@ export async function createOperationalPlan(
     return {
       id: operationalPlanId,
       farmId: sanitized.farmId as string | undefined,
+      fieldId: sanitized.fieldId as string | undefined,
+      seasonId: sanitized.seasonId as string | undefined,
       basePlanId: sanitized.basePlanId as string,
       basePlanSnapshot: sanitized.basePlanSnapshot as Plan[],
       operationalName: sanitized.operationalName as string | undefined,
@@ -787,6 +815,8 @@ export async function updateOperationalPlan(
     isEuLawOnly: sanitized.isEuLawOnly,
     plan: sanitized.plan,
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
+    fieldId: sanitized.fieldId ? sanitized.fieldId : deleteField(),
+    seasonId: sanitized.seasonId ? sanitized.seasonId : deleteField(),
     operationalName: sanitized.operationalName ? sanitized.operationalName : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
@@ -801,6 +831,8 @@ export async function updateOperationalPlan(
     return {
       id: operationalPlanId,
       farmId: sanitized.farmId as string | undefined,
+      fieldId: sanitized.fieldId as string | undefined,
+      seasonId: sanitized.seasonId as string | undefined,
       basePlanId: sanitized.basePlanId as string,
       basePlanSnapshot: sanitized.basePlanSnapshot as Plan[],
       operationalName: sanitized.operationalName as string | undefined,
@@ -820,6 +852,32 @@ export async function updateOperationalPlan(
       isEuLawOnly: sanitized.isEuLawOnly as boolean,
       updatedAtMs: Date.now(),
     };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+}
+
+export async function linkOperationalPlanToFieldSeason(
+  operationalPlanId: string,
+  fieldId?: string,
+  seasonId?: string
+): Promise<void> {
+  const docPath = `${COLLECTION_NAME}/${operationalPlanId}`;
+  const cleanFieldId = (fieldId || '').trim();
+  const cleanSeasonId = (seasonId || '').trim();
+  if (cleanFieldId && !/^[a-zA-Z0-9_\-]{1,128}$/.test(cleanFieldId)) {
+    throw new Error('Некоректний ідентифікатор поля.');
+  }
+  if (cleanSeasonId && !/^[a-zA-Z0-9_\-]{1,128}$/.test(cleanSeasonId)) {
+    throw new Error('Некоректний ідентифікатор сезону.');
+  }
+
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, operationalPlanId), {
+      fieldId: cleanFieldId ? cleanFieldId : deleteField(),
+      seasonId: cleanFieldId && cleanSeasonId ? cleanSeasonId : deleteField(),
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, docPath);
   }

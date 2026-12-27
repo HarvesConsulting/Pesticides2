@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { SavedPlan, CropType, ProductPriceEntry, ProductStockEntry, PriceCurrency } from '../types';
+import { SavedPlan, CropType, ProductPriceEntry, ProductStockEntry, PriceCurrency, FieldPassport, FieldSeason } from '../types';
 import { calculateAmountForArea, localizeRate, formatAmount } from '../services/calculationService';
 import { useTranslation } from '../contexts/LanguageContext';
 import { getManufacturer } from '../data/manufacturers';
@@ -16,6 +16,7 @@ import {
 } from '../services/consolidatedReportPdfService';
 import ConfirmDeletePlanModal from './ConfirmDeletePlanModal';
 import CollapsibleInfo from './CollapsibleInfo';
+import { sortFieldSeasonsDesc } from '../services/fieldPassportDbService';
 
 const TrashIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -43,19 +44,31 @@ const ExternalLinkIcon: React.FC<{ className?: string }> = ({ className }) => (
 
 export interface SavedSystemsPageProps {
   savedPlans: SavedPlan[];
+  fields?: FieldPassport[];
+  fieldSeasons?: FieldSeason[];
   productPrices?: ProductPriceEntry[];
   productStock?: ProductStockEntry[];
   onDeletePlan: (planId: string) => Promise<void> | void;
   onTogglePlanLock?: (planId: string, isLocked: boolean) => Promise<void> | void;
+  onLinkPlanToFieldSeason?: (planId: string, fieldId?: string, seasonId?: string) => Promise<void>;
+  onPromoteBasePlanToFieldPassport?: (plan: SavedPlan) => Promise<FieldPassport>;
+  onOpenFieldsPage?: () => void;
   onLoadPlan: (plan: SavedPlan) => void;
   onImportProfile: (plans: SavedPlan[]) => void;
   onOpenAnalytics?: () => void;
   onCreateNewPlan?: () => void;
 }
 
-const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPriceEntry[] }> = ({
+const SinglePlanView: React.FC<{
+  planData: SavedPlan;
+  productPrices?: ProductPriceEntry[];
+  linkedField?: FieldPassport;
+  linkedSeason?: FieldSeason;
+}> = ({
   planData,
   productPrices = [],
+  linkedField,
+  linkedSeason,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { t, language } = useTranslation();
@@ -87,6 +100,16 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
               ? ` • ≈ ${formatMoney(costReport.totalCost, costReport.primaryCurrency, language)}`
               : ''}
           </span>
+          {linkedField && (
+            <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5">
+              <span>{linkedField.fieldName}</span>
+              {linkedSeason && (
+                <span className="text-emerald-700/90">
+                  · {linkedSeason.year} ({t(linkedSeason.cropType)})
+                </span>
+              )}
+            </span>
+          )}
         </div>
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -217,10 +240,15 @@ const SinglePlanView: React.FC<{ planData: SavedPlan; productPrices?: ProductPri
 
 const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
   savedPlans,
+  fields = [],
+  fieldSeasons = [],
   productPrices = [],
   productStock = [],
   onDeletePlan,
   onTogglePlanLock,
+  onLinkPlanToFieldSeason,
+  onPromoteBasePlanToFieldPassport,
+  onOpenFieldsPage,
   onLoadPlan,
   onImportProfile,
   onOpenAnalytics,
@@ -235,9 +263,59 @@ const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
   const [planPendingDelete, setPlanPendingDelete] = useState<SavedPlan | null>(null);
   const [isDeletingPlan, setIsDeletingPlan] = useState(false);
   const [togglingLockPlanId, setTogglingLockPlanId] = useState<string | null>(null);
+  const [linkingPlanId, setLinkingPlanId] = useState<string | null>(null);
+  const [linkDraftFieldId, setLinkDraftFieldId] = useState<string>('');
+  const [linkDraftSeasonId, setLinkDraftSeasonId] = useState<string>('');
+  const [isSavingLink, setIsSavingLink] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fieldById = useMemo(() => {
+    const map = new Map<string, FieldPassport>();
+    fields.forEach((f) => map.set(f.id, f));
+    return map;
+  }, [fields]);
+
+  const seasonById = useMemo(() => {
+    const map = new Map<string, FieldSeason>();
+    fieldSeasons.forEach((s) => map.set(s.seasonId, s));
+    return map;
+  }, [fieldSeasons]);
+
+  const handleOpenLinkEditor = (plan: SavedPlan) => {
+    if (linkingPlanId === plan.id) {
+      setLinkingPlanId(null);
+      return;
+    }
+    setLinkingPlanId(plan.id);
+    setLinkDraftFieldId(plan.fieldId || '');
+    setLinkDraftSeasonId(plan.seasonId || '');
+    setPageError(null);
+  };
+
+  const handleSavePlanLink = async (planId: string) => {
+    if (!onLinkPlanToFieldSeason) return;
+    setIsSavingLink(true);
+    setPageError(null);
+    try {
+      const nextFieldId = linkDraftFieldId.trim() || undefined;
+      const nextSeasonId =
+        nextFieldId && linkDraftSeasonId.trim() ? linkDraftSeasonId.trim() : undefined;
+      await onLinkPlanToFieldSeason(planId, nextFieldId, nextSeasonId);
+      setLinkingPlanId(null);
+    } catch (err) {
+      setPageError(
+        err instanceof Error
+          ? err.message
+          : language === 'uk'
+            ? 'Не вдалося оновити прив’язку до поля.'
+            : 'Failed to update field link.'
+      );
+    } finally {
+      setIsSavingLink(false);
+    }
+  };
 
   useEffect(() => {
     const currentIds = new Set(savedPlans.map((p) => p.id));
@@ -550,10 +628,18 @@ const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
                   {savedPlans.map((planData) => {
                     const isLocked = Boolean(planData.isLocked);
                     const isTogglingLock = togglingLockPlanId === planData.id;
+                    const linkedField = planData.fieldId ? fieldById.get(planData.fieldId) : undefined;
+                    const linkedSeason = planData.seasonId ? seasonById.get(planData.seasonId) : undefined;
+                    const isEditingLink = linkingPlanId === planData.id;
+                    const seasonsForDraftField = linkDraftFieldId
+                      ? sortFieldSeasonsDesc(
+                          fieldSeasons.filter((s) => s.fieldId === linkDraftFieldId)
+                        )
+                      : [];
                     return (
+                      <div key={planData.id} className="space-y-2 pt-1 animate-fade-in-up">
                       <div
-                        key={planData.id}
-                        className="flex flex-col md:flex-row md:items-start gap-2.5 pt-1 animate-fade-in-up"
+                        className="flex flex-col md:flex-row md:items-start gap-2.5"
                       >
                         <div className="flex items-start gap-2.5 flex-grow min-w-0">
                           <input
@@ -564,11 +650,37 @@ const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
                             aria-label={`${t('select')} ${t(planData.cropType)}`}
                           />
                           <div className="flex-grow min-w-0">
-                            <SinglePlanView planData={planData} productPrices={productPrices} />
+                            <SinglePlanView
+                              planData={planData}
+                              productPrices={productPrices}
+                              linkedField={linkedField}
+                              linkedSeason={linkedSeason}
+                            />
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-1.5 pl-7 md:pl-0 md:mt-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 pl-7 md:pl-0 md:mt-1.5 shrink-0">
+                          {onLinkPlanToFieldSeason && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenLinkEditor(planData)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg border transition-all whitespace-nowrap shrink-0 ${
+                                linkedField
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span>
+                                {linkedField
+                                  ? language === 'uk'
+                                    ? 'Змінити поле'
+                                    : 'Change field'
+                                  : language === 'uk'
+                                    ? 'Прив’язати поле'
+                                    : 'Link field'}
+                              </span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onLoadPlan(planData)}
@@ -621,6 +733,117 @@ const SavedSystemsPage: React.FC<SavedSystemsPageProps> = ({
                             </span>
                           </button>
                         </div>
+                      </div>
+                      {isEditingLink && (
+                        <div className="ml-7 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-emerald-950">
+                            {language === 'uk' ? 'Прив’язка плану:' : 'Link plan:'}
+                          </span>
+                          {fields.length > 0 ? (
+                            <>
+                              <select
+                                value={linkDraftFieldId}
+                                onChange={(e) => {
+                                  setLinkDraftFieldId(e.target.value);
+                                  setLinkDraftSeasonId('');
+                                }}
+                                className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                              >
+                                <option value="">
+                                  {language === 'uk' ? '— Без паспорта поля —' : '— No field passport —'}
+                                </option>
+                                {fields.map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.fieldName} ({f.areaHa} {language === 'uk' ? 'га' : 'ha'})
+                                  </option>
+                                ))}
+                              </select>
+                              {linkDraftFieldId && (
+                                <select
+                                  value={linkDraftSeasonId}
+                                  onChange={(e) => setLinkDraftSeasonId(e.target.value)}
+                                  className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                                >
+                                  <option value="">
+                                    {language === 'uk' ? '— Без сезону —' : '— No season —'}
+                                  </option>
+                                  {seasonsForDraftField.map((s) => (
+                                    <option key={s.seasonId} value={s.seasonId}>
+                                      {s.year} · {t(s.cropType)}
+                                      {s.hybridName ? ` (${s.hybridName})` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isSavingLink}
+                                onClick={() => void handleSavePlanLink(planData.id)}
+                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                              >
+                                {isSavingLink
+                                  ? language === 'uk'
+                                    ? 'Збереження...'
+                                    : 'Saving...'
+                                  : language === 'uk'
+                                    ? 'Зберегти'
+                                    : 'Save'}
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-xs text-slate-600">
+                              {language === 'uk'
+                                ? 'У цьому господарстві ще немає паспортів полів.'
+                                : 'No field passports in this farm yet.'}
+                              {onOpenFieldsPage && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenFieldsPage}
+                                  className="ml-2 font-semibold text-emerald-700 underline"
+                                >
+                                  {language === 'uk' ? 'Створити поле →' : 'Create field →'}
+                                </button>
+                              )}
+                            </span>
+                          )}
+                          {!planData.fieldId && onPromoteBasePlanToFieldPassport && (
+                            <button
+                              type="button"
+                              disabled={isSavingLink}
+                              onClick={async () => {
+                                setIsSavingLink(true);
+                                setPageError(null);
+                                try {
+                                  await onPromoteBasePlanToFieldPassport(planData);
+                                  setLinkingPlanId(null);
+                                } catch (err) {
+                                  setPageError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : language === 'uk'
+                                        ? 'Не вдалося створити паспорт поля.'
+                                        : 'Failed to create field passport.'
+                                  );
+                                } finally {
+                                  setIsSavingLink(false);
+                                }
+                              }}
+                              className="h-8 px-3 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-xs font-semibold disabled:opacity-50"
+                            >
+                              {language === 'uk'
+                                ? '+ Створити паспорт з цього плану'
+                                : '+ Create passport from plan'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setLinkingPlanId(null)}
+                            className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs text-slate-600"
+                          >
+                            {language === 'uk' ? 'Скасувати' : 'Cancel'}
+                          </button>
+                        </div>
+                      )}
                       </div>
                     );
                   })}

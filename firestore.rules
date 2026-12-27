@@ -36,6 +36,27 @@ service cloud.firestore {
       return isAdmin();
     }
 
+    function ownsFarm(farmId) {
+      return isSignedIn()
+        && isValidId(farmId)
+        && exists(/databases/$(database)/documents/farm_profiles/$(farmId))
+        && get(/databases/$(database)/documents/farm_profiles/$(farmId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsField(fieldId) {
+      return isSignedIn()
+        && isValidId(fieldId)
+        && exists(/databases/$(database)/documents/fields/$(fieldId))
+        && get(/databases/$(database)/documents/fields/$(fieldId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsFieldSeason(seasonId) {
+      return isSignedIn()
+        && isValidId(seasonId)
+        && exists(/databases/$(database)/documents/field_seasons/$(seasonId))
+        && get(/databases/$(database)/documents/field_seasons/$(seasonId)).data.ownerId == request.auth.uid;
+    }
+
     function isValidChatImageDataUrl(url) {
       return url is string && url.size() <= 260000 && url.matches('^data:image/(jpeg|png|webp);base64,.*');
     }
@@ -82,12 +103,14 @@ service cloud.firestore {
           'area', 'areaUnit', 'plan', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
+          'ownerId', 'farmId', 'fieldId', 'seasonId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
           'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'isLocked', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && (!('farmId' in data) || isValidId(data.farmId))
+        && (!('fieldId' in data) || isValidId(data.fieldId))
+        && (!('seasonId' in data) || isValidId(data.seasonId))
         && data.cropType is string && data.cropType.size() >= 1 && data.cropType.size() <= 80
         && data.plotType in ['home', 'field']
         && data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 120
@@ -288,13 +311,15 @@ service cloud.firestore {
           'sowingDate', 'area', 'areaUnit', 'plan', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'farmId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
+          'ownerId', 'farmId', 'fieldId', 'seasonId', 'basePlanId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
           'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && (!('farmId' in data) || isValidId(data.farmId))
+        && (!('fieldId' in data) || isValidId(data.fieldId))
+        && (!('seasonId' in data) || isValidId(data.seasonId))
         && isValidId(data.basePlanId)
         && data.basePlanSnapshot is list && data.basePlanSnapshot.size() >= 1 && data.basePlanSnapshot.size() <= 60 && data.basePlanSnapshot[0] is map
         && (!('operationalName' in data) || (data.operationalName is string && data.operationalName.size() <= 140))
@@ -394,6 +419,63 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFieldPassport(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'farmId', 'fieldName', 'areaHa',
+          'country', 'timezone', 'cultivationType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'farmId', 'fieldName', 'areaHa',
+          'country', 'region', 'latitude', 'longitude', 'timezone',
+          'cultivationType', 'soilType', 'irrigationType',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.farmId)
+        && data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 120
+        && (data.areaHa is int || data.areaHa is float) && data.areaHa > 0 && data.areaHa <= 1000000
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 80
+        && (!('region' in data) || (data.region is string && data.region.size() <= 100))
+        && (('latitude' in data) == ('longitude' in data))
+        && (!('latitude' in data) || ((data.latitude is int || data.latitude is float) && data.latitude >= -90 && data.latitude <= 90))
+        && (!('longitude' in data) || ((data.longitude is int || data.longitude is float) && data.longitude >= -180 && data.longitude <= 180))
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && data.cultivationType in ['open_field', 'greenhouse']
+        && (!('soilType' in data) || (data.soilType is string && data.soilType.size() <= 100))
+        && (!('irrigationType' in data) || (data.irrigationType is string && data.irrigationType.size() <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFieldSeason(data) {
+      return data.keys().hasAll([
+          'seasonId', 'fieldId', 'ownerId', 'year', 'cropType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'seasonId', 'fieldId', 'ownerId', 'year', 'cropType', 'hybridName',
+          'plantingDate', 'harvestDate', 'cropStage',
+          'rowSpacingCm', 'plantSpacingCm', 'plantDensity',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.seasonId)
+        && isValidId(data.fieldId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.year is int && data.year >= 2000 && data.year <= 2100
+        && data.cropType is string && data.cropType.size() >= 1 && data.cropType.size() <= 80
+        && (!('hybridName' in data) || (data.hybridName is string && data.hybridName.size() <= 120))
+        && (!('plantingDate' in data) || (data.plantingDate is string && data.plantingDate.size() == 10 && data.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('harvestDate' in data) || (data.harvestDate is string && data.harvestDate.size() == 10 && data.harvestDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('cropStage' in data) || (data.cropStage is string && data.cropStage.size() <= 100))
+        && (!('rowSpacingCm' in data) || ((data.rowSpacingCm is int || data.rowSpacingCm is float) && data.rowSpacingCm > 0 && data.rowSpacingCm <= 5000))
+        && (!('plantSpacingCm' in data) || ((data.plantSpacingCm is int || data.plantSpacingCm is float) && data.plantSpacingCm > 0 && data.plantSpacingCm <= 5000))
+        && (!('plantDensity' in data) || ((data.plantDensity is int || data.plantDensity is float) && data.plantDensity > 0 && data.plantDensity <= 100000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if isAdmin();
@@ -448,6 +530,63 @@ service cloud.firestore {
       allow delete: if isValidId(farmId) && isOwner(existing().ownerId);
     }
 
+    match /fields/{fieldId} {
+      allow get: if isValidId(fieldId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(fieldId)
+        && isSignedIn()
+        && isValidFieldPassport(incoming())
+        && incoming().id == fieldId
+        && ownsFarm(incoming().farmId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(fieldId)
+        && isOwner(existing().ownerId)
+        && isValidFieldPassport(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (incoming().farmId == existing().farmId || ownsFarm(incoming().farmId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'farmId', 'fieldName', 'areaHa', 'country', 'region',
+          'latitude', 'longitude', 'timezone', 'cultivationType',
+          'soilType', 'irrigationType', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(fieldId) && isOwner(existing().ownerId);
+    }
+
+    match /field_seasons/{seasonId} {
+      allow get: if isValidId(seasonId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(seasonId)
+        && isSignedIn()
+        && isValidFieldSeason(incoming())
+        && incoming().seasonId == seasonId
+        && ownsField(incoming().fieldId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(seasonId)
+        && isOwner(existing().ownerId)
+        && isValidFieldSeason(incoming())
+        && incoming().seasonId == existing().seasonId
+        && incoming().fieldId == existing().fieldId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'year', 'cropType', 'hybridName', 'plantingDate', 'harvestDate',
+          'cropStage', 'rowSpacingCm', 'plantSpacingCm', 'plantDensity', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(seasonId) && isOwner(existing().ownerId);
+    }
+
     match /protection_plans/{planId} {
       allow get: if isValidId(planId) && isOwner(existing().ownerId);
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
@@ -455,6 +594,8 @@ service cloud.firestore {
       allow create: if isValidId(planId)
         && isSignedIn()
         && isValidProtectionPlan(incoming())
+        && (!('fieldId' in incoming()) || ownsField(incoming().fieldId))
+        && (!('seasonId' in incoming()) || ownsFieldSeason(incoming().seasonId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -464,8 +605,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (!('fieldId' in incoming()) || ('fieldId' in existing() && incoming().fieldId == existing().fieldId) || ownsField(incoming().fieldId))
+        && (!('seasonId' in incoming()) || ('seasonId' in existing() && incoming().seasonId == existing().seasonId) || ownsFieldSeason(incoming().seasonId))
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'farmId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
+          'farmId', 'fieldId', 'seasonId', 'cropType', 'plotType', 'fieldName', 'hybridName', 'sowingDate',
           'area', 'areaUnit', 'period', 'harvestDateOverride', 'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'isLocked', 'plan', 'updatedAt'
         ]);
 
@@ -647,6 +790,8 @@ service cloud.firestore {
       allow create: if isValidId(operationalPlanId)
         && isSignedIn()
         && isValidOperationalPlan(incoming())
+        && (!('fieldId' in incoming()) || ownsField(incoming().fieldId))
+        && (!('seasonId' in incoming()) || ownsFieldSeason(incoming().seasonId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -657,8 +802,10 @@ service cloud.firestore {
         && incoming().basePlanId == existing().basePlanId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (!('fieldId' in incoming()) || ('fieldId' in existing() && incoming().fieldId == existing().fieldId) || ownsField(incoming().fieldId))
+        && (!('seasonId' in incoming()) || ('seasonId' in existing() && incoming().seasonId == existing().seasonId) || ownsFieldSeason(incoming().seasonId))
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'farmId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
+          'farmId', 'fieldId', 'seasonId', 'basePlanSnapshot', 'operationalName', 'cropType', 'plotType',
           'fieldName', 'hybridName', 'sowingDate', 'area', 'areaUnit', 'period', 'harvestDateOverride',
           'isPreCare', 'isAdamaOnly', 'isUaLawOnly', 'isEuLawOnly', 'plan', 'updatedAt'
         ]);

@@ -28,9 +28,11 @@ interface SidebarProps {
   isCloudAuthenticated?: boolean;
   onClose: () => void;
   onNavigate: (page: 'landing' | 'builder') => void;
+  onOpenFields?: () => void;
   onOpenCrops?: () => void;
   onOpenSavedPlans?: () => void;
   onOpenSystemsAnalytics?: () => void;
+  fieldsCount?: number;
   savedPlansCount?: number;
   operationalPlansCount?: number;
   templatesCount?: number;
@@ -98,9 +100,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   isCloudAuthenticated = false,
   onClose,
   onNavigate,
+  onOpenFields,
   onOpenCrops,
   onOpenSavedPlans,
   onOpenSystemsAnalytics,
+  fieldsCount = 0,
   savedPlansCount = 0,
   operationalPlansCount = 0,
   templatesCount = 0,
@@ -464,6 +468,50 @@ const Sidebar: React.FC<SidebarProps> = ({
                         {language === 'uk' ? 'Культури' : 'Crops'}
                       </span>
                     </span>
+                  </button>
+                </li>
+              )}
+              {onOpenFields && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenFields();
+                      onClose();
+                    }}
+                    className={itemCls(activeSection === 'fields')}
+                    aria-current={activeSection === 'fields' ? 'page' : undefined}
+                  >
+                    <span className="flex items-center min-w-0">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-5 w-5 mr-3 text-slate-500 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                        />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                        />
+                      </svg>
+                      <span className="truncate text-left">
+                        {language === 'uk' ? 'Паспорти полів' : 'Field Passports'}
+                      </span>
+                    </span>
+                    {fieldsCount > 0 && (
+                      <span className="text-xs font-semibold text-emerald-700 tabular-nums shrink-0">
+                        {fieldsCount}
+                      </span>
+                    )}
                   </button>
                 </li>
               )}

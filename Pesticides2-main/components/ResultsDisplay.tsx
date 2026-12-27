@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product, RotDiseaseKey } from '../types';
+import { ProblemType, CropType, PlotType, SavedPlan, Plan, TankMixCompatibilityDatabase, ProductPriceEntry, CropData, Product, RotDiseaseKey, FieldCultivationType, FieldPassport, FieldSeason } from '../types';
 import { cropData } from '../data/cropData';
 import { ROT_DISEASE_DEFINITIONS, getEffectiveFungicideRotDetails } from '../data/fungicideRotDetails';
 import HerbicideCard from './HerbicideCard';
@@ -23,16 +23,35 @@ import { FreeStockRemainder } from '../services/systemsAnalyticsService';
 import { normalizeProductNameKey } from '../services/priceCalculationService';
 import CollapsibleInfo from './CollapsibleInfo';
 import type { ProductRegistryCheckResult } from '../services/stateRegistryService';
+import {
+  convertHaToPlanArea,
+  deriveSeasonYearFromDate,
+  sortFieldSeasonsDesc,
+} from '../services/fieldPassportDbService';
 
 interface ResultsDisplayProps {
   problemType: ProblemType;
   cropType: CropType;
   plotType: PlotType;
   integratedSystemPlan?: Plan[] | null;
-  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
+  onSavePlan: (
+    plan: Omit<SavedPlan, 'id'>,
+    saveOptions?: {
+      cultivationType?: FieldCultivationType;
+      syncExisting?: boolean;
+      skipAutoCreatePassport?: boolean;
+    }
+  ) => Promise<SavedPlan | void> | SavedPlan | void;
   editingPlanId?: string | null;
   editingPlanIsLocked?: boolean;
-  onUpdatePlan?: (planId: string, plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
+  onUpdatePlan?: (
+    planId: string,
+    plan: Omit<SavedPlan, 'id'>,
+    saveOptions?: {
+      cultivationType?: FieldCultivationType;
+      syncExisting?: boolean;
+    }
+  ) => Promise<SavedPlan | void> | SavedPlan | void;
   allSavedPlans: SavedPlan[];
   onSaveTemplate?: (input: CreateProtectionTemplateInput) => Promise<void>;
   savedTemplatesCount?: number;
@@ -75,11 +94,18 @@ interface ResultsDisplayProps {
   initialFieldName?: string;
   initialHybridName?: string;
   initialHarvestDateOverride?: string;
+  initialFieldId?: string;
+  initialSeasonId?: string;
+  fields?: FieldPassport[];
+  fieldSeasons?: FieldSeason[];
   onAreaChange?: (value: string) => void;
   onSowingDateChange?: (value: string) => void;
   onFieldNameChange?: (value: string) => void;
   onHybridNameChange?: (value: string) => void;
   onHarvestDateOverrideChange?: (value: string) => void;
+  onFieldIdChange?: (value: string) => void;
+  onSeasonIdChange?: (value: string) => void;
+  onOpenFieldsPage?: () => void;
   onPlanSaved?: (meta: {
     savedPlanId?: string;
     area: string;
@@ -87,6 +113,8 @@ interface ResultsDisplayProps {
     fieldName: string;
     hybridName: string;
     harvestDateOverride: string;
+    fieldId?: string;
+    seasonId?: string;
     isUpdate: boolean;
   }) => void;
   hasUnsavedChanges?: boolean;
@@ -148,11 +176,18 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   initialFieldName = '',
   initialHybridName = '',
   initialHarvestDateOverride = '',
+  initialFieldId = '',
+  initialSeasonId = '',
+  fields = [],
+  fieldSeasons = [],
   onAreaChange,
   onSowingDateChange,
   onFieldNameChange,
   onHybridNameChange,
   onHarvestDateOverrideChange,
+  onFieldIdChange,
+  onSeasonIdChange,
+  onOpenFieldsPage,
   onPlanSaved,
   hasUnsavedChanges = false,
   comparedSystemPlan = null,
@@ -190,6 +225,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
   const [fieldName, setFieldName] = useState(initialFieldName);
   const [hybridName, setHybridName] = useState(initialHybridName);
   const [harvestDateOverride, setHarvestDateOverride] = useState(initialHarvestDateOverride);
+  const [selectedFieldId, setSelectedFieldId] = useState(initialFieldId);
+  const [selectedSeasonId, setSelectedSeasonId] = useState(initialSeasonId);
+  const [cultivationType, setCultivationType] = useState<FieldCultivationType>('open_field');
   const [constructorMode, setConstructorMode] = useState<'view' | 'edit'>('view');
   const { t, language } = useTranslation();
 
@@ -199,7 +237,112 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setFieldName(initialFieldName);
     setHybridName(initialHybridName);
     setHarvestDateOverride(initialHarvestDateOverride);
-  }, [initialArea, initialSowingDate, initialFieldName, initialHybridName, initialHarvestDateOverride]);
+    setSelectedFieldId(initialFieldId);
+    setSelectedSeasonId(initialSeasonId);
+  }, [
+    initialArea,
+    initialSowingDate,
+    initialFieldName,
+    initialHybridName,
+    initialHarvestDateOverride,
+    initialFieldId,
+    initialSeasonId,
+  ]);
+
+  const selectedFieldPassport = useMemo(
+    () => (selectedFieldId ? fields.find((f) => f.id === selectedFieldId) || null : null),
+    [fields, selectedFieldId]
+  );
+
+  useEffect(() => {
+    if (selectedFieldPassport) {
+      setCultivationType(selectedFieldPassport.cultivationType);
+    }
+  }, [selectedFieldPassport]);
+
+  const nameMatchCandidate = useMemo(() => {
+    if (selectedFieldId) return null;
+    const normalized = fieldName.trim().toLowerCase();
+    if (!normalized) return null;
+    return fields.find((f) => f.fieldName.trim().toLowerCase() === normalized) || null;
+  }, [fields, fieldName, selectedFieldId]);
+
+  const seasonsForSelectedField = useMemo(() => {
+    if (!selectedFieldId) return [];
+    return sortFieldSeasonsDesc(fieldSeasons.filter((s) => s.fieldId === selectedFieldId));
+  }, [fieldSeasons, selectedFieldId]);
+
+  const handleSelectFieldPassport = (nextFieldId: string) => {
+    setSelectedFieldId(nextFieldId);
+    onFieldIdChange?.(nextFieldId);
+
+    if (!nextFieldId) {
+      setSelectedSeasonId('');
+      onSeasonIdChange?.('');
+      return;
+    }
+
+    const field = fields.find((f) => f.id === nextFieldId);
+    if (!field) return;
+
+    setCultivationType(field.cultivationType);
+    setFieldName(field.fieldName);
+    onFieldNameChange?.(field.fieldName);
+
+    const convertedArea = String(convertHaToPlanArea(field.areaHa, plotType));
+    setArea(convertedArea);
+    onAreaChange?.(convertedArea);
+    if (saveError) setSaveError(null);
+
+    const matchingSeasons = sortFieldSeasonsDesc(
+      fieldSeasons.filter((s) => s.fieldId === nextFieldId)
+    );
+
+    const preferredSeason =
+      matchingSeasons.find((s) => s.cropType === cropType) || matchingSeasons[0] || null;
+
+    if (preferredSeason) {
+      setSelectedSeasonId(preferredSeason.seasonId);
+      onSeasonIdChange?.(preferredSeason.seasonId);
+      if (preferredSeason.hybridName) {
+        setHybridName(preferredSeason.hybridName);
+        onHybridNameChange?.(preferredSeason.hybridName);
+      }
+      if (preferredSeason.plantingDate) {
+        setSowingDate(preferredSeason.plantingDate);
+        onSowingDateChange?.(preferredSeason.plantingDate);
+      }
+      if (preferredSeason.harvestDate) {
+        setHarvestDateOverride(preferredSeason.harvestDate);
+        onHarvestDateOverrideChange?.(preferredSeason.harvestDate);
+      }
+    } else {
+      setSelectedSeasonId('');
+      onSeasonIdChange?.('');
+    }
+  };
+
+  const handleSelectFieldSeason = (nextSeasonId: string) => {
+    setSelectedSeasonId(nextSeasonId);
+    onSeasonIdChange?.(nextSeasonId);
+
+    if (!nextSeasonId) return;
+    const season = fieldSeasons.find((s) => s.seasonId === nextSeasonId);
+    if (!season) return;
+
+    if (season.hybridName) {
+      setHybridName(season.hybridName);
+      onHybridNameChange?.(season.hybridName);
+    }
+    if (season.plantingDate) {
+      setSowingDate(season.plantingDate);
+      onSowingDateChange?.(season.plantingDate);
+    }
+    if (season.harvestDate) {
+      setHarvestDateOverride(season.harvestDate);
+      onHarvestDateOverrideChange?.(season.harvestDate);
+    }
+  };
 
   useEffect(() => {
     setIsCloneSaved(false);
@@ -398,6 +541,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     if (!fieldName.trim()) setFieldName(effectiveFieldName);
     if (!sowingDate) setSowingDate(effectiveSowingDate);
 
+    const effectiveFieldId = selectedFieldId.trim() || undefined;
+    const effectiveSeasonId =
+      effectiveFieldId && selectedSeasonId.trim() ? selectedSeasonId.trim() : undefined;
+
     const planData: Omit<SavedPlan, 'id'> = {
         cropType,
         plotType,
@@ -407,6 +554,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         sowingDate: effectiveSowingDate,
         fieldName: effectiveFieldName,
         hybridName: hybridName.trim() || undefined,
+        fieldId: effectiveFieldId,
+        seasonId: effectiveSeasonId,
         period: growingPeriod,
         harvestDateOverride: harvestDateOverride.trim() || undefined,
         isPreCare,
@@ -418,7 +567,26 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsSaving(true);
     setSaveError(null);
     try {
-      const createdPlan = await onSavePlan(planData);
+      const createdPlan = await onSavePlan(planData, {
+        cultivationType,
+        syncExisting: true,
+      });
+      const resolvedFieldId =
+        createdPlan && typeof createdPlan === 'object' && createdPlan.fieldId
+          ? createdPlan.fieldId
+          : effectiveFieldId;
+      const resolvedSeasonId =
+        createdPlan && typeof createdPlan === 'object' && createdPlan.seasonId
+          ? createdPlan.seasonId
+          : effectiveSeasonId;
+      if (resolvedFieldId) {
+        setSelectedFieldId(resolvedFieldId);
+        onFieldIdChange?.(resolvedFieldId);
+      }
+      if (resolvedSeasonId) {
+        setSelectedSeasonId(resolvedSeasonId);
+        onSeasonIdChange?.(resolvedSeasonId);
+      }
       if (!fieldName.trim()) onFieldNameChange?.(effectiveFieldName);
       if (!sowingDate) onSowingDateChange?.(effectiveSowingDate);
       onPlanSaved?.({
@@ -431,6 +599,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         fieldName: effectiveFieldName,
         hybridName,
         harvestDateOverride: harvestDateOverride.trim(),
+        fieldId: resolvedFieldId,
+        seasonId: resolvedSeasonId,
         isUpdate: false,
       });
       setIsPlanSaved(true);
@@ -467,6 +637,10 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     if (!fieldName.trim()) setFieldName(effectiveFieldName);
     if (!sowingDate) setSowingDate(effectiveSowingDate);
 
+    const effectiveFieldId = selectedFieldId.trim() || undefined;
+    const effectiveSeasonId =
+      effectiveFieldId && selectedSeasonId.trim() ? selectedSeasonId.trim() : undefined;
+
     const planData: Omit<SavedPlan, 'id'> = {
       cropType,
       plotType,
@@ -476,6 +650,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       sowingDate: effectiveSowingDate,
       fieldName: effectiveFieldName,
       hybridName: hybridName.trim() || undefined,
+      fieldId: effectiveFieldId,
+      seasonId: effectiveSeasonId,
       period: growingPeriod,
       harvestDateOverride: harvestDateOverride.trim() || undefined,
       isPreCare,
@@ -488,7 +664,26 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsUpdatingChanges(true);
     setSaveError(null);
     try {
-      await onUpdatePlan(editingPlanId, planData);
+      const updatedPlan = await onUpdatePlan(editingPlanId, planData, {
+        cultivationType,
+        syncExisting: true,
+      });
+      const resolvedFieldId =
+        updatedPlan && typeof updatedPlan === 'object' && updatedPlan.fieldId
+          ? updatedPlan.fieldId
+          : effectiveFieldId;
+      const resolvedSeasonId =
+        updatedPlan && typeof updatedPlan === 'object' && updatedPlan.seasonId
+          ? updatedPlan.seasonId
+          : effectiveSeasonId;
+      if (resolvedFieldId) {
+        setSelectedFieldId(resolvedFieldId);
+        onFieldIdChange?.(resolvedFieldId);
+      }
+      if (resolvedSeasonId) {
+        setSelectedSeasonId(resolvedSeasonId);
+        onSeasonIdChange?.(resolvedSeasonId);
+      }
       if (!fieldName.trim()) onFieldNameChange?.(effectiveFieldName);
       if (!sowingDate) onSowingDateChange?.(effectiveSowingDate);
       onPlanSaved?.({
@@ -498,6 +693,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
         fieldName: effectiveFieldName,
         hybridName,
         harvestDateOverride: harvestDateOverride.trim(),
+        fieldId: resolvedFieldId,
+        seasonId: resolvedSeasonId,
         isUpdate: true,
       });
       setIsChangesSaved(true);
@@ -530,6 +727,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     const cloneSuffix = language === 'uk' ? '(Клон)' : '(Clone)';
     const effectiveFieldName = `${baseFieldLabel} ${cloneSuffix}`;
     const effectiveSowingDate = sowingDate || getTodayDateISO();
+    const effectiveFieldId = selectedFieldId.trim() || undefined;
+    const effectiveSeasonId =
+      effectiveFieldId && selectedSeasonId.trim() ? selectedSeasonId.trim() : undefined;
 
     const planData: Omit<SavedPlan, 'id'> = {
       cropType,
@@ -540,6 +740,8 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
       sowingDate: effectiveSowingDate,
       fieldName: effectiveFieldName,
       hybridName: hybridName.trim() || undefined,
+      fieldId: effectiveFieldId,
+      seasonId: effectiveSeasonId,
       period: growingPeriod,
       harvestDateOverride: harvestDateOverride.trim() || undefined,
       isPreCare,
@@ -551,7 +753,11 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
     setIsSavingClone(true);
     setCloneSaveError(null);
     try {
-      await onSavePlan(planData);
+      await onSavePlan(planData, {
+        cultivationType,
+        syncExisting: false,
+        skipAutoCreatePassport: !effectiveFieldId,
+      });
       setIsCloneSaved(true);
       setHasSavedThisSession(true);
       setTimeout(() => setIsCloneSaved(false), 3000);
@@ -1141,11 +1347,139 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                 </div>
               </div>
 
-              {/* Row 2: Field Passport Inputs & Save Controls */}
+              {/* Row 2: Field Passport Selector & Save Controls */}
               <div
                 data-tour="builder-passport-save"
-                className="px-4 py-3.5 bg-slate-50/70 flex flex-col xl:flex-row xl:items-end justify-between gap-3"
+                className="px-4 py-3.5 bg-slate-50/70 space-y-3"
               >
+                <div className="space-y-2 pb-2.5 border-b border-slate-200/80">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                      {language === 'uk' ? 'Паспорт поля та сезон:' : 'Field passport & season:'}
+                    </span>
+                    <select
+                      aria-label={language === 'uk' ? 'Паспорт поля' : 'Field passport'}
+                      value={selectedFieldId}
+                      onChange={(e) => handleSelectFieldPassport(e.target.value)}
+                      className="h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 max-w-[290px] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                      <option value="">
+                        {language === 'uk'
+                          ? '+ Нове поле (паспорт створиться при збереженні)'
+                          : '+ New field (passport created on save)'}
+                      </option>
+                      {fields.map((field) => (
+                        <option key={field.id} value={field.id}>
+                          {field.fieldName} ({field.areaHa} {language === 'uk' ? 'га' : 'ha'})
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedFieldId ? (
+                      <select
+                        aria-label={language === 'uk' ? 'Сезон вирощування' : 'Growing season'}
+                        value={selectedSeasonId}
+                        onChange={(e) => handleSelectFieldSeason(e.target.value)}
+                        className="h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 max-w-[260px] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      >
+                        <option value="">
+                          {language === 'uk'
+                            ? `+ Новий сезон (${deriveSeasonYearFromDate(sowingDate)} · ${t(cropType)})`
+                            : `+ New season (${deriveSeasonYearFromDate(sowingDate)} · ${t(cropType)})`}
+                        </option>
+                        {seasonsForSelectedField.map((season) => (
+                          <option key={season.seasonId} value={season.seasonId}>
+                            {season.year} · {t(season.cropType)}
+                            {season.hybridName ? ` (${season.hybridName})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div
+                        className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs"
+                        role="group"
+                        aria-label={language === 'uk' ? 'Тип вирощування' : 'Cultivation type'}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setCultivationType('open_field')}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                            cultivationType === 'open_field'
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {language === 'uk' ? 'Відкритий ґрунт' : 'Open field'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCultivationType('greenhouse')}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                            cultivationType === 'greenhouse'
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {language === 'uk' ? 'Теплиця' : 'Greenhouse'}
+                        </button>
+                      </div>
+                    )}
+
+                    {onOpenFieldsPage && (
+                      <button
+                        type="button"
+                        onClick={onOpenFieldsPage}
+                        className="ml-auto text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline underline-offset-2 whitespace-nowrap"
+                      >
+                        {language === 'uk' ? 'Відкрити вкладку «Поля» →' : 'Open Fields tab →'}
+                      </button>
+                    )}
+                  </div>
+
+                  {selectedFieldPassport ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-800">
+                      <span>
+                        {language === 'uk'
+                          ? `Синхронізовано з паспортом «${selectedFieldPassport.fieldName}» — зміни назви, площі, гібриду чи дати оновлять паспорт і сезон при збереженні.`
+                          : `Synced with field "${selectedFieldPassport.fieldName}" — edits to name, area, hybrid or date will update the passport and season on save.`}
+                      </span>
+                      {typeof selectedFieldPassport.latitude !== 'number' && onOpenFieldsPage && (
+                        <button
+                          type="button"
+                          onClick={onOpenFieldsPage}
+                          className="font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2"
+                        >
+                          {language === 'uk' ? 'Додати координати у «Полях»' : 'Add coordinates in Fields'}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-slate-600">
+                      {language === 'uk'
+                        ? 'При збереженні системи автоматично створиться єдиний паспорт поля та сезон у вкладці «Поля» (координати та ґрунт можна додати пізніше).'
+                        : 'Saving this system will automatically create a unified field passport and season in the Fields tab (coordinates & soil can be added later).'}
+                    </div>
+                  )}
+
+                  {nameMatchCandidate && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                      <span>
+                        {language === 'uk'
+                          ? `У вкладці «Поля» вже існує паспорт «${nameMatchCandidate.fieldName}» (${nameMatchCandidate.areaHa} га). Автооб’єднання вимкнено — прив’язати до нього?`
+                          : `A field passport "${nameMatchCandidate.fieldName}" (${nameMatchCandidate.areaHa} ha) already exists. Auto-merge is off — link to it?`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectFieldPassport(nameMatchCandidate.id)}
+                        className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap shrink-0"
+                      >
+                        {language === 'uk' ? 'Прив’язати до існуючого' : 'Link to existing'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 min-w-0">
                   <div className="min-w-0">
                     <label htmlFor="field-name-input" className="block text-xs font-medium text-slate-600 mb-1 truncate">
@@ -1267,6 +1601,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
                       <span>{editingPlanId ? t('saveAsNewPlanBtn') : t('saveCurrentSystemDb')}</span>
                     )}
                   </button>
+                </div>
                 </div>
               </div>
 

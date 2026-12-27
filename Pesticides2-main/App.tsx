@@ -7,6 +7,7 @@ import AuthGateScreen from './components/AuthGateScreen';
 import AboutProgramPage from './components/AboutProgramPage';
 import CommunityChatPage from './components/CommunityChatPage';
 import CropsReferencePage from './components/CropsReferencePage';
+import FieldPassportsPage from './components/FieldPassportsPage';
 import CollectiveAgronomistPage, {
   ActiveBuilderDraftInfo,
   BuilderNavControls,
@@ -29,6 +30,9 @@ import {
   CompatibilityRule,
   CustomProductEntry,
   FarmProfile,
+  FieldCultivationType,
+  FieldPassport,
+  FieldSeason,
   OperationalPlan,
   PlanningLevel,
   ProcurementRequest,
@@ -39,6 +43,8 @@ import {
   ProductStockEntry,
   ProtectionTemplate,
   SaveFarmProfileInput,
+  SaveFieldPassportInput,
+  SaveFieldSeasonInput,
   SavedPlan,
   TankMixCompatibilityDatabase,
   UpdateUserProfileInput,
@@ -65,6 +71,7 @@ import {
 import {
   createProtectionPlan,
   deleteProtectionPlan,
+  linkProtectionPlanToFieldSeason,
   subscribeProtectionPlans,
   updateProtectionPlan,
   updateProtectionPlanLock,
@@ -133,6 +140,7 @@ import {
   deleteOperationalPlan,
   getBasePlanSyncSignature,
   isOperationalBaseOutOfSync,
+  linkOperationalPlanToFieldSeason,
   subscribeOperationalPlans,
   syncOperationalPlanWithBase,
   updateOperationalPlan,
@@ -197,12 +205,36 @@ import {
   updateFarmProfile,
   updateLocalFarmProfile,
 } from './services/farmProfileDbService';
+import {
+  convertHaToPlanArea,
+  convertPlanAreaToHa,
+  createFieldPassport,
+  createFieldSeason,
+  createLocalFieldPassport,
+  createLocalFieldSeason,
+  deleteFieldPassport,
+  deleteFieldSeason,
+  deleteLocalFieldPassport,
+  deleteLocalFieldSeason,
+  deriveSeasonYearFromDate,
+  detectDefaultTimezone,
+  getLocalFieldPassports,
+  getLocalFieldSeasons,
+  getStoredActiveFieldId,
+  setStoredActiveFieldId,
+  subscribeFieldPassports,
+  subscribeFieldSeasons,
+  updateFieldPassport,
+  updateFieldSeason,
+  updateLocalFieldPassport,
+  updateLocalFieldSeason,
+} from './services/fieldPassportDbService';
 import { TOTAL_STATE_REGISTRY_COUNT } from './services/stateRegistryService';
 import { TOTAL_EU_SUBSTANCES_COUNT } from './services/euPesticidesService';
 import { DEFAULT_DISEASES_COUNT, DEFAULT_PESTS_COUNT } from './data/cropsReferenceData';
 import { DEFAULT_COMPILED_WEEDS_COUNT } from './data/programThreatsDatabase';
 
-type Page = 'landing' | 'builder' | 'crops' | 'about' | 'chat';
+type Page = 'landing' | 'builder' | 'crops' | 'fields' | 'about' | 'chat';
 
 interface Message {
   role: 'user' | 'model';
@@ -336,6 +368,15 @@ const App: React.FC = () => {
   const [activeFarmId, setActiveFarmId] = useState<string | null>(() =>
     getStoredActiveFarmId(getActiveLocalProfileId())
   );
+  const [allFields, setAllFields] = useState<FieldPassport[]>([]);
+  const [allFieldSeasons, setAllFieldSeasons] = useState<FieldSeason[]>([]);
+  const [isFieldsLoading, setIsFieldsLoading] = useState(false);
+  const [fieldsError, setFieldsError] = useState<string | null>(null);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const [initialFieldDraftRequest, setInitialFieldDraftRequest] = useState<{
+    field: FieldPassport;
+    season?: FieldSeason;
+  } | null>(null);
   const [farmSwitchRevision, setFarmSwitchRevision] = useState(0);
   const [hasLoadedBasePlans, setHasLoadedBasePlans] = useState(false);
   const [hasLoadedOperationalPlans, setHasLoadedOperationalPlans] = useState(false);
@@ -470,6 +511,25 @@ const App: React.FC = () => {
   }, [farmProfiles, activeFarmId]);
 
   const activeFarmScopeId = activeFarmProfile?.id;
+
+  const activeFieldStorageScopeKey = `${farmStorageScopeKey}:${activeFarmScopeId || 'default'}`;
+
+  useEffect(() => {
+    setActiveFieldId(getStoredActiveFieldId(activeFieldStorageScopeKey));
+  }, [activeFieldStorageScopeKey]);
+
+  const activeFarmFields = useMemo(
+    () =>
+      activeFarmProfile
+        ? allFields.filter((f) => f.farmId === activeFarmProfile.id)
+        : allFields,
+    [allFields, activeFarmProfile]
+  );
+
+  const activeFarmFieldSeasons = useMemo(() => {
+    const allowedFieldIds = new Set(activeFarmFields.map((f) => f.id));
+    return allFieldSeasons.filter((s) => allowedFieldIds.has(s.fieldId));
+  }, [allFieldSeasons, activeFarmFields]);
 
   const savedPlans = useMemo(
     () => allSavedPlans.filter((plan) => doesRecordBelongToFarm(plan.farmId, activeFarmProfile)),
@@ -761,6 +821,10 @@ const App: React.FC = () => {
     setCustomProducts(localData.customProducts);
     setAllOperationalPlans(localData.operationalPlans);
     setAllProcurementRequests(localData.procurementRequests);
+    setAllFields(getLocalFieldPassports(activeLocalProfileId));
+    setAllFieldSeasons(getLocalFieldSeasons(activeLocalProfileId));
+    setIsFieldsLoading(false);
+    setFieldsError(null);
     setIsDbLoading(false);
     setDbError(null);
     setIsCompatLoading(false);
@@ -884,6 +948,10 @@ const App: React.FC = () => {
     if (!cloudUserUid) {
       setUserProfile(null);
       setCloudFarmProfiles([]);
+      setAllFields([]);
+      setAllFieldSeasons([]);
+      setIsFieldsLoading(false);
+      setFieldsError(null);
       ensuredProfileUidRef.current = null;
       ensuredDefaultFarmUidRef.current = null;
       loadedBuilderDbUidRef.current = null;
@@ -905,6 +973,8 @@ const App: React.FC = () => {
     setOperationalError(null);
     setIsProcurementLoading(true);
     setProcurementError(null);
+    setIsFieldsLoading(true);
+    setFieldsError(null);
     setHasLoadedOperationalPlans(false);
     cleanedOrphanOpIdsRef.current.clear();
     inFlightOpDeletesRef.current.clear();
@@ -964,6 +1034,37 @@ const App: React.FC = () => {
       }
     );
 
+    const unsubscribeFields = subscribeFieldPassports(
+      cloudUserUid,
+      (fieldsList) => {
+        setAllFields(fieldsList);
+        setIsFieldsLoading(false);
+        setFieldsError(null);
+      },
+      (err) => {
+        setIsFieldsLoading(false);
+        handleCloudReadError(
+          err,
+          setFieldsError,
+          'Помилка завантаження паспортів полів із бази даних.'
+        );
+      }
+    );
+
+    const unsubscribeFieldSeasons = subscribeFieldSeasons(
+      cloudUserUid,
+      (seasonsList) => {
+        setAllFieldSeasons(seasonsList);
+      },
+      (err) => {
+        handleCloudReadError(
+          err,
+          setFieldsError,
+          'Помилка завантаження сезонів вирощування із бази даних.'
+        );
+      }
+    );
+
     const unsubscribePlans = subscribeProtectionPlans(
       cloudUserUid,
       (plans) => {
@@ -1019,6 +1120,8 @@ const App: React.FC = () => {
 
     return () => {
       unsubscribeFarms();
+      unsubscribeFields();
+      unsubscribeFieldSeasons();
       unsubscribePlans();
       unsubscribeOperationalPlans();
       unsubscribeProcurementRequests();
@@ -1932,7 +2035,7 @@ const App: React.FC = () => {
       }
       if (page === currentPage) return;
       if (
-        (page === 'about' || page === 'chat' || page === 'crops') &&
+        (page === 'about' || page === 'chat' || page === 'crops' || page === 'fields') &&
         (currentPage === 'landing' || currentPage === 'builder')
       ) {
         setPageBeforeAbout(currentPage);
@@ -1949,7 +2052,12 @@ const App: React.FC = () => {
   );
 
   const handleHeaderBack = useCallback(() => {
-    if (currentPage === 'about' || currentPage === 'chat' || currentPage === 'crops') {
+    if (
+      currentPage === 'about' ||
+      currentPage === 'chat' ||
+      currentPage === 'crops' ||
+      currentPage === 'fields'
+    ) {
       setCurrentPage(pageBeforeAbout);
       return;
     }
@@ -1975,6 +2083,9 @@ const App: React.FC = () => {
     } else if (target === 'crops') {
       setCurrentPage('crops');
       return;
+    } else if (target === 'fields') {
+      setCurrentPage('fields');
+      return;
     } else if (target === 'about') {
       setCurrentPage('about');
       return;
@@ -1987,85 +2098,884 @@ const App: React.FC = () => {
     }
     setCurrentPage('builder');
   }, [currentPage, landingForwardSection]);
-  
-  const handleSavePlan = useCallback(async (plan: Omit<SavedPlan, 'id'>): Promise<SavedPlan> => {
-    const scopedPlan: Omit<SavedPlan, 'id'> = {
-      ...plan,
-      farmId: plan.farmId || activeFarmScopeId,
-    };
-    const activeUser = firebaseUser || auth.currentUser;
-    if (activeUser && activeUser.emailVerified) {
-      return createProtectionPlan(activeUser.uid, scopedPlan);
-    }
 
-    const localPlan: SavedPlan = {
-      ...JSON.parse(JSON.stringify(scopedPlan)),
-      id: `local_plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    };
-    setAllSavedPlans((prev) => [localPlan, ...prev]);
-    return localPlan;
-  }, [firebaseUser, activeFarmScopeId]);
+  const handleSelectActiveField = useCallback(
+    (fieldId: string | null) => {
+      setActiveFieldId(fieldId);
+      setStoredActiveFieldId(activeFieldStorageScopeKey, fieldId);
+    },
+    [activeFieldStorageScopeKey]
+  );
 
-  const handleUpdateSavedPlan = useCallback(async (planId: string, plan: Omit<SavedPlan, 'id'>) => {
-    const existingBasePlan = allSavedPlans.find((existing) => existing.id === planId);
-    const resolvedFarmId = existingBasePlan?.farmId || plan.farmId || activeFarmScopeId;
-    const scopedPlanInput: Omit<SavedPlan, 'id'> = {
-      ...plan,
-      farmId: resolvedFarmId,
-    };
-    const updatedBasePlan: SavedPlan = { ...scopedPlanInput, id: planId };
-    const linkedOperational = allOperationalPlans.filter((op) => op.basePlanId === planId);
-    const activeUser = firebaseUser || auth.currentUser;
+  const handleCreateField = useCallback(
+    async (input: SaveFieldPassportInput): Promise<FieldPassport> => {
+      const targetFarmId = input.farmId || activeFarmScopeId;
+      if (!targetFarmId) {
+        throw new Error('Оберіть активне господарство перед створенням паспорта поля.');
+      }
+      const scopedInput: SaveFieldPassportInput = { ...input, farmId: targetFarmId };
+      const targetScopeKey = `${farmStorageScopeKey}:${targetFarmId}`;
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        if (
+          cloudFarmProfiles.length === 0 &&
+          targetFarmId === `farm_default_${activeUser.uid}`
+        ) {
+          await ensureDefaultFarmProfile(activeUser.uid, {
+            farmName: activeFarmProfile?.farmName || userProfile?.farmName,
+            region: activeFarmProfile?.region || userProfile?.region,
+            defaultPlotType: activeFarmProfile?.defaultPlotType || userProfile?.defaultPlotType,
+            defaultAreaUnit: activeFarmProfile?.defaultAreaUnit || userProfile?.defaultAreaUnit,
+          });
+        }
+        const created = await createFieldPassport(activeUser.uid, scopedInput);
+        setStoredActiveFieldId(targetScopeKey, created.id);
+        setActiveFieldId(created.id);
+        return created;
+      }
+      const created = createLocalFieldPassport(activeLocalProfileId, scopedInput);
+      setAllFields((prev) => [...prev, created]);
+      setStoredActiveFieldId(targetScopeKey, created.id);
+      setActiveFieldId(created.id);
+      return created;
+    },
+    [
+      firebaseUser,
+      activeFarmScopeId,
+      activeLocalProfileId,
+      farmStorageScopeKey,
+      cloudFarmProfiles.length,
+      activeFarmProfile,
+      userProfile,
+    ]
+  );
 
-    if (planId.startsWith('local_') || !(activeUser && activeUser.emailVerified)) {
-      setAllSavedPlans(prev =>
-        prev.map(existing => (existing.id === planId ? updatedBasePlan : existing))
-      );
-      if (linkedOperational.length > 0) {
-        setAllOperationalPlans((prev) =>
-          prev.map((op) => {
-            if (op.basePlanId !== planId) return op;
-            const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
+  const handleUpdateField = useCallback(
+    async (
+      fieldId: string,
+      input: SaveFieldPassportInput,
+      syncOptions?: { skipPlanSync?: boolean; excludePlanId?: string }
+    ): Promise<FieldPassport> => {
+      const targetFarmId = input.farmId || activeFarmScopeId;
+      if (!targetFarmId) {
+        throw new Error('Не вказано господарство для оновлення паспорта поля.');
+      }
+      const scopedInput: SaveFieldPassportInput = { ...input, farmId: targetFarmId };
+      const activeUser = firebaseUser || auth.currentUser;
+      let updated: FieldPassport;
+      if (activeUser && activeUser.emailVerified && !fieldId.startsWith('local_field_')) {
+        updated = await updateFieldPassport(activeUser.uid, fieldId, scopedInput);
+      } else {
+        updated = updateLocalFieldPassport(activeLocalProfileId, fieldId, scopedInput);
+        setAllFields((prev) => prev.map((f) => (f.id === fieldId ? updated : f)));
+      }
+
+      if (!syncOptions?.skipPlanSync) {
+        const linkedBasePlans = allSavedPlans.filter(
+          (p) => p.fieldId === fieldId && p.id !== syncOptions?.excludePlanId
+        );
+        const linkedOpPlans = allOperationalPlans.filter((op) => op.fieldId === fieldId);
+
+        const baseUpdates = linkedBasePlans
+          .map((p) => {
+            const nextArea = convertHaToPlanArea(updated.areaHa, p.plotType);
+            const changed =
+              (p.fieldName || '').trim() !== updated.fieldName ||
+              Math.abs((Number(p.area) || 0) - nextArea) > 0.0001;
+            if (!changed) return null;
+            const { id: _id, ...rest } = p;
             return {
-              ...syncedPayload,
-              id: op.id,
-              createdAtMs: op.createdAtMs || Date.now(),
-              updatedAtMs: Date.now(),
+              planId: p.id,
+              payload: {
+                ...rest,
+                fieldName: updated.fieldName,
+                area: nextArea,
+              } as Omit<SavedPlan, 'id'>,
             };
           })
-        );
-      }
-      return;
-    }
+          .filter((item): item is { planId: string; payload: Omit<SavedPlan, 'id'> } => Boolean(item));
 
-    await updateProtectionPlan(activeUser.uid, planId, scopedPlanInput);
-
-    if (linkedOperational.length > 0) {
-      const baseSignature = getBasePlanSyncSignature(updatedBasePlan);
-      await Promise.all(
-        linkedOperational.map(async (op) => {
-          const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
-          if (!op.id.startsWith('local_op_') && activeUser.emailVerified) {
-            syncedBaseOpSignaturesRef.current.add(`${op.id}::${baseSignature}`);
-            await updateOperationalPlan(activeUser.uid, op.id, syncedPayload);
-          } else {
-            setAllOperationalPlans((prev) =>
-              prev.map((existing) =>
-                existing.id === op.id
-                  ? {
-                      ...syncedPayload,
-                      id: op.id,
-                      createdAtMs: existing.createdAtMs || Date.now(),
-                      updatedAtMs: Date.now(),
-                    }
-                  : existing
+        if (baseUpdates.length > 0) {
+          const baseMap = new Map<string, Omit<SavedPlan, 'id'>>(
+            baseUpdates.map((u) => [u.planId, u.payload])
+          );
+          if (activeUser && activeUser.emailVerified) {
+            await Promise.allSettled(
+              baseUpdates.map((u) =>
+                u.planId.startsWith('local_')
+                  ? Promise.resolve()
+                  : updateProtectionPlan(activeUser.uid, u.planId, u.payload)
               )
             );
           }
+          setAllSavedPlans((prev) =>
+            prev.map((p) => {
+              const nextPayload = baseMap.get(p.id);
+              return nextPayload ? { ...nextPayload, id: p.id } : p;
+            })
+          );
+        }
+
+        const opUpdates = linkedOpPlans
+          .map((op) => {
+            const nextArea = convertHaToPlanArea(updated.areaHa, op.plotType);
+            const prevFieldName = (op.fieldName || '').trim();
+            const changed =
+              prevFieldName !== updated.fieldName ||
+              Math.abs((Number(op.area) || 0) - nextArea) > 0.0001;
+            if (!changed) return null;
+            const { id: _id, ...rest } = op;
+            const shouldRenameOp =
+              !op.operationalName?.trim() || op.operationalName.trim() === prevFieldName;
+            return {
+              opId: op.id,
+              payload: {
+                ...rest,
+                fieldName: updated.fieldName,
+                operationalName: shouldRenameOp
+                  ? updated.fieldName.slice(0, 140)
+                  : op.operationalName,
+                area: nextArea,
+              } as Omit<OperationalPlan, 'id'>,
+            };
+          })
+          .filter(
+            (item): item is { opId: string; payload: Omit<OperationalPlan, 'id'> } => Boolean(item)
+          );
+
+        if (opUpdates.length > 0) {
+          const opMap = new Map<string, Omit<OperationalPlan, 'id'>>(
+            opUpdates.map((u) => [u.opId, u.payload])
+          );
+          if (activeUser && activeUser.emailVerified) {
+            await Promise.allSettled(
+              opUpdates.map((u) =>
+                u.opId.startsWith('local_op_')
+                  ? Promise.resolve()
+                  : updateOperationalPlan(activeUser.uid, u.opId, u.payload)
+              )
+            );
+          }
+          setAllOperationalPlans((prev) =>
+            prev.map((op) => {
+              const nextPayload = opMap.get(op.id);
+              return nextPayload ? { ...nextPayload, id: op.id, updatedAtMs: Date.now() } : op;
+            })
+          );
+        }
+      }
+
+      return updated;
+    },
+    [firebaseUser, activeFarmScopeId, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+  );
+
+  const handleDeleteField = useCallback(
+    async (fieldId: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      const childSeasons = allFieldSeasons.filter((s) => s.fieldId === fieldId);
+      const linkedBasePlans = allSavedPlans.filter((p) => p.fieldId === fieldId);
+      const linkedOpPlans = allOperationalPlans.filter((op) => op.fieldId === fieldId);
+
+      if (activeUser && activeUser.emailVerified && !fieldId.startsWith('local_field_')) {
+        await Promise.allSettled([
+          ...childSeasons
+            .filter((s) => !s.seasonId.startsWith('local_season_'))
+            .map((s) => deleteFieldSeason(s.seasonId)),
+          ...linkedBasePlans
+            .filter((p) => !p.id.startsWith('local_'))
+            .map((p) => linkProtectionPlanToFieldSeason(p.id, undefined, undefined)),
+          ...linkedOpPlans
+            .filter((op) => !op.id.startsWith('local_op_'))
+            .map((op) => linkOperationalPlanToFieldSeason(op.id, undefined, undefined)),
+        ]);
+        await deleteFieldPassport(fieldId);
+      } else {
+        deleteLocalFieldPassport(activeLocalProfileId, fieldId);
+        setAllFields((prev) => prev.filter((f) => f.id !== fieldId));
+        setAllFieldSeasons((prev) => prev.filter((s) => s.fieldId !== fieldId));
+      }
+
+      if (linkedBasePlans.length > 0) {
+        setAllSavedPlans((prev) =>
+          prev.map((p) => {
+            if (p.fieldId !== fieldId) return p;
+            const next: SavedPlan = { ...p };
+            delete next.fieldId;
+            delete next.seasonId;
+            return next;
+          })
+        );
+      }
+      if (linkedOpPlans.length > 0) {
+        setAllOperationalPlans((prev) =>
+          prev.map((op) => {
+            if (op.fieldId !== fieldId) return op;
+            const next: OperationalPlan = { ...op, updatedAtMs: Date.now() };
+            delete next.fieldId;
+            delete next.seasonId;
+            return next;
+          })
+        );
+      }
+      if (activeFieldId === fieldId) {
+        setActiveFieldId(null);
+        setStoredActiveFieldId(activeFieldStorageScopeKey, null);
+      }
+    },
+    [
+      firebaseUser,
+      activeLocalProfileId,
+      activeFieldId,
+      activeFieldStorageScopeKey,
+      allFieldSeasons,
+      allSavedPlans,
+      allOperationalPlans,
+    ]
+  );
+
+  const handleCreateSeason = useCallback(
+    async (input: SaveFieldSeasonInput): Promise<FieldSeason> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !input.fieldId.startsWith('local_field_')) {
+        return createFieldSeason(activeUser.uid, input);
+      }
+      const created = createLocalFieldSeason(activeLocalProfileId, input);
+      setAllFieldSeasons((prev) => [created, ...prev]);
+      return created;
+    },
+    [firebaseUser, activeLocalProfileId]
+  );
+
+  const handleUpdateSeason = useCallback(
+    async (
+      seasonId: string,
+      input: SaveFieldSeasonInput,
+      syncOptions?: { skipPlanSync?: boolean; excludePlanId?: string }
+    ): Promise<FieldSeason> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      let updated: FieldSeason;
+      if (activeUser && activeUser.emailVerified && !seasonId.startsWith('local_season_')) {
+        updated = await updateFieldSeason(activeUser.uid, seasonId, input);
+      } else {
+        updated = updateLocalFieldSeason(activeLocalProfileId, seasonId, input);
+        setAllFieldSeasons((prev) => prev.map((s) => (s.seasonId === seasonId ? updated : s)));
+      }
+
+      if (!syncOptions?.skipPlanSync) {
+        const linkedBasePlans = allSavedPlans.filter(
+          (p) => p.seasonId === seasonId && p.id !== syncOptions?.excludePlanId
+        );
+        const linkedOpPlans = allOperationalPlans.filter((op) => op.seasonId === seasonId);
+
+        const baseUpdates = linkedBasePlans
+          .map((p) => {
+            const nextHybrid = updated.hybridName || undefined;
+            const nextSowing = updated.plantingDate || p.sowingDate;
+            const nextHarvest = updated.harvestDate || undefined;
+            const changed =
+              (p.hybridName || undefined) !== nextHybrid ||
+              (p.sowingDate || undefined) !== nextSowing ||
+              (p.harvestDateOverride || undefined) !== nextHarvest;
+            if (!changed) return null;
+            const { id: _id, ...rest } = p;
+            return {
+              planId: p.id,
+              payload: {
+                ...rest,
+                hybridName: nextHybrid,
+                sowingDate: nextSowing,
+                harvestDateOverride: nextHarvest,
+              } as Omit<SavedPlan, 'id'>,
+            };
+          })
+          .filter((item): item is { planId: string; payload: Omit<SavedPlan, 'id'> } => Boolean(item));
+
+        if (baseUpdates.length > 0) {
+          const baseMap = new Map<string, Omit<SavedPlan, 'id'>>(
+            baseUpdates.map((u) => [u.planId, u.payload])
+          );
+          if (activeUser && activeUser.emailVerified) {
+            await Promise.allSettled(
+              baseUpdates.map((u) =>
+                u.planId.startsWith('local_')
+                  ? Promise.resolve()
+                  : updateProtectionPlan(activeUser.uid, u.planId, u.payload)
+              )
+            );
+          }
+          setAllSavedPlans((prev) =>
+            prev.map((p) => {
+              const nextPayload = baseMap.get(p.id);
+              return nextPayload ? { ...nextPayload, id: p.id } : p;
+            })
+          );
+        }
+
+        const opUpdates = linkedOpPlans
+          .map((op) => {
+            const nextHybrid = updated.hybridName || undefined;
+            const nextSowing = updated.plantingDate || op.sowingDate;
+            const nextHarvest = updated.harvestDate || undefined;
+            const changed =
+              (op.hybridName || undefined) !== nextHybrid ||
+              (op.sowingDate || undefined) !== nextSowing ||
+              (op.harvestDateOverride || undefined) !== nextHarvest;
+            if (!changed) return null;
+            const { id: _id, ...rest } = op;
+            return {
+              opId: op.id,
+              payload: {
+                ...rest,
+                hybridName: nextHybrid,
+                sowingDate: nextSowing,
+                harvestDateOverride: nextHarvest,
+              } as Omit<OperationalPlan, 'id'>,
+            };
+          })
+          .filter(
+            (item): item is { opId: string; payload: Omit<OperationalPlan, 'id'> } => Boolean(item)
+          );
+
+        if (opUpdates.length > 0) {
+          const opMap = new Map<string, Omit<OperationalPlan, 'id'>>(
+            opUpdates.map((u) => [u.opId, u.payload])
+          );
+          if (activeUser && activeUser.emailVerified) {
+            await Promise.allSettled(
+              opUpdates.map((u) =>
+                u.opId.startsWith('local_op_')
+                  ? Promise.resolve()
+                  : updateOperationalPlan(activeUser.uid, u.opId, u.payload)
+              )
+            );
+          }
+          setAllOperationalPlans((prev) =>
+            prev.map((op) => {
+              const nextPayload = opMap.get(op.id);
+              return nextPayload ? { ...nextPayload, id: op.id, updatedAtMs: Date.now() } : op;
+            })
+          );
+        }
+      }
+
+      return updated;
+    },
+    [firebaseUser, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+  );
+
+  const handleDeleteSeason = useCallback(
+    async (seasonId: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      const linkedBasePlans = allSavedPlans.filter((p) => p.seasonId === seasonId);
+      const linkedOpPlans = allOperationalPlans.filter((op) => op.seasonId === seasonId);
+
+      if (activeUser && activeUser.emailVerified && !seasonId.startsWith('local_season_')) {
+        await Promise.allSettled([
+          ...linkedBasePlans
+            .filter((p) => !p.id.startsWith('local_'))
+            .map((p) => linkProtectionPlanToFieldSeason(p.id, p.fieldId, undefined)),
+          ...linkedOpPlans
+            .filter((op) => !op.id.startsWith('local_op_'))
+            .map((op) => linkOperationalPlanToFieldSeason(op.id, op.fieldId, undefined)),
+        ]);
+        await deleteFieldSeason(seasonId);
+      } else {
+        deleteLocalFieldSeason(activeLocalProfileId, seasonId);
+        setAllFieldSeasons((prev) => prev.filter((s) => s.seasonId !== seasonId));
+      }
+
+      if (linkedBasePlans.length > 0) {
+        setAllSavedPlans((prev) =>
+          prev.map((p) => {
+            if (p.seasonId !== seasonId) return p;
+            const next: SavedPlan = { ...p };
+            delete next.seasonId;
+            return next;
+          })
+        );
+      }
+      if (linkedOpPlans.length > 0) {
+        setAllOperationalPlans((prev) =>
+          prev.map((op) => {
+            if (op.seasonId !== seasonId) return op;
+            const next: OperationalPlan = { ...op, updatedAtMs: Date.now() };
+            delete next.seasonId;
+            return next;
+          })
+        );
+      }
+    },
+    [firebaseUser, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+  );
+
+  const handleLinkBasePlanToFieldSeason = useCallback(
+    async (planId: string, fieldId?: string, seasonId?: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !planId.startsWith('local_')) {
+        await linkProtectionPlanToFieldSeason(planId, fieldId, seasonId);
+      }
+      setAllSavedPlans((prev) =>
+        prev.map((p) => {
+          if (p.id !== planId) return p;
+          const next: SavedPlan = { ...p };
+          if (fieldId) {
+            next.fieldId = fieldId;
+          } else {
+            delete next.fieldId;
+          }
+          if (fieldId && seasonId) {
+            next.seasonId = seasonId;
+          } else {
+            delete next.seasonId;
+          }
+          return next;
         })
       );
-    }
-  }, [firebaseUser, allSavedPlans, allOperationalPlans, activeFarmScopeId]);
+    },
+    [firebaseUser]
+  );
+
+  const handleLinkOperationalPlanToFieldSeason = useCallback(
+    async (operationalPlanId: string, fieldId?: string, seasonId?: string): Promise<void> => {
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified && !operationalPlanId.startsWith('local_op_')) {
+        await linkOperationalPlanToFieldSeason(operationalPlanId, fieldId, seasonId);
+      }
+      setAllOperationalPlans((prev) =>
+        prev.map((op) => {
+          if (op.id !== operationalPlanId) return op;
+          const next: OperationalPlan = { ...op, updatedAtMs: Date.now() };
+          if (fieldId) {
+            next.fieldId = fieldId;
+          } else {
+            delete next.fieldId;
+          }
+          if (fieldId && seasonId) {
+            next.seasonId = seasonId;
+          } else {
+            delete next.seasonId;
+          }
+          return next;
+        })
+      );
+    },
+    [firebaseUser]
+  );
+
+  const ensureFieldAndSeasonForPlan = useCallback(
+    async (
+      plan: Omit<SavedPlan, 'id'>,
+      options?: {
+        cultivationType?: FieldCultivationType;
+        syncExisting?: boolean;
+        excludePlanId?: string;
+      }
+    ): Promise<{ fieldId: string; seasonId: string }> => {
+      const targetFarmId = plan.farmId || activeFarmScopeId;
+      if (!targetFarmId) {
+        throw new Error('Оберіть активне господарство перед збереженням плану та поля.');
+      }
+
+      const normalizedFieldName = (plan.fieldName || '').trim() || t(plan.cropType);
+      const areaHa = convertPlanAreaToHa(plan.area, plan.areaUnit);
+      const seasonYear = deriveSeasonYearFromDate(plan.sowingDate);
+      const nextHybrid = plan.hybridName?.trim() || undefined;
+      const nextPlantingDate = plan.sowingDate?.trim() || undefined;
+      const nextHarvestDate = plan.harvestDateOverride?.trim() || undefined;
+
+      const existingField = plan.fieldId
+        ? allFields.find((f) => f.id === plan.fieldId)
+        : undefined;
+
+      if (!existingField) {
+        const createdField = await handleCreateField({
+          farmId: targetFarmId,
+          fieldName: normalizedFieldName,
+          areaHa,
+          country: 'Україна',
+          region: activeFarmProfile?.region?.trim() || undefined,
+          timezone: detectDefaultTimezone(),
+          cultivationType: options?.cultivationType || 'open_field',
+        });
+
+        const createdSeason = await handleCreateSeason({
+          fieldId: createdField.id,
+          year: seasonYear,
+          cropType: plan.cropType,
+          hybridName: nextHybrid,
+          plantingDate: nextPlantingDate,
+          harvestDate: nextHarvestDate,
+        });
+
+        return { fieldId: createdField.id, seasonId: createdSeason.seasonId };
+      }
+
+      if (options?.syncExisting) {
+        const nextCultivationType = options.cultivationType || existingField.cultivationType;
+        const fieldChanged =
+          existingField.fieldName.trim() !== normalizedFieldName ||
+          Math.abs(existingField.areaHa - areaHa) > 0.0001 ||
+          existingField.cultivationType !== nextCultivationType;
+
+        if (fieldChanged) {
+          await handleUpdateField(
+            existingField.id,
+            {
+              farmId: existingField.farmId,
+              fieldName: normalizedFieldName,
+              areaHa,
+              country: existingField.country,
+              region: existingField.region,
+              latitude: existingField.latitude,
+              longitude: existingField.longitude,
+              timezone: existingField.timezone,
+              cultivationType: nextCultivationType,
+              soilType: existingField.soilType,
+              irrigationType: existingField.irrigationType,
+            },
+            { excludePlanId: options.excludePlanId }
+          );
+        }
+      }
+
+      const existingSeason = plan.seasonId
+        ? allFieldSeasons.find(
+            (s) => s.seasonId === plan.seasonId && s.fieldId === existingField.id
+          )
+        : undefined;
+
+      if (existingSeason && existingSeason.cropType === plan.cropType) {
+        if (options?.syncExisting) {
+          const nextYear = nextPlantingDate ? seasonYear : existingSeason.year;
+          const seasonChanged =
+            existingSeason.year !== nextYear ||
+            (existingSeason.hybridName || undefined) !== nextHybrid ||
+            (existingSeason.plantingDate || undefined) !==
+              (nextPlantingDate ?? existingSeason.plantingDate) ||
+            (existingSeason.harvestDate || undefined) !==
+              (nextHarvestDate ?? existingSeason.harvestDate);
+
+          if (seasonChanged) {
+            await handleUpdateSeason(
+              existingSeason.seasonId,
+              {
+                fieldId: existingSeason.fieldId,
+                year: nextYear,
+                cropType: existingSeason.cropType,
+                hybridName: nextHybrid,
+                plantingDate: nextPlantingDate ?? existingSeason.plantingDate,
+                harvestDate: nextHarvestDate ?? existingSeason.harvestDate,
+                cropStage: existingSeason.cropStage,
+                rowSpacingCm: existingSeason.rowSpacingCm,
+                plantSpacingCm: existingSeason.plantSpacingCm,
+                plantDensity: existingSeason.plantDensity,
+              },
+              { excludePlanId: options.excludePlanId }
+            );
+          }
+        }
+        return { fieldId: existingField.id, seasonId: existingSeason.seasonId };
+      }
+
+      const createdSeason = await handleCreateSeason({
+        fieldId: existingField.id,
+        year: seasonYear,
+        cropType: plan.cropType,
+        hybridName: nextHybrid,
+        plantingDate: nextPlantingDate,
+        harvestDate: nextHarvestDate,
+      });
+
+      return { fieldId: existingField.id, seasonId: createdSeason.seasonId };
+    },
+    [
+      activeFarmScopeId,
+      activeFarmProfile,
+      allFields,
+      allFieldSeasons,
+      handleCreateField,
+      handleCreateSeason,
+      handleUpdateField,
+      handleUpdateSeason,
+      t,
+    ]
+  );
+
+  const handlePromoteBasePlanToFieldPassport = useCallback(
+    async (plan: SavedPlan): Promise<FieldPassport> => {
+      const targetFarmId = plan.farmId || activeFarmScopeId;
+      if (!targetFarmId) {
+        throw new Error('Оберіть активне господарство перед створенням паспорта поля.');
+      }
+
+      const createdField = await handleCreateField({
+        farmId: targetFarmId,
+        fieldName: (plan.fieldName || '').trim() || t(plan.cropType),
+        areaHa: convertPlanAreaToHa(plan.area, plan.areaUnit),
+        country: 'Україна',
+        region: activeFarmProfile?.region?.trim() || undefined,
+        timezone: detectDefaultTimezone(),
+        cultivationType: 'open_field',
+      });
+
+      const createdSeason = await handleCreateSeason({
+        fieldId: createdField.id,
+        year: deriveSeasonYearFromDate(plan.sowingDate),
+        cropType: plan.cropType,
+        hybridName: plan.hybridName?.trim() || undefined,
+        plantingDate: plan.sowingDate?.trim() || undefined,
+        harvestDate: plan.harvestDateOverride?.trim() || undefined,
+      });
+
+      await handleLinkBasePlanToFieldSeason(plan.id, createdField.id, createdSeason.seasonId);
+
+      const childUnlinkedOps = allOperationalPlans.filter(
+        (op) => op.basePlanId === plan.id && !op.fieldId
+      );
+      if (childUnlinkedOps.length > 0) {
+        await Promise.allSettled(
+          childUnlinkedOps.map((op) =>
+            handleLinkOperationalPlanToFieldSeason(op.id, createdField.id, createdSeason.seasonId)
+          )
+        );
+      }
+
+      return createdField;
+    },
+    [
+      activeFarmScopeId,
+      activeFarmProfile,
+      allOperationalPlans,
+      handleCreateField,
+      handleCreateSeason,
+      handleLinkBasePlanToFieldSeason,
+      handleLinkOperationalPlanToFieldSeason,
+      t,
+    ]
+  );
+
+  const handlePromoteOpPlanToFieldPassport = useCallback(
+    async (opPlan: OperationalPlan): Promise<FieldPassport> => {
+      const targetFarmId = opPlan.farmId || activeFarmScopeId;
+      if (!targetFarmId) {
+        throw new Error('Оберіть активне господарство перед створенням паспорта поля.');
+      }
+
+      const createdField = await handleCreateField({
+        farmId: targetFarmId,
+        fieldName:
+          (opPlan.fieldName || '').trim() ||
+          (opPlan.operationalName || '').trim() ||
+          t(opPlan.cropType),
+        areaHa: convertPlanAreaToHa(opPlan.area, opPlan.areaUnit),
+        country: 'Україна',
+        region: activeFarmProfile?.region?.trim() || undefined,
+        timezone: detectDefaultTimezone(),
+        cultivationType: 'open_field',
+      });
+
+      const createdSeason = await handleCreateSeason({
+        fieldId: createdField.id,
+        year: deriveSeasonYearFromDate(opPlan.sowingDate),
+        cropType: opPlan.cropType,
+        hybridName: opPlan.hybridName?.trim() || undefined,
+        plantingDate: opPlan.sowingDate?.trim() || undefined,
+        harvestDate: opPlan.harvestDateOverride?.trim() || undefined,
+      });
+
+      await handleLinkOperationalPlanToFieldSeason(
+        opPlan.id,
+        createdField.id,
+        createdSeason.seasonId
+      );
+
+      if (opPlan.basePlanId) {
+        const linkedBase = allSavedPlans.find(
+          (p) => p.id === opPlan.basePlanId && !p.fieldId
+        );
+        if (linkedBase) {
+          await handleLinkBasePlanToFieldSeason(
+            linkedBase.id,
+            createdField.id,
+            createdSeason.seasonId
+          );
+        }
+      }
+
+      return createdField;
+    },
+    [
+      activeFarmScopeId,
+      activeFarmProfile,
+      allSavedPlans,
+      handleCreateField,
+      handleCreateSeason,
+      handleLinkBasePlanToFieldSeason,
+      handleLinkOperationalPlanToFieldSeason,
+      t,
+    ]
+  );
+
+  const handleOpenBuilderForField = useCallback(
+    (field: FieldPassport, season?: FieldSeason) => {
+      runWithUnsavedGuard(() => {
+        setInitialFieldDraftRequest({ field, season });
+        setRequestedPlanningLevel('base');
+        setRequestedBuilderSection('builder');
+        setCurrentPage('builder');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    },
+    [runWithUnsavedGuard]
+  );
+
+  const handleInitialFieldDraftHandled = useCallback(() => {
+    setInitialFieldDraftRequest(null);
+  }, []);
+  
+  const handleSavePlan = useCallback(
+    async (
+      plan: Omit<SavedPlan, 'id'>,
+      saveOptions?: {
+        cultivationType?: FieldCultivationType;
+        syncExisting?: boolean;
+        skipAutoCreatePassport?: boolean;
+      }
+    ): Promise<SavedPlan> => {
+      const resolvedFarmId = plan.farmId || activeFarmScopeId;
+      let resolvedFieldId = plan.fieldId;
+      let resolvedSeasonId = plan.seasonId;
+
+      if (!saveOptions?.skipAutoCreatePassport && resolvedFarmId) {
+        const ensured = await ensureFieldAndSeasonForPlan(
+          { ...plan, farmId: resolvedFarmId },
+          {
+            cultivationType: saveOptions?.cultivationType,
+            syncExisting: saveOptions?.syncExisting ?? true,
+          }
+        );
+        resolvedFieldId = ensured.fieldId;
+        resolvedSeasonId = ensured.seasonId;
+      }
+
+      const scopedPlan: Omit<SavedPlan, 'id'> = {
+        ...plan,
+        farmId: resolvedFarmId,
+        fieldId: resolvedFieldId,
+        seasonId: resolvedFieldId ? resolvedSeasonId : undefined,
+      };
+      const activeUser = firebaseUser || auth.currentUser;
+      if (activeUser && activeUser.emailVerified) {
+        return createProtectionPlan(activeUser.uid, scopedPlan);
+      }
+
+      const localPlan: SavedPlan = {
+        ...JSON.parse(JSON.stringify(scopedPlan)),
+        id: `local_plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      };
+      setAllSavedPlans((prev) => [localPlan, ...prev]);
+      return localPlan;
+    },
+    [firebaseUser, activeFarmScopeId, ensureFieldAndSeasonForPlan]
+  );
+
+  const handleUpdateSavedPlan = useCallback(
+    async (
+      planId: string,
+      plan: Omit<SavedPlan, 'id'>,
+      saveOptions?: {
+        cultivationType?: FieldCultivationType;
+        syncExisting?: boolean;
+      }
+    ): Promise<SavedPlan> => {
+      const existingBasePlan = allSavedPlans.find((existing) => existing.id === planId);
+      const resolvedFarmId = existingBasePlan?.farmId || plan.farmId || activeFarmScopeId;
+
+      let resolvedFieldId = plan.fieldId;
+      let resolvedSeasonId = plan.seasonId;
+      if (resolvedFarmId) {
+        const ensured = await ensureFieldAndSeasonForPlan(
+          { ...plan, farmId: resolvedFarmId },
+          {
+            cultivationType: saveOptions?.cultivationType,
+            syncExisting: saveOptions?.syncExisting ?? true,
+            excludePlanId: planId,
+          }
+        );
+        resolvedFieldId = ensured.fieldId;
+        resolvedSeasonId = ensured.seasonId;
+      }
+
+      const scopedPlanInput: Omit<SavedPlan, 'id'> = {
+        ...plan,
+        farmId: resolvedFarmId,
+        fieldId: resolvedFieldId,
+        seasonId: resolvedFieldId ? resolvedSeasonId : undefined,
+      };
+      const updatedBasePlan: SavedPlan = { ...scopedPlanInput, id: planId };
+      const linkedOperational = allOperationalPlans.filter((op) => op.basePlanId === planId);
+      const activeUser = firebaseUser || auth.currentUser;
+
+      if (planId.startsWith('local_') || !(activeUser && activeUser.emailVerified)) {
+        setAllSavedPlans((prev) =>
+          prev.map((existing) => (existing.id === planId ? updatedBasePlan : existing))
+        );
+        if (linkedOperational.length > 0) {
+          setAllOperationalPlans((prev) =>
+            prev.map((op) => {
+              if (op.basePlanId !== planId) return op;
+              const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
+              return {
+                ...syncedPayload,
+                id: op.id,
+                createdAtMs: op.createdAtMs || Date.now(),
+                updatedAtMs: Date.now(),
+              };
+            })
+          );
+        }
+        return updatedBasePlan;
+      }
+
+      await updateProtectionPlan(activeUser.uid, planId, scopedPlanInput);
+
+      if (linkedOperational.length > 0) {
+        const baseSignature = getBasePlanSyncSignature(updatedBasePlan);
+        await Promise.all(
+          linkedOperational.map(async (op) => {
+            const syncedPayload = syncOperationalPlanWithBase(op, updatedBasePlan);
+            if (!op.id.startsWith('local_op_') && activeUser.emailVerified) {
+              syncedBaseOpSignaturesRef.current.add(`${op.id}::${baseSignature}`);
+              await updateOperationalPlan(activeUser.uid, op.id, syncedPayload);
+            } else {
+              setAllOperationalPlans((prev) =>
+                prev.map((existing) =>
+                  existing.id === op.id
+                    ? {
+                        ...syncedPayload,
+                        id: op.id,
+                        createdAtMs: existing.createdAtMs || Date.now(),
+                        updatedAtMs: Date.now(),
+                      }
+                    : existing
+                )
+              );
+            }
+          })
+        );
+      }
+
+      return updatedBasePlan;
+    },
+    [
+      firebaseUser,
+      allSavedPlans,
+      allOperationalPlans,
+      activeFarmScopeId,
+      ensureFieldAndSeasonForPlan,
+    ]
+  );
   
   const handleDeletePlan = useCallback(async (planId: string) => {
     const targetPlan = allSavedPlans.find(plan => plan.id === planId);
@@ -3385,6 +4295,15 @@ const App: React.FC = () => {
               activeFarmProfile={activeFarmProfile}
               farmSwitchRevision={farmSwitchRevision}
               onOpenFarmManager={() => setIsFarmModalOpen(true)}
+              fields={activeFarmFields}
+              fieldSeasons={activeFarmFieldSeasons}
+              initialFieldDraftRequest={initialFieldDraftRequest}
+              onInitialFieldDraftHandled={handleInitialFieldDraftHandled}
+              onOpenFieldsPage={() => handleNavigation('fields')}
+              onLinkBasePlanToFieldSeason={handleLinkBasePlanToFieldSeason}
+              onLinkOperationalPlanToFieldSeason={handleLinkOperationalPlanToFieldSeason}
+              onPromoteBasePlanToFieldPassport={handlePromoteBasePlanToFieldPassport}
+              onPromoteOpPlanToFieldPassport={handlePromoteOpPlanToFieldPassport}
               isVisible={currentPage === 'builder'}
               onActiveDraftChange={setActiveBuilderDraft}
               onOnboardingStageChange={setBuilderOnboardingStage}
@@ -3393,6 +4312,31 @@ const App: React.FC = () => {
               onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
             />
           </div>
+        )}
+        {currentPage === 'fields' && (
+          <FieldPassportsPage
+            activeFarmProfile={activeFarmProfile}
+            fields={activeFarmFields}
+            seasons={activeFarmFieldSeasons}
+            activeFieldId={activeFieldId}
+            savedPlans={savedPlans}
+            operationalPlans={activeOperationalPlans}
+            isLoading={isFieldsLoading}
+            error={fieldsError}
+            onSelectActiveField={handleSelectActiveField}
+            onCreateField={handleCreateField}
+            onUpdateField={handleUpdateField}
+            onDeleteField={handleDeleteField}
+            onCreateSeason={handleCreateSeason}
+            onUpdateSeason={handleUpdateSeason}
+            onDeleteSeason={handleDeleteSeason}
+            onLinkBasePlan={handleLinkBasePlanToFieldSeason}
+            onLinkOperationalPlan={handleLinkOperationalPlanToFieldSeason}
+            onPromoteBasePlanToFieldPassport={handlePromoteBasePlanToFieldPassport}
+            onPromoteOpPlanToFieldPassport={handlePromoteOpPlanToFieldPassport}
+            onOpenFarmManager={() => setIsFarmModalOpen(true)}
+            onOpenBuilderForField={handleOpenBuilderForField}
+          />
         )}
         {currentPage === 'crops' && (
           <CropsReferencePage
@@ -3464,13 +4408,15 @@ const App: React.FC = () => {
   const activeSection: AppSection =
     currentPage === 'landing'
       ? 'landing'
-      : currentPage === 'crops'
-        ? 'crops'
-        : currentPage === 'about'
-          ? 'about'
-          : currentPage === 'chat'
-            ? 'chat'
-            : builderActiveSection;
+      : currentPage === 'fields'
+        ? 'fields'
+        : currentPage === 'crops'
+          ? 'crops'
+          : currentPage === 'about'
+            ? 'about'
+            : currentPage === 'chat'
+              ? 'chat'
+              : builderActiveSection;
 
   const canShowOnboardingOverlay =
     isAuthReady &&
@@ -3542,13 +4488,14 @@ const App: React.FC = () => {
     >
       <Header 
         activeSection={activeSection}
-        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about' || currentPage === 'chat' || currentPage === 'crops'}
+        canGoBack={currentPage === 'builder' ? navHistoryState.canGoBack : currentPage === 'about' || currentPage === 'chat' || currentPage === 'crops' || currentPage === 'fields'}
         canGoForward={
           currentPage === 'builder'
             ? navHistoryState.canGoForward
             : landingForwardSection !== null
         }
         savedPlansCount={savedPlans.length}
+        fieldsCount={activeFarmFields.length}
         stockPositionsCount={stockPositionsCount}
         compatibilityRulesCount={effectiveCompatibilityRulesCount}
         pricedProductsCount={productPrices.length}
@@ -3571,6 +4518,7 @@ const App: React.FC = () => {
         onBackClick={handleHeaderBack}
         onForwardClick={handleHeaderForward}
         onHomeClick={() => handleNavigation('landing')}
+        onOpenFields={() => handleNavigation('fields')}
         onOpenCrops={() => handleNavigation('crops')}
         onOpenBuilder={() => handleNavigation('builder')}
         onOpenSchedules={handleOpenOperationalLevelFromSidebar}
@@ -3621,9 +4569,11 @@ const App: React.FC = () => {
         isCloudAuthenticated={isCloudAuthenticated}
         onClose={() => setIsSidebarOpen(false)}
         onNavigate={handleNavigation}
+        onOpenFields={() => handleNavigation('fields')}
         onOpenCrops={() => handleNavigation('crops')}
         onOpenSavedPlans={handleOpenSavedPlans}
         onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
+        fieldsCount={activeFarmFields.length}
         savedPlansCount={savedPlans.length}
         operationalPlansCount={activeOperationalPlans.length}
         templatesCount={savedTemplates.length}

@@ -99,6 +99,16 @@ function sanitizePlanPayload(uid: string, input: Omit<SavedPlan, 'id'>) {
     payload.farmId = trimmedFarmId;
   }
 
+  const trimmedFieldId = (input.fieldId || '').trim();
+  if (trimmedFieldId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedFieldId)) {
+    payload.fieldId = trimmedFieldId;
+  }
+
+  const trimmedSeasonId = (input.seasonId || '').trim();
+  if (trimmedSeasonId && /^[a-zA-Z0-9_\-]{1,128}$/.test(trimmedSeasonId)) {
+    payload.seasonId = trimmedSeasonId;
+  }
+
   if (typeof input.period === 'number' && Number.isFinite(input.period)) {
     payload.period = Math.min(365, Math.max(21, Math.round(input.period)));
   }
@@ -140,6 +150,8 @@ export function subscribeProtectionPlans(
         const plan: SavedPlan = {
           id: docSnap.id,
           farmId: typeof data.farmId === 'string' && data.farmId ? data.farmId : undefined,
+          fieldId: typeof data.fieldId === 'string' && data.fieldId ? data.fieldId : undefined,
+          seasonId: typeof data.seasonId === 'string' && data.seasonId ? data.seasonId : undefined,
           cropType: data.cropType as CropType,
           plotType: data.plotType === 'home' ? 'home' : 'field',
           area: Number(data.area) || 0,
@@ -199,6 +211,8 @@ export async function createProtectionPlan(
     return {
       id: planId,
       farmId: sanitized.farmId as string | undefined,
+      fieldId: sanitized.fieldId as string | undefined,
+      seasonId: sanitized.seasonId as string | undefined,
       cropType: sanitized.cropType as CropType,
       plotType: sanitized.plotType as PlotType,
       area: sanitized.area as number,
@@ -242,6 +256,8 @@ export async function updateProtectionPlan(
     isLocked: sanitized.isLocked,
     plan: sanitized.plan,
     farmId: sanitized.farmId ? sanitized.farmId : deleteField(),
+    fieldId: sanitized.fieldId ? sanitized.fieldId : deleteField(),
+    seasonId: sanitized.seasonId ? sanitized.seasonId : deleteField(),
     hybridName: sanitized.hybridName ? sanitized.hybridName : deleteField(),
     period: typeof sanitized.period === 'number' ? sanitized.period : deleteField(),
     harvestDateOverride: sanitized.harvestDateOverride
@@ -255,6 +271,8 @@ export async function updateProtectionPlan(
     return {
       id: planId,
       farmId: sanitized.farmId as string | undefined,
+      fieldId: sanitized.fieldId as string | undefined,
+      seasonId: sanitized.seasonId as string | undefined,
       cropType: sanitized.cropType as CropType,
       plotType: sanitized.plotType as PlotType,
       area: sanitized.area as number,
@@ -281,6 +299,32 @@ export async function updateProtectionPlanLock(planId: string, isLocked: boolean
   try {
     await updateDoc(doc(db, COLLECTION_NAME, planId), {
       isLocked: Boolean(isLocked),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+}
+
+export async function linkProtectionPlanToFieldSeason(
+  planId: string,
+  fieldId?: string,
+  seasonId?: string
+): Promise<void> {
+  const docPath = `${COLLECTION_NAME}/${planId}`;
+  const cleanFieldId = (fieldId || '').trim();
+  const cleanSeasonId = (seasonId || '').trim();
+  if (cleanFieldId && !/^[a-zA-Z0-9_\-]{1,128}$/.test(cleanFieldId)) {
+    throw new Error('Некоректний ідентифікатор поля.');
+  }
+  if (cleanSeasonId && !/^[a-zA-Z0-9_\-]{1,128}$/.test(cleanSeasonId)) {
+    throw new Error('Некоректний ідентифікатор сезону.');
+  }
+
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, planId), {
+      fieldId: cleanFieldId ? cleanFieldId : deleteField(),
+      seasonId: cleanFieldId && cleanSeasonId ? cleanSeasonId : deleteField(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

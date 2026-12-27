@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
+import { AnalogCandidate, AppSection, CropData, CropType, FarmProfile, FieldCultivationType, FieldPassport, FieldSeason, ProblemType, PlotType, SavedPlan, Plan, Product, Fungicide, Insecticide, ProductListModalData, TankMixCompatibilityDatabase, ProtectionTemplate, ProductPriceEntry, ProductStockEntry, CustomProductEntry, OperationalPlan, PlanningLevel, ProcurementRequest, ProcurementRequestStatus } from '../types';
 import { generateLocalProtectionPlan, isAdamaProduct, isProductRegisteredInUaForCrop, isProductPermittedInEu } from '../services/planService';
 import { getTodayDateISO, isSeedlingTreatmentStage } from '../services/weeklyScheduleService';
 import { cropData } from '../data/cropData';
@@ -100,8 +100,22 @@ export interface ActiveBuilderDraftInfo {
 
 interface CollectiveAgronomistPageProps {
   onBackToLanding: () => void;
-  onSavePlan: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
-  onUpdatePlan?: (planId: string, plan: Omit<SavedPlan, 'id'>) => Promise<void> | void;
+  onSavePlan: (
+    plan: Omit<SavedPlan, 'id'>,
+    saveOptions?: {
+      cultivationType?: FieldCultivationType;
+      syncExisting?: boolean;
+      skipAutoCreatePassport?: boolean;
+    }
+  ) => Promise<SavedPlan | void> | SavedPlan | void;
+  onUpdatePlan?: (
+    planId: string,
+    plan: Omit<SavedPlan, 'id'>,
+    saveOptions?: {
+      cultivationType?: FieldCultivationType;
+      syncExisting?: boolean;
+    }
+  ) => Promise<SavedPlan | void> | SavedPlan | void;
   savedPlans: SavedPlan[];
   savedTemplates: ProtectionTemplate[];
   isTemplatesLoading: boolean;
@@ -177,6 +191,23 @@ interface CollectiveAgronomistPageProps {
   activeFarmProfile?: FarmProfile | null;
   farmSwitchRevision?: number;
   onOpenFarmManager?: () => void;
+  fields?: FieldPassport[];
+  fieldSeasons?: FieldSeason[];
+  initialFieldDraftRequest?: { field: FieldPassport; season?: FieldSeason } | null;
+  onInitialFieldDraftHandled?: () => void;
+  onOpenFieldsPage?: () => void;
+  onLinkBasePlanToFieldSeason?: (
+    planId: string,
+    fieldId?: string,
+    seasonId?: string
+  ) => Promise<void>;
+  onLinkOperationalPlanToFieldSeason?: (
+    operationalPlanId: string,
+    fieldId?: string,
+    seasonId?: string
+  ) => Promise<void>;
+  onPromoteBasePlanToFieldPassport?: (plan: SavedPlan) => Promise<FieldPassport>;
+  onPromoteOpPlanToFieldPassport?: (opPlan: OperationalPlan) => Promise<FieldPassport>;
   isVisible?: boolean;
   onActiveDraftChange?: (draft: ActiveBuilderDraftInfo | null) => void;
   onOnboardingStageChange?: (stage: OnboardingBuilderStage) => void;
@@ -265,6 +296,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   activeFarmProfile = null,
   farmSwitchRevision = 0,
   onOpenFarmManager,
+  fields = [],
+  fieldSeasons = [],
+  initialFieldDraftRequest = null,
+  onInitialFieldDraftHandled,
+  onOpenFieldsPage,
+  onLinkBasePlanToFieldSeason,
+  onLinkOperationalPlanToFieldSeason,
+  onPromoteBasePlanToFieldPassport,
+  onPromoteOpPlanToFieldPassport,
   isVisible = true,
   onActiveDraftChange,
   onOnboardingStageChange,
@@ -295,6 +335,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
   const [fieldName, setFieldNameState] = useState('');
   const [hybridName, setHybridNameState] = useState('');
   const [harvestDateOverride, setHarvestDateOverrideState] = useState('');
+  const [selectedFieldId, setSelectedFieldId] = useState('');
+  const [selectedSeasonId, setSelectedSeasonId] = useState('');
 
   interface PlanHistoryTrack {
     current: Plan[] | null;
@@ -524,6 +566,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     fieldName: string;
     hybridName: string;
     harvestDateOverride: string;
+    selectedFieldId: string;
+    selectedSeasonId: string;
     activeTemplateName: string | null;
     loadedPlanId: string | null;
     loadedPlanIsLocked: boolean;
@@ -602,6 +646,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       fieldName: string;
       hybridName: string;
       harvestDateOverride?: string;
+      fieldId?: string;
+      seasonId?: string;
     }
   ): string => {
     if (!plan) return '';
@@ -612,6 +658,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       fieldName: meta.fieldName.trim(),
       hybridName: meta.hybridName.trim(),
       harvestDateOverride: (meta.harvestDateOverride || '').trim(),
+      fieldId: (meta.fieldId || '').trim(),
+      seasonId: (meta.seasonId || '').trim(),
     });
   };
 
@@ -623,8 +671,10 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         fieldName,
         hybridName,
         harvestDateOverride,
+        fieldId: selectedFieldId,
+        seasonId: selectedSeasonId,
       }),
-    [integratedPlan, area, sowingDate, fieldName, hybridName, harvestDateOverride]
+    [integratedPlan, area, sowingDate, fieldName, hybridName, harvestDateOverride, selectedFieldId, selectedSeasonId]
   );
 
   const isUnsavedNewPlan = Boolean(
@@ -825,12 +875,16 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       const nextField = loadPlanRequest.fieldName || '';
       const nextHybrid = loadPlanRequest.hybridName || '';
       const nextHarvestOverride = loadPlanRequest.harvestDateOverride || '';
+      const nextFieldId = loadPlanRequest.fieldId || '';
+      const nextSeasonId = loadPlanRequest.seasonId || '';
 
       setAreaState(nextArea);
       setSowingDateState(nextSowing);
       setFieldNameState(nextField);
       setHybridNameState(nextHybrid);
       setHarvestDateOverrideState(nextHarvestOverride);
+      setSelectedFieldId(nextFieldId);
+      setSelectedSeasonId(nextSeasonId);
       setActiveTemplateName(null);
       setLoadedPlanId(loadPlanRequest.id);
       setLoadedPlanIsLocked(!!loadPlanRequest.isLocked);
@@ -841,6 +895,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           fieldName: nextField,
           hybridName: nextHybrid,
           harvestDateOverride: nextHarvestOverride,
+          fieldId: nextFieldId,
+          seasonId: nextSeasonId,
         })
       );
       
@@ -851,6 +907,39 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       onLoadPlanHandled();
     }
   }, [loadPlanRequest, onLoadPlanHandled]);
+
+  React.useEffect(() => {
+    if (!initialFieldDraftRequest) return;
+    const { field, season } = initialFieldDraftRequest;
+    setIsLoading(false);
+    setError(null);
+    setIntegratedPlanFresh(null);
+    setComparedPlanFresh(null);
+    setLoadedPlanId(null);
+    setLoadedPlanIsLocked(false);
+    setActiveTemplateName(null);
+    setSavedBaselineSnapshot('');
+    setSelectedPlotType('field');
+    setSelectedFieldId(field.id);
+    setSelectedSeasonId(season?.seasonId || '');
+    setFieldNameState(field.fieldName);
+    setAreaState(String(field.areaHa));
+    setHybridNameState(season?.hybridName || '');
+    setSowingDateState(season?.plantingDate || '');
+    setHarvestDateOverrideState(season?.harvestDate || '');
+    setSelectedProblem(null);
+    setEnteredViaDirectSection(false);
+    setPlanningLevel('base');
+    setForwardStack([]);
+    if (season?.cropType) {
+      setSelectedCrop(season.cropType);
+      setStep('problem');
+    } else {
+      setSelectedCrop(null);
+      setStep('crop');
+    }
+    onInitialFieldDraftHandled?.();
+  }, [initialFieldDraftRequest, onInitialFieldDraftHandled]);
 
   const latestRouteStateRef = React.useRef({
     step,
@@ -1814,6 +1903,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
       setFieldNameState('');
       setHybridNameState('');
       setHarvestDateOverrideState('');
+      setSelectedFieldId('');
+      setSelectedSeasonId('');
       setActiveTemplateName(template.templateName);
       setLoadedPlanId(null);
       setLoadedPlanIsLocked(false);
@@ -1840,6 +1931,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     fieldName: string;
     hybridName: string;
     harvestDateOverride: string;
+    fieldId?: string;
+    seasonId?: string;
     isUpdate: boolean;
   }) => {
     if (meta.savedPlanId && !loadedPlanId) {
@@ -1850,6 +1943,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState(meta.fieldName);
     setHybridNameState(meta.hybridName);
     setHarvestDateOverrideState(meta.harvestDateOverride);
+    if (typeof meta.fieldId === 'string') setSelectedFieldId(meta.fieldId);
+    if (typeof meta.seasonId === 'string') setSelectedSeasonId(meta.seasonId);
     setSavedBaselineSnapshot(
       buildSystemSnapshot(integratedPlan, {
         area: meta.area,
@@ -1857,6 +1952,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         fieldName: meta.fieldName,
         hybridName: meta.hybridName,
         harvestDateOverride: meta.harvestDateOverride,
+        fieldId: meta.fieldId ?? selectedFieldId,
+        seasonId: meta.seasonId ?? selectedSeasonId,
       })
     );
   };
@@ -1872,28 +1969,39 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     const areaUnit: 'соток' | 'га' = selectedPlotType === 'home' ? 'соток' : 'га';
     const effectiveFieldName = fieldName.trim() || t(selectedCrop);
     const effectiveSowingDate = sowingDate || getTodayDateISO();
+    const effectiveFieldId = selectedFieldId.trim() || undefined;
+    const effectiveSeasonId =
+      effectiveFieldId && selectedSeasonId.trim() ? selectedSeasonId.trim() : undefined;
 
     setIsSavingBeforeLeave(true);
     setUnsavedSaveError(null);
     try {
       if (!hasUnsavedBaseChanges && hasUnpromotedCloneChanges && comparedPlan) {
         const cloneSuffix = language === 'uk' ? '(Клон)' : '(Clone)';
-        await onSavePlan({
-          cropType: selectedCrop,
-          plotType: selectedPlotType,
-          area: numericArea,
-          areaUnit,
-          plan: comparedPlan,
-          sowingDate: effectiveSowingDate,
-          fieldName: `${effectiveFieldName} ${cloneSuffix}`,
-          hybridName: hybridName.trim() || undefined,
-          period: growingPeriod,
-          harvestDateOverride: harvestDateOverride.trim() || undefined,
-          isPreCare,
-          isAdamaOnly,
-          isUaLawOnly,
-          isEuLawOnly,
-        });
+        await onSavePlan(
+          {
+            cropType: selectedCrop,
+            plotType: selectedPlotType,
+            area: numericArea,
+            areaUnit,
+            plan: comparedPlan,
+            sowingDate: effectiveSowingDate,
+            fieldName: `${effectiveFieldName} ${cloneSuffix}`,
+            hybridName: hybridName.trim() || undefined,
+            fieldId: effectiveFieldId,
+            seasonId: effectiveSeasonId,
+            period: growingPeriod,
+            harvestDateOverride: harvestDateOverride.trim() || undefined,
+            isPreCare,
+            isAdamaOnly,
+            isUaLawOnly,
+            isEuLawOnly,
+          },
+          {
+            syncExisting: false,
+            skipAutoCreatePassport: !effectiveFieldId,
+          }
+        );
         setComparedPlanFresh(null);
       } else {
         const planData: Omit<SavedPlan, 'id'> = {
@@ -1905,6 +2013,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           sowingDate: effectiveSowingDate,
           fieldName: effectiveFieldName,
           hybridName: hybridName.trim() || undefined,
+          fieldId: effectiveFieldId,
+          seasonId: effectiveSeasonId,
           period: growingPeriod,
           harvestDateOverride: harvestDateOverride.trim() || undefined,
           isPreCare,
@@ -1914,15 +2024,29 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           ...(loadedPlanId ? { isLocked: loadedPlanIsLocked } : {}),
         };
 
+        let resolvedFieldId = effectiveFieldId;
+        let resolvedSeasonId = effectiveSeasonId;
         if (loadedPlanId && onUpdatePlan) {
-          await onUpdatePlan(loadedPlanId, planData);
+          const updated = await onUpdatePlan(loadedPlanId, planData, { syncExisting: true });
+          if (updated && typeof updated === 'object') {
+            if (updated.fieldId) resolvedFieldId = updated.fieldId;
+            if (updated.seasonId) resolvedSeasonId = updated.seasonId;
+          }
         } else {
-          const created = await onSavePlan(planData);
+          const created = await onSavePlan(planData, { syncExisting: true });
           if (created && typeof created === 'object' && 'id' in created) {
             setLoadedPlanId(created.id);
+            if (created.fieldId) resolvedFieldId = created.fieldId;
+            if (created.seasonId) resolvedSeasonId = created.seasonId;
           }
         }
 
+        if (resolvedFieldId && resolvedFieldId !== selectedFieldId) {
+          setSelectedFieldId(resolvedFieldId);
+        }
+        if (resolvedSeasonId && resolvedSeasonId !== selectedSeasonId) {
+          setSelectedSeasonId(resolvedSeasonId);
+        }
         if (!fieldName.trim()) setFieldNameState(effectiveFieldName);
         if (!sowingDate) setSowingDateState(effectiveSowingDate);
         setSavedBaselineSnapshot(
@@ -1932,6 +2056,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             fieldName: effectiveFieldName,
             hybridName,
             harvestDateOverride,
+            fieldId: resolvedFieldId,
+            seasonId: resolvedSeasonId,
           })
         );
       }
@@ -2043,6 +2169,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     fieldName,
     hybridName,
     harvestDateOverride,
+    selectedFieldId,
+    selectedSeasonId,
     activeTemplateName,
     loadedPlanId,
     loadedPlanIsLocked,
@@ -2283,6 +2411,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         setFieldNameState(target.fieldName);
         setHybridNameState(target.hybridName);
         setHarvestDateOverrideState(target.harvestDateOverride || '');
+        setSelectedFieldId(target.selectedFieldId || '');
+        setSelectedSeasonId(target.selectedSeasonId || '');
         setActiveTemplateName(target.activeTemplateName);
         setLoadedPlanId(target.loadedPlanId);
         setLoadedPlanIsLocked(target.loadedPlanIsLocked);
@@ -2337,6 +2467,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState('');
     setHybridNameState('');
     setHarvestDateOverrideState('');
+    setSelectedFieldId('');
+    setSelectedSeasonId('');
     setActiveTemplateName(null);
     setLoadedPlanId(null);
     setLoadedPlanIsLocked(false);
@@ -2368,6 +2500,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState('');
     setHybridNameState('');
     setHarvestDateOverrideState('');
+    setSelectedFieldId('');
+    setSelectedSeasonId('');
     setActiveTemplateName(null);
     setLoadedPlanId(null);
     setLoadedPlanIsLocked(false);
@@ -2533,10 +2667,15 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         return (
           <SavedSystemsPage
             savedPlans={savedPlans}
+            fields={fields}
+            fieldSeasons={fieldSeasons}
             productPrices={productPrices}
             productStock={productStock}
             onDeletePlan={onDeletePlan}
             onTogglePlanLock={onTogglePlanLock}
+            onLinkPlanToFieldSeason={onLinkBasePlanToFieldSeason}
+            onPromoteBasePlanToFieldPassport={onPromoteBasePlanToFieldPassport}
+            onOpenFieldsPage={onOpenFieldsPage}
             onLoadPlan={onLoadPlan}
             onImportProfile={onImportMultiplePlans}
             onOpenAnalytics={() => {
@@ -2734,29 +2873,92 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
             }
           />
         );
-      case 'crop':
+      case 'crop': {
+        const activeDraftField = selectedFieldId
+          ? fields.find((f) => f.id === selectedFieldId) || null
+          : null;
         return (
-            <CropSelector 
-                selectedCrop={selectedCrop} 
-                onSelectCrop={handleSelectCrop} 
-                onShowAllProducts={handleShowAllProducts} 
-                onImportFromFile={handleImportPlanFromFile}
-                onOpenTemplates={() => handleOpenTemplatesView('ALL')}
-                templatesCount={savedTemplates.length}
+          <div className="space-y-4">
+            {activeDraftField && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+                <div>
+                  <span className="font-semibold text-emerald-700">
+                    {language === 'uk' ? 'Створення системи для поля:' : 'Creating system for field:'}
+                  </span>{' '}
+                  <span className="font-bold text-slate-900">{activeDraftField.fieldName}</span>{' '}
+                  <span className="text-slate-600">({activeDraftField.areaHa} {language === 'uk' ? 'га' : 'ha'})</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFieldId('');
+                    setSelectedSeasonId('');
+                    setFieldNameState('');
+                    setAreaState('');
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100/70 font-semibold text-emerald-800"
+                >
+                  {language === 'uk' ? 'Скинути вибір поля' : 'Clear field'}
+                </button>
+              </div>
+            )}
+            <CropSelector
+              selectedCrop={selectedCrop}
+              onSelectCrop={handleSelectCrop}
+              onShowAllProducts={handleShowAllProducts}
+              onImportFromFile={handleImportPlanFromFile}
+              onOpenTemplates={() => handleOpenTemplatesView('ALL')}
+              templatesCount={savedTemplates.length}
             />
+          </div>
         );
-      case 'problem':
+      }
+      case 'problem': {
+        const activeDraftField = selectedFieldId
+          ? fields.find((f) => f.id === selectedFieldId) || null
+          : null;
+        const activeDraftSeason = selectedSeasonId
+          ? fieldSeasons.find((s) => s.seasonId === selectedSeasonId) || null
+          : null;
         return selectedCrop && (
-            <ProblemSelector 
-                selectedCrop={selectedCrop} 
-                onSelectProblem={handleSelectProblem} 
-                onShowCropProducts={handleShowCropProducts} 
-                onImportFromFile={handleImportPlanFromFile}
-                onOpenTemplates={() => handleOpenTemplatesView(selectedCrop)}
-                cropTemplatesCount={savedTemplates.filter(tpl => tpl.cropType === selectedCrop).length}
-                customCropData={effectiveCropData}
+          <div className="space-y-4">
+            {activeDraftField && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+                <div>
+                  <span className="font-semibold text-emerald-700">
+                    {language === 'uk' ? 'Паспорт поля:' : 'Field passport:'}
+                  </span>{' '}
+                  <span className="font-bold text-slate-900">{activeDraftField.fieldName}</span>{' '}
+                  <span className="text-slate-600">
+                    ({activeDraftField.areaHa} {language === 'uk' ? 'га' : 'ha'}
+                    {activeDraftSeason ? ` · ${activeDraftSeason.year}` : ''}
+                    {activeDraftSeason?.hybridName ? ` · ${activeDraftSeason.hybridName}` : ''})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFieldId('');
+                    setSelectedSeasonId('');
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100/70 font-semibold text-emerald-800"
+                >
+                  {language === 'uk' ? 'Відв’язати поле' : 'Unlink field'}
+                </button>
+              </div>
+            )}
+            <ProblemSelector
+              selectedCrop={selectedCrop}
+              onSelectProblem={handleSelectProblem}
+              onShowCropProducts={handleShowCropProducts}
+              onImportFromFile={handleImportPlanFromFile}
+              onOpenTemplates={() => handleOpenTemplatesView(selectedCrop)}
+              cropTemplatesCount={savedTemplates.filter(tpl => tpl.cropType === selectedCrop).length}
+              customCropData={effectiveCropData}
             />
+          </div>
         );
+      }
       case 'results':
         if (isLoading) {
           return (
@@ -2839,11 +3041,18 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
               initialFieldName={fieldName}
               initialHybridName={hybridName}
               initialHarvestDateOverride={harvestDateOverride}
+              initialFieldId={selectedFieldId}
+              initialSeasonId={selectedSeasonId}
+              fields={fields}
+              fieldSeasons={fieldSeasons}
               onAreaChange={setAreaState}
               onSowingDateChange={setSowingDateState}
               onFieldNameChange={setFieldNameState}
               onHybridNameChange={setHybridNameState}
               onHarvestDateOverrideChange={setHarvestDateOverrideState}
+              onFieldIdChange={setSelectedFieldId}
+              onSeasonIdChange={setSelectedSeasonId}
+              onOpenFieldsPage={onOpenFieldsPage}
               onPlanSaved={handlePlanSaved}
               hasUnsavedChanges={hasUnsavedIntegratedChanges}
               comparedSystemPlan={comparedPlan}
@@ -2892,6 +3101,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
     setFieldNameState('');
     setHybridNameState('');
     setHarvestDateOverrideState('');
+    setSelectedFieldId('');
+    setSelectedSeasonId('');
     setAnalogContext(null);
     setStateRegistryReplaceContext(null);
     setIsReplacementModalOpen(false);
@@ -2954,6 +3165,8 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
         <OperationalLevelView
           savedPlans={savedPlans}
           operationalPlans={operationalPlans}
+          fields={fields}
+          fieldSeasons={fieldSeasons}
           isOperationalLoading={isOperationalLoading}
           operationalError={operationalError}
           firebaseUser={firebaseUser}
@@ -2969,6 +3182,9 @@ const CollectiveAgronomistPage: React.FC<CollectiveAgronomistPageProps> = ({
           onCreateOperationalPlan={onCreateOperationalPlan}
           onUpdateOperationalPlan={onUpdateOperationalPlan}
           onDeleteOperationalPlan={onDeleteOperationalPlan}
+          onLinkOperationalPlanToFieldSeason={onLinkOperationalPlanToFieldSeason}
+          onPromoteOpPlanToFieldPassport={onPromoteOpPlanToFieldPassport}
+          onOpenFieldsPage={onOpenFieldsPage}
           onSaveBasePlan={onSavePlan}
           onSaveProductStock={onSaveProductStock}
           onSaveProductStockBatch={onSaveProductStockBatch}

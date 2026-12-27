@@ -12,6 +12,7 @@ interface HeaderProps {
   canGoBack?: boolean;
   canGoForward?: boolean;
   savedPlansCount?: number;
+  fieldsCount?: number;
   stockPositionsCount?: number;
   compatibilityRulesCount?: number;
   pricedProductsCount?: number;
@@ -34,6 +35,7 @@ interface HeaderProps {
   onBackClick?: () => void;
   onForwardClick?: () => void;
   onHomeClick: () => void;
+  onOpenFields?: () => void;
   onOpenCrops: () => void;
   onOpenBuilder: () => void;
   onOpenSchedules: () => void;
@@ -89,6 +91,7 @@ const Header: React.FC<HeaderProps> = ({
   canGoBack = false,
   canGoForward = false,
   savedPlansCount = 0,
+  fieldsCount = 0,
   stockPositionsCount = 0,
   compatibilityRulesCount = 0,
   pricedProductsCount = 0,
@@ -111,6 +114,7 @@ const Header: React.FC<HeaderProps> = ({
   onBackClick,
   onForwardClick,
   onHomeClick,
+  onOpenFields,
   onOpenCrops,
   onOpenBuilder,
   onOpenSchedules,
@@ -922,6 +926,22 @@ const Header: React.FC<HeaderProps> = ({
                     </div>
                   )}
                 </div>
+              )}
+              {onOpenFields && (
+                <button
+                  type="button"
+                  onClick={onOpenFields}
+                  title={`${language === 'uk' ? 'Паспорти полів' : 'Field Passports'} · ${fieldsCount}`}
+                  aria-current={activeSection === 'fields' ? 'page' : undefined}
+                  className={`${navTabCls(activeSection === 'fields')} gap-1.5 tabular-nums`}
+                >
+                  <span>{language === 'uk' ? 'Поля' : 'Fields'}</span>
+                  {fieldsCount > 0 && (
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      {fieldsCount}
+                    </span>
+                  )}
+                </button>
               )}
               <button
                 type="button"

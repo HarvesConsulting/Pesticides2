@@ -145,6 +145,8 @@ export interface Plan {
 export interface SavedPlan {
   id: string;
   farmId?: string;
+  fieldId?: string;
+  seasonId?: string;
   cropType: CropType;
   plotType: PlotType;
   area: number;
@@ -528,6 +530,8 @@ export interface OperationalTreatment extends Plan {
 export interface OperationalPlan {
   id: string;
   farmId?: string;
+  fieldId?: string;
+  seasonId?: string;
   basePlanId: string;
   basePlanSnapshot: Plan[];
   operationalName?: string;
@@ -594,6 +598,7 @@ export interface ProcurementRequest {
 
 export type AppSection =
   | 'landing'
+  | 'fields'
   | 'crops'
   | 'about'
   | 'chat'
@@ -689,3 +694,68 @@ export interface SaveFarmProfileInput {
   notes?: string;
   isDefault?: boolean;
 }
+
+export type FieldCultivationType = 'open_field' | 'greenhouse';
+
+export interface FieldPassport {
+  id: string;
+  ownerId: string;
+  farmId: string;
+  fieldName: string;
+  areaHa: number;
+  country: string;
+  region?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone: string;
+  cultivationType: FieldCultivationType;
+  soilType?: string;
+  irrigationType?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveFieldPassportInput {
+  farmId: string;
+  fieldName: string;
+  areaHa: number;
+  country?: string;
+  region?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+  cultivationType?: FieldCultivationType;
+  soilType?: string;
+  irrigationType?: string;
+}
+
+export interface FieldSeason {
+  seasonId: string;
+  fieldId: string;
+  ownerId: string;
+  year: number;
+  cropType: CropType;
+  hybridName?: string;
+  plantingDate?: string;
+  harvestDate?: string;
+  cropStage?: string;
+  rowSpacingCm?: number;
+  plantSpacingCm?: number;
+  plantDensity?: number;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveFieldSeasonInput {
+  fieldId: string;
+  year: number;
+  cropType: CropType;
+  hybridName?: string;
+  plantingDate?: string;
+  harvestDate?: string;
+  cropStage?: string;
+  rowSpacingCm?: number;
+  plantSpacingCm?: number;
+  plantDensity?: number;
+}
+

@@ -3,6 +3,8 @@ import { User } from 'firebase/auth';
 import {
   CropData,
   CropType,
+  FieldPassport,
+  FieldSeason,
   InterimStockDeduction,
   OperationalPlan,
   OperationalTreatment,
@@ -53,10 +55,16 @@ import OperationalExecutionModal, { ExecutionStockSyncPayload } from './Operatio
 import InterimTreatmentModal from './InterimTreatmentModal';
 import TankMixCalculatorModal from './TankMixCalculatorModal';
 import OperationalScheduleCalendar from './OperationalScheduleCalendar';
+import {
+  convertHaToPlanArea,
+  sortFieldSeasonsDesc,
+} from '../services/fieldPassportDbService';
 
 interface OperationalLevelViewProps {
   savedPlans: SavedPlan[];
   operationalPlans: OperationalPlan[];
+  fields?: FieldPassport[];
+  fieldSeasons?: FieldSeason[];
   isOperationalLoading: boolean;
   operationalError: string | null;
   firebaseUser: User | null;
@@ -75,6 +83,13 @@ interface OperationalLevelViewProps {
     planData: Omit<OperationalPlan, 'id'>
   ) => Promise<void>;
   onDeleteOperationalPlan: (operationalPlanId: string) => Promise<void>;
+  onLinkOperationalPlanToFieldSeason?: (
+    operationalPlanId: string,
+    fieldId?: string,
+    seasonId?: string
+  ) => Promise<void>;
+  onPromoteOpPlanToFieldPassport?: (opPlan: OperationalPlan) => Promise<FieldPassport>;
+  onOpenFieldsPage?: () => void;
   onSaveBasePlan?: (plan: Omit<SavedPlan, 'id'>) => Promise<SavedPlan | void> | SavedPlan | void;
   onSaveProductStock: (input: SaveProductStockInput, existingId?: string) => Promise<void>;
   onSaveProductStockBatch?: (items: SaveProductStockInput[]) => Promise<void>;
@@ -118,6 +133,8 @@ const STATUS_STYLE: Record<
 const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   savedPlans,
   operationalPlans,
+  fields = [],
+  fieldSeasons = [],
   isOperationalLoading,
   operationalError,
   firebaseUser,
@@ -133,6 +150,9 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   onCreateOperationalPlan,
   onUpdateOperationalPlan,
   onDeleteOperationalPlan,
+  onLinkOperationalPlanToFieldSeason,
+  onPromoteOpPlanToFieldPassport,
+  onOpenFieldsPage,
   onSaveBasePlan,
   onSaveProductStock,
   onSaveProductStockBatch,
@@ -162,6 +182,12 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   const [isCreatingAll, setIsCreatingAll] = useState<boolean>(false);
   const [creatingBaseId, setCreatingBaseId] = useState<string | null>(null);
   const [selectedBaseToCreate, setSelectedBaseToCreate] = useState<string>('');
+  const [createOverrideFieldId, setCreateOverrideFieldId] = useState<string>('');
+  const [createOverrideSeasonId, setCreateOverrideSeasonId] = useState<string>('');
+  const [linkingOpId, setLinkingOpId] = useState<string | null>(null);
+  const [linkDraftFieldId, setLinkDraftFieldId] = useState<string>('');
+  const [linkDraftSeasonId, setLinkDraftSeasonId] = useState<string>('');
+  const [isSavingOpLink, setIsSavingOpLink] = useState<boolean>(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [procurementBusyId, setProcurementBusyId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -171,6 +197,25 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
   const [confirmDeleteOpId, setConfirmDeleteOpId] = useState<string | null>(null);
   const [confirmResetOpId, setConfirmResetOpId] = useState<string | null>(null);
   const [confirmDeleteProcurementId, setConfirmDeleteProcurementId] = useState<string | null>(null);
+
+  const fieldById = useMemo(() => {
+    const map = new Map<string, FieldPassport>();
+    fields.forEach((f) => map.set(f.id, f));
+    return map;
+  }, [fields]);
+
+  const seasonById = useMemo(() => {
+    const map = new Map<string, FieldSeason>();
+    fieldSeasons.forEach((s) => map.set(s.seasonId, s));
+    return map;
+  }, [fieldSeasons]);
+
+  const seasonsForCreateOverrideField = useMemo(() => {
+    if (!createOverrideFieldId) return [];
+    return sortFieldSeasonsDesc(
+      fieldSeasons.filter((s) => s.fieldId === createOverrideFieldId)
+    );
+  }, [fieldSeasons, createOverrideFieldId]);
 
   // Modals
   const [isInterimModalOpen, setIsInterimModalOpen] = useState<boolean>(false);
@@ -540,12 +585,70 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
     setCreatingBaseId(basePlan.id);
     setLocalError(null);
     try {
-      const payload = buildOperationalPlanFromBase(basePlan);
+      const overrideLink = createOverrideFieldId
+        ? {
+            fieldId: createOverrideFieldId,
+            seasonId: createOverrideSeasonId || undefined,
+          }
+        : undefined;
+      const payload = buildOperationalPlanFromBase(basePlan, undefined, overrideLink);
+      if (createOverrideFieldId) {
+        const chosenField = fieldById.get(createOverrideFieldId);
+        if (chosenField) {
+          payload.fieldName = chosenField.fieldName;
+          payload.operationalName = chosenField.fieldName.slice(0, 140);
+          payload.area = convertHaToPlanArea(chosenField.areaHa, payload.plotType);
+        }
+        if (createOverrideSeasonId) {
+          const chosenSeason = seasonById.get(createOverrideSeasonId);
+          if (chosenSeason) {
+            if (chosenSeason.hybridName) payload.hybridName = chosenSeason.hybridName;
+            if (chosenSeason.plantingDate) payload.sowingDate = chosenSeason.plantingDate;
+            if (chosenSeason.harvestDate) {
+              payload.harvestDateOverride = chosenSeason.harvestDate;
+            }
+          }
+        }
+      }
       await onCreateOperationalPlan(payload);
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('opCreateError'));
     } finally {
       setCreatingBaseId(null);
+    }
+  };
+
+  const handleOpenOpLinkEditor = (opPlan: OperationalPlan) => {
+    if (linkingOpId === opPlan.id) {
+      setLinkingOpId(null);
+      return;
+    }
+    setLinkingOpId(opPlan.id);
+    setLinkDraftFieldId(opPlan.fieldId || '');
+    setLinkDraftSeasonId(opPlan.seasonId || '');
+    setLocalError(null);
+  };
+
+  const handleSaveOpLink = async (opPlanId: string) => {
+    if (!onLinkOperationalPlanToFieldSeason) return;
+    setIsSavingOpLink(true);
+    setLocalError(null);
+    try {
+      const nextFieldId = linkDraftFieldId.trim() || undefined;
+      const nextSeasonId =
+        nextFieldId && linkDraftSeasonId.trim() ? linkDraftSeasonId.trim() : undefined;
+      await onLinkOperationalPlanToFieldSeason(opPlanId, nextFieldId, nextSeasonId);
+      setLinkingOpId(null);
+    } catch (err) {
+      setLocalError(
+        err instanceof Error
+          ? err.message
+          : language === 'uk'
+            ? 'Не вдалося оновити прив’язку оперативного плану.'
+            : 'Failed to update operational plan field link.'
+      );
+    } finally {
+      setIsSavingOpLink(false);
     }
   };
 
@@ -1224,6 +1327,52 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
               </button>
             )}
           </div>
+
+          {fields.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+              <span className="text-xs font-semibold text-slate-600">
+                {language === 'uk'
+                  ? 'Паспорт поля та сезон (необов’язково):'
+                  : 'Field passport & season (optional):'}
+              </span>
+              <select
+                aria-label={language === 'uk' ? 'Паспорт поля для оперативного плану' : 'Field passport'}
+                value={createOverrideFieldId}
+                onChange={(e) => {
+                  setCreateOverrideFieldId(e.target.value);
+                  setCreateOverrideSeasonId('');
+                }}
+                className="px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white text-slate-800"
+              >
+                <option value="">
+                  {language === 'uk' ? '— Як у базовому плані —' : '— Inherit from base plan —'}
+                </option>
+                {fields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.fieldName} ({f.areaHa} {language === 'uk' ? 'га' : 'ha'})
+                  </option>
+                ))}
+              </select>
+              {createOverrideFieldId && (
+                <select
+                  aria-label={language === 'uk' ? 'Сезон для оперативного плану' : 'Field season'}
+                  value={createOverrideSeasonId}
+                  onChange={(e) => setCreateOverrideSeasonId(e.target.value)}
+                  className="px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white text-slate-800"
+                >
+                  <option value="">
+                    {language === 'uk' ? '— Без сезону —' : '— No season —'}
+                  </option>
+                  {seasonsForCreateOverrideField.map((s) => (
+                    <option key={s.seasonId} value={s.seasonId}>
+                      {s.year} · {t(s.cropType)}
+                      {s.hybridName ? ` (${s.hybridName})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
 
           {basePlansWithoutOperational.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -2444,6 +2593,14 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             const modifiedCount = opPlan.plan.filter(
               (tr) => tr.status === 'planned_modified' || tr.status === 'executed_modified'
             ).length;
+            const linkedField = opPlan.fieldId ? fieldById.get(opPlan.fieldId) : undefined;
+            const linkedSeason = opPlan.seasonId ? seasonById.get(opPlan.seasonId) : undefined;
+            const isEditingOpLink = linkingOpId === opPlan.id;
+            const opLinkSeasons = linkDraftFieldId
+              ? fieldSeasons
+                  .filter((s) => s.fieldId === linkDraftFieldId)
+                  .sort((a, b) => b.year - a.year)
+              : [];
 
             return (
               <div
@@ -2457,6 +2614,12 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                         {opPlan.fieldName || t(opPlan.cropType)} • {t(opPlan.cropType)}
                         {opPlan.hybridName ? ` (${opPlan.hybridName})` : ''}
                       </h3>
+                      {linkedField && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                          {linkedField.fieldName}
+                          {linkedSeason ? ` · ${linkedSeason.year}` : ''}
+                        </span>
+                      )}
                       {opPlan.isPreCare && (
                         <span className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
                           PreCare
@@ -2515,6 +2678,25 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {onLinkOperationalPlanToFieldSeason && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenOpLinkEditor(opPlan)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                          linkedField
+                            ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                            : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {linkedField
+                          ? language === 'uk'
+                            ? 'Змінити поле'
+                            : 'Change field'
+                          : language === 'uk'
+                            ? 'Прив’язати поле'
+                            : 'Link field'}
+                      </button>
+                    )}
                     {liveBase && (
                       <button
                         type="button"
@@ -2607,6 +2789,117 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
                     )}
                   </div>
                 </div>
+
+                {isEditingOpLink && (
+                  <div className="px-5 py-3 bg-emerald-50/60 border-b border-emerald-200 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-emerald-950">
+                      {language === 'uk' ? 'Прив’язка оперативного плану:' : 'Link operational plan:'}
+                    </span>
+                    {fields.length > 0 ? (
+                      <>
+                        <select
+                          value={linkDraftFieldId}
+                          onChange={(e) => {
+                            setLinkDraftFieldId(e.target.value);
+                            setLinkDraftSeasonId('');
+                          }}
+                          className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                        >
+                          <option value="">
+                            {language === 'uk' ? '— Без паспорта поля —' : '— No field passport —'}
+                          </option>
+                          {fields.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.fieldName} ({f.areaHa} {language === 'uk' ? 'га' : 'ha'})
+                            </option>
+                          ))}
+                        </select>
+                        {linkDraftFieldId && (
+                          <select
+                            value={linkDraftSeasonId}
+                            onChange={(e) => setLinkDraftSeasonId(e.target.value)}
+                            className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                          >
+                            <option value="">
+                              {language === 'uk' ? '— Без сезону —' : '— No season —'}
+                            </option>
+                            {opLinkSeasons.map((s) => (
+                              <option key={s.seasonId} value={s.seasonId}>
+                                {s.year} · {t(s.cropType)}
+                                {s.hybridName ? ` (${s.hybridName})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isSavingOpLink}
+                          onClick={() => void handleSaveOpLink(opPlan.id)}
+                          className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                        >
+                          {isSavingOpLink
+                            ? language === 'uk'
+                              ? 'Збереження...'
+                              : 'Saving...'
+                            : language === 'uk'
+                              ? 'Зберегти'
+                              : 'Save'}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-slate-600">
+                        {language === 'uk'
+                          ? 'У цьому господарстві ще немає паспортів полів.'
+                          : 'No field passports in this farm yet.'}
+                        {onOpenFieldsPage && (
+                          <button
+                            type="button"
+                            onClick={onOpenFieldsPage}
+                            className="ml-2 font-semibold text-emerald-700 underline"
+                          >
+                            {language === 'uk' ? 'Створити поле →' : 'Create field →'}
+                          </button>
+                        )}
+                      </span>
+                    )}
+                    {!opPlan.fieldId && onPromoteOpPlanToFieldPassport && (
+                      <button
+                        type="button"
+                        disabled={isSavingOpLink}
+                        onClick={async () => {
+                          setIsSavingOpLink(true);
+                          setLocalError(null);
+                          try {
+                            await onPromoteOpPlanToFieldPassport(opPlan);
+                            setLinkingOpId(null);
+                          } catch (err) {
+                            setLocalError(
+                              err instanceof Error
+                                ? err.message
+                                : language === 'uk'
+                                  ? 'Не вдалося створити паспорт поля.'
+                                  : 'Failed to create field passport.'
+                            );
+                          } finally {
+                            setIsSavingOpLink(false);
+                          }
+                        }}
+                        className="h-8 px-3 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-xs font-semibold disabled:opacity-50"
+                      >
+                        {language === 'uk'
+                          ? '+ Створити паспорт з цього плану'
+                          : '+ Create passport from plan'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setLinkingOpId(null)}
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs text-slate-600"
+                    >
+                      {language === 'uk' ? 'Скасувати' : 'Cancel'}
+                    </button>
+                  </div>
+                )}
 
                 {isExpanded && (
                   <div className="p-5 overflow-x-auto">

@@ -17,6 +17,18 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "fieldId": {
+          "type": "string",
+          "description": "Optional FieldPassport document ID linking this protection plan to a unified field passport.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seasonId": {
+          "type": "string",
+          "description": "Optional FieldSeason document ID linking this protection plan to a specific growing season.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "cropType": {
           "type": "string",
           "description": "Vegetable crop name from CropType enum.",
@@ -641,6 +653,18 @@
         "farmId": {
           "type": "string",
           "description": "Optional FarmProfile document ID scoping this operational plan to a specific farm.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "description": "Optional FieldPassport document ID linking this operational plan to a unified field passport.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seasonId": {
+          "type": "string",
+          "description": "Optional FieldSeason document ID linking this operational plan to a specific growing season.",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
@@ -1271,6 +1295,199 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FieldPassport": {
+      "title": "FieldPassport",
+      "description": "Unified platform field passport shared across Harvest Consulting modules (Crop Protection, Tomato Disease Forecaster, Fertilizer Calculator, Smart Irrigation), scoped to an owner and farm.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "FieldPassport document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this field passport.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmId": {
+          "type": "string",
+          "description": "FarmProfile document ID to which this field belongs.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldName": {
+          "type": "string",
+          "description": "Human-readable name of the field or greenhouse block.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "areaHa": {
+          "type": "number",
+          "description": "Field area in hectares (greater than 0, up to 1,000,000)."
+        },
+        "country": {
+          "type": "string",
+          "description": "Country name where the field is located.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "description": "Optional oblast, state, or geographic region of the field.",
+          "maxLength": 100
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Optional field geographic latitude in decimal degrees (-90 to 90), always paired with longitude."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Optional field geographic longitude in decimal degrees (-180 to 180), always paired with latitude."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA timezone identifier for weather and schedule alignment (e.g. Europe/Kyiv).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cultivationType": {
+          "type": "string",
+          "description": "Cultivation environment: open field or greenhouse.",
+          "enum": ["open_field", "greenhouse"]
+        },
+        "soilType": {
+          "type": "string",
+          "description": "Optional soil type classification for future fertilizer and irrigation modules.",
+          "maxLength": 100
+        },
+        "irrigationType": {
+          "type": "string",
+          "description": "Optional irrigation system type for future smart irrigation modules.",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "farmId",
+        "fieldName",
+        "areaHa",
+        "country",
+        "timezone",
+        "cultivationType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FieldSeason": {
+      "title": "FieldSeason",
+      "description": "Growing season record linked to a FieldPassport via fieldId, storing annual crop, hybrid, planting/harvest dates, stage, and plant density parameters.",
+      "type": "object",
+      "properties": {
+        "seasonId": {
+          "type": "string",
+          "description": "FieldSeason document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "description": "Parent FieldPassport document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this growing season.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "number",
+          "description": "Calendar growing year (integer 2000..2100)."
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Vegetable crop name from CropType enum.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hybridName": {
+          "type": "string",
+          "description": "Optional hybrid or cultivar name.",
+          "maxLength": 120
+        },
+        "plantingDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional planting or transplanting date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "harvestDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional expected or planned harvest date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "cropStage": {
+          "type": "string",
+          "description": "Optional current phenological crop stage.",
+          "maxLength": 100
+        },
+        "rowSpacingCm": {
+          "type": "number",
+          "description": "Optional row spacing in centimeters (> 0, <= 5000)."
+        },
+        "plantSpacingCm": {
+          "type": "number",
+          "description": "Optional in-row plant spacing in centimeters (> 0, <= 5000)."
+        },
+        "plantDensity": {
+          "type": "number",
+          "description": "Optional plant population density in plants per hectare (> 0, <= 100000000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "seasonId",
+        "fieldId",
+        "ownerId",
+        "year",
+        "cropType",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1357,6 +1574,18 @@
         "$ref": "#/entities/CropReferenceEntry"
       },
       "description": "Shared encyclopedia of vegetable crop diseases, pests, weeds, identification guides, and effective active ingredients readable by all signed-in users and writable strictly by the verified administrator."
+    },
+    "/fields/{fieldId}": {
+      "schema": {
+        "$ref": "#/entities/FieldPassport"
+      },
+      "description": "Independent unified field passports scoped per ownerId and farmId for cross-module Harvest Consulting integration."
+    },
+    "/field_seasons/{seasonId}": {
+      "schema": {
+        "$ref": "#/entities/FieldSeason"
+      },
+      "description": "Growing seasons linked to unified field passports via fieldId and isolated per ownerId."
     }
   }
 }

@@ -1,77 +1,176 @@
 import React from 'react';
 import { PlotType } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
-import CollapsibleInfo from './CollapsibleInfo';
 
-const GardenIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="w-11 h-11 sm:w-14 sm:h-14 mb-3 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-    </svg>
+const HomeGardenIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="w-6 h-6"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={1.75}
+    aria-hidden="true"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M3 10.5L12 3.5l9 7M5.5 9.5V19a1.5 1.5 0 001.5 1.5h10a1.5 1.5 0 001.5-1.5V9.5"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 20.5v-5.5m0 0c0-2 1.6-3.2 3.5-3.2-.2 1.9-1.4 3.2-3.5 3.2zm0 0c0-1.8-1.4-2.8-3-2.8.2 1.7 1.2 2.8 3 2.8z"
+    />
+  </svg>
 );
 
-const FieldIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="w-11 h-11 sm:w-14 sm:h-14 mb-3 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 18.5h18" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.5v-6" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 12.5a3 3 0 01-3-3V9" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 12.5a3 3 0 003-3V9" />
-    </svg>
+const CommercialFieldIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="w-6 h-6"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={1.75}
+    aria-hidden="true"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M3 11.5c2.8-1.8 6-2.5 9-2.5s6.2.7 9 2.5"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M3 15.5c3-1.4 6-2 9-2s6 .6 9 2"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M4.5 19.5h15M8.5 19.5l1.7-8.2M15.5 19.5l-1.7-8.2M12 19.5v-10"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 5.2v2.3M8.2 6.5l1.2 1.6M15.8 6.5l-1.2 1.6"
+    />
+  </svg>
+);
+
+const ArrowRightIcon: React.FC = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+    aria-hidden="true"
+  >
+    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+  </svg>
 );
 
 interface PlotTypeSelectorProps {
   onSelectPlotType: (plotType: PlotType) => void;
 }
 
-const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({
-  onSelectPlotType,
-}) => {
-  const { t } = useTranslation();
+const PlotTypeSelector: React.FC<PlotTypeSelectorProps> = ({ onSelectPlotType }) => {
+  const { t, language } = useTranslation();
+  const isUk = language === 'uk';
+
+  const options: Array<{
+    type: PlotType;
+    title: string;
+    description: string;
+    meta: string;
+    icon: React.ReactNode;
+    iconBoxClass: string;
+    hoverBorderClass: string;
+    ctaClass: string;
+  }> = [
+    {
+      type: 'home',
+      title: t('plotHomeTitle'),
+      description: t('plotHomeDesc'),
+      meta: isUk ? 'Сотки · Розрахунок на 10 л води' : 'Ares · Per 10 L spray tank',
+      icon: <HomeGardenIcon />,
+      iconBoxClass:
+        'bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-700 group-hover:border-emerald-200 dark:group-hover:bg-emerald-950/60 dark:group-hover:text-emerald-400 dark:group-hover:border-emerald-800',
+      hoverBorderClass:
+        'hover:border-emerald-500/80 dark:hover:border-emerald-500/70 focus-visible:ring-emerald-600',
+      ctaClass: 'text-slate-700 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400',
+    },
+    {
+      type: 'field',
+      title: t('plotFieldTitle'),
+      description: t('plotFieldDesc'),
+      meta: isUk ? 'Гектари (га) · Паспорти полів' : 'Hectares (ha) · Field passports',
+      icon: <CommercialFieldIcon />,
+      iconBoxClass:
+        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/90 dark:border-emerald-800/80 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600',
+      hoverBorderClass:
+        'hover:border-emerald-600 dark:hover:border-emerald-500 focus-visible:ring-emerald-600',
+      ctaClass: 'text-emerald-700 dark:text-emerald-400',
+    },
+  ];
 
   return (
-    <div className="agro-landscape-compact-section flex flex-col items-center justify-center py-4 animate-fade-in w-full">
-        <h2 className="agro-landscape-compact-title text-xl md:text-2xl font-bold text-gray-800 mb-8 text-center">{t('plotSelectorTitle')}</h2>
-        <div
-            data-tour="builder-plot-cards"
-            className="agro-landscape-grid-2 grid grid-cols-2 gap-4 sm:gap-6 w-full max-w-lg mx-auto"
-        >
-            <div
-                onClick={() => onSelectPlotType('home')}
-                className="agro-landscape-compact-card relative z-10 hover:z-30 focus-within:z-30 p-4 sm:p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-green-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group aspect-square w-full cursor-pointer"
-            >
-                <div className="transition-transform duration-300 group-hover:scale-110"><GardenIcon /></div>
-                <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-                    <button
-                        type="button"
-                        onClick={() => onSelectPlotType('home')}
-                        className="text-base sm:text-xl font-bold text-gray-800 leading-snug focus:outline-none"
-                    >
-                        {t('plotHomeTitle')}
-                    </button>
-                    <CollapsibleInfo variant="inline" align="center" contentClassName="text-xs">
-                        <p>{t('plotHomeDesc')}</p>
-                    </CollapsibleInfo>
+    <section className="agro-landscape-compact-section flex flex-col items-center justify-center py-6 sm:py-10 px-2 animate-fade-in w-full">
+      <div className="max-w-2xl text-center space-y-1.5 mb-7 sm:mb-8">
+        <h2 className="agro-landscape-compact-title text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          {t('plotSelectorTitle')}
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          {isUk
+            ? 'Оберіть масштаб ділянки для налаштування одиниць площі та норм внесення.'
+            : 'Choose plot scale to configure area units and application rates.'}
+        </p>
+      </div>
+
+      <div
+        data-tour="builder-plot-cards"
+        className="agro-landscape-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 w-full max-w-3xl mx-auto items-stretch"
+      >
+        {options.map((opt) => (
+          <button
+            key={opt.type}
+            type="button"
+            onClick={() => onSelectPlotType(opt.type)}
+            className={`agro-landscape-compact-card group w-full text-left rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-800 ${opt.hoverBorderClass} p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-150 flex flex-col justify-between gap-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950`}
+          >
+            <div className="flex items-start gap-4">
+              <div
+                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-150 ${opt.iconBoxClass}`}
+              >
+                {opt.icon}
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
+                  {opt.title}
                 </div>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {opt.description}
+                </p>
+              </div>
             </div>
-            <div
-                onClick={() => onSelectPlotType('field')}
-                className="agro-landscape-compact-card relative z-10 hover:z-30 focus-within:z-30 p-4 sm:p-6 rounded-xl shadow-md border-2 transition-all duration-200 ease-in-out hover:-translate-y-1 hover:border-blue-400 hover:shadow-lg bg-white flex flex-col items-center justify-center text-center group aspect-square w-full cursor-pointer"
-            >
-                <div className="transition-transform duration-300 group-hover:scale-110"><FieldIcon /></div>
-                <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-                    <button
-                        type="button"
-                        onClick={() => onSelectPlotType('field')}
-                        className="text-base sm:text-xl font-bold text-gray-800 leading-snug focus:outline-none"
-                    >
-                        {t('plotFieldTitle')}
-                    </button>
-                    <CollapsibleInfo variant="inline" align="center" contentClassName="text-xs">
-                        <p>{t('plotFieldDesc')}</p>
-                    </CollapsibleInfo>
-                </div>
+
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {opt.meta}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 ${opt.ctaClass}`}
+              >
+                <span>{isUk ? 'Обрати' : 'Select'}</span>
+                <ArrowRightIcon />
+              </span>
             </div>
-        </div>
-    </div>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 };
 

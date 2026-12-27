@@ -16,7 +16,7 @@ export type OnboardingBuilderStage =
 
 interface OnboardingGuideOverlayProps {
   activeGuide: OnboardingGuideMode | null;
-  currentPage: 'landing' | 'builder' | 'about' | 'chat';
+  currentPage: 'landing' | 'builder' | 'crops' | 'fields' | 'about' | 'chat';
   builderStage: OnboardingBuilderStage;
   onStartBuilderFromLanding: () => void;
   onDismiss: (guide: OnboardingGuideMode) => void;
