@@ -1,0 +1,23 @@
+{
+  "upstreamRepo": "https://github.com/HarvesConsulting/Tomato-Disease-Forecaster",
+  "upstreamCommit": "8b0f1a31a5dbd2e72b0eaec85e0e087c5b92e978",
+  "upstreamCommitDate": "2026-12-27 14:58:30 +0200",
+  "syncedAtUtc": "2026-12-28T09:45:43.316Z",
+  "sha256": {
+    "types.ts": "6779ed83f176748d9483412d43434ba34be8477b70b401c66aec64090f77320e",
+    "services/timezoneUtils.ts": "e341b40dca6ed482f257149cb83b015969591552d1298cc647259168f4b39926",
+    "services/weatherQuality.ts": "98843f88b486207991bd02efeb814d22caf5eb9a8af43bf2d0c3299fcbed4090",
+    "services/leafWetnessEngine.ts": "d7c40bee54096888f567b9f1ed07b173d09945f478dce299540eecd0bc55e015",
+    "services/weatherEngine.ts": "70bb3ec88ce7d551e01fd5b7da1386a9b1cddbd8a2b1300731aa62e62859dde6",
+    "services/tomcastEngine.ts": "b01e28badea7558b41236c8786be6d94bf862743cebb5378a24279c4820a6cc9",
+    "services/blitecastEngine.ts": "e4785326c29c362c09f459e57927c0fea5114105329a211f345316ba81736260",
+    "services/bacterialSpotEngine.ts": "8c6d74636112ffaef819e39267e8a5792e3947a357acf60c8171e1c9b96c97f2",
+    "services/bacterialSpeckEngine.ts": "1e52575530cd84c142868dd903b2f86414cbe096d0445fcd732662b637d25898",
+    "services/botrytisEngine.ts": "de5f006aebb975d0880df61fd48145b4c186dee558d5cfe8a275dc4d83d4d9b1",
+    "services/leafMoldEngine.ts": "bae4cbb9943de776158b0e435be38596439822515ef16b8826c18c939c0acab8",
+    "services/powderyMildewEngine.ts": "190c5aae4ace5bdb61a5d2ea5f12b839c8f5657f404769d6d33cc03e944ce51b",
+    "services/fungicideProtectionEngine.ts": "0004c9e0734d65babba4178b6c510bc7aaa4e56013ce7d19534cda140c1572ef",
+    "services/harvestFungicideCatalog.ts": "9b53568a3e18a878aead433d640472ac3d09ff31a5713aa5ef6b9edd8aa2604d",
+    "services/integratedPlannerEngine.ts": "02ad13c6115c1bdaaaa71e176fe787241969809508a887f507bdb91d4a81768c"
+  }
+}

@@ -141,6 +141,7 @@ export interface TomatoForecasterEvaluationResult {
   statusLabelUK: string;
   analysisMode: ForecasterAnalysisMode;
   modelSource: 'Tomato Disease Forecaster (Harvest Consulting)';
+  sharedCoreCommit?: string;
   evaluatedAt: string;
   fieldToday: string;
   timezone: string;
@@ -307,7 +308,7 @@ export function buildTomatoForecasterPayload(params: {
 
   const overheadIrrigation =
     typeof field.irrigationType === 'string' &&
-    /дощув|спринкл|sprinkler|overhead/i.test(field.irrigationType);
+    /(дощуван|мікродощуван|спринкл|sprinkler|overhead|aspersi|aspersã)/i.test(field.irrigationType);
 
   return {
     payload: {

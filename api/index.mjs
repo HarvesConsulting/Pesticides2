@@ -60984,6 +60984,6921 @@ async function searchGbifPhotos(params) {
   };
 }
 
+// shared/tomato-forecaster-core/services/harvestFungicideCatalog.ts
+var HARVEST_FUNGICIDE_CATALOG_RECORDS = [
+  {
+    catalogId: "hc-ridomil-gold",
+    source: "harvest_consulting_catalog",
+    productName: "\u0420\u0438\u0434\u043E\u043C\u0456\u043B \u0413\u043E\u043B\u0434",
+    aliases: ["\u0440\u0438\u0434\u043E\u043C\u0456\u043B \u0433\u043E\u043B\u0434", "\u0440\u0438\u0434\u043E\u043C\u0456\u043B \u0433\u043E\u043B\u0434 \u043C\u0446", "\u0440\u0438\u0434\u043E\u043C\u0438\u043B \u0433\u043E\u043B\u0434", "ridomil gold", "ridomil gold mz"],
+    activeIngredients: ["\u043C\u0435\u0444\u0435\u043D\u043E\u043A\u0441\u0430\u043C (\u043C\u0435\u0442\u0430\u043B\u0430\u043A\u0441\u0438\u043B-\u041C)", "\u043C\u0430\u043D\u043A\u043E\u0446\u0435\u0431"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Passalora fulva"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["4", "M03"]
+  },
+  {
+    catalogId: "hc-ridomil-gold-r",
+    source: "harvest_consulting_catalog",
+    productName: "\u0420\u0438\u0434\u043E\u043C\u0456\u043B \u0413\u043E\u043B\u0434 \u0420",
+    aliases: ["\u0440\u0438\u0434\u043E\u043C\u0456\u043B \u0433\u043E\u043B\u0434 \u0440", "\u0440\u0438\u0434\u043E\u043C\u0438\u043B \u0433\u043E\u043B\u0434 \u0440", "ridomil gold r"],
+    activeIngredients: ["\u043C\u0435\u0444\u0435\u043D\u043E\u043A\u0441\u0430\u043C (\u043C\u0435\u0442\u0430\u043B\u0430\u043A\u0441\u0438\u043B-\u041C)", "\u043E\u043A\u0441\u0438\u0445\u043B\u043E\u0440\u0438\u0434 \u043C\u0456\u0434\u0456"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Xanthomonas campestris",
+      "Pseudomonas syringae pv. tomato"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["4", "M01"]
+  },
+  {
+    catalogId: "hc-revus-top",
+    source: "harvest_consulting_catalog",
+    productName: "\u0420\u0435\u0432\u0443\u0441 \u0422\u043E\u043F",
+    aliases: ["\u0440\u0435\u0432\u0443\u0441 \u0442\u043E\u043F", "revus top"],
+    activeIngredients: ["\u043C\u0430\u043D\u0434\u0438\u043F\u0440\u043E\u043F\u0430\u043C\u0456\u0434", "\u0434\u0438\u0444\u0435\u043D\u043E\u043A\u043E\u043D\u0430\u0437\u043E\u043B"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["40", "3"]
+  },
+  {
+    catalogId: "hc-revus-250",
+    source: "harvest_consulting_catalog",
+    productName: "\u0420\u0435\u0432\u0443\u0441 250",
+    aliases: ["\u0440\u0435\u0432\u0443\u0441", "\u0440\u0435\u0432\u0443\u0441 250", "revus", "revus 250"],
+    activeIngredients: ["\u043C\u0430\u043D\u0434\u0438\u043F\u0440\u043E\u043F\u0430\u043C\u0456\u0434"],
+    targetDiseases: ["Phytophthora infestans"],
+    mobility: "translaminar",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["40"]
+  },
+  {
+    catalogId: "hc-infinito",
+    source: "harvest_consulting_catalog",
+    productName: "\u0406\u043D\u0444\u0456\u043D\u0456\u0442\u043E",
+    aliases: ["\u0456\u043D\u0444\u0456\u043D\u0456\u0442\u043E", "\u0438\u043D\u0444\u0438\u043D\u0438\u0442\u043E", "infinito"],
+    activeIngredients: ["\u0444\u043B\u0443\u043E\u043F\u0456\u043A\u043E\u043B\u0456\u0434", "\u043F\u0440\u043E\u043F\u0430\u043C\u043E\u043A\u0430\u0440\u0431 \u0433\u0456\u0434\u0440\u043E\u0445\u043B\u043E\u0440\u0438\u0434"],
+    targetDiseases: ["Phytophthora infestans"],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["43", "28"]
+  },
+  {
+    catalogId: "hc-quadris",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u0432\u0430\u0434\u0440\u0456\u0441",
+    aliases: ["\u043A\u0432\u0430\u0434\u0440\u0456\u0441", "\u043A\u0432\u0430\u0434\u0440\u0438\u0441", "quadris", "\u043A\u0432\u0430\u0434\u0440\u0456\u0441 250 sc"],
+    activeIngredients: ["\u0430\u0437\u043E\u043A\u0441\u0438\u0441\u0442\u0440\u043E\u0431\u0456\u043D"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "translaminar",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 5,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["11"]
+  },
+  {
+    catalogId: "hc-quadris-top",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u0432\u0430\u0434\u0440\u0456\u0441 \u0422\u043E\u043F",
+    aliases: ["\u043A\u0432\u0430\u0434\u0440\u0456\u0441 \u0442\u043E\u043F", "\u043A\u0432\u0430\u0434\u0440\u0438\u0441 \u0442\u043E\u043F", "quadris top"],
+    activeIngredients: ["\u0430\u0437\u043E\u043A\u0441\u0438\u0441\u0442\u0440\u043E\u0431\u0456\u043D", "\u0434\u0438\u0444\u0435\u043D\u043E\u043A\u043E\u043D\u0430\u0437\u043E\u043B"],
+    targetDiseases: [
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["11", "3"]
+  },
+  {
+    catalogId: "hc-score",
+    source: "harvest_consulting_catalog",
+    productName: "\u0421\u043A\u043E\u0440",
+    aliases: ["\u0441\u043A\u043E\u0440", "\u0441\u043A\u043E\u0440 250 ec", "score"],
+    activeIngredients: ["\u0434\u0438\u0444\u0435\u043D\u043E\u043A\u043E\u043D\u0430\u0437\u043E\u043B"],
+    targetDiseases: [
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "systemic_acropetal",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["3"]
+  },
+  {
+    catalogId: "hc-switch",
+    source: "harvest_consulting_catalog",
+    productName: "\u0421\u0432\u0456\u0442\u0447",
+    aliases: ["\u0441\u0432\u0456\u0442\u0447", "\u0441\u0432\u0438\u0442\u0447", "switch", "\u0441\u0432\u0456\u0442\u0447 62.5 wg"],
+    activeIngredients: ["\u0446\u0438\u043F\u0440\u043E\u0434\u0438\u043D\u0456\u043B", "\u0444\u043B\u0443\u0434\u0438\u043E\u043A\u0441\u043E\u043D\u0456\u043B"],
+    targetDiseases: [
+      "Botrytis cinerea",
+      "Alternaria solani",
+      "Colletotrichum spp.",
+      "Passalora fulva"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["9", "12"]
+  },
+  {
+    catalogId: "hc-luna-experience",
+    source: "harvest_consulting_catalog",
+    productName: "\u041B\u0443\u043D\u0430 \u0415\u043A\u0441\u043F\u0456\u0440\u0456\u0454\u043D\u0441",
+    aliases: ["\u043B\u0443\u043D\u0430 \u0435\u043A\u0441\u043F\u0456\u0440\u0456\u0454\u043D\u0441", "\u043B\u0443\u043D\u0430 \u044D\u043A\u0441\u043F\u0438\u0440\u0438\u0435\u043D\u0441", "luna experience"],
+    activeIngredients: ["\u0444\u043B\u0443\u043E\u043F\u0456\u0440\u0430\u043C", "\u0442\u0435\u0431\u0443\u043A\u043E\u043D\u0430\u0437\u043E\u043B"],
+    targetDiseases: [
+      "Alternaria solani",
+      "Botrytis cinerea",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "systemic_acropetal",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["7", "3"]
+  },
+  {
+    catalogId: "hc-signum",
+    source: "harvest_consulting_catalog",
+    productName: "\u0421\u0456\u0433\u043D\u0443\u043C",
+    aliases: ["\u0441\u0456\u0433\u043D\u0443\u043C", "\u0441\u0438\u0433\u043D\u0443\u043C", "signum"],
+    activeIngredients: ["\u0431\u043E\u0441\u043A\u0430\u043B\u0456\u0434", "\u043F\u0456\u0440\u0430\u043A\u043B\u043E\u0441\u0442\u0440\u043E\u0431\u0456\u043D"],
+    targetDiseases: [
+      "Alternaria solani",
+      "Botrytis cinerea",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "translaminar",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["7", "11"]
+  },
+  {
+    catalogId: "hc-teldor",
+    source: "harvest_consulting_catalog",
+    productName: "\u0422\u0435\u043B\u044C\u0434\u043E\u0440",
+    aliases: ["\u0442\u0435\u043B\u044C\u0434\u043E\u0440", "teldor"],
+    activeIngredients: ["\u0444\u0435\u043D\u0433\u0435\u043A\u0441\u0430\u043C\u0456\u0434"],
+    targetDiseases: ["Botrytis cinerea"],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 3,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["17"]
+  },
+  {
+    catalogId: "hc-orvego",
+    source: "harvest_consulting_catalog",
+    productName: "\u041E\u0440\u0432\u0435\u0433\u043E",
+    aliases: ["\u043E\u0440\u0432\u0435\u0433\u043E", "orvego"],
+    activeIngredients: ["\u0430\u043C\u0435\u0442\u043E\u043A\u0442\u0440\u0430\u0434\u0438\u043D", "\u0434\u0438\u043C\u0435\u0442\u043E\u043C\u043E\u0440\u0444"],
+    targetDiseases: ["Phytophthora infestans"],
+    mobility: "mixed",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 10,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["45", "40"]
+  },
+  {
+    catalogId: "hc-ranman-top",
+    source: "harvest_consulting_catalog",
+    productName: "\u0420\u0430\u043D\u043C\u0430\u043D \u0422\u043E\u043F",
+    aliases: ["\u0440\u0430\u043D\u043C\u0430\u043D \u0442\u043E\u043F", "ranman top"],
+    activeIngredients: ["\u0446\u0456\u0430\u0437\u043E\u0444\u0430\u043C\u0456\u0434"],
+    targetDiseases: ["Phytophthora infestans"],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 7,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["21"]
+  },
+  {
+    catalogId: "hc-zorvec-incantia",
+    source: "harvest_consulting_catalog",
+    productName: "\u0417\u043E\u0440\u0432\u0435\u043A \u0406\u043D\u043A\u0430\u043D\u0442\u0456\u044F",
+    aliases: ["\u0437\u043E\u0440\u0432\u0435\u043A \u0456\u043D\u043A\u0430\u043D\u0442\u0456\u044F", "\u0437\u043E\u0440\u0432\u0435\u043A \u0438\u043D\u043A\u0430\u043D\u0442\u0438\u044F", "zorvec incantia", "zorvec"],
+    activeIngredients: ["\u043E\u043A\u0441\u0430\u0442\u0456\u0430\u043F\u0456\u043F\u0440\u043E\u043B\u0456\u043D", "\u0444\u0430\u043C\u043E\u043A\u0441\u0430\u0434\u043E\u043D"],
+    targetDiseases: ["Phytophthora infestans", "Alternaria solani", "Septoria lycopersici"],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 10,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["49", "11"]
+  },
+  {
+    catalogId: "hc-orondis-ultra",
+    source: "harvest_consulting_catalog",
+    productName: "\u041E\u0440\u043E\u043D\u0434\u0456\u0441 \u0423\u043B\u044C\u0442\u0440\u0430",
+    aliases: ["\u043E\u0440\u043E\u043D\u0434\u0456\u0441 \u0443\u043B\u044C\u0442\u0440\u0430", "\u043E\u0440\u043E\u043D\u0434\u0438\u0441 \u0443\u043B\u044C\u0442\u0440\u0430", "orondis ultra"],
+    activeIngredients: ["\u043E\u043A\u0441\u0430\u0442\u0456\u0430\u043F\u0456\u043F\u0440\u043E\u043B\u0456\u043D", "\u043C\u0430\u043D\u0434\u0438\u043F\u0440\u043E\u043F\u0430\u043C\u0456\u0434"],
+    targetDiseases: ["Phytophthora infestans"],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 1,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 2,
+    fracGroups: ["49", "40"]
+  },
+  {
+    catalogId: "hc-acrobat-mc",
+    source: "harvest_consulting_catalog",
+    productName: "\u0410\u043A\u0440\u043E\u0431\u0430\u0442 \u041C\u0426",
+    aliases: ["\u0430\u043A\u0440\u043E\u0431\u0430\u0442 \u043C\u0446", "acrobat mz", "acrobat mc"],
+    activeIngredients: ["\u0434\u0438\u043C\u0435\u0442\u043E\u043C\u043E\u0440\u0444", "\u043C\u0430\u043D\u043A\u043E\u0446\u0435\u0431"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp."
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 20,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["40", "M03"]
+  },
+  {
+    catalogId: "hc-kurzat-r",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u0443\u0440\u0437\u0430\u0442 \u0420",
+    aliases: ["\u043A\u0443\u0440\u0437\u0430\u0442 \u0440", "\u043A\u0443\u0440\u0437\u0430\u0442 \u043C", "curzate r", "curzate"],
+    activeIngredients: ["\u0446\u0438\u043C\u043E\u043A\u0441\u0430\u043D\u0456\u043B", "\u0445\u043B\u043E\u0440\u043E\u043A\u0438\u0441 \u043C\u0456\u0434\u0456"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Xanthomonas campestris",
+      "Pseudomonas syringae pv. tomato"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["27", "M01"]
+  },
+  {
+    catalogId: "hc-kocide-2000",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u043E\u0441\u0430\u0439\u0434 2000",
+    aliases: ["\u043A\u043E\u0441\u0430\u0439\u0434 2000", "\u043A\u043E\u0441\u0430\u0439\u0434", "kocide 2000", "kocide"],
+    activeIngredients: ["\u0433\u0456\u0434\u0440\u043E\u043A\u0441\u0438\u0434 \u043C\u0456\u0434\u0456"],
+    targetDiseases: [
+      "Xanthomonas campestris",
+      "Pseudomonas syringae pv. tomato",
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici"
+    ],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["M01"]
+  },
+  {
+    catalogId: "hc-champion",
+    source: "harvest_consulting_catalog",
+    productName: "\u0427\u0435\u043C\u043F\u0456\u043E\u043D",
+    aliases: ["\u0447\u0435\u043C\u043F\u0456\u043E\u043D", "\u0447\u0435\u043C\u043F\u0438\u043E\u043D", "champion"],
+    activeIngredients: ["\u0433\u0456\u0434\u0440\u043E\u043A\u0441\u0438\u0434 \u043C\u0456\u0434\u0456"],
+    targetDiseases: [
+      "Xanthomonas campestris",
+      "Pseudomonas syringae pv. tomato",
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici"
+    ],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["M01"]
+  },
+  {
+    catalogId: "hc-medyan-extra",
+    source: "harvest_consulting_catalog",
+    productName: "\u041C\u0435\u0434\u044F\u043D \u0415\u043A\u0441\u0442\u0440\u0430",
+    aliases: ["\u043C\u0435\u0434\u044F\u043D \u0435\u043A\u0441\u0442\u0440\u0430", "\u043C\u0435\u0434\u044F\u043D \u044D\u043A\u0441\u0442\u0440\u0430", "medyan extra", "\u043C\u0435\u0434\u044F\u043D \u0435\u043A\u0441\u0442\u0440\u0430 350 sc"],
+    activeIngredients: ["\u0445\u043B\u043E\u0440\u043E\u043A\u0438\u0441 \u043C\u0456\u0434\u0456"],
+    targetDiseases: [
+      "Xanthomonas campestris",
+      "Pseudomonas syringae pv. tomato",
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici"
+    ],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["M01"]
+  },
+  {
+    catalogId: "hc-kasumin",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u0430\u0437\u0443\u043C\u0456\u043D 2\u041B",
+    aliases: ["\u043A\u0430\u0437\u0443\u043C\u0456\u043D 2\u043B", "\u043A\u0430\u0437\u0443\u043C\u0456\u043D", "\u043A\u0430\u0437\u0443\u043C\u0438\u043D", "kasumin", "kasumin 2l"],
+    activeIngredients: ["\u043A\u0430\u0437\u0443\u0433\u0430\u043C\u0456\u0446\u0438\u043D"],
+    targetDiseases: ["Xanthomonas campestris", "Pseudomonas syringae pv. tomato"],
+    mobility: "systemic_acropetal",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 7,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["24"]
+  },
+  {
+    catalogId: "hc-thanos",
+    source: "harvest_consulting_catalog",
+    productName: "\u0422\u0430\u043D\u043E\u0441",
+    aliases: ["\u0442\u0430\u043D\u043E\u0441", "thanos", "tanos"],
+    activeIngredients: ["\u0444\u0430\u043C\u043E\u043A\u0441\u0430\u0434\u043E\u043D", "\u0446\u0438\u043C\u043E\u043A\u0441\u0430\u043D\u0456\u043B"],
+    targetDiseases: ["Phytophthora infestans", "Alternaria solani", "Septoria lycopersici"],
+    mobility: "mixed",
+    expectedProtectionDays: 8,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 8,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["11", "27"]
+  },
+  {
+    catalogId: "hc-antracol",
+    source: "harvest_consulting_catalog",
+    productName: "\u0410\u043D\u0442\u0440\u0430\u043A\u043E\u043B",
+    aliases: ["\u0430\u043D\u0442\u0440\u0430\u043A\u043E\u043B", "antracol"],
+    activeIngredients: ["\u043F\u0440\u043E\u043F\u0456\u043D\u0435\u0431"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp."
+    ],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["M03"]
+  },
+  {
+    catalogId: "hc-polyram-df",
+    source: "harvest_consulting_catalog",
+    productName: "\u041F\u043E\u043B\u0456\u0440\u0430\u043C \u0414\u0424",
+    aliases: ["\u043F\u043E\u043B\u0456\u0440\u0430\u043C \u0434\u0444", "\u043F\u043E\u043B\u0438\u0440\u0430\u043C \u0434\u0444", "polyram df", "polyram"],
+    activeIngredients: ["\u043C\u0435\u0442\u0438\u0440\u0430\u043C"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp."
+    ],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["M03"]
+  },
+  {
+    catalogId: "hc-cabrio-duo",
+    source: "harvest_consulting_catalog",
+    productName: "\u041A\u0430\u0431\u0440\u0456\u043E \u0414\u0443\u043E",
+    aliases: ["\u043A\u0430\u0431\u0440\u0456\u043E \u0434\u0443\u043E", "\u043A\u0430\u0431\u0440\u0438\u043E \u0434\u0443\u043E", "cabrio duo"],
+    activeIngredients: ["\u043F\u0456\u0440\u0430\u043A\u043B\u043E\u0441\u0442\u0440\u043E\u0431\u0456\u043D", "\u0434\u0438\u043C\u0435\u0442\u043E\u043C\u043E\u0440\u0444"],
+    targetDiseases: [
+      "Phytophthora infestans",
+      "Alternaria solani",
+      "Septoria lycopersici",
+      "Colletotrichum spp.",
+      "Leveillula taurica",
+      "Passalora fulva"
+    ],
+    mobility: "mixed",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["11", "40"]
+  },
+  {
+    catalogId: "hc-topas-100",
+    source: "harvest_consulting_catalog",
+    productName: "\u0422\u043E\u043F\u0430\u0437 100",
+    aliases: ["\u0442\u043E\u043F\u0430\u0437 100", "\u0442\u043E\u043F\u0430\u0437", "topas 100", "topas"],
+    activeIngredients: ["\u043F\u0435\u043D\u043A\u043E\u043D\u0430\u0437\u043E\u043B"],
+    targetDiseases: ["Leveillula taurica"],
+    mobility: "systemic_acropetal",
+    expectedProtectionDays: 10,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 10,
+    preHarvestIntervalDays: 14,
+    maxApplicationsPerSeason: 3,
+    fracGroups: ["3"]
+  },
+  {
+    catalogId: "hc-thiovit-jet",
+    source: "harvest_consulting_catalog",
+    productName: "\u0422\u0456\u043E\u0432\u0456\u0442 \u0414\u0436\u0435\u0442",
+    aliases: ["\u0442\u0456\u043E\u0432\u0456\u0442 \u0434\u0436\u0435\u0442", "\u0442\u0438\u043E\u0432\u0438\u0442 \u0434\u0436\u0435\u0442", "thiovit jet"],
+    activeIngredients: ["\u0441\u0456\u0440\u043A\u0430"],
+    targetDiseases: ["Leveillula taurica"],
+    mobility: "contact",
+    expectedProtectionDays: 7,
+    rainfastnessHours: 2,
+    minRetreatmentIntervalDays: 7,
+    preHarvestIntervalDays: 1,
+    maxApplicationsPerSeason: 4,
+    fracGroups: ["M02"]
+  }
+];
+var CROP_PROTECTION_ROT_DETAILS_BY_NAME = {
+  "\u0430\u0431\u0430\u043A\u0443\u0441": { alternaria: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0430\u0431\u0440\u0443\u0441\u0442\u0430": { alternaria: true, grayMold: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0430\u043A\u0430\u043D\u0442\u043E \u043F\u043B\u044E\u0441": { alternaria: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0431\u0430\u043D\u0434\u0436\u043E": { alternaria: true, grayMold: true, anthracnose: true },
+  "\u0431\u0430\u043D\u0434\u0436\u043E \u0444\u043E\u0440\u0442\u0435": { alternaria: true, grayMold: true, anthracnose: true },
+  "\u0431\u0435\u043B\u043B\u0456\u0441": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0431\u043B\u0443 \u0433\u043E\u043B\u0434": { alternaria: true, anthracnose: true, septoria: true },
+  "\u0431\u043E\u0440\u0434\u043E \u043C\u043A": { alternaria: true, anthracnose: true, septoria: true },
+  "\u043A\u0443\u043F\u0440\u043E\u043A\u0441\u0430\u0442": { alternaria: true, anthracnose: true, septoria: true },
+  "\u043A\u0443\u0441\u0442\u043E\u0434\u0456\u044F": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u043C\u0430\u043D\u0437\u0430\u0442": { alternaria: true, anthracnose: true, septoria: true, cladosporium: true },
+  "\u043C\u0456\u0440\u0430\u0432\u0456\u0441 200 sc": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u043C\u0456\u0440\u0430\u0432\u0456\u0441 \u043F\u0440\u0430\u0439\u043C": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u043D\u0430\u0442\u0456\u0432\u043E": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u043D\u043E\u0440\u0434\u043E\u043A\u0441": { alternaria: true, anthracnose: true, septoria: true },
+  "\u043E\u0440\u043E\u043D\u0434\u0456\u0441 \u0435\u0432\u043E": { alternaria: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u043F\u0435\u0440\u0433\u0430\u0434\u043E": { alternaria: true, anthracnose: true, septoria: true },
+  "\u043F\u0440\u043E\u043F\u0443\u043B\u044C\u0441": { alternaria: true, grayMold: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0440\u0435\u0432\u0456\u043E\u043D\u0430": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0440\u0435\u0442\u0435\u043D\u0433\u043E": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0441\u0435\u0440\u0435\u043D\u0430\u0434\u0430": { alternaria: true, grayMold: true, anthracnose: true, powderyMildew: true },
+  "\u0442\u043E\u043F\u0441\u0456\u043D \u043C": { grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0442\u043E\u043F\u0441\u0438\u043D \u043C": { grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0444\u043B\u0456\u043D\u0442 \u0441\u0442\u0430\u0440": { alternaria: true, grayMold: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true },
+  "\u0444\u043E\u043B\u0456\u043A\u0443\u0440": { alternaria: true, septoria: true, powderyMildew: true },
+  "\u0446\u0438\u0434\u0435\u043B\u0456 \u0442\u043E\u043F": { alternaria: true, anthracnose: true, septoria: true, powderyMildew: true, cladosporium: true }
+};
+function normalizeFungicideLookupKey(name) {
+  if (!name || typeof name !== "string") return "";
+  return name.trim().toLowerCase().replace(/[®™«»"'()]/g, " ").replace(/,/g, " ").replace(/\s+/g, " ").trim();
+}
+var CATALOG_INDEX_BY_ALIAS = (() => {
+  const map2 = /* @__PURE__ */ new Map();
+  for (const record of HARVEST_FUNGICIDE_CATALOG_RECORDS) {
+    map2.set(normalizeFungicideLookupKey(record.productName), record);
+    for (const alias of record.aliases) {
+      map2.set(normalizeFungicideLookupKey(alias), record);
+    }
+  }
+  return map2;
+})();
+function lookupHarvestFungicideCatalog(productName) {
+  const key = normalizeFungicideLookupKey(productName);
+  if (!key) return null;
+  const exact = CATALOG_INDEX_BY_ALIAS.get(key);
+  if (exact) {
+    const { aliases: _aliases, ...entry } = exact;
+    return {
+      ...entry,
+      activeIngredients: [...entry.activeIngredients],
+      targetDiseases: [...entry.targetDiseases],
+      fracGroups: [...entry.fracGroups]
+    };
+  }
+  for (const [alias, record] of CATALOG_INDEX_BY_ALIAS.entries()) {
+    if (alias.length >= 4 && key.startsWith(`${alias} `)) {
+      const { aliases: _aliases, ...entry } = record;
+      return {
+        ...entry,
+        activeIngredients: [...entry.activeIngredients],
+        targetDiseases: [...entry.targetDiseases],
+        fracGroups: [...entry.fracGroups]
+      };
+    }
+  }
+  return null;
+}
+function lookupCropProtectionRotDetails(productName) {
+  const key = normalizeFungicideLookupKey(productName);
+  if (!key) return null;
+  if (CROP_PROTECTION_ROT_DETAILS_BY_NAME[key]) {
+    return { ...CROP_PROTECTION_ROT_DETAILS_BY_NAME[key] };
+  }
+  for (const [alias, details] of Object.entries(CROP_PROTECTION_ROT_DETAILS_BY_NAME)) {
+    if (alias.length >= 4 && key.startsWith(`${alias} `)) {
+      return { ...details };
+    }
+  }
+  return null;
+}
+function mapCropProtectionSpectrumToDiseases(params) {
+  const targets = /* @__PURE__ */ new Set();
+  const { controls, rotDetails, catalogEntry, productName } = params;
+  if (catalogEntry) {
+    for (const d of catalogEntry.targetDiseases) {
+      targets.add(d);
+    }
+  }
+  if (controls?.phytophthora) {
+    targets.add("Phytophthora infestans");
+  }
+  if (controls?.bacteriosis) {
+    targets.add("Xanthomonas campestris");
+    targets.add("Pseudomonas syringae pv. tomato");
+  }
+  const effectiveRotDetails = rotDetails ?? (controls?.rots && !catalogEntry ? lookupCropProtectionRotDetails(productName) ?? void 0 : void 0);
+  if (effectiveRotDetails) {
+    if (effectiveRotDetails.alternaria) targets.add("Alternaria solani");
+    if (effectiveRotDetails.grayMold) targets.add("Botrytis cinerea");
+    if (effectiveRotDetails.anthracnose) targets.add("Colletotrichum spp.");
+    if (effectiveRotDetails.septoria) targets.add("Septoria lycopersici");
+    if (effectiveRotDetails.powderyMildew) targets.add("Leveillula taurica");
+    if (effectiveRotDetails.cladosporium) targets.add("Passalora fulva");
+  }
+  return Array.from(targets);
+}
+function inferMobilityFromCropProtectionProduct(params) {
+  if (params.catalogEntry && params.catalogEntry.mobility !== "unknown") {
+    return params.catalogEntry.mobility;
+  }
+  const sys = (params.systemicType || "").trim().toLowerCase();
+  if (sys === "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043D\u0438\u0439") return "contact";
+  if (sys === "\u0441\u0438\u0441\u0442\u0435\u043C\u043D\u043E-\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043D\u0438\u0439") return "mixed";
+  if (sys === "\u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0438\u0439") return "systemic_acropetal";
+  if (params.category === 1) return "contact";
+  return "unknown";
+}
+
+// Pesticides2-main/data/tomatoForecasterCatalog.ts
+var TOMATO_FORECASTER_DISEASES = [
+  {
+    key: "Phytophthora infestans",
+    nameUK: "\u0424\u0456\u0442\u043E\u0444\u0442\u043E\u0440\u043E\u0437",
+    nameEN: "Late Blight",
+    modelName: "BLITECAST (Wallin SV + Hyre)",
+    modelId: "blitecast",
+    scientificTier: "adapted_model"
+  },
+  {
+    key: "Alternaria solani",
+    nameUK: "\u0410\u043B\u044C\u0442\u0435\u0440\u043D\u0430\u0440\u0456\u043E\u0437",
+    nameEN: "Early Blight",
+    modelName: "TOM-CAST (DSV)",
+    modelId: "tomcast",
+    scientificTier: "validated_model"
+  },
+  {
+    key: "Septoria lycopersici",
+    nameUK: "\u0421\u0435\u043F\u0442\u043E\u0440\u0456\u043E\u0437",
+    nameEN: "Septoria Leaf Spot",
+    modelName: "TOM-CAST (DSV)",
+    modelId: "tomcast",
+    scientificTier: "validated_model"
+  },
+  {
+    key: "Colletotrichum spp.",
+    nameUK: "\u0410\u043D\u0442\u0440\u0430\u043A\u043D\u043E\u0437",
+    nameEN: "Anthracnose",
+    modelName: "TOM-CAST (DSV)",
+    modelId: "tomcast",
+    scientificTier: "validated_model"
+  },
+  {
+    key: "Xanthomonas campestris",
+    nameUK: "\u0411\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C",
+    nameEN: "Bacterial Spot",
+    modelName: "Marcuzzo, Fernandes & Becker (2009/2015)",
+    modelId: "bacterial_spot_marcuzzo",
+    scientificTier: "validated_model"
+  },
+  {
+    key: "Pseudomonas syringae pv. tomato",
+    nameUK: "\u0411\u0430\u043A\u0442\u0435\u0440\u0456\u0430\u043B\u044C\u043D\u0430 \u043A\u0440\u0430\u043F\u0447\u0430\u0441\u0442\u0456\u0441\u0442\u044C",
+    nameEN: "Bacterial Speck",
+    modelName: "Tomato Disease Forecaster 48h Cool-Wet",
+    modelId: "bacterial_speck_heuristic",
+    scientificTier: "heuristic_model"
+  },
+  {
+    key: "Botrytis cinerea",
+    nameUK: "\u0421\u0456\u0440\u0430 \u0433\u043D\u0438\u043B\u044C",
+    nameEN: "Gray Mold",
+    modelName: "Tomato Disease Forecaster 48h (UC IPM)",
+    modelId: "botrytis_48h",
+    scientificTier: "heuristic_model"
+  },
+  {
+    key: "Passalora fulva",
+    nameUK: "\u041A\u043B\u0430\u0434\u043E\u0441\u043F\u043E\u0440\u0456\u043E\u0437 (\u0431\u0443\u0440\u0430 \u043F\u043B\u044F\u043C\u0438\u0441\u0442\u0456\u0441\u0442\u044C)",
+    nameEN: "Leaf Mold",
+    modelName: "Tomato Disease Forecaster 48h (UC IPM)",
+    modelId: "leaf_mold_48h",
+    scientificTier: "heuristic_model"
+  },
+  {
+    key: "Leveillula taurica",
+    nameUK: "\u0411\u043E\u0440\u043E\u0448\u043D\u0438\u0441\u0442\u0430 \u0440\u043E\u0441\u0430",
+    nameEN: "Powdery Mildew",
+    modelName: "Tomato Disease Forecaster 48h (UC IPM)",
+    modelId: "powdery_mildew_48h",
+    scientificTier: "heuristic_model"
+  }
+];
+function toCatalogEntry(record) {
+  return {
+    catalogId: record.catalogId,
+    source: "harvest_consulting_catalog",
+    productName: record.productName,
+    aliases: [...record.aliases],
+    activeIngredients: [...record.activeIngredients],
+    targetDiseases: [...record.targetDiseases],
+    mobility: record.mobility,
+    expectedProtectionDays: record.expectedProtectionDays ?? 7,
+    rainfastnessHours: record.rainfastnessHours ?? 2,
+    minRetreatmentIntervalDays: record.minRetreatmentIntervalDays ?? 7,
+    preHarvestIntervalDays: record.preHarvestIntervalDays ?? 14,
+    maxApplicationsPerSeason: record.maxApplicationsPerSeason ?? 3,
+    fracGroups: [...record.fracGroups]
+  };
+}
+var TOMATO_FORECASTER_CATALOG = HARVEST_FUNGICIDE_CATALOG_RECORDS.map(toCatalogEntry);
+
+// shared/tomato-forecaster-core/services/timezoneUtils.ts
+var ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var dtfCache = /* @__PURE__ */ new Map();
+function getPartsFormatter(timeZone) {
+  let formatter = dtfCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    });
+    dtfCache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+function isValidTimeZone(timeZone) {
+  if (!timeZone || typeof timeZone !== "string") return false;
+  try {
+    getPartsFormatter(timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function isValidDateString(dateStr) {
+  if (typeof dateStr !== "string") return false;
+  const match2 = ISO_DATE_RE.exec(dateStr.trim());
+  if (!match2) return false;
+  const year = Number(match2[1]);
+  const month = Number(match2[2]);
+  const day = Number(match2[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+function parseDateStringParts(dateStr) {
+  if (!isValidDateString(dateStr)) {
+    throw new Error(`Invalid calendar date string: ${dateStr}`);
+  }
+  const [y, m2, d] = dateStr.split("-").map(Number);
+  return { year: y, month: m2, day: d };
+}
+function addCalendarDays(dateStr, days) {
+  const { year, month, day } = parseDateStringParts(dateStr);
+  const d = new Date(Date.UTC(year, month - 1, day + days));
+  const yy = String(d.getUTCFullYear()).padStart(4, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+function diffCalendarDays(laterDateStr, earlierDateStr) {
+  const a = parseDateStringParts(laterDateStr);
+  const b = parseDateStringParts(earlierDateStr);
+  const utcA = Date.UTC(a.year, a.month - 1, a.day);
+  const utcB = Date.UTC(b.year, b.month - 1, b.day);
+  return Math.round((utcA - utcB) / 864e5);
+}
+function compareDateStrings(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+function formatCalendarDateDDMMYYYY(dateStr) {
+  const { year, month, day } = parseDateStringParts(dateStr);
+  return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${String(year).padStart(4, "0")}`;
+}
+function utcSecondsToFieldLocal(unixSeconds, timeZone) {
+  const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const formatter = getPartsFormatter(tz);
+  const parts = formatter.formatToParts(new Date(unixSeconds * 1e3));
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  for (const part of parts) {
+    switch (part.type) {
+      case "year":
+        year = Number(part.value);
+        break;
+      case "month":
+        month = Number(part.value);
+        break;
+      case "day":
+        day = Number(part.value);
+        break;
+      case "hour":
+        hour = Number(part.value);
+        break;
+      case "minute":
+        minute = Number(part.value);
+        break;
+    }
+  }
+  if (hour === 24) {
+    hour = 0;
+  }
+  const localDate = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const localTimeLabel = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return {
+    localDate,
+    localHour: hour,
+    localMinute: minute,
+    localTimeLabel,
+    year,
+    month,
+    day
+  };
+}
+function getTodayInTimezone(timeZone, nowMs = Date.now()) {
+  return utcSecondsToFieldLocal(Math.floor(nowMs / 1e3), timeZone).localDate;
+}
+function getLocalDayStartUtcMs(localDate, timeZone) {
+  const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const { year, month, day } = parseDateStringParts(localDate);
+  const targetAsUtc = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+  let guessUtcMs = targetAsUtc;
+  for (let iter = 0; iter < 3; iter++) {
+    const local = utcSecondsToFieldLocal(Math.floor(guessUtcMs / 1e3), tz);
+    const localAsUtc = Date.UTC(local.year, local.month - 1, local.day, local.localHour, local.localMinute, 0, 0);
+    const diffMs = localAsUtc - targetAsUtc;
+    if (diffMs === 0) break;
+    guessUtcMs -= diffMs;
+  }
+  return guessUtcMs;
+}
+function getExpectedHoursInLocalDay(localDate, timeZone) {
+  const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const nextDate = addCalendarDays(localDate, 1);
+  const startMs = getLocalDayStartUtcMs(localDate, tz);
+  const endMs = getLocalDayStartUtcMs(nextDate, tz);
+  const diffHours = (endMs - startMs) / 36e5;
+  const rounded = Math.round(diffHours);
+  return rounded > 0 ? rounded : 24;
+}
+function fieldLocalToLegacyDate(localDate, hour = 12, minute = 0) {
+  const { year, month, day } = parseDateStringParts(localDate);
+  return new Date(year, month - 1, day, hour, minute, 0, 0);
+}
+
+// shared/tomato-forecaster-core/services/weatherQuality.ts
+var OPEN_METEO_HOURLY_FIELDS = [
+  "temperature_2m",
+  "relative_humidity_2m",
+  "dew_point_2m",
+  "precipitation",
+  "rain",
+  "wind_speed_10m",
+  "wind_gusts_10m",
+  "shortwave_radiation",
+  "vapour_pressure_deficit"
+];
+var MIN_DAILY_COMPLETENESS_PERCENT = 80;
+var WeatherApiError = class extends Error {
+  constructor(errorKey, message, errorParams, statusCode) {
+    super(message || errorKey);
+    this.name = "WeatherApiError";
+    this.errorKey = errorKey;
+    this.errorParams = errorParams;
+    this.statusCode = statusCode;
+  }
+};
+function toValidNumber(value) {
+  if (value === null || value === void 0 || value === "" || typeof value === "boolean") {
+    return null;
+  }
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return null;
+  }
+  return num;
+}
+function validateCoordinates(lat, lon) {
+  if (typeof lat !== "number" || typeof lon !== "number" || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    throw new WeatherApiError("errorInvalidCoordinates", "Invalid geographic coordinates.");
+  }
+}
+function validateDateRange(startDateStr, endDateStr, lastApplicationDateStr) {
+  if (!isValidDateString(startDateStr) || !isValidDateString(endDateStr)) {
+    throw new WeatherApiError("errorInvalidDates", "Invalid start or end date.");
+  }
+  if (compareDateStrings(startDateStr, endDateStr) > 0) {
+    throw new WeatherApiError("errorDateOrder", "Start date must be before or equal to end date.");
+  }
+  if (diffCalendarDays(endDateStr, startDateStr) > 365) {
+    throw new WeatherApiError("errorDateRangeTooLarge", "Date range cannot exceed 365 days.");
+  }
+  if (lastApplicationDateStr !== void 0 && lastApplicationDateStr !== "") {
+    if (!isValidDateString(lastApplicationDateStr)) {
+      throw new WeatherApiError("errorInvalidDates", "Invalid last application date.");
+    }
+  }
+}
+function readArrayValue(arr, index2) {
+  if (!Array.isArray(arr) || index2 < 0 || index2 >= arr.length) {
+    return void 0;
+  }
+  return arr[index2];
+}
+function validateMetricRange(raw, fieldName, issues, min, max) {
+  const num = toValidNumber(raw);
+  if (num === null) {
+    if (raw !== null && raw !== void 0) {
+      issues.push(`${fieldName}:non_numeric`);
+      return { value: null, wasInvalid: true };
+    }
+    return { value: null, wasInvalid: false };
+  }
+  if (min !== void 0 && num < min) {
+    issues.push(`${fieldName}:below_min(${num})`);
+    return { value: null, wasInvalid: true };
+  }
+  if (max !== void 0 && num > max) {
+    issues.push(`${fieldName}:above_max(${num})`);
+    return { value: null, wasInvalid: true };
+  }
+  return { value: num, wasInvalid: false };
+}
+function computeBaselineRh90State(humidity, rain, precipitation) {
+  const liquidRain = rain !== null ? rain : precipitation;
+  if (liquidRain !== null && liquidRain > 0) {
+    return { state: "wet", reason: "rain" };
+  }
+  if (humidity !== null && humidity >= 90) {
+    return { state: "wet", reason: "high_humidity" };
+  }
+  if (liquidRain === 0 && humidity !== null) {
+    return { state: "dry", reason: "dry" };
+  }
+  return { state: "unknown", reason: "unknown" };
+}
+function parseOpenMeteoResponse(raw, source, fieldTimeZone) {
+  if (!raw || typeof raw !== "object" || !raw.hourly || !Array.isArray(raw.hourly.time)) {
+    throw new WeatherApiError(
+      "errorIncompleteWeatherResponse",
+      `Incomplete weather API response from ${source}.`,
+      { source }
+    );
+  }
+  const timeArray = raw.hourly.time;
+  const expectedLen = timeArray.length;
+  const arrayLengthMismatches = [];
+  for (const field of OPEN_METEO_HOURLY_FIELDS) {
+    const arr = raw.hourly[field];
+    if (field === "wind_speed_10m" && !Array.isArray(arr) && Array.isArray(raw.hourly.windspeed_10m)) {
+      if (raw.hourly.windspeed_10m.length !== expectedLen) {
+        arrayLengthMismatches.push(`windspeed_10m:${raw.hourly.windspeed_10m.length}!=${expectedLen}`);
+      }
+      continue;
+    }
+    if (Array.isArray(arr) && arr.length !== expectedLen) {
+      arrayLengthMismatches.push(`${field}:${arr.length}!=${expectedLen}`);
+    }
+  }
+  const windArr = Array.isArray(raw.hourly.wind_speed_10m) ? raw.hourly.wind_speed_10m : raw.hourly.windspeed_10m;
+  let invalidValuesCount = 0;
+  let duplicateRecordsRemoved = 0;
+  const byTimestamp = /* @__PURE__ */ new Map();
+  for (let i2 = 0; i2 < expectedLen; i2++) {
+    const rawTime = timeArray[i2];
+    let timestampUtc = null;
+    if (typeof rawTime === "number" && Number.isFinite(rawTime)) {
+      timestampUtc = Math.round(rawTime);
+    } else if (typeof rawTime === "string") {
+      const parsedMs = Date.parse(rawTime);
+      if (Number.isFinite(parsedMs)) {
+        timestampUtc = Math.round(parsedMs / 1e3);
+      }
+    }
+    if (timestampUtc === null) {
+      invalidValuesCount++;
+      continue;
+    }
+    const issues = [];
+    const tempCheck = validateMetricRange(
+      readArrayValue(raw.hourly.temperature_2m, i2),
+      "temperature_2m",
+      issues,
+      -90,
+      70
+    );
+    const humCheck = validateMetricRange(
+      readArrayValue(raw.hourly.relative_humidity_2m, i2),
+      "relative_humidity_2m",
+      issues,
+      0,
+      100
+    );
+    const dewCheck = validateMetricRange(
+      readArrayValue(raw.hourly.dew_point_2m, i2),
+      "dew_point_2m",
+      issues,
+      -100,
+      60
+    );
+    const precipCheck = validateMetricRange(
+      readArrayValue(raw.hourly.precipitation, i2),
+      "precipitation",
+      issues,
+      0
+    );
+    const rainCheck = validateMetricRange(
+      readArrayValue(raw.hourly.rain, i2),
+      "rain",
+      issues,
+      0
+    );
+    const windCheck = validateMetricRange(
+      readArrayValue(windArr, i2),
+      "wind_speed_10m",
+      issues,
+      0
+    );
+    const gustsCheck = validateMetricRange(
+      readArrayValue(raw.hourly.wind_gusts_10m, i2),
+      "wind_gusts_10m",
+      issues,
+      0
+    );
+    const radCheck = validateMetricRange(
+      readArrayValue(raw.hourly.shortwave_radiation, i2),
+      "shortwave_radiation",
+      issues,
+      0
+    );
+    const vpdCheck = validateMetricRange(
+      readArrayValue(raw.hourly.vapour_pressure_deficit, i2),
+      "vapour_pressure_deficit",
+      issues,
+      0
+    );
+    const checks = [
+      tempCheck,
+      humCheck,
+      dewCheck,
+      precipCheck,
+      rainCheck,
+      windCheck,
+      gustsCheck,
+      radCheck,
+      vpdCheck
+    ];
+    for (const c of checks) {
+      if (c.wasInvalid) invalidValuesCount++;
+    }
+    const hasCoreAll = tempCheck.value !== null && humCheck.value !== null && precipCheck.value !== null;
+    const hasCoreAny = tempCheck.value !== null || humCheck.value !== null || precipCheck.value !== null;
+    const hasAnyInvalid = checks.some((c) => c.wasInvalid);
+    const hasAllExtended = dewCheck.value !== null && rainCheck.value !== null && windCheck.value !== null && gustsCheck.value !== null && radCheck.value !== null && vpdCheck.value !== null;
+    let quality;
+    if (!hasCoreAny && !hasAnyInvalid) {
+      quality = "missing";
+    } else if (hasAnyInvalid && !hasCoreAll) {
+      quality = "invalid";
+    } else if (!hasCoreAll || !hasAllExtended || hasAnyInvalid) {
+      quality = "partial";
+    } else {
+      quality = "ok";
+    }
+    const local = utcSecondsToFieldLocal(timestampUtc, fieldTimeZone);
+    const baselineLwd = computeBaselineRh90State(
+      humCheck.value,
+      rainCheck.value,
+      precipCheck.value
+    );
+    const dpd = tempCheck.value !== null && dewCheck.value !== null ? Math.round((tempCheck.value - dewCheck.value) * 1e3) / 1e3 : null;
+    const record = {
+      timestampUtc,
+      timestampUtcIso: new Date(timestampUtc * 1e3).toISOString(),
+      localDate: local.localDate,
+      localHour: local.localHour,
+      localMinute: local.localMinute,
+      localTimeLabel: local.localTimeLabel,
+      date: fieldLocalToLegacyDate(local.localDate, local.localHour, local.localMinute),
+      hour: local.localHour,
+      temperature: tempCheck.value,
+      humidity: humCheck.value,
+      dewPoint: dewCheck.value,
+      precipitation: precipCheck.value,
+      rain: rainCheck.value,
+      windspeed: windCheck.value,
+      windSpeed: windCheck.value,
+      windGusts: gustsCheck.value,
+      shortwaveRadiation: radCheck.value,
+      vapourPressureDeficit: vpdCheck.value,
+      source,
+      quality,
+      dataQuality: quality,
+      qualityIssues: issues,
+      leafWetnessState: baselineLwd.state,
+      leafWetnessReason: baselineLwd.reason,
+      wetnessMethod: "rh90",
+      dewPointDepression: dpd,
+      consecutiveWetHours: 0,
+      wetPeriodId: null,
+      measurementSource: "estimated_weather_model"
+    };
+    const existing = byTimestamp.get(timestampUtc);
+    if (existing) {
+      duplicateRecordsRemoved++;
+      if (scoreHourlyCompleteness(record) > scoreHourlyCompleteness(existing)) {
+        byTimestamp.set(timestampUtc, record);
+      }
+    } else {
+      byTimestamp.set(timestampUtc, record);
+    }
+  }
+  const dailyPrecipMap = /* @__PURE__ */ new Map();
+  if (raw.daily && Array.isArray(raw.daily.time) && Array.isArray(raw.daily.precipitation_sum)) {
+    for (let i2 = 0; i2 < raw.daily.time.length; i2++) {
+      const rawDay = raw.daily.time[i2];
+      let dateKey = null;
+      if (typeof rawDay === "number" && Number.isFinite(rawDay)) {
+        dateKey = utcSecondsToFieldLocal(Math.round(rawDay), fieldTimeZone).localDate;
+      } else if (typeof rawDay === "string" && isValidDateString(rawDay)) {
+        dateKey = rawDay;
+      }
+      if (!dateKey) continue;
+      const rawVal = readArrayValue(raw.daily.precipitation_sum, i2);
+      const val2 = toValidNumber(rawVal);
+      dailyPrecipMap.set(dateKey, val2 !== null && val2 >= 0 ? val2 : null);
+    }
+  }
+  const hourly = Array.from(byTimestamp.values()).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  return {
+    hourly,
+    dailyPrecipMap,
+    invalidValuesCount,
+    duplicateRecordsRemoved,
+    arrayLengthMismatches
+  };
+}
+function hasValidCoreMetrics(record) {
+  return record.temperature !== null && record.humidity !== null && record.precipitation !== null;
+}
+function scoreHourlyCompleteness(record) {
+  let score = 0;
+  if (record.temperature !== null) score += 4;
+  if (record.humidity !== null) score += 4;
+  if (record.precipitation !== null) score += 4;
+  if (record.windSpeed !== null) score += 2;
+  if (record.dewPoint !== null) score += 1;
+  if (record.rain !== null) score += 1;
+  if (record.windGusts !== null) score += 1;
+  if (record.shortwaveRadiation !== null) score += 1;
+  if (record.vapourPressureDeficit !== null) score += 1;
+  return score;
+}
+function mergeHourlySeries(seriesList, options) {
+  const map2 = /* @__PURE__ */ new Map();
+  let duplicateRecordsRemoved = 0;
+  const historicalPriority = options.historicalPriority ?? ["archive", "forecast"];
+  const pickPreferred = (existing, candidate) => {
+    const existingCore = hasValidCoreMetrics(existing);
+    const candidateCore = hasValidCoreMetrics(candidate);
+    if (candidateCore && !existingCore) return candidate;
+    if (existingCore && !candidateCore) return existing;
+    if (!existingCore && !candidateCore) {
+      return scoreHourlyCompleteness(candidate) > scoreHourlyCompleteness(existing) ? candidate : existing;
+    }
+    const isHistorical = compareDateStrings(candidate.localDate, options.fieldToday) < 0;
+    const priorityOrder = isHistorical ? historicalPriority : ["forecast", "archive"];
+    const existingRank = priorityOrder.indexOf(existing.source);
+    const candidateRank = priorityOrder.indexOf(candidate.source);
+    if (candidateRank !== -1 && (existingRank === -1 || candidateRank < existingRank)) {
+      return candidate;
+    }
+    if (existingRank !== -1 && (candidateRank === -1 || existingRank < candidateRank)) {
+      return existing;
+    }
+    return scoreHourlyCompleteness(candidate) > scoreHourlyCompleteness(existing) ? candidate : existing;
+  };
+  for (const series of seriesList) {
+    for (const record of series) {
+      const existing = map2.get(record.timestampUtc);
+      if (!existing) {
+        map2.set(record.timestampUtc, record);
+      } else {
+        duplicateRecordsRemoved++;
+        map2.set(record.timestampUtc, pickPreferred(existing, record));
+      }
+    }
+  }
+  const hourly = Array.from(map2.values()).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  return { hourly, duplicateRecordsRemoved };
+}
+function detectMissingHours(hourly) {
+  if (hourly.length < 2) {
+    return { missingHoursCount: 0, missingRanges: [] };
+  }
+  let missingHoursCount = 0;
+  const missingRanges = [];
+  for (let i2 = 1; i2 < hourly.length; i2++) {
+    const prev2 = hourly[i2 - 1].timestampUtc;
+    const curr = hourly[i2].timestampUtc;
+    const diffSec = curr - prev2;
+    if (diffSec > 3600) {
+      const gapHours = Math.round(diffSec / 3600) - 1;
+      if (gapHours > 0) {
+        missingHoursCount += gapHours;
+        missingRanges.push({
+          startUtcIso: new Date((prev2 + 3600) * 1e3).toISOString(),
+          endUtcIso: new Date((curr - 3600) * 1e3).toISOString(),
+          missingHours: gapHours
+        });
+      }
+    }
+  }
+  return { missingHoursCount, missingRanges };
+}
+function roundTo(val2, decimals = 2) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(val2 * factor) / factor;
+}
+function evaluateDailyModelStatuses(params) {
+  const missingCoreHours = Math.max(
+    params.unknownWetnessHours,
+    Math.max(0, params.expectedHours - params.validCoreHours)
+  );
+  const lowCompleteness = params.validCoreHours === 0 || params.completenessPercent < MIN_DAILY_COMPLETENESS_PERCENT;
+  const evalCountModel = (observedFavorable, threshold) => {
+    if (observedFavorable >= threshold) return "ok";
+    if (lowCompleteness) return "insufficient_data";
+    if (missingCoreHours > 0 && observedFavorable + missingCoreHours >= threshold) {
+      return "insufficient_data";
+    }
+    return "ok";
+  };
+  let bacteriosisStatus;
+  const bacteriosisTriggered = params.bacteriosisFavorableHours > 0 && (params.precipitationSum !== null && params.precipitationSum >= 3 || params.wetHours >= 5);
+  if (bacteriosisTriggered) {
+    bacteriosisStatus = "ok";
+  } else if (lowCompleteness || params.precipitationSum === null) {
+    bacteriosisStatus = "insufficient_data";
+  } else if (missingCoreHours > 0 && params.bacteriosisFavorableHours + missingCoreHours >= 1 && (params.precipitationSum >= 3 || params.wetHours + missingCoreHours >= 5)) {
+    bacteriosisStatus = "insufficient_data";
+  } else {
+    bacteriosisStatus = "ok";
+  }
+  const tomcastDataStatus = lowCompleteness || missingCoreHours > 0 ? "insufficient_data" : "ok";
+  return {
+    "Phytophthora infestans": evalCountModel(params.condHours, 3),
+    "Botrytis cinerea": evalCountModel(params.grayMoldFavorableHours, 6),
+    "Alternaria solani": tomcastDataStatus,
+    "Septoria lycopersici": tomcastDataStatus,
+    "Colletotrichum spp.": tomcastDataStatus,
+    "Xanthomonas campestris": bacteriosisStatus
+  };
+}
+function buildDailyAggregates(hourly, options) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const h2 of hourly) {
+    let bucket = grouped.get(h2.localDate);
+    if (!bucket) {
+      bucket = [];
+      grouped.set(h2.localDate, bucket);
+    }
+    bucket.push(h2);
+  }
+  const sortedDates = Array.from(grouped.keys()).sort(compareDateStrings);
+  const daily = [];
+  const rain = [];
+  const precipitationMismatchDays = [];
+  const warnings = [];
+  for (const localDate of sortedDates) {
+    const hours = grouped.get(localDate);
+    const expectedHours = getExpectedHoursInLocalDay(localDate, options.fieldTimeZone);
+    let minTemp = null;
+    let maxTemp = null;
+    let tempSum = 0;
+    let tempCount = 0;
+    let minHumidity = null;
+    let maxHumidity = null;
+    let humSum = 0;
+    let humCount = 0;
+    let precipSum = 0;
+    let precipValidCount = 0;
+    let rh90Hours = 0;
+    let rainHours = 0;
+    let fallbackWetHours = 0;
+    let fallbackMaxConsecutive = 0;
+    let fallbackCurrentStreak = 0;
+    let fallbackPrevTs = null;
+    let fallbackWetTempSum = 0;
+    let fallbackWetTempCount = 0;
+    let fallbackMinWetTemp = null;
+    let fallbackMaxWetTemp = null;
+    let fallbackRainWetHours = 0;
+    let fallbackEstDewHours = 0;
+    let fallbackHighHumWetHours = 0;
+    let fallbackUnknownObsHours = 0;
+    let fallbackKnownValidHours = 0;
+    let fallbackWetMissingTemp = 0;
+    const fallbackTouchedPeriods = /* @__PURE__ */ new Set();
+    let condHours = 0;
+    let grayMoldFavorableHours = 0;
+    let alternariaFavorableHours = 0;
+    let bacteriosisFavorableHours = 0;
+    let validCoreHours = 0;
+    for (const h2 of hours) {
+      const gapInside = fallbackPrevTs !== null && h2.timestampUtc - fallbackPrevTs > 3600;
+      if (gapInside) fallbackCurrentStreak = 0;
+      if (h2.temperature !== null) {
+        if (minTemp === null || h2.temperature < minTemp) minTemp = h2.temperature;
+        if (maxTemp === null || h2.temperature > maxTemp) maxTemp = h2.temperature;
+        tempSum += h2.temperature;
+        tempCount++;
+      }
+      if (h2.humidity !== null) {
+        if (minHumidity === null || h2.humidity < minHumidity) minHumidity = h2.humidity;
+        if (maxHumidity === null || h2.humidity > maxHumidity) maxHumidity = h2.humidity;
+        humSum += h2.humidity;
+        humCount++;
+        if (h2.humidity >= 90) rh90Hours++;
+      }
+      if (h2.precipitation !== null) {
+        precipSum += h2.precipitation;
+        precipValidCount++;
+        if (h2.precipitation > 0) rainHours++;
+      }
+      const lwdState = h2.leafWetnessState;
+      if (lwdState === "wet") {
+        fallbackWetHours++;
+        fallbackCurrentStreak++;
+        if (fallbackCurrentStreak > fallbackMaxConsecutive) {
+          fallbackMaxConsecutive = fallbackCurrentStreak;
+        }
+        if (h2.wetPeriodId) fallbackTouchedPeriods.add(h2.wetPeriodId);
+        if (h2.leafWetnessReason === "rain") {
+          fallbackRainWetHours++;
+        } else if (h2.leafWetnessReason === "probable_dew" || h2.leafWetnessReason === "retained_wetness") {
+          fallbackEstDewHours++;
+        } else if (h2.leafWetnessReason === "high_humidity") {
+          fallbackHighHumWetHours++;
+        }
+        if (h2.temperature !== null) {
+          fallbackWetTempSum += h2.temperature;
+          fallbackWetTempCount++;
+          if (fallbackMinWetTemp === null || h2.temperature < fallbackMinWetTemp) {
+            fallbackMinWetTemp = h2.temperature;
+          }
+          if (fallbackMaxWetTemp === null || h2.temperature > fallbackMaxWetTemp) {
+            fallbackMaxWetTemp = h2.temperature;
+          }
+          fallbackKnownValidHours++;
+        } else {
+          fallbackWetMissingTemp++;
+        }
+      } else if (lwdState === "dry") {
+        fallbackCurrentStreak = 0;
+        fallbackKnownValidHours++;
+      } else {
+        fallbackCurrentStreak = 0;
+        fallbackUnknownObsHours++;
+      }
+      if (h2.temperature !== null && lwdState !== "unknown") {
+        validCoreHours++;
+        if (lwdState === "wet") {
+          if (h2.temperature >= 13 && h2.temperature <= 26) {
+            condHours++;
+          }
+          if (h2.temperature >= 15 && h2.temperature <= 28) {
+            grayMoldFavorableHours++;
+          }
+          if (h2.temperature >= 15 && h2.temperature <= 30) {
+            alternariaFavorableHours++;
+          }
+          if (h2.temperature >= 20 && h2.temperature <= 32) {
+            bacteriosisFavorableHours++;
+          }
+        }
+      }
+      fallbackPrevTs = h2.timestampUtc;
+    }
+    const hourlyPrecipSum = precipValidCount > 0 ? roundTo(precipSum, 2) : null;
+    const apiDailyPrecip = options.apiDailyPrecipMap?.get(localDate) ?? null;
+    let precipitationConsistency = "unavailable";
+    let precipitationDiscrepancyMm = null;
+    if (apiDailyPrecip !== null && hourlyPrecipSum !== null && precipValidCount === expectedHours) {
+      const tolerance = Math.max(0.5, apiDailyPrecip * 0.05);
+      const directDiff = Math.abs(apiDailyPrecip - hourlyPrecipSum);
+      if (directDiff <= tolerance) {
+        precipitationConsistency = "consistent";
+        precipitationDiscrepancyMm = roundTo(directDiff, 2);
+      } else {
+        const nextDate = addCalendarDays(localDate, 1);
+        const nextDayHours = grouped.get(nextDate);
+        const nextMidnight = nextDayHours?.find((h2) => h2.localHour === 0 && h2.localMinute === 0);
+        const currentMidnight = hours.find((h2) => h2.localHour === 0 && h2.localMinute === 0);
+        if (nextMidnight && nextMidnight.precipitation !== null && currentMidnight && currentMidnight.precipitation !== null) {
+          const shiftedSum = roundTo(
+            hourlyPrecipSum - currentMidnight.precipitation + nextMidnight.precipitation,
+            2
+          );
+          const shiftedDiff = Math.abs(apiDailyPrecip - shiftedSum);
+          if (shiftedDiff <= tolerance) {
+            precipitationConsistency = "consistent";
+            precipitationDiscrepancyMm = roundTo(shiftedDiff, 2);
+          } else {
+            precipitationConsistency = "mismatch";
+            precipitationDiscrepancyMm = roundTo(Math.min(directDiff, shiftedDiff), 2);
+            precipitationMismatchDays.push(localDate);
+          }
+        } else {
+          precipitationConsistency = "mismatch";
+          precipitationDiscrepancyMm = roundTo(directDiff, 2);
+          precipitationMismatchDays.push(localDate);
+        }
+      }
+    }
+    const effectivePrecipSum = precipValidCount === expectedHours ? hourlyPrecipSum : apiDailyPrecip !== null ? roundTo(apiDailyPrecip, 2) : hourlyPrecipSum;
+    const missingHours = Math.max(0, expectedHours - hours.length);
+    const providedLwd = options.dailyLwdSummaries?.[localDate];
+    const totalWetHours = providedLwd ? providedLwd.totalWetHours : fallbackWetHours;
+    const maxConsecutiveWetHours = providedLwd ? providedLwd.maxConsecutiveWetHours : fallbackMaxConsecutive;
+    const meanWetTemperature = providedLwd ? providedLwd.meanWetTemperature : fallbackWetTempCount > 0 ? roundTo(fallbackWetTempSum / fallbackWetTempCount, 2) : null;
+    const minWetTemperature = providedLwd ? providedLwd.minWetTemperature : fallbackMinWetTemp !== null ? roundTo(fallbackMinWetTemp, 2) : null;
+    const maxWetTemperature = providedLwd ? providedLwd.maxWetTemperature : fallbackMaxWetTemp !== null ? roundTo(fallbackMaxWetTemp, 2) : null;
+    const wetPeriodsCount = providedLwd ? providedLwd.wetPeriodsCount : fallbackTouchedPeriods.size;
+    const rainWetHours = providedLwd ? providedLwd.rainWetHours : fallbackRainWetHours;
+    const estimatedDewHours = providedLwd ? providedLwd.estimatedDewHours : fallbackEstDewHours;
+    const highHumidityWetHours = providedLwd ? providedLwd.highHumidityWetHours : fallbackHighHumWetHours;
+    const unknownWetnessHours = providedLwd ? providedLwd.unknownWetnessHours : fallbackUnknownObsHours + missingHours;
+    const dataCompleteness = providedLwd ? providedLwd.dataCompleteness : roundTo(Math.min(100, fallbackKnownValidHours / Math.max(1, expectedHours) * 100), 1);
+    const isLwdIncomplete = providedLwd ? providedLwd.isLwdIncomplete : unknownWetnessHours > 0 || fallbackWetMissingTemp > 0;
+    const completenessPercent = roundTo(
+      Math.min(100, validCoreHours / Math.max(1, expectedHours) * 100),
+      1
+    );
+    const modelDataStatus = evaluateDailyModelStatuses({
+      expectedHours,
+      validCoreHours,
+      completenessPercent,
+      unknownWetnessHours,
+      condHours,
+      grayMoldFavorableHours,
+      alternariaFavorableHours,
+      bacteriosisFavorableHours,
+      wetHours: totalWetHours,
+      precipitationSum: effectivePrecipSum
+    });
+    const isContextDay = options.requestedStartDate ? compareDateStrings(localDate, options.requestedStartDate) < 0 : false;
+    const legacyDate = fieldLocalToLegacyDate(localDate, 12, 0);
+    daily.push({
+      date: legacyDate,
+      localDate,
+      wetHours: totalWetHours,
+      condHours,
+      grayMoldFavorableHours,
+      alternariaFavorableHours,
+      bacteriosisFavorableHours,
+      rain: effectivePrecipSum !== null ? effectivePrecipSum : void 0,
+      minTemp: minTemp !== null ? roundTo(minTemp, 2) : null,
+      maxTemp: maxTemp !== null ? roundTo(maxTemp, 2) : null,
+      avgTemp: tempCount > 0 ? roundTo(tempSum / tempCount, 2) : null,
+      minHumidity: minHumidity !== null ? roundTo(minHumidity, 1) : null,
+      maxHumidity: maxHumidity !== null ? roundTo(maxHumidity, 1) : null,
+      avgHumidity: humCount > 0 ? roundTo(humSum / humCount, 1) : null,
+      precipitationSum: effectivePrecipSum,
+      apiDailyPrecipitationSum: apiDailyPrecip !== null ? roundTo(apiDailyPrecip, 2) : null,
+      precipitationConsistency,
+      precipitationDiscrepancyMm,
+      rh90Hours,
+      rainHours,
+      expectedHours,
+      observedHours: hours.length,
+      validCoreHours,
+      completenessPercent,
+      isContextDay,
+      modelDataStatus,
+      totalWetHours,
+      maxConsecutiveWetHours,
+      meanWetTemperature,
+      minWetTemperature,
+      maxWetTemperature,
+      wetPeriodsCount,
+      rainWetHours,
+      estimatedDewHours,
+      highHumidityWetHours,
+      unknownWetnessHours,
+      dataCompleteness,
+      isLwdIncomplete
+    });
+    rain.push({
+      date: legacyDate,
+      localDate,
+      rain: effectivePrecipSum ?? 0,
+      precipitationSum: effectivePrecipSum
+    });
+  }
+  if (precipitationMismatchDays.length > 0) {
+    warnings.push({
+      code: "PRECIPITATION_MISMATCH",
+      periodStart: precipitationMismatchDays[0],
+      periodEnd: precipitationMismatchDays[precipitationMismatchDays.length - 1],
+      count: precipitationMismatchDays.length
+    });
+  }
+  return { daily, rain, precipitationMismatchDays, warnings };
+}
+
+// shared/tomato-forecaster-core/services/leafWetnessEngine.ts
+var DEFAULT_LEAF_WETNESS_CONFIG = {
+  method: "rh90",
+  rhThreshold: 90,
+  dpdWetThreshold: 1.8,
+  dpdDryThreshold: 2.2,
+  allowExplicitDpdFallbackToRh90: false
+};
+function roundTo2(val2, decimals = 2) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(val2 * factor) / factor;
+}
+function normalizeAndValidateLeafWetnessConfig(partial) {
+  const config2 = {
+    method: partial?.method ?? DEFAULT_LEAF_WETNESS_CONFIG.method,
+    rhThreshold: partial?.rhThreshold ?? DEFAULT_LEAF_WETNESS_CONFIG.rhThreshold,
+    dpdWetThreshold: partial?.dpdWetThreshold ?? DEFAULT_LEAF_WETNESS_CONFIG.dpdWetThreshold,
+    dpdDryThreshold: partial?.dpdDryThreshold ?? DEFAULT_LEAF_WETNESS_CONFIG.dpdDryThreshold,
+    allowExplicitDpdFallbackToRh90: partial?.allowExplicitDpdFallbackToRh90 ?? DEFAULT_LEAF_WETNESS_CONFIG.allowExplicitDpdFallbackToRh90
+  };
+  if (!Number.isFinite(config2.rhThreshold) || config2.rhThreshold <= 0 || config2.rhThreshold > 100) {
+    throw new WeatherApiError(
+      "errorInvalidRhThreshold",
+      "Relative humidity threshold must be between 1% and 100%."
+    );
+  }
+  if (!Number.isFinite(config2.dpdWetThreshold) || !Number.isFinite(config2.dpdDryThreshold) || config2.dpdWetThreshold < 0 || config2.dpdDryThreshold < 0) {
+    throw new WeatherApiError(
+      "errorInvalidDpdThresholds",
+      "DPD thresholds must be non-negative numbers."
+    );
+  }
+  if (config2.dpdWetThreshold >= config2.dpdDryThreshold) {
+    throw new WeatherApiError(
+      "errorInvalidDpdThresholds",
+      "DPD wetness onset threshold must be strictly lower than drying threshold."
+    );
+  }
+  return config2;
+}
+function getLiquidRainMm(hour) {
+  if (hour.rain !== null && hour.rain !== void 0 && Number.isFinite(hour.rain)) {
+    return hour.rain;
+  }
+  if (hour.precipitation !== null && hour.precipitation !== void 0 && Number.isFinite(hour.precipitation)) {
+    return hour.precipitation;
+  }
+  return null;
+}
+function calculateDewPointDepression(temperature, dewPoint) {
+  if (temperature === null || dewPoint === null || !Number.isFinite(temperature) || !Number.isFinite(dewPoint)) {
+    return null;
+  }
+  return roundTo2(temperature - dewPoint, 3);
+}
+function evaluateRh90Hour(hour, liquidRainMm, rhThreshold) {
+  if (liquidRainMm !== null && liquidRainMm > 0) {
+    return {
+      state: "wet",
+      reason: "rain",
+      effectiveMethod: "rh90",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (hour.humidity !== null && hour.humidity >= rhThreshold) {
+    return {
+      state: "wet",
+      reason: "high_humidity",
+      effectiveMethod: "rh90",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (liquidRainMm === 0 && hour.humidity !== null) {
+    return {
+      state: "dry",
+      reason: "dry",
+      effectiveMethod: "rh90",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  return {
+    state: "unknown",
+    reason: "unknown",
+    effectiveMethod: "rh90",
+    measurementSource: "estimated_weather_model"
+  };
+}
+function evaluateDpdRainHour(hour, liquidRainMm, dpd, previousState, config2) {
+  if (liquidRainMm !== null && liquidRainMm > 0) {
+    return {
+      state: "wet",
+      reason: "rain",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (dpd === null) {
+    if (config2.allowExplicitDpdFallbackToRh90) {
+      const fallback = evaluateRh90Hour(hour, liquidRainMm, config2.rhThreshold);
+      return {
+        ...fallback,
+        extraIssue: "dpd_explicit_fallback_rh90"
+      };
+    }
+    return {
+      state: "unknown",
+      reason: "unknown",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (dpd <= config2.dpdWetThreshold) {
+    return {
+      state: "wet",
+      reason: "probable_dew",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (dpd >= config2.dpdDryThreshold) {
+    if (liquidRainMm === 0) {
+      return {
+        state: "dry",
+        reason: "dry",
+        effectiveMethod: "dpd_rain",
+        measurementSource: "estimated_weather_model"
+      };
+    }
+    return {
+      state: "unknown",
+      reason: "unknown",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (previousState === "wet") {
+    return {
+      state: "wet",
+      reason: "retained_wetness",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  if (previousState === "dry") {
+    if (liquidRainMm === 0) {
+      return {
+        state: "dry",
+        reason: "dry",
+        effectiveMethod: "dpd_rain",
+        measurementSource: "estimated_weather_model"
+      };
+    }
+    return {
+      state: "unknown",
+      reason: "unknown",
+      effectiveMethod: "dpd_rain",
+      measurementSource: "estimated_weather_model"
+    };
+  }
+  return {
+    state: "unknown",
+    reason: "unknown",
+    effectiveMethod: "dpd_rain",
+    measurementSource: "estimated_weather_model"
+  };
+}
+function evaluateSensorHour(hour, liquidRainMm, sensorReadings) {
+  const reading = sensorReadings?.[hour.timestampUtc];
+  if (!reading || typeof reading.isWet !== "boolean") {
+    return {
+      state: "unknown",
+      reason: "unknown",
+      effectiveMethod: "sensor",
+      measurementSource: "confirmed_sensor_measurement"
+    };
+  }
+  if (reading.isWet) {
+    return {
+      state: "wet",
+      reason: liquidRainMm !== null && liquidRainMm > 0 ? "rain" : "probable_dew",
+      effectiveMethod: "sensor",
+      measurementSource: "confirmed_sensor_measurement"
+    };
+  }
+  return {
+    state: "dry",
+    reason: "dry",
+    effectiveMethod: "sensor",
+    measurementSource: "confirmed_sensor_measurement"
+  };
+}
+function computeLeafWetness(inputHourly, configInput, fieldTimeZone = "UTC", sensorReadings) {
+  const config2 = normalizeAndValidateLeafWetnessConfig(configInput);
+  const sensorSourceAvailable = !!sensorReadings && Object.keys(sensorReadings).length > 0;
+  const sorted = [...inputHourly].sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const enriched = [];
+  const finishedBuilders = [];
+  let activePeriod = null;
+  let periodCounter = 0;
+  let prevTimestampUtc = null;
+  let prevState = "unknown";
+  const closeActivePeriod = (isTruncatedEnd) => {
+    if (!activePeriod) return;
+    finishedBuilders.push({ builder: activePeriod, isTruncatedEnd });
+    activePeriod = null;
+  };
+  for (let i2 = 0; i2 < sorted.length; i2++) {
+    const rawHour = sorted[i2];
+    const hasTimeGapBefore = prevTimestampUtc !== null && rawHour.timestampUtc - prevTimestampUtc > 3600;
+    if (hasTimeGapBefore) {
+      closeActivePeriod(true);
+      prevState = "unknown";
+    }
+    const liquidRainMm = getLiquidRainMm(rawHour);
+    const dpd = calculateDewPointDepression(rawHour.temperature, rawHour.dewPoint);
+    let evaluation;
+    if (config2.method === "dpd_rain") {
+      evaluation = evaluateDpdRainHour(rawHour, liquidRainMm, dpd, prevState, config2);
+    } else if (config2.method === "sensor") {
+      evaluation = evaluateSensorHour(rawHour, liquidRainMm, sensorReadings);
+    } else {
+      evaluation = evaluateRh90Hour(rawHour, liquidRainMm, config2.rhThreshold);
+    }
+    let wetPeriodId = null;
+    let consecutiveWetHours = 0;
+    if (evaluation.state === "wet") {
+      if (!activePeriod) {
+        periodCounter++;
+        const isTruncatedStart = i2 === 0 || hasTimeGapBefore || prevState === "unknown";
+        activePeriod = {
+          id: `wp-${periodCounter}`,
+          hours: [],
+          isTruncatedStart
+        };
+      }
+      wetPeriodId = activePeriod.id;
+      consecutiveWetHours = activePeriod.hours.length + 1;
+    } else {
+      if (activePeriod) {
+        closeActivePeriod(evaluation.state === "unknown");
+      }
+    }
+    const updatedIssues = evaluation.extraIssue ? [...rawHour.qualityIssues ?? [], evaluation.extraIssue] : [...rawHour.qualityIssues ?? []];
+    const record = {
+      ...rawHour,
+      dataQuality: rawHour.dataQuality ?? rawHour.quality,
+      qualityIssues: updatedIssues,
+      leafWetnessState: evaluation.state,
+      leafWetnessReason: evaluation.reason,
+      wetnessMethod: evaluation.effectiveMethod,
+      dewPointDepression: dpd,
+      consecutiveWetHours,
+      wetPeriodId,
+      measurementSource: evaluation.measurementSource
+    };
+    if (activePeriod && evaluation.state === "wet") {
+      activePeriod.hours.push(record);
+    }
+    enriched.push(record);
+    prevTimestampUtc = rawHour.timestampUtc;
+    prevState = evaluation.state;
+  }
+  if (activePeriod) {
+    closeActivePeriod(true);
+  }
+  const wetPeriods = finishedBuilders.map(({ builder, isTruncatedEnd }) => {
+    const hrs = builder.hours;
+    const first2 = hrs[0];
+    const last2 = hrs[hrs.length - 1];
+    let tempSum = 0;
+    let tempCount = 0;
+    let minTemp = null;
+    let maxTemp = null;
+    let precipSum = 0;
+    let precipCount = 0;
+    let completeHours = 0;
+    const reasonSet = /* @__PURE__ */ new Set();
+    for (const h2 of hrs) {
+      reasonSet.add(h2.leafWetnessReason);
+      if (h2.temperature !== null) {
+        tempSum += h2.temperature;
+        tempCount++;
+        if (minTemp === null || h2.temperature < minTemp) minTemp = h2.temperature;
+        if (maxTemp === null || h2.temperature > maxTemp) maxTemp = h2.temperature;
+      }
+      const r2 = getLiquidRainMm(h2);
+      if (r2 !== null) {
+        precipSum += r2;
+        precipCount++;
+      }
+      if (h2.temperature !== null && r2 !== null && h2.dataQuality !== "invalid") {
+        completeHours++;
+      }
+    }
+    return {
+      id: builder.id,
+      startTimestampUtc: first2.timestampUtc,
+      endTimestampUtc: last2.timestampUtc,
+      startUtcIso: first2.timestampUtcIso,
+      endUtcIso: last2.timestampUtcIso,
+      startLocalDate: first2.localDate,
+      startLocalTime: first2.localTimeLabel,
+      endLocalDate: last2.localDate,
+      endLocalTime: last2.localTimeLabel,
+      durationHours: hrs.length,
+      meanTemperature: tempCount > 0 ? roundTo2(tempSum / tempCount, 2) : null,
+      minTemperature: minTemp !== null ? roundTo2(minTemp, 2) : null,
+      maxTemperature: maxTemp !== null ? roundTo2(maxTemp, 2) : null,
+      precipitationSum: precipCount > 0 ? roundTo2(precipSum, 2) : null,
+      dataCompleteness: hrs.length > 0 ? roundTo2(completeHours / hrs.length * 100, 1) : 0,
+      isTruncatedStart: builder.isTruncatedStart,
+      isTruncatedEnd,
+      crossesMidnight: first2.localDate !== last2.localDate,
+      reasons: Array.from(reasonSet),
+      method: first2.wetnessMethod,
+      measurementSource: first2.measurementSource
+    };
+  });
+  const byLocalDate = /* @__PURE__ */ new Map();
+  for (const h2 of enriched) {
+    let bucket = byLocalDate.get(h2.localDate);
+    if (!bucket) {
+      bucket = [];
+      byLocalDate.set(h2.localDate, bucket);
+    }
+    bucket.push(h2);
+  }
+  const dailySummaries = {};
+  const sortedDates = Array.from(byLocalDate.keys()).sort(compareDateStrings);
+  for (const localDate of sortedDates) {
+    const dayHours = byLocalDate.get(localDate);
+    const expectedHours = getExpectedHoursInLocalDay(localDate, fieldTimeZone);
+    const missingHours = Math.max(0, expectedHours - dayHours.length);
+    let totalWetHours = 0;
+    let maxConsecutiveWetHours = 0;
+    let currentDayStreak = 0;
+    let prevDayTs = null;
+    let wetTempSum = 0;
+    let wetTempCount = 0;
+    let minWetTemp = null;
+    let maxWetTemp = null;
+    let rainWetHours = 0;
+    let estimatedDewHours = 0;
+    let highHumidityWetHours = 0;
+    let unknownObservedHours = 0;
+    let knownValidHours = 0;
+    let wetHoursMissingTemp = 0;
+    const touchedPeriods = /* @__PURE__ */ new Set();
+    for (const h2 of dayHours) {
+      const gapInsideDay = prevDayTs !== null && h2.timestampUtc - prevDayTs > 3600;
+      if (gapInsideDay) {
+        currentDayStreak = 0;
+      }
+      if (h2.leafWetnessState === "wet") {
+        totalWetHours++;
+        currentDayStreak++;
+        if (currentDayStreak > maxConsecutiveWetHours) {
+          maxConsecutiveWetHours = currentDayStreak;
+        }
+        if (h2.wetPeriodId) touchedPeriods.add(h2.wetPeriodId);
+        if (h2.leafWetnessReason === "rain") {
+          rainWetHours++;
+        } else if (h2.leafWetnessReason === "probable_dew" || h2.leafWetnessReason === "retained_wetness") {
+          estimatedDewHours++;
+        } else if (h2.leafWetnessReason === "high_humidity") {
+          highHumidityWetHours++;
+        }
+        if (h2.temperature !== null) {
+          wetTempSum += h2.temperature;
+          wetTempCount++;
+          if (minWetTemp === null || h2.temperature < minWetTemp) minWetTemp = h2.temperature;
+          if (maxWetTemp === null || h2.temperature > maxWetTemp) maxWetTemp = h2.temperature;
+          knownValidHours++;
+        } else {
+          wetHoursMissingTemp++;
+        }
+      } else if (h2.leafWetnessState === "dry") {
+        currentDayStreak = 0;
+        knownValidHours++;
+      } else {
+        currentDayStreak = 0;
+        unknownObservedHours++;
+      }
+      prevDayTs = h2.timestampUtc;
+    }
+    const unknownWetnessHours = unknownObservedHours + missingHours;
+    const dataCompleteness = roundTo2(
+      Math.min(100, knownValidHours / Math.max(1, expectedHours) * 100),
+      1
+    );
+    const isLwdIncomplete = unknownWetnessHours > 0 || wetHoursMissingTemp > 0;
+    dailySummaries[localDate] = {
+      localDate,
+      totalWetHours,
+      maxConsecutiveWetHours,
+      meanWetTemperature: wetTempCount > 0 ? roundTo2(wetTempSum / wetTempCount, 2) : null,
+      minWetTemperature: minWetTemp !== null ? roundTo2(minWetTemp, 2) : null,
+      maxWetTemperature: maxWetTemp !== null ? roundTo2(maxWetTemp, 2) : null,
+      wetPeriodsCount: touchedPeriods.size,
+      rainWetHours,
+      estimatedDewHours,
+      highHumidityWetHours,
+      unknownWetnessHours,
+      dataCompleteness,
+      isLwdIncomplete
+    };
+  }
+  return {
+    config: config2,
+    hourly: enriched,
+    wetPeriods,
+    dailySummaries,
+    sensorSourceAvailable
+  };
+}
+
+// shared/tomato-forecaster-core/services/weatherEngine.ts
+var ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
+var FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+var DEFAULT_TIMEOUT_MS2 = 15e3;
+var DEFAULT_MAX_RETRIES = 2;
+var DEFAULT_RETRY_DELAY_MS = 600;
+var MAX_FORECAST_DAYS = 16;
+var MAX_FORECAST_PAST_DAYS = 92;
+var RECENT_PAST_DAYS_FOR_FORECAST_BRIDGE = 10;
+var MIN_FORECAST_CONTEXT_DAYS = 7;
+var ARCHIVE_REANALYSIS_LAG_DAYS = 5;
+function isTransientStatus(status) {
+  return status === 408 || status === 429 || status >= 500;
+}
+function sleep2(ms) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function parseRetryAfterMs(headerVal) {
+  if (!headerVal) return null;
+  const seconds = Number(headerVal);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1e3, 1e4);
+  }
+  const dateMs = Date.parse(headerVal);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(Math.max(0, dateMs - Date.now()), 1e4);
+  }
+  return null;
+}
+async function fetchJsonWithRetry(url, source, options = {}) {
+  const fetchFn = options.fetchImpl ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS2;
+  const maxRetries = Math.min(Math.max(0, options.maxRetries ?? DEFAULT_MAX_RETRIES), 3);
+  const baseDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  let lastError = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchFn(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!response.ok) {
+        if (response.status === 429) {
+          lastError = new WeatherApiError(
+            "errorWeatherRateLimit",
+            `Rate limit exceeded (HTTP 429) from ${source}.`,
+            {
+              source,
+              periodStart: options.periodStart ?? "",
+              periodEnd: options.periodEnd ?? ""
+            },
+            429
+          );
+          if (attempt < maxRetries) {
+            const retryAfter = parseRetryAfterMs(response.headers?.get?.("Retry-After") ?? null);
+            await sleep2(retryAfter ?? baseDelayMs * Math.pow(2, attempt));
+            continue;
+          }
+          throw lastError;
+        }
+        if (isTransientStatus(response.status)) {
+          lastError = new WeatherApiError(
+            "errorWeatherHttpTransient",
+            `Weather service temporarily unavailable (HTTP ${response.status}) from ${source}.`,
+            {
+              source,
+              status: response.status,
+              periodStart: options.periodStart ?? "",
+              periodEnd: options.periodEnd ?? ""
+            },
+            response.status
+          );
+          if (attempt < maxRetries) {
+            await sleep2(baseDelayMs * Math.pow(2, attempt));
+            continue;
+          }
+          throw lastError;
+        }
+        throw new WeatherApiError(
+          "errorWeatherHttpClient",
+          `Weather request rejected (HTTP ${response.status}) by ${source}.`,
+          {
+            source,
+            status: response.status,
+            periodStart: options.periodStart ?? "",
+            periodEnd: options.periodEnd ?? ""
+          },
+          response.status
+        );
+      }
+      const json2 = await response.json();
+      if (!json2 || typeof json2 !== "object") {
+        throw new WeatherApiError(
+          "errorIncompleteWeatherResponse",
+          `Malformed weather response from ${source}.`,
+          { source }
+        );
+      }
+      if (json2.error === true) {
+        throw new WeatherApiError(
+          "errorWeatherApiReason",
+          json2.reason || `Open-Meteo returned an error from ${source}.`,
+          { source, reason: String(json2.reason || "") }
+        );
+      }
+      return json2;
+    } catch (err) {
+      clearTimeout(timer);
+      if (err instanceof WeatherApiError) {
+        if (!err.statusCode || !isTransientStatus(err.statusCode)) {
+          throw err;
+        }
+        lastError = err;
+        if (attempt >= maxRetries) throw err;
+        continue;
+      }
+      const isTimeout = err?.name === "AbortError";
+      lastError = new WeatherApiError(
+        isTimeout ? "errorWeatherTimeout" : "errorWeatherNetwork",
+        isTimeout ? `Weather request timed out for ${source}.` : `Network error while contacting ${source}: ${err?.message || "unknown"}`,
+        {
+          source,
+          periodStart: options.periodStart ?? "",
+          periodEnd: options.periodEnd ?? ""
+        }
+      );
+      if (attempt < maxRetries) {
+        await sleep2(baseDelayMs * Math.pow(2, attempt));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+  throw lastError ?? new WeatherApiError("errorFetchWeather", "Failed to fetch weather data.");
+}
+function buildBaseParams(lat, lon) {
+  return {
+    latitude: String(lat),
+    longitude: String(lon),
+    hourly: OPEN_METEO_HOURLY_FIELDS.join(","),
+    daily: "precipitation_sum",
+    timezone: "auto",
+    timeformat: "unixtime",
+    temperature_unit: "celsius",
+    wind_speed_unit: "kmh",
+    precipitation_unit: "mm"
+  };
+}
+function extractTimezoneMetadata(raw) {
+  const tz = typeof raw?.timezone === "string" && isValidTimeZone(raw.timezone) ? raw.timezone : "UTC";
+  const abbr = typeof raw?.timezone_abbreviation === "string" ? raw.timezone_abbreviation : tz;
+  const offset = typeof raw?.utc_offset_seconds === "number" && Number.isFinite(raw.utc_offset_seconds) ? raw.utc_offset_seconds : 0;
+  return {
+    timezone: tz,
+    timezoneAbbreviation: abbr,
+    utcOffsetSeconds: offset
+  };
+}
+async function fetchCombinedWeather(lat, lon, startDateStr, endDateStr, options = {}) {
+  validateCoordinates(lat, lon);
+  validateDateRange(startDateStr, endDateStr, options.lastApplicationDate);
+  const validatedLwdConfig = normalizeAndValidateLeafWetnessConfig(options.leafWetnessConfig);
+  const nowMs = options.nowMs ?? Date.now();
+  const nowUtcSec = Math.floor(nowMs / 1e3);
+  const utcToday = utcSecondsToFieldLocal(nowUtcSec, "UTC").localDate;
+  const mode = options.mode ?? (compareDateStrings(endDateStr, utcToday) >= 0 ? "forecast" : "archive");
+  const fetchOpts = {
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs,
+    maxRetries: options.maxRetries,
+    retryDelayMs: options.retryDelayMs
+  };
+  const baseParams = buildBaseParams(lat, lon);
+  const warnings = [];
+  const sourcesUsed = [];
+  let rawForecast = null;
+  let rawArchive = null;
+  let forecastError = null;
+  let archiveError = null;
+  let fieldTzMeta = {
+    timezone: "UTC",
+    timezoneAbbreviation: "UTC",
+    utcOffsetSeconds: 0
+  };
+  let fieldToday = utcToday;
+  let effectiveRequestedStart = startDateStr;
+  let effectiveRequestedEnd = endDateStr;
+  let contextStartDate = null;
+  if (mode === "forecast") {
+    const contextDays = Math.max(MIN_FORECAST_CONTEXT_DAYS, options.contextDays ?? MIN_FORECAST_CONTEXT_DAYS);
+    const defaultContextStart = addCalendarDays(startDateStr, -contextDays);
+    contextStartDate = defaultContextStart;
+    if (options.lastApplicationDate && compareDateStrings(options.lastApplicationDate, contextStartDate) < 0) {
+      contextStartDate = options.lastApplicationDate;
+    }
+    if (options.tomcastContextStartDate && compareDateStrings(options.tomcastContextStartDate, contextStartDate) < 0) {
+      contextStartDate = options.tomcastContextStartDate;
+    }
+    const approxNeededPastDays = Math.max(
+      contextDays,
+      diffCalendarDays(utcToday, contextStartDate) + 1
+    );
+    const approxForecastDaysNeeded = Math.max(
+      1,
+      diffCalendarDays(endDateStr, utcToday) + 2
+      // +1 inclusive, +1 for timezone offset cushion
+    );
+    const forecastPastDays = approxNeededPastDays <= RECENT_PAST_DAYS_FOR_FORECAST_BRIDGE ? Math.min(MAX_FORECAST_PAST_DAYS, approxNeededPastDays) : RECENT_PAST_DAYS_FOR_FORECAST_BRIDGE;
+    const forecastDays = Math.min(MAX_FORECAST_DAYS, approxForecastDaysNeeded);
+    const forecastParams = new URLSearchParams({
+      ...baseParams,
+      past_days: String(forecastPastDays),
+      forecast_days: String(forecastDays)
+    });
+    try {
+      rawForecast = await fetchJsonWithRetry(`${FORECAST_URL}?${forecastParams.toString()}`, "forecast", {
+        ...fetchOpts,
+        periodStart: startDateStr,
+        periodEnd: endDateStr
+      });
+      fieldTzMeta = extractTimezoneMetadata(rawForecast);
+      fieldToday = getTodayInTimezone(fieldTzMeta.timezone, nowMs);
+      sourcesUsed.push("forecast");
+    } catch (err) {
+      forecastError = err instanceof WeatherApiError ? err : new WeatherApiError("errorFetchWeather", err?.message);
+    }
+    effectiveRequestedStart = compareDateStrings(startDateStr, fieldToday) >= 0 ? startDateStr : fieldToday;
+    effectiveRequestedEnd = compareDateStrings(endDateStr, effectiveRequestedStart) >= 0 ? endDateStr : effectiveRequestedStart;
+    const minContextStartForField = addCalendarDays(effectiveRequestedStart, -contextDays);
+    let desiredContextStart = minContextStartForField;
+    if (options.lastApplicationDate && compareDateStrings(options.lastApplicationDate, desiredContextStart) < 0) {
+      desiredContextStart = options.lastApplicationDate;
+    }
+    if (options.tomcastContextStartDate && compareDateStrings(options.tomcastContextStartDate, desiredContextStart) < 0) {
+      desiredContextStart = options.tomcastContextStartDate;
+    }
+    contextStartDate = desiredContextStart;
+    let earliestForecastLocalDate = null;
+    if (rawForecast?.hourly?.time?.length) {
+      const firstTs = rawForecast.hourly.time[0];
+      if (typeof firstTs === "number" && Number.isFinite(firstTs)) {
+        earliestForecastLocalDate = utcSecondsToFieldLocal(Math.round(firstTs), fieldTzMeta.timezone).localDate;
+      }
+    }
+    const needsArchive = !rawForecast && compareDateStrings(contextStartDate, addCalendarDays(fieldToday, -1)) <= 0 || earliestForecastLocalDate !== null && compareDateStrings(contextStartDate, earliestForecastLocalDate) < 0;
+    if (needsArchive) {
+      const archiveEndDate = rawForecast ? addCalendarDays(fieldToday, -1) : compareDateStrings(endDateStr, addCalendarDays(fieldToday, -1)) < 0 ? endDateStr : addCalendarDays(fieldToday, -1);
+      if (compareDateStrings(contextStartDate, archiveEndDate) <= 0) {
+        const archiveParams = new URLSearchParams({
+          ...baseParams,
+          start_date: contextStartDate,
+          end_date: archiveEndDate
+        });
+        try {
+          rawArchive = await fetchJsonWithRetry(`${ARCHIVE_URL}?${archiveParams.toString()}`, "archive", {
+            ...fetchOpts,
+            periodStart: contextStartDate,
+            periodEnd: archiveEndDate
+          });
+          if (!rawForecast) {
+            fieldTzMeta = extractTimezoneMetadata(rawArchive);
+            fieldToday = getTodayInTimezone(fieldTzMeta.timezone, nowMs);
+          }
+          sourcesUsed.push("archive");
+        } catch (err) {
+          archiveError = err instanceof WeatherApiError ? err : new WeatherApiError("errorFetchWeather", err?.message);
+          warnings.push({
+            code: "ARCHIVE_SOURCE_UNAVAILABLE",
+            source: "archive",
+            periodStart: contextStartDate,
+            periodEnd: earliestForecastLocalDate ? addCalendarDays(earliestForecastLocalDate, -1) : archiveEndDate,
+            details: archiveError.message
+          });
+        }
+      }
+    }
+    if (forecastError && rawArchive) {
+      warnings.push({
+        code: "FORECAST_SOURCE_UNAVAILABLE",
+        source: "forecast",
+        periodStart: effectiveRequestedStart,
+        periodEnd: effectiveRequestedEnd,
+        details: forecastError.message
+      });
+    }
+    if (!rawForecast && !rawArchive) {
+      throw forecastError ?? archiveError ?? new WeatherApiError("errorFetchWeather");
+    }
+  } else {
+    const maxSafeArchiveDate = addCalendarDays(utcToday, 1);
+    if (compareDateStrings(startDateStr, maxSafeArchiveDate) > 0) {
+      throw new WeatherApiError(
+        "errorArchiveFutureDate",
+        "Archive mode cannot analyze future dates.",
+        { periodStart: startDateStr, periodEnd: endDateStr }
+      );
+    }
+    const requestArchiveStart = options.tomcastContextStartDate && compareDateStrings(options.tomcastContextStartDate, startDateStr) < 0 ? options.tomcastContextStartDate : startDateStr;
+    if (compareDateStrings(requestArchiveStart, startDateStr) < 0) {
+      contextStartDate = requestArchiveStart;
+    }
+    const requestArchiveEnd = compareDateStrings(endDateStr, maxSafeArchiveDate) <= 0 ? endDateStr : maxSafeArchiveDate;
+    const archiveParams = new URLSearchParams({
+      ...baseParams,
+      start_date: requestArchiveStart,
+      end_date: requestArchiveEnd
+    });
+    try {
+      rawArchive = await fetchJsonWithRetry(`${ARCHIVE_URL}?${archiveParams.toString()}`, "archive", {
+        ...fetchOpts,
+        periodStart: requestArchiveStart,
+        periodEnd: requestArchiveEnd
+      });
+      fieldTzMeta = extractTimezoneMetadata(rawArchive);
+      fieldToday = getTodayInTimezone(fieldTzMeta.timezone, nowMs);
+      sourcesUsed.push("archive");
+    } catch (err) {
+      archiveError = err instanceof WeatherApiError ? err : new WeatherApiError("errorFetchWeather", err?.message);
+    }
+    if (compareDateStrings(startDateStr, fieldToday) > 0) {
+      throw new WeatherApiError(
+        "errorArchiveFutureDate",
+        "Archive mode cannot analyze future dates in the field timezone.",
+        { periodStart: startDateStr, periodEnd: endDateStr }
+      );
+    }
+    if (compareDateStrings(endDateStr, fieldToday) > 0) {
+      warnings.push({
+        code: "ARCHIVE_FUTURE_CLAMPED",
+        periodStart: addCalendarDays(fieldToday, 1),
+        periodEnd: endDateStr
+      });
+      effectiveRequestedEnd = fieldToday;
+    }
+    const daysFromTodayToEnd = diffCalendarDays(fieldToday, effectiveRequestedEnd);
+    const touchesRecentLagWindow = daysFromTodayToEnd <= ARCHIVE_REANALYSIS_LAG_DAYS;
+    if (touchesRecentLagWindow) {
+      let archiveHasRecentNulls = !rawArchive;
+      if (rawArchive) {
+        const preliminary = parseOpenMeteoResponse(rawArchive, "archive", fieldTzMeta.timezone);
+        const recentLagStart = addCalendarDays(fieldToday, -ARCHIVE_REANALYSIS_LAG_DAYS);
+        const recentHours = preliminary.hourly.filter(
+          (h2) => compareDateStrings(h2.localDate, startDateStr) >= 0 && compareDateStrings(h2.localDate, effectiveRequestedEnd) <= 0 && compareDateStrings(h2.localDate, recentLagStart) >= 0 && h2.timestampUtc <= nowUtcSec
+        );
+        archiveHasRecentNulls = recentHours.length === 0 || recentHours.some(
+          (h2) => h2.temperature === null || h2.humidity === null || h2.precipitation === null
+        );
+      }
+      if (archiveHasRecentNulls) {
+        const pastDaysToBackfill = Math.min(
+          MAX_FORECAST_PAST_DAYS,
+          Math.max(7, diffCalendarDays(fieldToday, startDateStr) + 1)
+        );
+        const cappedPastDays = Math.min(14, pastDaysToBackfill);
+        const backfillParams = new URLSearchParams({
+          ...baseParams,
+          past_days: String(cappedPastDays),
+          forecast_days: "1"
+        });
+        try {
+          rawForecast = await fetchJsonWithRetry(
+            `${FORECAST_URL}?${backfillParams.toString()}`,
+            "forecast",
+            {
+              ...fetchOpts,
+              periodStart: addCalendarDays(fieldToday, -cappedPastDays),
+              periodEnd: effectiveRequestedEnd
+            }
+          );
+          if (!rawArchive) {
+            fieldTzMeta = extractTimezoneMetadata(rawForecast);
+            fieldToday = getTodayInTimezone(fieldTzMeta.timezone, nowMs);
+            if (compareDateStrings(effectiveRequestedEnd, fieldToday) > 0) {
+              effectiveRequestedEnd = fieldToday;
+            }
+            warnings.push({
+              code: "ARCHIVE_SOURCE_UNAVAILABLE",
+              source: "archive",
+              periodStart: startDateStr,
+              periodEnd: effectiveRequestedEnd,
+              details: archiveError?.message
+            });
+          } else {
+            warnings.push({
+              code: "ARCHIVE_DELAY_GAP",
+              source: "archive",
+              periodStart: addCalendarDays(fieldToday, -ARCHIVE_REANALYSIS_LAG_DAYS),
+              periodEnd: effectiveRequestedEnd
+            });
+          }
+          sourcesUsed.push("forecast");
+        } catch {
+          if (!rawArchive) {
+            throw archiveError ?? new WeatherApiError("errorFetchWeather");
+          }
+          warnings.push({
+            code: "ARCHIVE_DELAY_GAP",
+            source: "archive",
+            periodStart: addCalendarDays(fieldToday, -ARCHIVE_REANALYSIS_LAG_DAYS),
+            periodEnd: effectiveRequestedEnd
+          });
+        }
+      }
+    }
+    if (!rawArchive && !rawForecast) {
+      throw archiveError ?? new WeatherApiError("errorFetchWeather");
+    }
+  }
+  const parsedSeries = [];
+  const mergedDailyPrecip = /* @__PURE__ */ new Map();
+  let totalInvalidValues = 0;
+  let totalDuplicatesRemoved = 0;
+  if (rawArchive) {
+    const parsedArchive = parseOpenMeteoResponse(rawArchive, "archive", fieldTzMeta.timezone);
+    const archiveFiltered = parsedArchive.hourly.filter(
+      (h2) => compareDateStrings(h2.localDate, fieldToday) <= 0
+    );
+    parsedSeries.push(archiveFiltered);
+    totalInvalidValues += parsedArchive.invalidValuesCount;
+    totalDuplicatesRemoved += parsedArchive.duplicateRecordsRemoved;
+    parsedArchive.dailyPrecipMap.forEach((val2, key) => {
+      if (compareDateStrings(key, fieldToday) <= 0) {
+        mergedDailyPrecip.set(key, val2);
+      }
+    });
+  }
+  if (rawForecast) {
+    const parsedForecast = parseOpenMeteoResponse(rawForecast, "forecast", fieldTzMeta.timezone);
+    const forecastFiltered = mode === "archive" ? parsedForecast.hourly.filter(
+      (h2) => h2.timestampUtc <= nowUtcSec && compareDateStrings(h2.localDate, fieldToday) <= 0
+    ) : parsedForecast.hourly;
+    parsedSeries.push(forecastFiltered);
+    totalInvalidValues += parsedForecast.invalidValuesCount;
+    totalDuplicatesRemoved += parsedForecast.duplicateRecordsRemoved;
+    parsedForecast.dailyPrecipMap.forEach((val2, key) => {
+      if (mode === "archive" && compareDateStrings(key, fieldToday) > 0) return;
+      const existing = mergedDailyPrecip.get(key);
+      const isHistorical = compareDateStrings(key, fieldToday) < 0;
+      if (!isHistorical || existing === void 0 || existing === null) {
+        mergedDailyPrecip.set(key, val2);
+      }
+    });
+  }
+  const merged = mergeHourlySeries(parsedSeries, { fieldToday });
+  totalDuplicatesRemoved += merged.duplicateRecordsRemoved;
+  const overallStart = contextStartDate ?? effectiveRequestedStart;
+  const overallEnd = effectiveRequestedEnd;
+  const nextAfterEnd = addCalendarDays(overallEnd, 1);
+  const rawWindowedForCheck = merged.hourly.filter(
+    (h2) => compareDateStrings(h2.localDate, overallStart) >= 0 && (compareDateStrings(h2.localDate, overallEnd) <= 0 || h2.localDate === nextAfterEnd && h2.localHour === 0 && h2.localMinute === 0)
+  );
+  const lwdResult = computeLeafWetness(
+    rawWindowedForCheck,
+    validatedLwdConfig,
+    fieldTzMeta.timezone,
+    options.sensorReadings
+  );
+  const windowedHourly = lwdResult.hourly.filter(
+    (h2) => compareDateStrings(h2.localDate, overallStart) >= 0 && compareDateStrings(h2.localDate, overallEnd) <= 0
+  ).map((h2) => ({
+    ...h2,
+    isContextPeriod: compareDateStrings(h2.localDate, effectiveRequestedStart) < 0
+  }));
+  const finalLwd = computeLeafWetness(
+    windowedHourly,
+    validatedLwdConfig,
+    fieldTzMeta.timezone,
+    options.sensorReadings
+  );
+  const finalHourly = finalLwd.hourly.map((h2) => ({
+    ...h2,
+    isContextPeriod: compareDateStrings(h2.localDate, effectiveRequestedStart) < 0
+  }));
+  const { missingHoursCount, missingRanges } = detectMissingHours(finalHourly);
+  if (missingHoursCount > 0) {
+    warnings.push({
+      code: "MISSING_HOURS",
+      count: missingHoursCount,
+      periodStart: utcSecondsToFieldLocal(
+        Math.floor(Date.parse(missingRanges[0].startUtcIso) / 1e3),
+        fieldTzMeta.timezone
+      ).localDate,
+      periodEnd: utcSecondsToFieldLocal(
+        Math.floor(Date.parse(missingRanges[missingRanges.length - 1].endUtcIso) / 1e3),
+        fieldTzMeta.timezone
+      ).localDate
+    });
+  }
+  const aggregated = buildDailyAggregates(lwdResult.hourly, {
+    fieldTimeZone: fieldTzMeta.timezone,
+    apiDailyPrecipMap: mergedDailyPrecip,
+    requestedStartDate: effectiveRequestedStart,
+    dailyLwdSummaries: finalLwd.dailySummaries
+  });
+  const daily = aggregated.daily.filter(
+    (d) => compareDateStrings(d.localDate, overallStart) >= 0 && compareDateStrings(d.localDate, overallEnd) <= 0
+  );
+  const rain = aggregated.rain.filter(
+    (r2) => compareDateStrings(r2.localDate, overallStart) >= 0 && compareDateStrings(r2.localDate, overallEnd) <= 0
+  );
+  warnings.push(...aggregated.warnings);
+  const totalExpectedHours = daily.reduce((sum, d) => sum + d.expectedHours, 0);
+  const totalObservedHours = daily.reduce((sum, d) => sum + d.observedHours, 0);
+  const totalValidCoreHours = daily.reduce((sum, d) => sum + d.validCoreHours, 0);
+  const completenessPercent = totalExpectedHours > 0 ? Math.round(Math.min(100, totalValidCoreHours / totalExpectedHours * 100) * 10) / 10 : 0;
+  const insufficientDataDays = daily.filter(
+    (d) => d.isLwdIncomplete || Object.values(d.modelDataStatus).some((s2) => s2 === "insufficient_data")
+  );
+  if (insufficientDataDays.length > 0) {
+    warnings.push({
+      code: "INCOMPLETE_DATA",
+      count: insufficientDataDays.length,
+      periodStart: insufficientDataDays[0].localDate,
+      periodEnd: insufficientDataDays[insufficientDataDays.length - 1].localDate
+    });
+  }
+  const contextPeriod = contextStartDate && compareDateStrings(contextStartDate, effectiveRequestedStart) < 0 ? {
+    startDate: contextStartDate,
+    endDate: addCalendarDays(effectiveRequestedStart, -1)
+  } : null;
+  const meta = {
+    timezone: fieldTzMeta.timezone,
+    timezoneAbbreviation: fieldTzMeta.timezoneAbbreviation,
+    utcOffsetSeconds: fieldTzMeta.utcOffsetSeconds,
+    latitude: lat,
+    longitude: lon,
+    sourcesUsed,
+    fetchedAtUtc: new Date(nowMs).toISOString(),
+    fieldToday,
+    contextPeriod,
+    requestedPeriod: {
+      startDate: effectiveRequestedStart,
+      endDate: effectiveRequestedEnd
+    },
+    leafWetnessConfig: finalLwd.config,
+    units: {
+      temperature: "\xB0C",
+      humidity: "%",
+      dewPoint: "\xB0C",
+      precipitation: "mm",
+      rain: "mm",
+      windSpeed: "km/h",
+      windGusts: "km/h",
+      shortwaveRadiation: "W/m\xB2",
+      vapourPressureDeficit: "kPa"
+    },
+    qualitySummary: {
+      totalExpectedHours,
+      totalObservedHours,
+      totalValidCoreHours,
+      completenessPercent,
+      duplicateRecordsRemoved: totalDuplicatesRemoved,
+      missingHoursCount,
+      missingRanges,
+      invalidValuesCount: totalInvalidValues,
+      insufficientDataDaysCount: insufficientDataDays.length,
+      precipitationMismatchDays: aggregated.precipitationMismatchDays.filter(
+        (d) => compareDateStrings(d, overallEnd) <= 0
+      )
+    },
+    warnings
+  };
+  return {
+    daily,
+    hourly: finalHourly,
+    rain,
+    wetPeriods: finalLwd.wetPeriods,
+    meta
+  };
+}
+function dateToLocalKey(d) {
+  return `${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function extractSuitableSprayHours(hourlyData) {
+  const suitableHours = {};
+  for (const hour of hourlyData) {
+    const dateKey = hour.localDate ? formatCalendarDateDDMMYYYY(hour.localDate) : formatCalendarDateDDMMYYYY(dateToLocalKey(hour.date));
+    if (!suitableHours[dateKey]) {
+      suitableHours[dateKey] = [];
+    }
+    if (hour.temperature === null || hour.windspeed === null || hour.precipitation === null) {
+      continue;
+    }
+    const isGoodTemp = hour.temperature >= 10 && hour.temperature <= 28;
+    const isLowWind = hour.windspeed <= 15;
+    const noRain = hour.precipitation === 0;
+    if (isGoodTemp && isLowWind && noRain) {
+      const timeLabel = hour.localTimeLabel || `${String(hour.hour).padStart(2, "0")}:00`;
+      suitableHours[dateKey].push(timeLabel);
+    }
+  }
+  return suitableHours;
+}
+
+// shared/tomato-forecaster-core/services/tomcastEngine.ts
+var TOMCAST_DISEASES = [
+  "Alternaria solani",
+  "Septoria lycopersici",
+  "Colletotrichum spp."
+];
+var TOMCAST_STRATEGY_PRESETS = {
+  intensive: { first: 35, subsequent: 15 },
+  standard: { first: 35, subsequent: 20 },
+  less_intensive: { first: 35, subsequent: 25 }
+};
+var DEFAULT_TOMCAST_CONFIG = {
+  strategy: "intensive",
+  firstApplicationThreshold: 35,
+  subsequentApplicationThreshold: 15,
+  dayBoundary: "midnight",
+  cropPlantingDate: void 0,
+  lastTomcastApplicationDate: void 0,
+  initialAccumulatedDSV: null
+};
+var TOMCAST_MATRIX_CELSIUS = [
+  {
+    minTempC: 13,
+    maxTempC: 17,
+    labelC: "13\u201317 \xB0C",
+    ranges: [
+      { dsv: 0, minHours: 0, maxHours: 6 },
+      { dsv: 1, minHours: 7, maxHours: 15 },
+      { dsv: 2, minHours: 16, maxHours: 20 },
+      { dsv: 3, minHours: 21, maxHours: null }
+    ]
+  },
+  {
+    minTempC: 18,
+    maxTempC: 20,
+    labelC: "18\u201320 \xB0C",
+    ranges: [
+      { dsv: 0, minHours: 0, maxHours: 3 },
+      { dsv: 1, minHours: 4, maxHours: 8 },
+      { dsv: 2, minHours: 9, maxHours: 15 },
+      { dsv: 3, minHours: 16, maxHours: 22 },
+      { dsv: 4, minHours: 23, maxHours: null }
+    ]
+  },
+  {
+    minTempC: 21,
+    maxTempC: 25,
+    labelC: "21\u201325 \xB0C",
+    ranges: [
+      { dsv: 0, minHours: 0, maxHours: 2 },
+      { dsv: 1, minHours: 3, maxHours: 5 },
+      { dsv: 2, minHours: 6, maxHours: 12 },
+      { dsv: 3, minHours: 13, maxHours: 20 },
+      { dsv: 4, minHours: 21, maxHours: null }
+    ]
+  },
+  {
+    minTempC: 26,
+    maxTempC: 29,
+    labelC: "26\u201329 \xB0C",
+    ranges: [
+      { dsv: 0, minHours: 0, maxHours: 3 },
+      { dsv: 1, minHours: 4, maxHours: 8 },
+      { dsv: 2, minHours: 9, maxHours: 15 },
+      { dsv: 3, minHours: 16, maxHours: 22 },
+      { dsv: 4, minHours: 23, maxHours: null }
+    ]
+  }
+];
+var TOMCAST_MIN_TEMP_C = 13;
+var TOMCAST_MAX_TEMP_C = 29;
+var TOMCAST_MAX_DAILY_DSV = 4;
+function roundTo3(value, decimals = 2) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function isTomcastDisease(disease) {
+  return TOMCAST_DISEASES.includes(disease);
+}
+function normalizeAndValidateTomcastConfig(partial) {
+  const strategy = partial?.strategy && ["intensive", "standard", "less_intensive", "custom"].includes(partial.strategy) ? partial.strategy : DEFAULT_TOMCAST_CONFIG.strategy;
+  const presetThresholds = strategy !== "custom" ? TOMCAST_STRATEGY_PRESETS[strategy] : null;
+  const firstApplicationThreshold = strategy === "custom" ? Number(partial?.firstApplicationThreshold ?? DEFAULT_TOMCAST_CONFIG.firstApplicationThreshold) : presetThresholds.first;
+  const subsequentApplicationThreshold = strategy === "custom" ? Number(
+    partial?.subsequentApplicationThreshold ?? DEFAULT_TOMCAST_CONFIG.subsequentApplicationThreshold
+  ) : presetThresholds.subsequent;
+  if (!Number.isFinite(firstApplicationThreshold) || firstApplicationThreshold < 1 || firstApplicationThreshold > 200 || !Number.isFinite(subsequentApplicationThreshold) || subsequentApplicationThreshold < 1 || subsequentApplicationThreshold > 200) {
+    throw new WeatherApiError(
+      "errorInvalidTomcastThresholds",
+      "TOMCAST DSV thresholds must be finite positive numbers between 1 and 200."
+    );
+  }
+  const dayBoundary = partial?.dayBoundary === "cornell_11am" ? "cornell_11am" : "midnight";
+  const cropPlantingDate = partial?.cropPlantingDate && partial.cropPlantingDate.trim() !== "" ? partial.cropPlantingDate.trim() : void 0;
+  if (cropPlantingDate && !isValidDateString(cropPlantingDate)) {
+    throw new WeatherApiError("errorInvalidDates", `Invalid cropPlantingDate: ${cropPlantingDate}`);
+  }
+  const lastTomcastApplicationDate = partial?.lastTomcastApplicationDate && partial.lastTomcastApplicationDate.trim() !== "" ? partial.lastTomcastApplicationDate.trim() : void 0;
+  if (lastTomcastApplicationDate && !isValidDateString(lastTomcastApplicationDate)) {
+    throw new WeatherApiError(
+      "errorInvalidDates",
+      `Invalid lastTomcastApplicationDate: ${lastTomcastApplicationDate}`
+    );
+  }
+  let initialAccumulatedDSV = null;
+  if (partial?.initialAccumulatedDSV !== void 0 && partial.initialAccumulatedDSV !== null && String(partial.initialAccumulatedDSV) !== "") {
+    const parsedInitial = Number(partial.initialAccumulatedDSV);
+    if (!Number.isFinite(parsedInitial) || parsedInitial < 0 || parsedInitial > 500) {
+      throw new WeatherApiError(
+        "errorInvalidInitialDsv",
+        "Initial accumulated DSV must be a non-negative number (0..500)."
+      );
+    }
+    initialAccumulatedDSV = roundTo3(parsedInitial, 1);
+  }
+  return {
+    strategy,
+    firstApplicationThreshold: Math.round(firstApplicationThreshold),
+    subsequentApplicationThreshold: Math.round(subsequentApplicationThreshold),
+    dayBoundary,
+    cropPlantingDate,
+    lastTomcastApplicationDate,
+    initialAccumulatedDSV
+  };
+}
+function classifyThresholdProgressStatus(accumulatedDSV, activeThreshold, options) {
+  const progress = activeThreshold > 0 ? accumulatedDSV / activeThreshold * 100 : 0;
+  if (progress >= 100) {
+    return "reached";
+  }
+  if (options?.baselineUnknown) {
+    return "unknown_baseline";
+  }
+  if (progress >= 80) {
+    return "approaching";
+  }
+  if (progress >= 50) {
+    return "accumulating";
+  }
+  if (options?.isIncompleteAccumulation) {
+    return "incomplete";
+  }
+  return "far";
+}
+function calculateDailyDSV(input) {
+  const base = {
+    periodDate: input.periodDate,
+    dayBoundary: input.dayBoundary,
+    wetHours: input.wetHours,
+    meanWetTemperature: input.meanWetTemperature !== null && Number.isFinite(input.meanWetTemperature) ? roundTo3(input.meanWetTemperature, 2) : null,
+    dataCompleteness: roundTo3(input.dataCompleteness, 1),
+    unknownWetnessHours: input.unknownWetnessHours,
+    wetnessMethod: input.wetnessMethod,
+    provenance: input.provenance,
+    isForecast: input.isForecast
+  };
+  if (input.observedHours <= 0) {
+    return {
+      ...base,
+      roundedWetTemperature: null,
+      dsv: null,
+      status: "unknown",
+      outsideModelRange: false
+    };
+  }
+  const hasMissingData = input.isIncomplete || input.unknownWetnessHours > 0 || input.observedHours < input.expectedHours || input.wetHours > 0 && base.meanWetTemperature === null;
+  if (hasMissingData) {
+    const rounded = base.meanWetTemperature !== null ? Math.round(base.meanWetTemperature) : null;
+    const isOutOfRange = input.wetHours > 0 && rounded !== null && (rounded < TOMCAST_MIN_TEMP_C || rounded > TOMCAST_MAX_TEMP_C);
+    return {
+      ...base,
+      roundedWetTemperature: rounded,
+      dsv: null,
+      status: "incomplete",
+      outsideModelRange: isOutOfRange
+    };
+  }
+  if (input.wetHours <= 0) {
+    return {
+      ...base,
+      roundedWetTemperature: null,
+      dsv: 0,
+      status: "ok",
+      outsideModelRange: false
+    };
+  }
+  const roundedWetTemp = Math.round(base.meanWetTemperature);
+  if (roundedWetTemp < TOMCAST_MIN_TEMP_C || roundedWetTemp > TOMCAST_MAX_TEMP_C) {
+    return {
+      ...base,
+      roundedWetTemperature: roundedWetTemp,
+      dsv: null,
+      status: "outside_model_range",
+      outsideModelRange: true
+    };
+  }
+  const band = TOMCAST_MATRIX_CELSIUS.find(
+    (row) => roundedWetTemp >= row.minTempC && roundedWetTemp <= row.maxTempC
+  );
+  if (!band) {
+    return {
+      ...base,
+      roundedWetTemperature: roundedWetTemp,
+      dsv: null,
+      status: "outside_model_range",
+      outsideModelRange: true
+    };
+  }
+  const matchedRange = band.ranges.find(
+    (r2) => input.wetHours >= r2.minHours && (r2.maxHours === null || input.wetHours <= r2.maxHours)
+  );
+  const dsv = matchedRange ? Math.min(TOMCAST_MAX_DAILY_DSV, matchedRange.dsv) : 0;
+  return {
+    ...base,
+    roundedWetTemperature: roundedWetTemp,
+    dsv,
+    status: "ok",
+    outsideModelRange: false
+  };
+}
+function buildTomcastDailyPeriods(hourly, dayBoundary, fieldTimeZone = "UTC", fieldToday) {
+  if (!hourly || hourly.length === 0) return [];
+  const sorted = [...hourly].sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const buckets = /* @__PURE__ */ new Map();
+  for (const h2 of sorted) {
+    const periodDate = dayBoundary === "cornell_11am" && h2.localHour >= 11 ? addCalendarDays(h2.localDate, 1) : h2.localDate;
+    let list = buckets.get(periodDate);
+    if (!list) {
+      list = [];
+      buckets.set(periodDate, list);
+    }
+    list.push(h2);
+  }
+  const periodDates = Array.from(buckets.keys()).sort(compareDateStrings);
+  const results = [];
+  for (const periodDate of periodDates) {
+    const hours = buckets.get(periodDate);
+    const expectedHours = getExpectedHoursInLocalDay(periodDate, fieldTimeZone);
+    const observedHours = hours.length;
+    const missingHours = Math.max(0, expectedHours - observedHours);
+    let wetHours = 0;
+    let wetTempSum = 0;
+    let wetTempCount = 0;
+    let unknownObserved = 0;
+    let validKnownHours = 0;
+    let wetHoursMissingTemp = 0;
+    let sensorHours = 0;
+    let archiveHours = 0;
+    let forecastFutureHours = 0;
+    for (const h2 of hours) {
+      if (h2.measurementSource === "confirmed_sensor_measurement") {
+        sensorHours++;
+      } else if (h2.source === "archive") {
+        archiveHours++;
+      } else {
+        if (fieldToday && compareDateStrings(h2.localDate, fieldToday) >= 0) {
+          forecastFutureHours++;
+        } else {
+          archiveHours++;
+        }
+      }
+      if (h2.leafWetnessState === "wet") {
+        wetHours++;
+        if (h2.temperature !== null && Number.isFinite(h2.temperature)) {
+          wetTempSum += h2.temperature;
+          wetTempCount++;
+          validKnownHours++;
+        } else {
+          wetHoursMissingTemp++;
+        }
+      } else if (h2.leafWetnessState === "dry") {
+        validKnownHours++;
+      } else {
+        unknownObserved++;
+      }
+    }
+    const unknownWetnessHours = unknownObserved + missingHours;
+    const dataCompleteness = roundTo3(
+      Math.min(100, validKnownHours / Math.max(1, expectedHours) * 100),
+      1
+    );
+    const isIncomplete = unknownWetnessHours > 0 || wetHoursMissingTemp > 0;
+    let provenance = "historical_model";
+    if (sensorHours === observedHours && observedHours > 0) {
+      provenance = "confirmed_sensor";
+    } else if (forecastFutureHours > 0 && archiveHours === 0 && sensorHours === 0) {
+      provenance = "forecast_model";
+    } else if (forecastFutureHours > 0 && (archiveHours > 0 || sensorHours > 0) || sensorHours > 0 && archiveHours > 0) {
+      provenance = "mixed";
+    }
+    const isForecast = fieldToday !== void 0 ? compareDateStrings(periodDate, fieldToday) >= 0 && forecastFutureHours > 0 : hours.some((h2) => h2.source === "forecast");
+    const wetnessMethod = hours[0]?.wetnessMethod ?? "rh90";
+    results.push({
+      periodDate,
+      dayBoundary,
+      wetHours,
+      meanWetTemperature: wetTempCount > 0 ? roundTo3(wetTempSum / wetTempCount, 2) : null,
+      unknownWetnessHours,
+      expectedHours,
+      observedHours,
+      dataCompleteness,
+      isIncomplete,
+      wetnessMethod,
+      provenance,
+      isForecast
+    });
+  }
+  return results;
+}
+function calculateAccumulatedDSV(dailyResults, options) {
+  if (dailyResults.length === 0) return [];
+  const firstBoundary = dailyResults[0].dayBoundary;
+  for (const d of dailyResults) {
+    if (d.dayBoundary !== firstBoundary) {
+      throw new WeatherApiError(
+        "errorMixedTomcastDayBoundary",
+        `Cannot mix TOMCAST day boundaries (${firstBoundary} and ${d.dayBoundary}) in a single accumulation.`
+      );
+    }
+  }
+  const sorted = [...dailyResults].sort(
+    (a, b) => compareDateStrings(a.periodDate, b.periodDate)
+  );
+  const actualApps = new Set(options.actualApplicationDates ?? []);
+  if (options.lastActualApplicationDate) {
+    actualApps.add(options.lastActualApplicationDate);
+  }
+  const subsequentThreshold = Math.max(1, options.activeThreshold);
+  const initialThreshold = Math.max(
+    1,
+    options.firstApplicationThreshold ?? options.activeThreshold
+  );
+  let cycleDSV = options.initialCycleDSV ?? 0;
+  let seasonDSV = options.initialSeasonDSV ?? cycleDSV;
+  let cycleIncomplete = Boolean(options.baselineUnknown);
+  let hadExecutedSprayInSeries = false;
+  const accumulated = [];
+  for (const day of sorted) {
+    const isSeasonActive = !options.seasonStartDate || compareDateStrings(day.periodDate, options.seasonStartDate) >= 0;
+    const isCycleActive = options.trackHistoricalCycles ? isSeasonActive : !options.cycleStartDate || compareDateStrings(day.periodDate, options.cycleStartDate) >= 0;
+    const isAppDay = actualApps.has(day.periodDate);
+    const knownContribution = day.dsv !== null ? day.dsv : 0;
+    if (isSeasonActive) {
+      seasonDSV = roundTo3(seasonDSV + knownContribution, 1);
+    }
+    if (isAppDay) {
+      cycleDSV = 0;
+      cycleIncomplete = false;
+      hadExecutedSprayInSeries = true;
+    } else if (isCycleActive) {
+      cycleDSV = roundTo3(cycleDSV + knownContribution, 1);
+      if (day.status !== "ok") {
+        cycleIncomplete = true;
+      }
+    }
+    const dayThreshold = options.trackHistoricalCycles && !hadExecutedSprayInSeries ? initialThreshold : subsequentThreshold;
+    const thresholdProgress = roundTo3(cycleDSV / dayThreshold * 100, 1);
+    const barProgressPercent = Math.min(100, Math.max(0, thresholdProgress));
+    const remainingToThreshold = Math.max(0, roundTo3(dayThreshold - cycleDSV, 1));
+    const thresholdStatus = classifyThresholdProgressStatus(cycleDSV, dayThreshold, {
+      isIncompleteAccumulation: cycleIncomplete,
+      baselineUnknown: options.baselineUnknown && !isAppDay
+    });
+    accumulated.push({
+      ...day,
+      isApplicationDayUncertain: isAppDay || void 0,
+      dailyKnownDsvContribution: knownContribution,
+      cycleAccumulatedDSV: cycleDSV,
+      seasonAccumulatedDSV: seasonDSV,
+      activeThreshold: dayThreshold,
+      remainingToThreshold,
+      thresholdProgress,
+      barProgressPercent,
+      thresholdStatus,
+      isIncompleteAccumulation: cycleIncomplete
+    });
+  }
+  return accumulated;
+}
+function detectThresholdCrossing(accumulatedSeries, activeThreshold, options) {
+  const forecastStartDate = options?.forecastStartDate;
+  const cycleStartDate = options?.cycleStartDate ?? null;
+  const activeCycleSeries = cycleStartDate ? accumulatedSeries.filter((d) => compareDateStrings(d.periodDate, cycleStartDate) >= 0) : accumulatedSeries;
+  if (options?.historicalAccumulatedDSV !== void 0 && options.historicalAccumulatedDSV >= activeThreshold) {
+    const firstHistoricalCross = activeCycleSeries.find(
+      (d) => (!forecastStartDate || compareDateStrings(d.periodDate, forecastStartDate) < 0) && d.cycleAccumulatedDSV >= activeThreshold
+    );
+    return {
+      alreadyReachedBeforeForecast: true,
+      reachedInWindow: true,
+      crossingDate: firstHistoricalCross?.periodDate ?? null,
+      crossingIsForecast: false,
+      crossingDSV: firstHistoricalCross?.cycleAccumulatedDSV ?? options.historicalAccumulatedDSV,
+      activeThreshold,
+      status: "reached"
+    };
+  }
+  const crossing = activeCycleSeries.find((d) => d.cycleAccumulatedDSV >= activeThreshold);
+  if (crossing) {
+    const isForecastCross = forecastStartDate ? compareDateStrings(crossing.periodDate, forecastStartDate) >= 0 : crossing.isForecast;
+    return {
+      alreadyReachedBeforeForecast: !isForecastCross && Boolean(forecastStartDate),
+      reachedInWindow: true,
+      crossingDate: crossing.periodDate,
+      crossingIsForecast: isForecastCross,
+      crossingDSV: crossing.cycleAccumulatedDSV,
+      activeThreshold,
+      status: "reached"
+    };
+  }
+  const lastDay = activeCycleSeries[activeCycleSeries.length - 1] ?? accumulatedSeries[accumulatedSeries.length - 1];
+  const latestDSV = lastDay?.cycleAccumulatedDSV ?? options?.historicalAccumulatedDSV ?? 0;
+  return {
+    alreadyReachedBeforeForecast: false,
+    reachedInWindow: false,
+    crossingDate: null,
+    crossingIsForecast: false,
+    crossingDSV: null,
+    activeThreshold,
+    status: classifyThresholdProgressStatus(latestDSV, activeThreshold, {
+      baselineUnknown: options?.baselineUnknown,
+      isIncompleteAccumulation: options?.hasIncompleteAccumulation ?? lastDay?.isIncompleteAccumulation
+    })
+  };
+}
+function calculateTomcastForecast(params) {
+  const config2 = normalizeAndValidateTomcastConfig(params.config);
+  const selectedTomcastDiseases = params.selectedDiseases.filter(isTomcastDisease);
+  const allDailyPeriods = buildTomcastDailyPeriods(
+    params.hourly,
+    config2.dayBoundary,
+    params.fieldTimeZone,
+    params.mode === "forecast" ? params.fieldToday : void 0
+  );
+  const boundedPeriods = allDailyPeriods.filter(
+    (p) => compareDateStrings(p.periodDate, params.requestedEndDate) <= 0
+  );
+  const dailyResults = boundedPeriods.map((period) => calculateDailyDSV(period));
+  const mergedExecutedDates = Array.from(
+    new Set(
+      [
+        ...params.actualApplicationDates ?? [],
+        ...config2.lastTomcastApplicationDate ? [config2.lastTomcastApplicationDate] : []
+      ].filter(
+        (d) => Boolean(d) && isValidDateString(d) && compareDateStrings(d, params.requestedEndDate) <= 0
+      )
+    )
+  ).sort(compareDateStrings);
+  const effectiveLastAppDate = mergedExecutedDates.length > 0 ? mergedExecutedDates[mergedExecutedDates.length - 1] : void 0;
+  const effectiveConfig = {
+    ...config2,
+    ...effectiveLastAppDate ? { lastTomcastApplicationDate: effectiveLastAppDate } : {}
+  };
+  const hasLastApp = Boolean(effectiveLastAppDate);
+  const hasPlanting = Boolean(effectiveConfig.cropPlantingDate);
+  const hasManualInitial = effectiveConfig.initialAccumulatedDSV !== null && effectiveConfig.initialAccumulatedDSV !== void 0;
+  const activeThreshold = hasLastApp ? effectiveConfig.subsequentApplicationThreshold : effectiveConfig.firstApplicationThreshold;
+  let accumulationAnchorType = "unknown_baseline";
+  let cycleStartDate = null;
+  let seasonStartDate = effectiveConfig.cropPlantingDate ?? null;
+  let baselineUnknown = false;
+  let initialCycleDSV = 0;
+  const earliestAvailablePeriod = dailyResults[0]?.periodDate ?? null;
+  if (hasLastApp) {
+    accumulationAnchorType = "last_application";
+    cycleStartDate = addCalendarDays(effectiveLastAppDate, 1);
+    if (!seasonStartDate) {
+      seasonStartDate = cycleStartDate;
+    }
+    if (earliestAvailablePeriod && compareDateStrings(earliestAvailablePeriod, cycleStartDate) > 0) {
+      if (hasManualInitial) {
+        initialCycleDSV = effectiveConfig.initialAccumulatedDSV;
+      } else {
+        baselineUnknown = true;
+      }
+    }
+  } else if (hasPlanting) {
+    accumulationAnchorType = "crop_planting";
+    cycleStartDate = effectiveConfig.cropPlantingDate;
+    seasonStartDate = effectiveConfig.cropPlantingDate;
+    if (earliestAvailablePeriod && compareDateStrings(earliestAvailablePeriod, cycleStartDate) > 0) {
+      if (hasManualInitial) {
+        initialCycleDSV = effectiveConfig.initialAccumulatedDSV;
+      } else {
+        baselineUnknown = true;
+      }
+    }
+  } else if (hasManualInitial) {
+    accumulationAnchorType = "manual_initial";
+    cycleStartDate = params.requestedStartDate;
+    seasonStartDate = params.requestedStartDate;
+    initialCycleDSV = effectiveConfig.initialAccumulatedDSV;
+  } else {
+    accumulationAnchorType = "unknown_baseline";
+    cycleStartDate = params.requestedStartDate;
+    seasonStartDate = params.requestedStartDate;
+    baselineUnknown = true;
+  }
+  const effectiveSeriesStart = [
+    seasonStartDate,
+    cycleStartDate,
+    ...mergedExecutedDates,
+    params.requestedStartDate
+  ].filter((d) => Boolean(d)).sort(compareDateStrings)[0];
+  const relevantDaily = dailyResults.filter(
+    (d) => compareDateStrings(d.periodDate, effectiveSeriesStart) >= 0
+  );
+  const trackHistoricalCycles = Boolean(hasPlanting && mergedExecutedDates.length > 0);
+  const accumulatedSeries = calculateAccumulatedDSV(relevantDaily, {
+    activeThreshold,
+    firstApplicationThreshold: effectiveConfig.firstApplicationThreshold,
+    initialCycleDSV,
+    initialSeasonDSV: initialCycleDSV,
+    cycleStartDate,
+    seasonStartDate,
+    lastActualApplicationDate: effectiveLastAppDate ?? null,
+    actualApplicationDates: mergedExecutedDates,
+    baselineUnknown,
+    trackHistoricalCycles
+  });
+  const forecastBoundaryDate = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  const historicalDays = forecastBoundaryDate ? accumulatedSeries.filter(
+    (d) => compareDateStrings(d.periodDate, forecastBoundaryDate) < 0
+  ) : accumulatedSeries;
+  const forecastDays = forecastBoundaryDate ? accumulatedSeries.filter(
+    (d) => compareDateStrings(d.periodDate, forecastBoundaryDate) >= 0
+  ) : [];
+  const lastHistoricalDay = historicalDays[historicalDays.length - 1];
+  const lastOverallDay = accumulatedSeries[accumulatedSeries.length - 1];
+  const historicalAccumulatedDSV = lastHistoricalDay ? lastHistoricalDay.cycleAccumulatedDSV : initialCycleDSV;
+  const forecastAddedDSV = roundTo3(
+    forecastDays.reduce((sum, d) => {
+      if (cycleStartDate && compareDateStrings(d.periodDate, cycleStartDate) < 0) return sum;
+      if (d.isApplicationDayUncertain) return sum;
+      return sum + d.dailyKnownDsvContribution;
+    }, 0),
+    1
+  );
+  const projectedTotalCycleDSV = lastOverallDay ? lastOverallDay.cycleAccumulatedDSV : historicalAccumulatedDSV;
+  const seasonAccumulatedDSV = lastOverallDay ? lastOverallDay.seasonAccumulatedDSV : historicalAccumulatedDSV;
+  const historicalIncomplete = baselineUnknown || historicalDays.some(
+    (d) => (!cycleStartDate || compareDateStrings(d.periodDate, cycleStartDate) >= 0) && !d.isApplicationDayUncertain && d.status !== "ok"
+  );
+  const overallIncomplete = baselineUnknown || Boolean(lastOverallDay?.isIncompleteAccumulation);
+  const historicalThresholdProgress = roundTo3(
+    historicalAccumulatedDSV / activeThreshold * 100,
+    1
+  );
+  const projectedThresholdProgress = roundTo3(
+    projectedTotalCycleDSV / activeThreshold * 100,
+    1
+  );
+  const remainingFromHistorical = Math.max(
+    0,
+    roundTo3(activeThreshold - historicalAccumulatedDSV, 1)
+  );
+  const remainingFromProjected = Math.max(
+    0,
+    roundTo3(activeThreshold - projectedTotalCycleDSV, 1)
+  );
+  const currentStatus = classifyThresholdProgressStatus(
+    historicalAccumulatedDSV,
+    activeThreshold,
+    {
+      baselineUnknown,
+      isIncompleteAccumulation: historicalIncomplete
+    }
+  );
+  const projectedStatus = classifyThresholdProgressStatus(
+    projectedTotalCycleDSV,
+    activeThreshold,
+    {
+      baselineUnknown,
+      isIncompleteAccumulation: overallIncomplete
+    }
+  );
+  const thresholdCrossing = detectThresholdCrossing(accumulatedSeries, activeThreshold, {
+    forecastStartDate: forecastBoundaryDate,
+    cycleStartDate,
+    historicalAccumulatedDSV: forecastBoundaryDate ? historicalAccumulatedDSV : void 0,
+    baselineUnknown,
+    hasIncompleteAccumulation: overallIncomplete
+  });
+  const displaySeries = accumulatedSeries.filter(
+    (d) => compareDateStrings(d.periodDate, params.requestedStartDate) >= 0 && compareDateStrings(d.periodDate, params.requestedEndDate) <= 0
+  );
+  let conditionalScenario = null;
+  if (params.conditionalAssumedApplicationDate && isValidDateString(params.conditionalAssumedApplicationDate)) {
+    const assumedDate = params.conditionalAssumedApplicationDate;
+    const condSeries = calculateAccumulatedDSV(relevantDaily, {
+      activeThreshold: config2.subsequentApplicationThreshold,
+      initialCycleDSV,
+      initialSeasonDSV: initialCycleDSV,
+      cycleStartDate,
+      seasonStartDate,
+      lastActualApplicationDate: config2.lastTomcastApplicationDate ?? null,
+      actualApplicationDates: [assumedDate],
+      baselineUnknown
+    });
+    const postAssumed = condSeries.filter(
+      (d) => compareDateStrings(d.periodDate, assumedDate) > 0
+    );
+    const condCrossing = postAssumed.find(
+      (d) => d.cycleAccumulatedDSV >= config2.subsequentApplicationThreshold
+    );
+    const condLast = condSeries[condSeries.length - 1];
+    conditionalScenario = {
+      assumedApplicationDate: assumedDate,
+      dailySeries: condSeries,
+      projectedCycleDSV: condLast?.cycleAccumulatedDSV ?? 0,
+      crossingDate: condCrossing?.periodDate ?? null,
+      isConditional: true
+    };
+  }
+  const activeQualityDays = accumulatedSeries.filter(
+    (d) => (!cycleStartDate || compareDateStrings(d.periodDate, cycleStartDate) >= 0) && !d.isApplicationDayUncertain
+  );
+  const completeDays = activeQualityDays.filter((d) => d.status === "ok").length;
+  const incompleteDays = activeQualityDays.filter(
+    (d) => d.status === "incomplete" || d.status === "unknown"
+  ).length;
+  const outsideModelRangeDays = activeQualityDays.filter((d) => d.outsideModelRange).length;
+  const completenessSum = activeQualityDays.reduce((s2, d) => s2 + d.dataCompleteness, 0);
+  const dataCompletenessPercent = activeQualityDays.length > 0 ? roundTo3(completenessSum / activeQualityDays.length, 1) : 0;
+  let sensorDays = 0;
+  let historicalModelDays = 0;
+  let forecastModelDays = 0;
+  for (const d of activeQualityDays) {
+    if (d.provenance === "confirmed_sensor") sensorDays++;
+    else if (d.isForecast) forecastModelDays++;
+    else historicalModelDays++;
+  }
+  const wetnessMethod = accumulatedSeries[0]?.wetnessMethod ?? params.hourly[0]?.wetnessMethod ?? "rh90";
+  return {
+    config: effectiveConfig,
+    selectedTomcastDiseases,
+    fieldTimeZone: params.fieldTimeZone,
+    dayBoundary: effectiveConfig.dayBoundary,
+    wetnessMethod,
+    cycleStartDate,
+    accumulationAnchorType,
+    baselineUnknown,
+    applicationDayUncertaintyDate: effectiveLastAppDate ?? null,
+    activeThreshold,
+    historicalAccumulatedDSV,
+    forecastAddedDSV,
+    projectedTotalCycleDSV,
+    seasonAccumulatedDSV,
+    historicalThresholdProgress,
+    projectedThresholdProgress,
+    remainingFromHistorical,
+    remainingFromProjected,
+    currentStatus,
+    projectedStatus,
+    thresholdCrossing,
+    dailySeries: accumulatedSeries,
+    displaySeries,
+    conditionalScenario,
+    qualitySummary: {
+      totalDays: activeQualityDays.length,
+      completeDays,
+      incompleteDays,
+      outsideModelRangeDays,
+      hasIncompleteAccumulation: overallIncomplete,
+      dataCompletenessPercent,
+      provenanceBreakdown: {
+        sensorDays,
+        historicalDays: historicalModelDays,
+        forecastDays: forecastModelDays
+      }
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/blitecastEngine.ts
+var BLITECAST_RH_THRESHOLD = 90;
+var BLITECAST_FIRST_SIGNAL_SV = 18;
+var BLITECAST_FIRST_SIGNAL_HYRE_DAYS = 10;
+var BLITECAST_HYRE_MAX_5D_AVG_TEMP_C = 25.5;
+var BLITECAST_HYRE_MIN_10D_RAIN_MM = 30;
+var BLITECAST_HYRE_MIN_DAILY_TEMP_C = 7.2;
+var BLITECAST_SYMPTOM_MIN_DAYS = 7;
+var BLITECAST_SYMPTOM_MAX_DAYS = 14;
+function roundTo4(value, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function normalizeAndValidateBlitecastConfig(partial) {
+  const vegetationStartDate = partial?.vegetationStartDate && partial.vegetationStartDate.trim() !== "" ? partial.vegetationStartDate.trim() : void 0;
+  if (vegetationStartDate && !isValidDateString(vegetationStartDate)) {
+    throw new WeatherApiError(
+      "errorInvalidDates",
+      `Invalid BLITECAST vegetationStartDate: ${vegetationStartDate}`
+    );
+  }
+  return {
+    vegetationStartDate,
+    confirmedLateBlightNearby: Boolean(partial?.confirmedLateBlightNearby)
+  };
+}
+function calculateWallinPeriodSV(durationHours, meanTemperatureC) {
+  const roundedTemperature = roundTo4(meanTemperatureC, 1);
+  let tempBand = "outside";
+  let kFactor = null;
+  if (roundedTemperature >= 7.2 && roundedTemperature <= 11.6) {
+    tempBand = "7.2_11.6";
+    kFactor = 4;
+  } else if (roundedTemperature >= 11.7 && roundedTemperature <= 15) {
+    tempBand = "11.7_15.0";
+    kFactor = 3;
+  } else if (roundedTemperature >= 15.1 && roundedTemperature <= 26.6) {
+    tempBand = "15.1_26.6";
+    kFactor = 2;
+  }
+  if (kFactor === null || !Number.isFinite(durationHours) || durationHours <= 0) {
+    return {
+      sv: 0,
+      roundedTemperature,
+      tempBand,
+      kFactor
+    };
+  }
+  const h2 = Math.floor(durationHours);
+  const sv = Math.max(0, Math.floor((h2 - 1) / 3) - kFactor);
+  return {
+    sv,
+    roundedTemperature,
+    tempBand,
+    kFactor
+  };
+}
+function deduplicateHourlyForBlitecast(hourly) {
+  const byTs = /* @__PURE__ */ new Map();
+  for (const h2 of hourly) {
+    if (!Number.isFinite(h2.timestampUtc)) continue;
+    const existing = byTs.get(h2.timestampUtc);
+    if (!existing) {
+      byTs.set(h2.timestampUtc, h2);
+      continue;
+    }
+    const existingValid = existing.humidity !== null && Number.isFinite(existing.humidity) && existing.temperature !== null && Number.isFinite(existing.temperature);
+    const incomingValid = h2.humidity !== null && Number.isFinite(h2.humidity) && h2.temperature !== null && Number.isFinite(h2.temperature);
+    if (!existingValid && incomingValid) {
+      byTs.set(h2.timestampUtc, h2);
+    } else if (existingValid && incomingValid) {
+      if (existing.source !== "archive" && h2.source === "archive") {
+        byTs.set(h2.timestampUtc, h2);
+      } else if (existing.source === h2.source) {
+        byTs.set(h2.timestampUtc, h2);
+      }
+    }
+  }
+  return Array.from(byTs.values()).sort((a, b) => a.timestampUtc - b.timestampUtc);
+}
+function extractWallinPeriods(hourly, options) {
+  if (!hourly || hourly.length === 0) {
+    return {
+      periods: [],
+      missingHourlyGapsCount: 0,
+      totalMissingHours: 0,
+      unknownHumidityHours: 0
+    };
+  }
+  const sorted = deduplicateHourlyForBlitecast(hourly);
+  const forecastBoundary = options?.mode === "forecast" ? options.forecastBoundaryDate : void 0;
+  const periods = [];
+  let missingHourlyGapsCount = 0;
+  let totalMissingHours = 0;
+  let unknownHumidityHours = 0;
+  let active = null;
+  let prevHour = null;
+  let prevWasMissingOrUnknown = false;
+  const finalizePeriod = (builder, isOngoing, isTruncatedEnd) => {
+    const first2 = builder.hours[0];
+    const last2 = builder.hours[builder.hours.length - 1];
+    const durationHours = builder.hours.length;
+    let tempSum = 0;
+    let validTempCount = 0;
+    let missingTempHours = 0;
+    let hasForecastHour = false;
+    for (const h2 of builder.hours) {
+      if (h2.temperature !== null && Number.isFinite(h2.temperature)) {
+        tempSum += h2.temperature;
+        validTempCount++;
+      } else {
+        missingTempHours++;
+      }
+      if (forecastBoundary) {
+        if (compareDateStrings(h2.localDate, forecastBoundary) >= 0) {
+          hasForecastHour = true;
+        }
+      } else if (h2.source === "forecast") {
+        hasForecastHour = true;
+      }
+    }
+    const hasMissingTemperature = missingTempHours > 0;
+    const meanTemperature = validTempCount > 0 ? roundTo4(tempSum / validTempCount, 2) : null;
+    let roundedTemperature = null;
+    let tempBand = "outside";
+    let kFactor = null;
+    let sv = null;
+    let status = "ok";
+    if (meanTemperature === null) {
+      status = "incomplete";
+      sv = null;
+    } else {
+      const calc = calculateWallinPeriodSV(durationHours, meanTemperature);
+      roundedTemperature = calc.roundedTemperature;
+      tempBand = calc.tempBand;
+      kFactor = calc.kFactor;
+      sv = calc.sv;
+      if (hasMissingTemperature || builder.isTruncatedStart || isTruncatedEnd) {
+        status = "incomplete";
+      }
+    }
+    periods.push({
+      id: `wallin-${first2.timestampUtc}`,
+      startTimestampUtc: first2.timestampUtc,
+      endTimestampUtc: last2.timestampUtc,
+      startLocalDate: first2.localDate,
+      startLocalTime: first2.localTimeLabel,
+      endLocalDate: last2.localDate,
+      endLocalTime: last2.localTimeLabel,
+      creditedDate: last2.localDate,
+      durationHours,
+      meanTemperature,
+      roundedTemperature,
+      tempBand,
+      kFactor,
+      sv,
+      crossesMidnight: first2.localDate !== last2.localDate,
+      isOngoing,
+      isPreliminary: isOngoing,
+      isForecast: hasForecastHour,
+      isTruncatedStart: builder.isTruncatedStart,
+      isTruncatedEnd,
+      hasMissingTemperature,
+      missingTempHours,
+      status
+    });
+  };
+  for (const h2 of sorted) {
+    if (prevHour !== null) {
+      const deltaSeconds = h2.timestampUtc - prevHour.timestampUtc;
+      if (deltaSeconds > 3660) {
+        const missingCount = Math.max(1, Math.round(deltaSeconds / 3600) - 1);
+        missingHourlyGapsCount++;
+        totalMissingHours += missingCount;
+        if (active) {
+          finalizePeriod(active, false, true);
+          active = null;
+        }
+        prevWasMissingOrUnknown = true;
+      }
+    }
+    const rhValid = h2.humidity !== null && Number.isFinite(h2.humidity);
+    if (!rhValid) {
+      unknownHumidityHours++;
+      if (active) {
+        finalizePeriod(active, false, true);
+        active = null;
+      }
+      prevWasMissingOrUnknown = true;
+    } else if (h2.humidity >= BLITECAST_RH_THRESHOLD) {
+      if (!active) {
+        active = {
+          hours: [h2],
+          isTruncatedStart: prevWasMissingOrUnknown
+        };
+      } else {
+        active.hours.push(h2);
+      }
+      prevWasMissingOrUnknown = false;
+    } else {
+      if (active) {
+        finalizePeriod(active, false, false);
+        active = null;
+      }
+      prevWasMissingOrUnknown = false;
+    }
+    prevHour = h2;
+  }
+  if (active) {
+    finalizePeriod(active, true, false);
+  }
+  return {
+    periods,
+    missingHourlyGapsCount,
+    totalMissingHours,
+    unknownHumidityHours
+  };
+}
+function calculateHyreDailySeries(daily, options) {
+  const byDate = /* @__PURE__ */ new Map();
+  for (const d of daily) {
+    if (d && isValidDateString(d.localDate)) {
+      byDate.set(d.localDate, d);
+    }
+  }
+  const forecastBoundary = options.mode === "forecast" ? options.forecastBoundaryDate : void 0;
+  const results = [];
+  let cumulativeFavorableDays = 0;
+  let consecutiveFavorableDays = 0;
+  let cursor = options.accumulationStartDate;
+  let safetyCounter = 0;
+  while (compareDateStrings(cursor, options.endDate) <= 0 && safetyCounter < 1e3) {
+    safetyCounter++;
+    let tempSum = 0;
+    let tempValidDays = 0;
+    for (let offset = -4; offset <= 0; offset++) {
+      const d = byDate.get(addCalendarDays(cursor, offset));
+      if (d && d.avgTemp !== null && Number.isFinite(d.avgTemp)) {
+        tempSum += d.avgTemp;
+        tempValidDays++;
+      }
+    }
+    const fiveDayAvgTemp = tempValidDays === 5 ? roundTo4(tempSum / 5, 2) : null;
+    let rainSum = 0;
+    let rainValidDays = 0;
+    for (let offset = -9; offset <= 0; offset++) {
+      const d = byDate.get(addCalendarDays(cursor, offset));
+      if (!d) continue;
+      const dayPrecip = d.precipitationSum !== void 0 ? d.precipitationSum : typeof d.rain === "number" && Number.isFinite(d.rain) ? d.rain : null;
+      if (dayPrecip !== null && Number.isFinite(dayPrecip)) {
+        rainSum += dayPrecip;
+        rainValidDays++;
+      }
+    }
+    const tenDayRainfallMm = rainValidDays === 10 ? roundTo4(rainSum, 2) : null;
+    const todayData = byDate.get(cursor);
+    const dailyMinTemp = todayData && todayData.minTemp !== null && Number.isFinite(todayData.minTemp) ? roundTo4(todayData.minTemp, 2) : null;
+    const isTempConditionMet = fiveDayAvgTemp !== null ? fiveDayAvgTemp < BLITECAST_HYRE_MAX_5D_AVG_TEMP_C : null;
+    const isRainConditionMet = tenDayRainfallMm !== null ? tenDayRainfallMm >= BLITECAST_HYRE_MIN_10D_RAIN_MM : null;
+    const isMinTempConditionMet = dailyMinTemp !== null ? dailyMinTemp >= BLITECAST_HYRE_MIN_DAILY_TEMP_C : null;
+    let status;
+    let isFavorable = false;
+    if (isTempConditionMet === null || isRainConditionMet === null || isMinTempConditionMet === null) {
+      status = "incomplete";
+      isFavorable = false;
+      consecutiveFavorableDays = 0;
+    } else if (isTempConditionMet && isRainConditionMet && isMinTempConditionMet) {
+      status = "favorable";
+      isFavorable = true;
+      cumulativeFavorableDays++;
+      consecutiveFavorableDays++;
+    } else {
+      status = "unfavorable";
+      isFavorable = false;
+      consecutiveFavorableDays = 0;
+    }
+    const isForecast = forecastBoundary ? compareDateStrings(cursor, forecastBoundary) >= 0 : false;
+    results.push({
+      localDate: cursor,
+      fiveDayAvgTemp,
+      tenDayRainfallMm,
+      dailyMinTemp,
+      isTempConditionMet,
+      isRainConditionMet,
+      isMinTempConditionMet,
+      isFavorable,
+      status,
+      cumulativeFavorableDays,
+      consecutiveFavorableDays,
+      isForecast
+    });
+    cursor = addCalendarDays(cursor, 1);
+  }
+  return results;
+}
+function evaluateBlitecastPostAlertMatrix(last7DaysSV, last7DaysHyreFavorableDays) {
+  const sv = Math.max(0, Math.floor(last7DaysSV));
+  const hyre = Math.max(0, Math.min(7, Math.floor(last7DaysHyreFavorableDays)));
+  const highHyreRow = hyre >= 5;
+  let level;
+  if (!highHyreRow) {
+    if (sv <= 2) level = -1;
+    else if (sv === 3) level = -1;
+    else if (sv === 4) level = 0;
+    else if (sv === 5 || sv === 6) level = 1;
+    else level = 2;
+  } else {
+    if (sv <= 2) level = -1;
+    else if (sv === 3) level = 0;
+    else if (sv === 4) level = 1;
+    else level = 2;
+  }
+  const statusMap = {
+    [-1]: "no_signal",
+    0: "warning",
+    1: "elevated_pressure",
+    2: "high_pressure"
+  };
+  const historicalIntervalMap = {
+    [-1]: null,
+    0: null,
+    1: 7,
+    2: 5
+  };
+  return {
+    level,
+    status: statusMap[level],
+    last7DaysSV: sv,
+    last7DaysHyreFavorableDays: hyre,
+    historicalSprayIntervalDays: historicalIntervalMap[level]
+  };
+}
+function calculateBlitecastForecast(params) {
+  const config2 = normalizeAndValidateBlitecastConfig(params.config);
+  const vegetationStartMissing = !config2.vegetationStartDate;
+  const effectiveStartDate = config2.vegetationStartDate ?? params.requestedStartDate;
+  const effectiveEndDate = compareDateStrings(params.requestedEndDate, effectiveStartDate) >= 0 ? params.requestedEndDate : effectiveStartDate;
+  const forecastBoundaryDate = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  const wallinExtraction = extractWallinPeriods(params.hourly, {
+    mode: params.mode,
+    forecastBoundaryDate
+  });
+  const relevantPeriods = wallinExtraction.periods.filter(
+    (p) => compareDateStrings(p.creditedDate, effectiveStartDate) >= 0 && compareDateStrings(p.creditedDate, effectiveEndDate) <= 0
+  );
+  const periodsByDate = /* @__PURE__ */ new Map();
+  for (const p of relevantPeriods) {
+    const list = periodsByDate.get(p.creditedDate);
+    if (list) list.push(p);
+    else periodsByDate.set(p.creditedDate, [p]);
+  }
+  const hyreSeries = calculateHyreDailySeries(params.daily, {
+    accumulationStartDate: effectiveStartDate,
+    endDate: effectiveEndDate,
+    mode: params.mode,
+    forecastBoundaryDate
+  });
+  const dailySeries = [];
+  let cumulativeSV = 0;
+  let firstSignalReached = false;
+  let firstSignalDate = null;
+  let firstSignalIsForecast = false;
+  let firstSignalTrigger = null;
+  let maxConsecutiveHyreDays = 0;
+  for (let i2 = 0; i2 < hyreSeries.length; i2++) {
+    const hyreDay = hyreSeries[i2];
+    const dateStr = hyreDay.localDate;
+    const dayPeriods = periodsByDate.get(dateStr) ?? [];
+    let dailySV = 0;
+    let dailyPreliminarySV = 0;
+    let hasPreliminaryPeriod = false;
+    let hasIncompletePeriod = false;
+    for (const p of dayPeriods) {
+      if (p.sv !== null) {
+        dailySV += p.sv;
+        if (p.isPreliminary) {
+          dailyPreliminarySV += p.sv;
+        }
+      }
+      if (p.isPreliminary) hasPreliminaryPeriod = true;
+      if (p.status === "incomplete") hasIncompletePeriod = true;
+    }
+    cumulativeSV += dailySV;
+    if (hyreDay.consecutiveFavorableDays > maxConsecutiveHyreDays) {
+      maxConsecutiveHyreDays = hyreDay.consecutiveFavorableDays;
+    }
+    let last7DaysSV = dailySV;
+    let last7DaysHyreFavorableDays = hyreDay.isFavorable ? 1 : 0;
+    for (let j = Math.max(0, i2 - 6); j < i2; j++) {
+      last7DaysSV += dailySeries[j].dailySV;
+      if (dailySeries[j].hyre.isFavorable) {
+        last7DaysHyreFavorableDays++;
+      }
+    }
+    const hitWallin = cumulativeSV >= BLITECAST_FIRST_SIGNAL_SV;
+    const hitHyre = hyreDay.cumulativeFavorableDays >= BLITECAST_FIRST_SIGNAL_HYRE_DAYS;
+    if (!firstSignalReached && (hitWallin || hitHyre)) {
+      firstSignalReached = true;
+      firstSignalDate = dateStr;
+      firstSignalIsForecast = hyreDay.isForecast;
+      firstSignalTrigger = hitWallin && hitHyre ? "both" : hitWallin ? "wallin_18_sv" : "hyre_10_days";
+    }
+    const matrixResult = firstSignalReached ? evaluateBlitecastPostAlertMatrix(last7DaysSV, last7DaysHyreFavorableDays) : null;
+    dailySeries.push({
+      localDate: dateStr,
+      isForecast: hyreDay.isForecast,
+      dailySV,
+      dailyPreliminarySV,
+      hasPreliminaryPeriod,
+      cumulativeSV,
+      periodsEndingToday: dayPeriods.length,
+      hyre: hyreDay,
+      last7DaysSV,
+      last7DaysHyreFavorableDays,
+      firstSignalActive: firstSignalReached,
+      matrixResult,
+      hasIncompleteData: hyreDay.status === "incomplete" || hasIncompletePeriod
+    });
+  }
+  const historicalDays = forecastBoundaryDate ? dailySeries.filter((d) => compareDateStrings(d.localDate, forecastBoundaryDate) < 0) : dailySeries;
+  const forecastDays = forecastBoundaryDate ? dailySeries.filter((d) => compareDateStrings(d.localDate, forecastBoundaryDate) >= 0) : [];
+  const lastHistorical = historicalDays[historicalDays.length - 1] ?? null;
+  const lastOverall = dailySeries[dailySeries.length - 1] ?? null;
+  const historicalCumulativeSV = lastHistorical ? lastHistorical.cumulativeSV : 0;
+  const forecastAddedSV = forecastDays.reduce((s2, d) => s2 + d.dailySV, 0);
+  const projectedCumulativeSV = lastOverall ? lastOverall.cumulativeSV : 0;
+  const wallinProgressBarPercent = Math.min(
+    100,
+    Math.max(0, roundTo4(projectedCumulativeSV / BLITECAST_FIRST_SIGNAL_SV * 100, 1))
+  );
+  const historicalHyreFavorableDays = lastHistorical ? lastHistorical.hyre.cumulativeFavorableDays : 0;
+  const projectedHyreFavorableDays = lastOverall ? lastOverall.hyre.cumulativeFavorableDays : 0;
+  const historicalConsecutiveHyreDays = lastHistorical ? lastHistorical.hyre.consecutiveFavorableDays : 0;
+  const projectedConsecutiveHyreDays = lastOverall ? lastOverall.hyre.consecutiveFavorableDays : 0;
+  const currentLast7DaysSV = lastHistorical ? lastHistorical.last7DaysSV : lastOverall?.last7DaysSV ?? 0;
+  const currentLast7DaysHyreDays = lastHistorical ? lastHistorical.last7DaysHyreFavorableDays : lastOverall?.last7DaysHyreFavorableDays ?? 0;
+  const projectedLast7DaysSV = lastOverall?.last7DaysSV ?? 0;
+  const projectedLast7DaysHyreDays = lastOverall?.last7DaysHyreFavorableDays ?? 0;
+  const firstSignalAlreadyReachedBeforeForecast = Boolean(
+    firstSignalDate && forecastBoundaryDate && compareDateStrings(firstSignalDate, forecastBoundaryDate) < 0
+  );
+  const symptomWindowStartDate = firstSignalDate ? addCalendarDays(firstSignalDate, BLITECAST_SYMPTOM_MIN_DAYS) : null;
+  const symptomWindowEndDate = firstSignalDate ? addCalendarDays(firstSignalDate, BLITECAST_SYMPTOM_MAX_DAYS) : null;
+  const currentMatrixResult = lastHistorical?.matrixResult ?? null;
+  const projectedMatrixResult = lastOverall?.matrixResult ?? null;
+  const resolveRiskStatus = (dayPoint) => {
+    if (config2.confirmedLateBlightNearby) {
+      return "confirmed_disease_alert";
+    }
+    if (!dayPoint || !dayPoint.firstSignalActive) {
+      return "pre_threshold";
+    }
+    if (dayPoint.localDate === firstSignalDate && dayPoint.matrixResult?.level === -1) {
+      return "first_signal_reached";
+    }
+    return dayPoint.matrixResult ? dayPoint.matrixResult.status : "first_signal_reached";
+  };
+  const currentRiskStatus = resolveRiskStatus(lastHistorical ?? lastOverall);
+  const projectedRiskStatus = resolveRiskStatus(lastOverall);
+  let explanationCode = "pre_threshold_monitoring";
+  if (config2.confirmedLateBlightNearby) {
+    explanationCode = "confirmed_nearby";
+  } else if (projectedMatrixResult?.level === 2) {
+    explanationCode = "high_pressure";
+  } else if (projectedMatrixResult?.level === 1) {
+    explanationCode = "elevated_pressure";
+  } else if (projectedMatrixResult?.level === 0) {
+    explanationCode = "post_alert_warning";
+  } else if (firstSignalReached) {
+    if (projectedMatrixResult && firstSignalDate !== lastOverall?.localDate) {
+      explanationCode = "post_alert_no_signal";
+    } else if (firstSignalTrigger === "both") {
+      explanationCode = "first_signal_both";
+    } else if (firstSignalTrigger === "hyre_10_days") {
+      explanationCode = "first_signal_hyre";
+    } else {
+      explanationCode = "first_signal_wallin";
+    }
+  }
+  const displaySeries = dailySeries.filter(
+    (d) => compareDateStrings(d.localDate, params.requestedStartDate) >= 0 && compareDateStrings(d.localDate, params.requestedEndDate) <= 0
+  );
+  const sortedAvailableDates = params.daily.map((d) => d.localDate).filter(isValidDateString).sort(compareDateStrings);
+  const earliestAvailableDate = sortedAvailableDates[0] ?? null;
+  const requiredHistoryStartForHyre = addCalendarDays(effectiveStartDate, -9);
+  const historyStartsAfterVegetationDate = Boolean(
+    earliestAvailableDate && compareDateStrings(earliestAvailableDate, effectiveStartDate) > 0
+  );
+  const missingHyrePreHistory = Boolean(
+    earliestAvailableDate && compareDateStrings(earliestAvailableDate, requiredHistoryStartForHyre) > 0
+  );
+  const incompleteHyreDaysCount = dailySeries.filter(
+    (d) => d.hyre.status === "incomplete"
+  ).length;
+  const incompleteWallinPeriodsCount = relevantPeriods.filter(
+    (p) => p.status === "incomplete"
+  ).length;
+  const hasOngoingPreliminaryPeriod = relevantPeriods.some((p) => p.isOngoing);
+  const warnings = [];
+  if (vegetationStartMissing) warnings.push("VEGETATION_START_MISSING");
+  if (historyStartsAfterVegetationDate || missingHyrePreHistory) {
+    warnings.push("INCOMPLETE_HISTORY_COVERAGE");
+  }
+  if (wallinExtraction.missingHourlyGapsCount > 0 || wallinExtraction.unknownHumidityHours > 0 || incompleteWallinPeriodsCount > 0) {
+    warnings.push("MISSING_HOURLY_DATA");
+  }
+  if (incompleteHyreDaysCount > 0) {
+    warnings.push("INCOMPLETE_HYRE_WINDOW");
+  }
+  if (hasOngoingPreliminaryPeriod) {
+    warnings.push("ONGOING_PRELIMINARY_PERIOD");
+  }
+  const hasIncompleteHistory = vegetationStartMissing || historyStartsAfterVegetationDate || missingHyrePreHistory || wallinExtraction.missingHourlyGapsCount > 0 || wallinExtraction.unknownHumidityHours > 0 || incompleteHyreDaysCount > 0 || incompleteWallinPeriodsCount > 0;
+  const lastHumidityPeriod = relevantPeriods.length > 0 ? relevantPeriods[relevantPeriods.length - 1] : wallinExtraction.periods.length > 0 ? wallinExtraction.periods[wallinExtraction.periods.length - 1] : null;
+  return {
+    config: config2,
+    fieldTimeZone: params.fieldTimeZone,
+    effectiveStartDate,
+    vegetationStartMissing,
+    confirmedLateBlightNearby: Boolean(config2.confirmedLateBlightNearby),
+    wallinThresholdSV: BLITECAST_FIRST_SIGNAL_SV,
+    hyreThresholdDays: BLITECAST_FIRST_SIGNAL_HYRE_DAYS,
+    historicalCumulativeSV,
+    forecastAddedSV,
+    projectedCumulativeSV,
+    wallinProgressBarPercent,
+    historicalHyreFavorableDays,
+    projectedHyreFavorableDays,
+    historicalConsecutiveHyreDays,
+    projectedConsecutiveHyreDays,
+    maxConsecutiveHyreDays,
+    currentLast7DaysSV,
+    currentLast7DaysHyreDays,
+    projectedLast7DaysSV,
+    projectedLast7DaysHyreDays,
+    firstSignalReached,
+    firstSignalAlreadyReachedBeforeForecast,
+    firstSignalDate,
+    firstSignalIsForecast,
+    firstSignalTrigger,
+    symptomWindowStartDate,
+    symptomWindowEndDate,
+    currentMatrixResult,
+    projectedMatrixResult,
+    currentRiskStatus,
+    projectedRiskStatus,
+    explanationCode,
+    lastHumidityPeriod,
+    wallinPeriods: relevantPeriods,
+    dailySeries,
+    displaySeries,
+    qualitySummary: {
+      hasIncompleteHistory,
+      historyStartsAfterVegetationDate,
+      earliestAvailableDate,
+      missingHourlyGapsCount: wallinExtraction.missingHourlyGapsCount,
+      totalMissingHours: wallinExtraction.totalMissingHours,
+      unknownHumidityHours: wallinExtraction.unknownHumidityHours,
+      incompleteHyreDaysCount,
+      incompleteWallinPeriodsCount,
+      hasOngoingPreliminaryPeriod,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/bacterialSpotEngine.ts
+var BACTERIAL_SPOT_THRESHOLD_PRESETS = [
+  0.05,
+  0.1,
+  0.15,
+  0.25
+];
+var DEFAULT_BACTERIAL_SPOT_CONFIG = {
+  threshold: 0.15,
+  // Default experimental starting threshold
+  vegetationStartDate: void 0,
+  lastConfirmedApplicationDate: void 0
+};
+var BACTERIAL_SPOT_SOURCES = [
+  "Marcuzzo, Fernandes & Becker (2009), DOI: 10.1590/S0100-54052009000300013",
+  "Validation of a forecast system for tomato bacterial spot (2015), DOI: 10.1590/0100-5405/1918",
+  "UC IPM Tomato Pest Management Guidelines"
+];
+var MODEL_MIN_TEMP_C = 8;
+var MODEL_MAX_TEMP_C = 32;
+var EXP_MIN_TEMP_C = 15;
+var EXP_MAX_TEMP_C = 30;
+var EXP_MIN_WET_HOURS = 6;
+var EXP_MAX_WET_HOURS = 48;
+function roundTo5(value, decimals = 6) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function normalizeAndValidateBacterialSpotConfig(partial) {
+  const rawThreshold = partial?.threshold ?? DEFAULT_BACTERIAL_SPOT_CONFIG.threshold;
+  const threshold = BACTERIAL_SPOT_THRESHOLD_PRESETS.includes(Number(rawThreshold)) ? Number(rawThreshold) : DEFAULT_BACTERIAL_SPOT_CONFIG.threshold;
+  const vegetationStartDate = partial?.vegetationStartDate && partial.vegetationStartDate.trim() !== "" ? partial.vegetationStartDate.trim() : void 0;
+  if (vegetationStartDate && !isValidDateString(vegetationStartDate)) {
+    throw new WeatherApiError(
+      "errorInvalidDates",
+      `Invalid bacterial spot vegetationStartDate: ${vegetationStartDate}`
+    );
+  }
+  const lastConfirmedApplicationDate = partial?.lastConfirmedApplicationDate && partial.lastConfirmedApplicationDate.trim() !== "" ? partial.lastConfirmedApplicationDate.trim() : void 0;
+  if (lastConfirmedApplicationDate && !isValidDateString(lastConfirmedApplicationDate)) {
+    throw new WeatherApiError(
+      "errorInvalidDates",
+      `Invalid bacterial spot lastConfirmedApplicationDate: ${lastConfirmedApplicationDate}`
+    );
+  }
+  return {
+    threshold,
+    vegetationStartDate,
+    lastConfirmedApplicationDate
+  };
+}
+function calculateDailyMarcuzzoSE(meanTempC, leafWetnessHours, options) {
+  if (options?.isIncomplete || meanTempC === null || leafWetnessHours === null || !Number.isFinite(meanTempC) || !Number.isFinite(leafWetnessHours) || leafWetnessHours < 0) {
+    return {
+      se: null,
+      outsideModelRange: false,
+      isExtrapolated: false,
+      status: "incomplete"
+    };
+  }
+  if (meanTempC <= MODEL_MIN_TEMP_C || meanTempC >= MODEL_MAX_TEMP_C) {
+    return {
+      se: 0,
+      outsideModelRange: true,
+      isExtrapolated: false,
+      status: "outside_model_range"
+    };
+  }
+  if (leafWetnessHours === 0) {
+    return {
+      se: 0,
+      outsideModelRange: false,
+      isExtrapolated: false,
+      status: "ok"
+    };
+  }
+  const rawSE = 1538e-7 * Math.pow(meanTempC - 8, 2.4855647) * Math.pow(32 - meanTempC, 0.7091962) * (0.64289 / (1 + 21.26122 * Math.exp(-0.12435 * leafWetnessHours)));
+  if (!Number.isFinite(rawSE) || rawSE < 0) {
+    return {
+      se: 0,
+      outsideModelRange: false,
+      isExtrapolated: true,
+      status: "ok"
+    };
+  }
+  const isExtrapolated = meanTempC < EXP_MIN_TEMP_C || meanTempC > EXP_MAX_TEMP_C || leafWetnessHours < EXP_MIN_WET_HOURS || leafWetnessHours > EXP_MAX_WET_HOURS;
+  return {
+    se: roundTo5(rawSE, 6),
+    outsideModelRange: false,
+    isExtrapolated,
+    status: "ok"
+  };
+}
+function calculateBacterialSpotForecast(params) {
+  const baseConfig = normalizeAndValidateBacterialSpotConfig(params.config);
+  const executedDates = Array.from(
+    new Set(
+      [
+        ...params.executedApplicationDates ?? [],
+        ...baseConfig.lastConfirmedApplicationDate ? [baseConfig.lastConfirmedApplicationDate] : []
+      ].filter(
+        (d) => Boolean(d) && isValidDateString(d) && compareDateStrings(d, params.requestedEndDate) <= 0
+      )
+    )
+  ).sort(compareDateStrings);
+  const effectiveLastConfirmedDate = executedDates.length > 0 ? executedDates[executedDates.length - 1] : void 0;
+  const config2 = {
+    ...baseConfig,
+    ...effectiveLastConfirmedDate ? { lastConfirmedApplicationDate: effectiveLastConfirmedDate } : {}
+  };
+  const executedDatesSet = new Set(executedDates);
+  const isExperimentalCycleReset = executedDates.length > 0;
+  const cultivationType = params.cultivationContext?.cultivationType ?? "open_field";
+  const usesIndoorSensorData = cultivationType === "greenhouse" && Boolean(
+    params.cultivationContext?.greenhouseSensorReadings && Object.keys(params.cultivationContext.greenhouseSensorReadings).length > 0
+  );
+  const forecastBoundary = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  const sortedDaily = [...params.daily].filter((d) => isValidDateString(d.localDate)).sort((a, b) => compareDateStrings(a.localDate, b.localDate));
+  const effectiveStartDate = config2.vegetationStartDate ?? (effectiveLastConfirmedDate ? effectiveLastConfirmedDate : params.requestedStartDate);
+  const cycleStartDate = effectiveLastConfirmedDate ? addCalendarDays(effectiveLastConfirmedDate, 1) : effectiveStartDate;
+  const seriesStart = [
+    effectiveStartDate,
+    ...executedDates,
+    params.requestedStartDate
+  ].filter((d) => Boolean(d)).sort(compareDateStrings)[0];
+  const relevantDaily = sortedDaily.filter(
+    (d) => compareDateStrings(d.localDate, seriesStart) >= 0 && compareDateStrings(d.localDate, params.requestedEndDate) <= 0
+  );
+  let cycleSE = 0;
+  let seasonSE = 0;
+  let incompleteDaysCount = 0;
+  let extrapolatedDaysCount = 0;
+  let outsideModelRangeDaysCount = 0;
+  let completenessSum = 0;
+  const dailySeries = [];
+  for (const d of relevantDaily) {
+    const isForecast = forecastBoundary ? compareDateStrings(d.localDate, forecastBoundary) >= 0 : false;
+    const isConfirmedAppDay = executedDatesSet.has(d.localDate);
+    const wetHours = Number.isFinite(d.totalWetHours) ? d.totalWetHours : null;
+    const isDayIncomplete = d.isLwdIncomplete || d.avgTemp === null || wetHours === null || d.completenessPercent < 80;
+    const evalRes = calculateDailyMarcuzzoSE(d.avgTemp, wetHours, {
+      isIncomplete: isDayIncomplete
+    });
+    if (evalRes.status === "incomplete") incompleteDaysCount++;
+    if (evalRes.isExtrapolated) extrapolatedDaysCount++;
+    if (evalRes.outsideModelRange) outsideModelRangeDaysCount++;
+    completenessSum += d.completenessPercent ?? 0;
+    const knownSE = evalRes.se ?? 0;
+    if (compareDateStrings(d.localDate, effectiveStartDate) >= 0) {
+      seasonSE = roundTo5(seasonSE + knownSE, 6);
+    }
+    if (isConfirmedAppDay) {
+      cycleSE = 0;
+    } else if (compareDateStrings(d.localDate, effectiveStartDate) >= 0 || compareDateStrings(d.localDate, cycleStartDate) >= 0) {
+      cycleSE = roundTo5(cycleSE + knownSE, 6);
+    }
+    dailySeries.push({
+      localDate: d.localDate,
+      isForecast,
+      meanTempC: d.avgTemp,
+      leafWetnessHours: wetHours,
+      dailySE: evalRes.se,
+      cycleAccumulatedSE: cycleSE,
+      seasonAccumulatedSE: seasonSE,
+      isExtrapolated: evalRes.isExtrapolated,
+      outsideModelRange: evalRes.outsideModelRange,
+      isConfirmedApplicationDay: isConfirmedAppDay,
+      status: evalRes.status
+    });
+  }
+  const historicalDays = forecastBoundary ? dailySeries.filter((d) => compareDateStrings(d.localDate, forecastBoundary) < 0) : dailySeries;
+  const forecastDays = forecastBoundary ? dailySeries.filter((d) => compareDateStrings(d.localDate, forecastBoundary) >= 0) : [];
+  const lastHistorical = historicalDays[historicalDays.length - 1] ?? null;
+  const lastOverall = dailySeries[dailySeries.length - 1] ?? null;
+  const historicalCycleSE = lastHistorical ? lastHistorical.cycleAccumulatedSE : 0;
+  const forecastAddedSE = roundTo5(
+    forecastDays.reduce((sum, d) => {
+      if (d.isConfirmedApplicationDay) return sum;
+      if (compareDateStrings(d.localDate, cycleStartDate) < 0) return sum;
+      return sum + (d.dailySE ?? 0);
+    }, 0),
+    6
+  );
+  const projectedCycleSE = lastOverall ? lastOverall.cycleAccumulatedSE : historicalCycleSE;
+  const seasonAccumulatedSE = lastOverall ? lastOverall.seasonAccumulatedSE : 0;
+  const firstCross = dailySeries.find(
+    (d) => compareDateStrings(d.localDate, cycleStartDate) >= 0 && d.cycleAccumulatedSE >= config2.threshold
+  );
+  const thresholdReached = Boolean(firstCross);
+  const thresholdCrossingDate = firstCross?.localDate ?? null;
+  const thresholdCrossingIsForecast = firstCross ? firstCross.isForecast : false;
+  const thresholdAlreadyReachedBeforeForecast = Boolean(
+    firstCross && forecastBoundary && compareDateStrings(firstCross.localDate, forecastBoundary) < 0
+  );
+  const displaySeries = dailySeries.filter(
+    (d) => compareDateStrings(d.localDate, params.requestedStartDate) >= 0 && compareDateStrings(d.localDate, params.requestedEndDate) <= 0
+  );
+  const earliestDate = sortedDaily[0]?.localDate ?? null;
+  const historyStartsAfterAnchor = Boolean(
+    earliestDate && compareDateStrings(earliestDate, cycleStartDate) > 0
+  );
+  const warnings = [];
+  if (!config2.vegetationStartDate && !config2.lastConfirmedApplicationDate) {
+    warnings.push("BSPOT_ANCHOR_MISSING");
+  }
+  if (historyStartsAfterAnchor) {
+    warnings.push("BSPOT_INCOMPLETE_HISTORY");
+  }
+  if (incompleteDaysCount > 0) {
+    warnings.push("BSPOT_INCOMPLETE_DAYS");
+  }
+  if (extrapolatedDaysCount > 0) {
+    warnings.push("BSPOT_EXTRAPOLATED_DAYS");
+  }
+  if (outsideModelRangeDaysCount > 0) {
+    warnings.push("BSPOT_OUTSIDE_TEMP_RANGE");
+  }
+  if (cultivationType === "greenhouse" && !usesIndoorSensorData) {
+    warnings.push("GREENHOUSE_OUTDOOR_WEATHER_LIMITATION");
+  }
+  const reasonCodes = [];
+  if (thresholdReached) {
+    reasonCodes.push("BSPOT_REASON_THRESHOLD_REACHED");
+  } else if (projectedCycleSE >= config2.threshold * 0.7) {
+    reasonCodes.push("BSPOT_REASON_APPROACHING_THRESHOLD");
+  } else {
+    reasonCodes.push("BSPOT_REASON_BELOW_THRESHOLD");
+  }
+  if (forecastAddedSE > 0.01) {
+    reasonCodes.push("BSPOT_REASON_WET_WARM_FORECAST");
+  }
+  if (config2.lastConfirmedApplicationDate) {
+    reasonCodes.push("BSPOT_REASON_CYCLE_AFTER_APPLICATION");
+  }
+  const dataCompletenessPercent = relevantDaily.length > 0 ? roundTo5(completenessSum / relevantDaily.length, 1) : 0;
+  return {
+    modelId: "bacterial_spot_marcuzzo_2009",
+    scientificTier: "validated_model",
+    config: config2,
+    cultivationType,
+    usesIndoorSensorData,
+    activeThreshold: config2.threshold,
+    effectiveStartDate,
+    cycleStartDate,
+    isExperimentalCycleReset,
+    executedApplicationDatesUsed: executedDates,
+    historicalCycleSE,
+    forecastAddedSE,
+    projectedCycleSE,
+    seasonAccumulatedSE,
+    thresholdReached,
+    thresholdAlreadyReachedBeforeForecast,
+    thresholdCrossingDate,
+    thresholdCrossingIsForecast,
+    trend: forecastAddedSE > 5e-3 ? "increasing" : "stable",
+    dailySeries,
+    displaySeries,
+    reasonCodes,
+    scientificSources: [...BACTERIAL_SPOT_SOURCES],
+    qualitySummary: {
+      dataCompletenessPercent,
+      incompleteDaysCount,
+      extrapolatedDaysCount,
+      outsideModelRangeDaysCount,
+      hasIncompleteHistory: historyStartsAfterAnchor || incompleteDaysCount > 0 || !config2.vegetationStartDate && !config2.lastConfirmedApplicationDate,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/bacterialSpeckEngine.ts
+var BACTERIAL_SPECK_SOURCES = [
+  "UC IPM Tomato Pest Management Guidelines (Bacterial Speck)",
+  "Ontario Crop IPM \u2014 Tomatoes (Bacterial Speck)",
+  "University of Minnesota Extension \u2014 Tomato Diseases"
+];
+var DEFAULT_BACTERIAL_SPECK_THRESHOLD_48H = 12;
+function roundTo6(value, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function resolveHourlyWithIndoorSensor(hourly, ctx) {
+  const sensors = ctx?.greenhouseSensorReadings;
+  if (ctx?.cultivationType !== "greenhouse" || !sensors || Object.keys(sensors).length === 0) {
+    return { records: hourly, usesIndoorSensorData: false };
+  }
+  let matched = 0;
+  const mapped = hourly.map((h2) => {
+    const s2 = sensors[h2.timestampUtc];
+    if (!s2) return h2;
+    matched++;
+    return {
+      ...h2,
+      temperature: s2.temperatureC !== null ? s2.temperatureC : h2.temperature,
+      humidity: s2.relativeHumidity !== null ? s2.relativeHumidity : h2.humidity,
+      leafWetnessState: s2.leafWetnessState ?? h2.leafWetnessState
+    };
+  });
+  return { records: mapped, usesIndoorSensorData: matched > 0 };
+}
+function calculateBacterialSpeckForecast(params) {
+  const cultivationType = params.cultivationContext?.cultivationType ?? "open_field";
+  const overheadIrrigation = Boolean(params.cultivationContext?.overheadIrrigation);
+  const warningThreshold48h = Math.max(
+    1,
+    Math.round(params.warningThreshold48h ?? DEFAULT_BACTERIAL_SPECK_THRESHOLD_48H)
+  );
+  const { records, usesIndoorSensorData } = resolveHourlyWithIndoorSensor(
+    params.hourly,
+    params.cultivationContext
+  );
+  const sorted = [...records].filter((h2) => compareDateStrings(h2.localDate, params.requestedEndDate) <= 0).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const forecastBoundary = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  let missingOrUnknownHours = 0;
+  let validHours = 0;
+  const evaluated = [];
+  let currentWetStreak = 0;
+  let maxContinuousWetHours = 0;
+  let latestContinuousWetHours = 0;
+  for (let i2 = 0; i2 < sorted.length; i2++) {
+    const h2 = sorted[i2];
+    const hasGapBefore = i2 > 0 && h2.timestampUtc - sorted[i2 - 1].timestampUtc > 3660;
+    if (hasGapBefore) {
+      currentWetStreak = 0;
+    }
+    const isForecast = forecastBoundary ? compareDateStrings(h2.localDate, forecastBoundary) >= 0 : false;
+    const tempValid = h2.temperature !== null && Number.isFinite(h2.temperature);
+    const wetKnown = h2.leafWetnessState === "wet" || h2.leafWetnessState === "dry";
+    const rainVal = h2.rain ?? h2.precipitation;
+    const isRainSplash = rainVal !== null && Number.isFinite(rainVal) && rainVal > 0;
+    if (!tempValid || !wetKnown) {
+      missingOrUnknownHours++;
+      currentWetStreak = 0;
+      evaluated.push({
+        ts: h2.timestampUtc,
+        localDate: h2.localDate,
+        isForecast,
+        isFavorable: false,
+        isOptimal: false,
+        isRainSplash,
+        isWet: false,
+        isUnknown: true
+      });
+      continue;
+    }
+    validHours++;
+    const t2 = h2.temperature;
+    const isWet = h2.leafWetnessState === "wet" || isRainSplash;
+    if (isWet) {
+      currentWetStreak++;
+      if (currentWetStreak > maxContinuousWetHours) {
+        maxContinuousWetHours = currentWetStreak;
+      }
+      latestContinuousWetHours = currentWetStreak;
+    } else {
+      currentWetStreak = 0;
+    }
+    const inFavorableTemp = t2 >= 13 && t2 <= 25;
+    const inOptimalTemp = t2 >= 18 && t2 <= 24;
+    const isFavorable = inFavorableTemp && isWet;
+    const isOptimal = inOptimalTemp && isWet;
+    evaluated.push({
+      ts: h2.timestampUtc,
+      localDate: h2.localDate,
+      isForecast,
+      isFavorable,
+      isOptimal,
+      isRainSplash: isRainSplash && inFavorableTemp,
+      isWet,
+      isUnknown: false
+    });
+  }
+  const sumRolling = (endIdx, windowHours, field) => {
+    if (endIdx < 0 || evaluated.length === 0) return 0;
+    const endTs = evaluated[endIdx].ts;
+    const minTs = endTs - (windowHours - 1) * 3600;
+    let count = 0;
+    for (let j = endIdx; j >= 0 && evaluated[j].ts >= minTs; j--) {
+      if (evaluated[j][field]) count++;
+    }
+    return count;
+  };
+  let currentIdx = -1;
+  for (let i2 = evaluated.length - 1; i2 >= 0; i2--) {
+    if (!evaluated[i2].isForecast) {
+      currentIdx = i2;
+      break;
+    }
+  }
+  if (currentIdx === -1 && evaluated.length > 0) {
+    currentIdx = Math.min(evaluated.length - 1, 23);
+  }
+  const currentFavorable24h = sumRolling(currentIdx, 24, "isFavorable");
+  const currentFavorable48h = sumRolling(currentIdx, 48, "isFavorable");
+  const currentFavorable72h = sumRolling(currentIdx, 72, "isFavorable");
+  let projectedPeakFavorable24h = currentFavorable24h;
+  let projectedPeakFavorable48h = currentFavorable48h;
+  let projectedPeakFavorable72h = currentFavorable72h;
+  let optimalHours48h = sumRolling(currentIdx, 48, "isOptimal");
+  let rainSplashHours72h = sumRolling(currentIdx, 72, "isRainSplash");
+  for (let i2 = Math.max(0, currentIdx); i2 < evaluated.length; i2++) {
+    if (compareDateStrings(evaluated[i2].localDate, params.requestedStartDate) < 0) continue;
+    const f24 = sumRolling(i2, 24, "isFavorable");
+    const f48 = sumRolling(i2, 48, "isFavorable");
+    const f72 = sumRolling(i2, 72, "isFavorable");
+    const opt48 = sumRolling(i2, 48, "isOptimal");
+    const splash72 = sumRolling(i2, 72, "isRainSplash");
+    if (f24 > projectedPeakFavorable24h) projectedPeakFavorable24h = f24;
+    if (f48 > projectedPeakFavorable48h) projectedPeakFavorable48h = f48;
+    if (f72 > projectedPeakFavorable72h) projectedPeakFavorable72h = f72;
+    if (opt48 > optimalHours48h) optimalHours48h = opt48;
+    if (splash72 > rainSplashHours72h) rainSplashHours72h = splash72;
+  }
+  const classifyLevel = (fav48, hasSplash) => {
+    const effectiveThreshold = overheadIrrigation ? Math.max(4, Math.round(warningThreshold48h * 0.75)) : warningThreshold48h;
+    if (fav48 >= effectiveThreshold || fav48 >= Math.round(effectiveThreshold * 0.75) && (hasSplash || overheadIrrigation)) {
+      return "elevated";
+    }
+    if (fav48 >= Math.round(effectiveThreshold * 0.45) || overheadIrrigation) {
+      return "moderate";
+    }
+    return "low";
+  };
+  const currentLevel = classifyLevel(currentFavorable48h, sumRolling(currentIdx, 72, "isRainSplash") > 0);
+  const projectedLevel = classifyLevel(projectedPeakFavorable48h, rainSplashHours72h > 0);
+  const trend = projectedPeakFavorable48h > currentFavorable48h + 1 ? "increasing" : projectedPeakFavorable48h < currentFavorable48h - 1 ? "decreasing" : "stable";
+  const reasonCodes = [];
+  if (projectedPeakFavorable48h >= warningThreshold48h) {
+    reasonCodes.push("BSPECK_REASON_COOL_WET_WINDOW");
+  }
+  if (optimalHours48h > 0) {
+    reasonCodes.push("BSPECK_REASON_OPTIMAL_18_24");
+  }
+  if (rainSplashHours72h > 0) {
+    reasonCodes.push("BSPECK_REASON_RAIN_SPLASH");
+  }
+  if (overheadIrrigation) {
+    reasonCodes.push("BSPECK_REASON_OVERHEAD_IRRIGATION");
+  }
+  if (maxContinuousWetHours >= 8) {
+    reasonCodes.push("BSPECK_REASON_LONG_WET_PERIOD");
+  }
+  if (reasonCodes.length === 0) {
+    reasonCodes.push("BSPECK_REASON_LOW_FAVORABILITY");
+  }
+  const warnings = [];
+  if (missingOrUnknownHours > 0) {
+    warnings.push("INCOMPLETE_HOURLY_WEATHER");
+  }
+  if (cultivationType === "greenhouse" && !usesIndoorSensorData) {
+    warnings.push("GREENHOUSE_OUTDOOR_WEATHER_LIMITATION");
+  }
+  const totalCount = validHours + missingOrUnknownHours;
+  const dataCompletenessPercent = totalCount > 0 ? roundTo6(validHours / totalCount * 100, 1) : 0;
+  return {
+    modelId: "bacterial_speck_heuristic",
+    scientificTier: "heuristic_model",
+    cultivationType,
+    usesIndoorSensorData,
+    overheadIrrigation,
+    warningThreshold48h,
+    currentFavorable24h,
+    currentFavorable48h,
+    currentFavorable72h,
+    projectedPeakFavorable24h,
+    projectedPeakFavorable48h,
+    projectedPeakFavorable72h,
+    optimalHours48h,
+    rainSplashHours72h,
+    maxContinuousWetHours,
+    latestContinuousWetHours,
+    currentLevel,
+    projectedLevel,
+    trend,
+    reasonCodes,
+    scientificSources: [...BACTERIAL_SPECK_SOURCES],
+    qualitySummary: {
+      dataCompletenessPercent,
+      missingOrUnknownHours,
+      hasIncompleteData: missingOrUnknownHours > 0 || totalCount === 0,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/botrytisEngine.ts
+var BOTRYTIS_SOURCES = [
+  "UC IPM Tomato Pest Management Guidelines (Gray Mold / Botrytis cinerea)",
+  "Ontario Crop IPM \u2014 Tomatoes (Botrytis Gray Mold)",
+  "University of Minnesota Extension \u2014 Tomato Diseases"
+];
+var DEFAULT_BOTRYTIS_THRESHOLD_48H = 10;
+function roundTo7(value, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function resolveHourlyWithIndoorSensor2(hourly, ctx) {
+  const sensors = ctx?.greenhouseSensorReadings;
+  if (ctx?.cultivationType !== "greenhouse" || !sensors || Object.keys(sensors).length === 0) {
+    return { records: hourly, usesIndoorSensorData: false };
+  }
+  let matched = 0;
+  const mapped = hourly.map((h2) => {
+    const s2 = sensors[h2.timestampUtc];
+    if (!s2) return h2;
+    matched++;
+    return {
+      ...h2,
+      temperature: s2.temperatureC !== null ? s2.temperatureC : h2.temperature,
+      humidity: s2.relativeHumidity !== null ? s2.relativeHumidity : h2.humidity,
+      leafWetnessState: s2.leafWetnessState ?? h2.leafWetnessState
+    };
+  });
+  return { records: mapped, usesIndoorSensorData: matched > 0 };
+}
+function calculateBotrytisForecast(params) {
+  const cultivationType = params.cultivationContext?.cultivationType ?? "open_field";
+  const cropStage = params.cultivationContext?.cropStage ?? "vegetative";
+  const damagedTissuesPresent = Boolean(params.cultivationContext?.damagedTissuesPresent);
+  const warningThreshold48h = Math.max(
+    1,
+    Math.round(params.warningThreshold48h ?? DEFAULT_BOTRYTIS_THRESHOLD_48H)
+  );
+  const { records, usesIndoorSensorData } = resolveHourlyWithIndoorSensor2(
+    params.hourly,
+    params.cultivationContext
+  );
+  const sorted = [...records].filter((h2) => compareDateStrings(h2.localDate, params.requestedEndDate) <= 0).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const forecastBoundary = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  let missingOrUnknownHours = 0;
+  let validHours = 0;
+  let currentWetStreak = 0;
+  let maxContinuousWetHours = 0;
+  let latestContinuousWetHours = 0;
+  const evaluated = [];
+  for (let i2 = 0; i2 < sorted.length; i2++) {
+    const h2 = sorted[i2];
+    if (i2 > 0 && h2.timestampUtc - sorted[i2 - 1].timestampUtc > 3660) {
+      currentWetStreak = 0;
+    }
+    const isForecast = forecastBoundary ? compareDateStrings(h2.localDate, forecastBoundary) >= 0 : false;
+    const tempValid = h2.temperature !== null && Number.isFinite(h2.temperature);
+    const rhValid = h2.humidity !== null && Number.isFinite(h2.humidity);
+    const wetKnown = h2.leafWetnessState === "wet" || h2.leafWetnessState === "dry";
+    if (!tempValid || !wetKnown && !rhValid) {
+      missingOrUnknownHours++;
+      currentWetStreak = 0;
+      evaluated.push({
+        ts: h2.timestampUtc,
+        localDate: h2.localDate,
+        isForecast,
+        isWet18to24: false,
+        isCondensation: false,
+        isHighRh: false
+      });
+      continue;
+    }
+    validHours++;
+    const t2 = h2.temperature;
+    const isHighRh = rhValid && h2.humidity >= 85;
+    const isCondensation = h2.leafWetnessReason === "probable_dew" || h2.dewPointDepression !== null && Number.isFinite(h2.dewPointDepression) && h2.dewPointDepression <= 1.8;
+    const isWet = h2.leafWetnessState === "wet" || isCondensation;
+    if (isWet) {
+      currentWetStreak++;
+      if (currentWetStreak > maxContinuousWetHours) {
+        maxContinuousWetHours = currentWetStreak;
+      }
+      latestContinuousWetHours = currentWetStreak;
+    } else {
+      currentWetStreak = 0;
+    }
+    const isWet18to24 = t2 >= 18 && t2 <= 24 && isWet;
+    evaluated.push({
+      ts: h2.timestampUtc,
+      localDate: h2.localDate,
+      isForecast,
+      isWet18to24,
+      isCondensation,
+      isHighRh
+    });
+  }
+  const sumRolling = (endIdx, windowHours, field) => {
+    if (endIdx < 0 || evaluated.length === 0) return 0;
+    const endTs = evaluated[endIdx].ts;
+    const minTs = endTs - (windowHours - 1) * 3600;
+    let count = 0;
+    for (let j = endIdx; j >= 0 && evaluated[j].ts >= minTs; j--) {
+      if (evaluated[j][field]) count++;
+    }
+    return count;
+  };
+  let currentIdx = -1;
+  for (let i2 = evaluated.length - 1; i2 >= 0; i2--) {
+    if (!evaluated[i2].isForecast) {
+      currentIdx = i2;
+      break;
+    }
+  }
+  if (currentIdx === -1 && evaluated.length > 0) {
+    currentIdx = Math.min(evaluated.length - 1, 23);
+  }
+  const currentWet18to24_24h = sumRolling(currentIdx, 24, "isWet18to24");
+  const currentWet18to24_48h = sumRolling(currentIdx, 48, "isWet18to24");
+  let projectedPeakWet18to24_24h = currentWet18to24_24h;
+  let projectedPeakWet18to24_48h = currentWet18to24_48h;
+  let condensationHours48h = sumRolling(currentIdx, 48, "isCondensation");
+  let highRhHours48h = sumRolling(currentIdx, 48, "isHighRh");
+  for (let i2 = Math.max(0, currentIdx); i2 < evaluated.length; i2++) {
+    if (compareDateStrings(evaluated[i2].localDate, params.requestedStartDate) < 0) continue;
+    const w24 = sumRolling(i2, 24, "isWet18to24");
+    const w48 = sumRolling(i2, 48, "isWet18to24");
+    const c48 = sumRolling(i2, 48, "isCondensation");
+    const rh48 = sumRolling(i2, 48, "isHighRh");
+    if (w24 > projectedPeakWet18to24_24h) projectedPeakWet18to24_24h = w24;
+    if (w48 > projectedPeakWet18to24_48h) projectedPeakWet18to24_48h = w48;
+    if (c48 > condensationHours48h) condensationHours48h = c48;
+    if (rh48 > highRhHours48h) highRhHours48h = rh48;
+  }
+  const hostVulnerability = cropStage === "flowering" || damagedTissuesPresent;
+  const classifyLevel = (wet48) => {
+    const adjustedThreshold = hostVulnerability ? Math.max(4, Math.round(warningThreshold48h * 0.75)) : warningThreshold48h;
+    if (wet48 >= adjustedThreshold) return "elevated";
+    if (wet48 >= Math.round(adjustedThreshold * 0.5) || hostVulnerability && wet48 >= 3) {
+      return "moderate";
+    }
+    return "low";
+  };
+  const currentLevel = classifyLevel(currentWet18to24_48h);
+  const projectedLevel = classifyLevel(projectedPeakWet18to24_48h);
+  const trend = projectedPeakWet18to24_48h > currentWet18to24_48h + 1 ? "increasing" : projectedPeakWet18to24_48h < currentWet18to24_48h - 1 ? "decreasing" : "stable";
+  const reasonCodes = [];
+  if (projectedPeakWet18to24_48h >= warningThreshold48h) {
+    reasonCodes.push("BOTRYTIS_REASON_WET_18_24");
+  }
+  if (condensationHours48h >= 4) {
+    reasonCodes.push("BOTRYTIS_REASON_CONDENSATION");
+  }
+  if (cropStage === "flowering") {
+    reasonCodes.push("BOTRYTIS_REASON_FLOWERING");
+  }
+  if (damagedTissuesPresent) {
+    reasonCodes.push("BOTRYTIS_REASON_DAMAGED_TISSUES");
+  }
+  if (cultivationType === "greenhouse") {
+    reasonCodes.push("BOTRYTIS_REASON_GREENHOUSE_HUMIDITY");
+  }
+  if (reasonCodes.length === 0) {
+    reasonCodes.push("BOTRYTIS_REASON_LOW_FAVORABILITY");
+  }
+  const warnings = [];
+  if (missingOrUnknownHours > 0) {
+    warnings.push("INCOMPLETE_HOURLY_WEATHER");
+  }
+  if (cultivationType === "greenhouse" && !usesIndoorSensorData) {
+    warnings.push("GREENHOUSE_OUTDOOR_WEATHER_LIMITATION");
+  }
+  const totalCount = validHours + missingOrUnknownHours;
+  const dataCompletenessPercent = totalCount > 0 ? roundTo7(validHours / totalCount * 100, 1) : 0;
+  return {
+    modelId: "botrytis_heuristic",
+    scientificTier: "heuristic_model",
+    cultivationType,
+    usesIndoorSensorData,
+    cropStage,
+    damagedTissuesPresent,
+    warningThreshold48h,
+    currentWet18to24_24h,
+    currentWet18to24_48h,
+    projectedPeakWet18to24_24h,
+    projectedPeakWet18to24_48h,
+    condensationHours48h,
+    highRhHours48h,
+    maxContinuousWetHours,
+    latestContinuousWetHours,
+    currentLevel,
+    projectedLevel,
+    trend,
+    reasonCodes,
+    scientificSources: [...BOTRYTIS_SOURCES],
+    qualitySummary: {
+      dataCompletenessPercent,
+      missingOrUnknownHours,
+      hasIncompleteData: missingOrUnknownHours > 0 || totalCount === 0,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/leafMoldEngine.ts
+var LEAF_MOLD_SOURCES = [
+  "UC IPM Tomato Pest Management Guidelines (Leaf Mold / Passalora fulva)",
+  "Ontario Crop IPM \u2014 Greenhouse & Field Tomatoes (Leaf Mold)",
+  "University of Minnesota Extension \u2014 Tomato Leaf Mold"
+];
+var DEFAULT_LEAF_MOLD_THRESHOLD_48H = 12;
+function roundTo8(value, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function resolveHourlyWithIndoorSensor3(hourly, ctx) {
+  const sensors = ctx?.greenhouseSensorReadings;
+  if (ctx?.cultivationType !== "greenhouse" || !sensors || Object.keys(sensors).length === 0) {
+    return { records: hourly, usesIndoorSensorData: false };
+  }
+  let matched = 0;
+  const mapped = hourly.map((h2) => {
+    const s2 = sensors[h2.timestampUtc];
+    if (!s2) return h2;
+    matched++;
+    return {
+      ...h2,
+      temperature: s2.temperatureC !== null ? s2.temperatureC : h2.temperature,
+      humidity: s2.relativeHumidity !== null ? s2.relativeHumidity : h2.humidity
+    };
+  });
+  return { records: mapped, usesIndoorSensorData: matched > 0 };
+}
+function calculateLeafMoldForecast(params) {
+  const cultivationType = params.cultivationContext?.cultivationType ?? "open_field";
+  const warningThreshold48h = Math.max(
+    1,
+    Math.round(params.warningThreshold48h ?? DEFAULT_LEAF_MOLD_THRESHOLD_48H)
+  );
+  const { records, usesIndoorSensorData } = resolveHourlyWithIndoorSensor3(
+    params.hourly,
+    params.cultivationContext
+  );
+  const sorted = [...records].filter((h2) => compareDateStrings(h2.localDate, params.requestedEndDate) <= 0).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const forecastBoundary = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  let missingOrUnknownHours = 0;
+  let validHours = 0;
+  let currentHighRhStreak = 0;
+  let maxContinuousHighRhHours = 0;
+  let latestContinuousHighRhHours = 0;
+  const evaluated = [];
+  for (let i2 = 0; i2 < sorted.length; i2++) {
+    const h2 = sorted[i2];
+    if (i2 > 0 && h2.timestampUtc - sorted[i2 - 1].timestampUtc > 3660) {
+      currentHighRhStreak = 0;
+    }
+    const isForecast = forecastBoundary ? compareDateStrings(h2.localDate, forecastBoundary) >= 0 : false;
+    const tempValid = h2.temperature !== null && Number.isFinite(h2.temperature);
+    const rhValid = h2.humidity !== null && Number.isFinite(h2.humidity);
+    if (!tempValid || !rhValid) {
+      missingOrUnknownHours++;
+      currentHighRhStreak = 0;
+      evaluated.push({
+        ts: h2.timestampUtc,
+        localDate: h2.localDate,
+        isForecast,
+        isRh85: false,
+        isFavorable: false
+      });
+      continue;
+    }
+    validHours++;
+    const t2 = h2.temperature;
+    const rh = h2.humidity;
+    const isRh85 = rh >= 85;
+    const isFavorable = isRh85 && t2 >= 20 && t2 <= 25;
+    if (isRh85) {
+      currentHighRhStreak++;
+      if (currentHighRhStreak > maxContinuousHighRhHours) {
+        maxContinuousHighRhHours = currentHighRhStreak;
+      }
+      latestContinuousHighRhHours = currentHighRhStreak;
+    } else {
+      currentHighRhStreak = 0;
+    }
+    evaluated.push({
+      ts: h2.timestampUtc,
+      localDate: h2.localDate,
+      isForecast,
+      isRh85,
+      isFavorable
+    });
+  }
+  const sumRolling = (endIdx, windowHours, field) => {
+    if (endIdx < 0 || evaluated.length === 0) return 0;
+    const endTs = evaluated[endIdx].ts;
+    const minTs = endTs - (windowHours - 1) * 3600;
+    let count = 0;
+    for (let j = endIdx; j >= 0 && evaluated[j].ts >= minTs; j--) {
+      if (evaluated[j][field]) count++;
+    }
+    return count;
+  };
+  let currentIdx = -1;
+  for (let i2 = evaluated.length - 1; i2 >= 0; i2--) {
+    if (!evaluated[i2].isForecast) {
+      currentIdx = i2;
+      break;
+    }
+  }
+  if (currentIdx === -1 && evaluated.length > 0) {
+    currentIdx = Math.min(evaluated.length - 1, 23);
+  }
+  const currentRh85Hours24h = sumRolling(currentIdx, 24, "isRh85");
+  const currentRh85Hours48h = sumRolling(currentIdx, 48, "isRh85");
+  const currentRh85Hours72h = sumRolling(currentIdx, 72, "isRh85");
+  const currentFavorable24h = sumRolling(currentIdx, 24, "isFavorable");
+  const currentFavorable48h = sumRolling(currentIdx, 48, "isFavorable");
+  const currentFavorable72h = sumRolling(currentIdx, 72, "isFavorable");
+  let projectedPeakFavorable24h = currentFavorable24h;
+  let projectedPeakFavorable48h = currentFavorable48h;
+  let projectedPeakFavorable72h = currentFavorable72h;
+  for (let i2 = Math.max(0, currentIdx); i2 < evaluated.length; i2++) {
+    if (compareDateStrings(evaluated[i2].localDate, params.requestedStartDate) < 0) continue;
+    const f24 = sumRolling(i2, 24, "isFavorable");
+    const f48 = sumRolling(i2, 48, "isFavorable");
+    const f72 = sumRolling(i2, 72, "isFavorable");
+    if (f24 > projectedPeakFavorable24h) projectedPeakFavorable24h = f24;
+    if (f48 > projectedPeakFavorable48h) projectedPeakFavorable48h = f48;
+    if (f72 > projectedPeakFavorable72h) projectedPeakFavorable72h = f72;
+  }
+  const classifyLevel = (fav48) => {
+    if (fav48 >= warningThreshold48h) return "elevated";
+    if (fav48 >= Math.round(warningThreshold48h * 0.5)) return "moderate";
+    return "low";
+  };
+  const currentLevel = classifyLevel(currentFavorable48h);
+  const projectedLevel = classifyLevel(projectedPeakFavorable48h);
+  const trend = projectedPeakFavorable48h > currentFavorable48h + 1 ? "increasing" : projectedPeakFavorable48h < currentFavorable48h - 1 ? "decreasing" : "stable";
+  const reasonCodes = [];
+  if (projectedPeakFavorable48h >= warningThreshold48h) {
+    reasonCodes.push("LEAFMOLD_REASON_HIGH_RH_20_25");
+  }
+  if (maxContinuousHighRhHours >= 10) {
+    reasonCodes.push("LEAFMOLD_REASON_PROLONGED_RH85");
+  }
+  if (cultivationType === "greenhouse") {
+    reasonCodes.push(
+      usesIndoorSensorData ? "LEAFMOLD_REASON_INDOOR_SENSORS_USED" : "LEAFMOLD_REASON_GREENHOUSE_RISK"
+    );
+  }
+  if (reasonCodes.length === 0) {
+    reasonCodes.push("LEAFMOLD_REASON_LOW_FAVORABILITY");
+  }
+  const warnings = ["LEAFMOLD_RH85_NOT_ABSOLUTE_BOUNDARY"];
+  if (missingOrUnknownHours > 0) {
+    warnings.push("INCOMPLETE_HOURLY_WEATHER");
+  }
+  if (cultivationType === "greenhouse" && !usesIndoorSensorData) {
+    warnings.push("GREENHOUSE_OUTDOOR_WEATHER_LIMITATION");
+  }
+  const totalCount = validHours + missingOrUnknownHours;
+  const dataCompletenessPercent = totalCount > 0 ? roundTo8(validHours / totalCount * 100, 1) : 0;
+  return {
+    modelId: "leaf_mold_heuristic",
+    scientificTier: "heuristic_model",
+    cultivationType,
+    usesIndoorSensorData,
+    warningThreshold48h,
+    currentRh85Hours24h,
+    currentRh85Hours48h,
+    currentRh85Hours72h,
+    currentFavorable24h,
+    currentFavorable48h,
+    currentFavorable72h,
+    projectedPeakFavorable24h,
+    projectedPeakFavorable48h,
+    projectedPeakFavorable72h,
+    maxContinuousHighRhHours,
+    latestContinuousHighRhHours,
+    currentLevel,
+    projectedLevel,
+    trend,
+    reasonCodes,
+    scientificSources: [...LEAF_MOLD_SOURCES],
+    qualitySummary: {
+      dataCompletenessPercent,
+      missingOrUnknownHours,
+      hasIncompleteData: missingOrUnknownHours > 0 || totalCount === 0,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/powderyMildewEngine.ts
+var POWDERY_MILDEW_SOURCES = [
+  "UC IPM Tomato Pest Management Guidelines (Powdery Mildew / Leveillula taurica)",
+  "Ontario Crop IPM \u2014 Tomatoes (Powdery Mildew)",
+  "University of Minnesota Extension \u2014 Tomato Diseases"
+];
+var DEFAULT_POWDERY_MILDEW_THRESHOLD_48H = 16;
+function roundTo9(value, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function resolveHourlyWithIndoorSensor4(hourly, ctx) {
+  const sensors = ctx?.greenhouseSensorReadings;
+  if (ctx?.cultivationType !== "greenhouse" || !sensors || Object.keys(sensors).length === 0) {
+    return { records: hourly, usesIndoorSensorData: false };
+  }
+  let matched = 0;
+  const mapped = hourly.map((h2) => {
+    const s2 = sensors[h2.timestampUtc];
+    if (!s2) return h2;
+    matched++;
+    return {
+      ...h2,
+      temperature: s2.temperatureC !== null ? s2.temperatureC : h2.temperature,
+      humidity: s2.relativeHumidity !== null ? s2.relativeHumidity : h2.humidity
+    };
+  });
+  return { records: mapped, usesIndoorSensorData: matched > 0 };
+}
+function calculatePowderyMildewForecast(params) {
+  const cultivationType = params.cultivationContext?.cultivationType ?? "open_field";
+  const cropStage = params.cultivationContext?.cropStage ?? "vegetative";
+  const warningThreshold48h = Math.max(
+    1,
+    Math.round(params.warningThreshold48h ?? DEFAULT_POWDERY_MILDEW_THRESHOLD_48H)
+  );
+  const { records, usesIndoorSensorData } = resolveHourlyWithIndoorSensor4(
+    params.hourly,
+    params.cultivationContext
+  );
+  const sorted = [...records].filter((h2) => compareDateStrings(h2.localDate, params.requestedEndDate) <= 0).sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const forecastBoundary = params.mode === "forecast" ? params.requestedStartDate : void 0;
+  let missingOrUnknownHours = 0;
+  let validHours = 0;
+  let currentStreak = 0;
+  let maxContinuousFavorableHours = 0;
+  let tempSumWindow = 0;
+  let rhSumWindow = 0;
+  let windowCount = 0;
+  const evaluated = [];
+  for (let i2 = 0; i2 < sorted.length; i2++) {
+    const h2 = sorted[i2];
+    if (i2 > 0 && h2.timestampUtc - sorted[i2 - 1].timestampUtc > 3660) {
+      currentStreak = 0;
+    }
+    const isForecast = forecastBoundary ? compareDateStrings(h2.localDate, forecastBoundary) >= 0 : false;
+    const tempValid = h2.temperature !== null && Number.isFinite(h2.temperature);
+    const rhValid = h2.humidity !== null && Number.isFinite(h2.humidity);
+    if (!tempValid || !rhValid) {
+      missingOrUnknownHours++;
+      currentStreak = 0;
+      evaluated.push({
+        ts: h2.timestampUtc,
+        localDate: h2.localDate,
+        isForecast,
+        isFavorable: false,
+        isOptimal: false
+      });
+      continue;
+    }
+    validHours++;
+    const t2 = h2.temperature;
+    const rh = h2.humidity;
+    if (compareDateStrings(h2.localDate, params.requestedStartDate) >= 0) {
+      tempSumWindow += t2;
+      rhSumWindow += rh;
+      windowCount++;
+    }
+    const isFavorable = t2 >= 15 && t2 <= 30 && rh >= 40 && rh <= 85;
+    const isOptimal = t2 >= 20 && t2 <= 28 && rh >= 50 && rh <= 75;
+    if (isFavorable) {
+      currentStreak++;
+      if (currentStreak > maxContinuousFavorableHours) {
+        maxContinuousFavorableHours = currentStreak;
+      }
+    } else {
+      currentStreak = 0;
+    }
+    evaluated.push({
+      ts: h2.timestampUtc,
+      localDate: h2.localDate,
+      isForecast,
+      isFavorable,
+      isOptimal
+    });
+  }
+  const sumRolling = (endIdx, windowHours, field) => {
+    if (endIdx < 0 || evaluated.length === 0) return 0;
+    const endTs = evaluated[endIdx].ts;
+    const minTs = endTs - (windowHours - 1) * 3600;
+    let count = 0;
+    for (let j = endIdx; j >= 0 && evaluated[j].ts >= minTs; j--) {
+      if (evaluated[j][field]) count++;
+    }
+    return count;
+  };
+  let currentIdx = -1;
+  for (let i2 = evaluated.length - 1; i2 >= 0; i2--) {
+    if (!evaluated[i2].isForecast) {
+      currentIdx = i2;
+      break;
+    }
+  }
+  if (currentIdx === -1 && evaluated.length > 0) {
+    currentIdx = Math.min(evaluated.length - 1, 23);
+  }
+  const currentFavorable24h = sumRolling(currentIdx, 24, "isFavorable");
+  const currentFavorable48h = sumRolling(currentIdx, 48, "isFavorable");
+  const currentFavorable72h = sumRolling(currentIdx, 72, "isFavorable");
+  let projectedPeakFavorable24h = currentFavorable24h;
+  let projectedPeakFavorable48h = currentFavorable48h;
+  let projectedPeakFavorable72h = currentFavorable72h;
+  let optimalWarmModerateRhHours48h = sumRolling(currentIdx, 48, "isOptimal");
+  for (let i2 = Math.max(0, currentIdx); i2 < evaluated.length; i2++) {
+    if (compareDateStrings(evaluated[i2].localDate, params.requestedStartDate) < 0) continue;
+    const f24 = sumRolling(i2, 24, "isFavorable");
+    const f48 = sumRolling(i2, 48, "isFavorable");
+    const f72 = sumRolling(i2, 72, "isFavorable");
+    const opt48 = sumRolling(i2, 48, "isOptimal");
+    if (f24 > projectedPeakFavorable24h) projectedPeakFavorable24h = f24;
+    if (f48 > projectedPeakFavorable48h) projectedPeakFavorable48h = f48;
+    if (f72 > projectedPeakFavorable72h) projectedPeakFavorable72h = f72;
+    if (opt48 > optimalWarmModerateRhHours48h) optimalWarmModerateRhHours48h = opt48;
+  }
+  const matureCanopy = cropStage === "flowering" || cropStage === "fruiting";
+  const classifyLevel = (fav48) => {
+    const adjusted = matureCanopy ? Math.max(6, Math.round(warningThreshold48h * 0.85)) : warningThreshold48h;
+    if (fav48 >= adjusted) return "elevated";
+    if (fav48 >= Math.round(adjusted * 0.5)) return "moderate";
+    return "low";
+  };
+  const currentLevel = classifyLevel(currentFavorable48h);
+  const projectedLevel = classifyLevel(projectedPeakFavorable48h);
+  const trend = projectedPeakFavorable48h > currentFavorable48h + 2 ? "increasing" : projectedPeakFavorable48h < currentFavorable48h - 2 ? "decreasing" : "stable";
+  const reasonCodes = [];
+  if (projectedPeakFavorable48h >= warningThreshold48h) {
+    reasonCodes.push("PMILDEW_REASON_WARM_MODERATE_RH");
+  }
+  if (optimalWarmModerateRhHours48h >= 8) {
+    reasonCodes.push("PMILDEW_REASON_OPTIMAL_20_28");
+  }
+  if (matureCanopy) {
+    reasonCodes.push("PMILDEW_REASON_MATURE_STAGE");
+  }
+  if (reasonCodes.length === 0) {
+    reasonCodes.push("PMILDEW_REASON_LOW_FAVORABILITY");
+  }
+  const warnings = ["PMILDEW_INDICATORS_ONLY_NO_WETNESS_REQUIRED"];
+  if (missingOrUnknownHours > 0) {
+    warnings.push("INCOMPLETE_HOURLY_WEATHER");
+  }
+  if (cultivationType === "greenhouse" && !usesIndoorSensorData) {
+    warnings.push("GREENHOUSE_OUTDOOR_WEATHER_LIMITATION");
+  }
+  const totalCount = validHours + missingOrUnknownHours;
+  const dataCompletenessPercent = totalCount > 0 ? roundTo9(validHours / totalCount * 100, 1) : 0;
+  return {
+    modelId: "powdery_mildew_indicators",
+    scientificTier: "heuristic_model",
+    cultivationType,
+    usesIndoorSensorData,
+    cropStage,
+    warningThreshold48h,
+    currentFavorable24h,
+    currentFavorable48h,
+    currentFavorable72h,
+    projectedPeakFavorable24h,
+    projectedPeakFavorable48h,
+    projectedPeakFavorable72h,
+    optimalWarmModerateRhHours48h,
+    maxContinuousFavorableHours,
+    meanWindowTempC: windowCount > 0 ? roundTo9(tempSumWindow / windowCount, 1) : null,
+    meanWindowRh: windowCount > 0 ? roundTo9(rhSumWindow / windowCount, 1) : null,
+    currentLevel,
+    projectedLevel,
+    trend,
+    reasonCodes,
+    scientificSources: [...POWDERY_MILDEW_SOURCES],
+    qualitySummary: {
+      dataCompletenessPercent,
+      missingOrUnknownHours,
+      hasIncompleteData: missingOrUnknownHours > 0 || totalCount === 0,
+      warnings
+    }
+  };
+}
+
+// shared/tomato-forecaster-core/services/integratedPlannerEngine.ts
+var DEFAULT_LEGACY_FIELD_ID = "default-field";
+function filterFungicideJournalForField(journal, fieldId, options) {
+  if (!Array.isArray(journal) || journal.length === 0) return [];
+  const normalizedFieldId = fieldId?.trim() || null;
+  const includeLegacyUnscoped = options?.includeLegacyUnscoped ?? true;
+  return journal.filter((entry) => {
+    if (!entry || !isValidDateString(entry.applicationDate)) return false;
+    const entryField = entry.fieldId?.trim() || null;
+    if (normalizedFieldId) {
+      if (entryField === normalizedFieldId) return true;
+      if (entryField === null) return includeLegacyUnscoped;
+      return false;
+    }
+    return entryField === null || entryField === DEFAULT_LEGACY_FIELD_ID;
+  });
+}
+function extractExecutedSprayDatesForDiseases(journal, targetDiseases, options) {
+  const fieldScoped = filterFungicideJournalForField(journal, options?.fieldId, {
+    includeLegacyUnscoped: options?.includeLegacyUnscoped
+  });
+  const targetSet = new Set(targetDiseases);
+  const cutoff = options?.cutoffDate && isValidDateString(options.cutoffDate) ? options.cutoffDate : null;
+  const dates = /* @__PURE__ */ new Set();
+  for (const entry of fieldScoped) {
+    if (entry.status !== "executed") continue;
+    if (cutoff && compareDateStrings(entry.applicationDate, cutoff) > 0) continue;
+    const matchesTarget = entry.targetDiseases.some((d) => targetSet.has(d));
+    if (matchesTarget) {
+      dates.add(entry.applicationDate);
+    }
+  }
+  return Array.from(dates).sort(compareDateStrings);
+}
+function toLegacyDate(localDate) {
+  return fieldLocalToLegacyDate(localDate, 12, 0);
+}
+function buildDailyHeuristicSeries(disease, requestedDaily, hourly, inputs) {
+  const hourlyByDate = /* @__PURE__ */ new Map();
+  for (const h2 of hourly) {
+    const bucket = hourlyByDate.get(h2.localDate);
+    if (bucket) bucket.push(h2);
+    else hourlyByDate.set(h2.localDate, [h2]);
+  }
+  const allDatesSorted = Array.from(hourlyByDate.keys()).sort(compareDateStrings);
+  const getRollingWindowHours = (localDate) => {
+    const idx = allDatesSorted.indexOf(localDate);
+    const out = [];
+    const candidateDates = idx >= 0 ? allDatesSorted.slice(Math.max(0, idx - 2), idx + 1) : [localDate];
+    for (const dStr of candidateDates) {
+      const chunk = hourlyByDate.get(dStr);
+      if (chunk) out.push(...chunk);
+    }
+    return out;
+  };
+  const riskDays = [];
+  const signals = [];
+  let insufficientDaysCount = 0;
+  for (const day of requestedDaily) {
+    const winHourly = getRollingWindowHours(day.localDate);
+    const isDayIncomplete = day.completenessPercent < 75 || winHourly.length === 0;
+    if (isDayIncomplete) {
+      insufficientDaysCount++;
+      signals.push({
+        localDate: day.localDate,
+        infectionRiskLevel: "unknown",
+        infectionRiskIndex: null
+      });
+      continue;
+    }
+    let level = "low";
+    let peakHours = 0;
+    if (disease === "Pseudomonas syringae pv. tomato") {
+      const res = calculateBacterialSpeckForecast({
+        hourly: winHourly,
+        requestedStartDate: day.localDate,
+        requestedEndDate: day.localDate,
+        mode: "archive",
+        cultivationContext: inputs.cultivationContext,
+        warningThreshold48h: inputs.heuristicThresholds?.bacterialSpeck48hHours
+      });
+      level = res.projectedLevel;
+      peakHours = res.projectedPeakFavorable48h;
+    } else if (disease === "Botrytis cinerea") {
+      const res = calculateBotrytisForecast({
+        hourly: winHourly,
+        requestedStartDate: day.localDate,
+        requestedEndDate: day.localDate,
+        mode: "archive",
+        cultivationContext: inputs.cultivationContext,
+        warningThreshold48h: inputs.heuristicThresholds?.botrytis48hHours
+      });
+      level = res.projectedLevel;
+      peakHours = res.projectedPeakWet18to24_48h;
+    } else if (disease === "Passalora fulva") {
+      const res = calculateLeafMoldForecast({
+        hourly: winHourly,
+        requestedStartDate: day.localDate,
+        requestedEndDate: day.localDate,
+        mode: "archive",
+        cultivationContext: inputs.cultivationContext,
+        warningThreshold48h: inputs.heuristicThresholds?.leafMold48hHours
+      });
+      level = res.projectedLevel;
+      peakHours = res.projectedPeakFavorable48h;
+    } else {
+      const res = calculatePowderyMildewForecast({
+        hourly: winHourly,
+        requestedStartDate: day.localDate,
+        requestedEndDate: day.localDate,
+        mode: "archive",
+        cultivationContext: inputs.cultivationContext,
+        warningThreshold48h: inputs.heuristicThresholds?.powderyMildew48hHours
+      });
+      level = res.projectedLevel;
+      peakHours = res.projectedPeakFavorable48h;
+    }
+    const mappedLevel = level === "elevated" ? "high" : level === "moderate" ? "moderate" : "low";
+    signals.push({
+      localDate: day.localDate,
+      infectionRiskLevel: mappedLevel,
+      infectionRiskIndex: mappedLevel === "high" ? 85 : mappedLevel === "moderate" ? 50 : 15
+    });
+    if (level === "elevated") {
+      riskDays.push({
+        date: toLegacyDate(day.localDate),
+        localDate: day.localDate,
+        favorableHours: peakHours
+      });
+    }
+  }
+  return { riskDays, signals, insufficientDaysCount };
+}
+function buildUnifiedDiseaseRiskAssessments(params) {
+  const { inputs, requestedDaily, hourly, requestedStartDate, tomcast, blitecast, otherDiseaseModels } = params;
+  const diseaseRiskLevels = {};
+  const diseaseDailyRiskSignals = {};
+  const unifiedDiseaseRisks = {};
+  const allRiskDays = [];
+  const diseaseRiskDays = {};
+  const diseaseInsufficientDataDays = {};
+  const dailyByDate = new Map(requestedDaily.map((d) => [d.localDate, d]));
+  const minActionDate = inputs.mode === "forecast" ? compareDateStrings(params.fieldToday, requestedStartDate) > 0 ? params.fieldToday : requestedStartDate : requestedStartDate;
+  if (inputs.selectedDiseases.includes("Phytophthora infestans") && blitecast) {
+    const key = "Phytophthora infestans";
+    const insufficientDays = blitecast.displaySeries.filter(
+      (d) => d.hasIncompleteData || (dailyByDate.get(d.localDate)?.completenessPercent ?? 0) < 75
+    ).length;
+    const allDaysIncomplete = blitecast.displaySeries.length > 0 && insufficientDays === blitecast.displaySeries.length;
+    let riskLevel;
+    if (allDaysIncomplete) {
+      riskLevel = "unknown";
+    } else if (blitecast.confirmedLateBlightNearby || blitecast.projectedRiskStatus === "confirmed_disease_alert" || blitecast.projectedRiskStatus === "high_pressure" || blitecast.projectedRiskStatus === "elevated_pressure" || blitecast.projectedRiskStatus === "first_signal_reached" || blitecast.firstSignalReached) {
+      riskLevel = "high";
+    } else if (blitecast.projectedRiskStatus === "warning" || blitecast.projectedCumulativeSV >= 12 || blitecast.projectedHyreFavorableDays >= 7) {
+      riskLevel = "moderate";
+    } else {
+      riskLevel = "low";
+    }
+    const riskDays = [];
+    const signals = [];
+    const actionDates = [];
+    for (const d of blitecast.displaySeries) {
+      const dayIncomplete = d.hasIncompleteData && (dailyByDate.get(d.localDate)?.completenessPercent ?? 100) < 75;
+      const lvl = d.matrixResult?.level ?? null;
+      const isAlertDay = blitecast.confirmedLateBlightNearby || d.firstSignalActive || lvl !== null && lvl >= 1;
+      const dayRiskLevel = dayIncomplete ? "unknown" : isAlertDay ? "high" : lvl === 0 || d.cumulativeSV >= 12 || d.hyre.cumulativeFavorableDays >= 7 ? "moderate" : "low";
+      const riskIdx = dayRiskLevel === "unknown" ? null : blitecast.confirmedLateBlightNearby ? 100 : lvl === 2 ? 95 : lvl === 1 || d.firstSignalActive ? 80 : lvl === 0 ? 55 : Math.min(45, Math.round(d.cumulativeSV / 18 * 45));
+      signals.push({
+        localDate: d.localDate,
+        infectionRiskLevel: dayRiskLevel,
+        infectionRiskIndex: riskIdx
+      });
+      if (isAlertDay && !dayIncomplete) {
+        riskDays.push({
+          date: toLegacyDate(d.localDate),
+          localDate: d.localDate,
+          favorableHours: d.dailySV > 0 ? d.dailySV : Math.max(1, d.last7DaysSV)
+        });
+      }
+    }
+    if (riskLevel === "high") {
+      if (blitecast.confirmedLateBlightNearby || blitecast.firstSignalAlreadyReachedBeforeForecast) {
+        if (blitecast.displaySeries.length > 0) {
+          const firstActionable = blitecast.displaySeries.find(
+            (d) => compareDateStrings(d.localDate, minActionDate) >= 0
+          );
+          if (firstActionable) actionDates.push(firstActionable.localDate);
+        }
+      } else if (blitecast.firstSignalDate && compareDateStrings(blitecast.firstSignalDate, minActionDate) >= 0) {
+        actionDates.push(blitecast.firstSignalDate);
+      } else if (riskDays.length > 0) {
+        const firstRisk = riskDays.find(
+          (r2) => r2.localDate && compareDateStrings(r2.localDate, minActionDate) >= 0
+        );
+        if (firstRisk?.localDate) actionDates.push(firstRisk.localDate);
+      }
+    }
+    const urgency = blitecast.confirmedLateBlightNearby || blitecast.projectedRiskStatus === "high_pressure" || blitecast.firstSignalAlreadyReachedBeforeForecast ? "urgent" : riskLevel === "high" ? "standard" : "advisory";
+    diseaseRiskLevels[key] = riskLevel;
+    diseaseDailyRiskSignals[key] = signals;
+    diseaseRiskDays[key] = riskDays.length;
+    diseaseInsufficientDataDays[key] = insufficientDays;
+    allRiskDays.push({ diseaseName: key, riskDays });
+    unifiedDiseaseRisks[key] = {
+      disease: key,
+      sourceModel: "blitecast",
+      scientificTier: "adapted_model",
+      infectionRiskLevel: riskLevel,
+      hasInsufficientData: insufficientDays > 0 || blitecast.qualitySummary.hasIncompleteHistory,
+      insufficientDataDaysCount: insufficientDays,
+      riskDays,
+      recommendedActionDates: actionDates,
+      urgency,
+      suppressedByActiveProtection: false
+    };
+  }
+  if (tomcast) {
+    const selectedTomcast = inputs.selectedDiseases.filter(isTomcastDisease);
+    const incompleteDays = tomcast.displaySeries.filter(
+      (d) => d.status === "incomplete" || d.status === "unknown"
+    ).length;
+    const allDaysIncomplete = tomcast.displaySeries.length > 0 && incompleteDays === tomcast.displaySeries.length;
+    let riskLevel;
+    if (allDaysIncomplete || tomcast.projectedStatus === "unknown_baseline") {
+      riskLevel = "unknown";
+    } else if (tomcast.projectedStatus === "reached" || tomcast.thresholdCrossing.alreadyReachedBeforeForecast || tomcast.thresholdCrossing.reachedInWindow) {
+      riskLevel = "high";
+    } else if (tomcast.projectedStatus === "approaching" || tomcast.projectedStatus === "accumulating") {
+      riskLevel = "moderate";
+    } else if (tomcast.projectedStatus === "incomplete") {
+      riskLevel = "unknown";
+    } else {
+      riskLevel = "low";
+    }
+    const riskDays = [];
+    const signals = [];
+    for (const d of tomcast.displaySeries) {
+      const isIncompleteDay = d.status === "incomplete" || d.status === "unknown";
+      const dayLevel = isIncompleteDay ? "unknown" : d.thresholdStatus === "reached" ? "high" : d.thresholdStatus === "approaching" || d.thresholdStatus === "accumulating" ? "moderate" : d.thresholdStatus === "unknown_baseline" || d.thresholdStatus === "incomplete" ? "unknown" : "low";
+      signals.push({
+        localDate: d.periodDate,
+        infectionRiskLevel: dayLevel,
+        infectionRiskIndex: dayLevel === "unknown" ? null : Math.min(100, Math.round(d.thresholdProgress))
+      });
+      if (d.thresholdStatus === "reached" && !isIncompleteDay) {
+        riskDays.push({
+          date: toLegacyDate(d.periodDate),
+          localDate: d.periodDate,
+          favorableHours: d.wetHours
+        });
+      }
+    }
+    const actionDates = [];
+    if (riskLevel === "high") {
+      const rawCrossing = tomcast.thresholdCrossing.alreadyReachedBeforeForecast ? minActionDate : tomcast.thresholdCrossing.crossingDate;
+      if (rawCrossing && compareDateStrings(rawCrossing, minActionDate) >= 0) {
+        actionDates.push(rawCrossing);
+      } else if (tomcast.thresholdCrossing.alreadyReachedBeforeForecast && tomcast.displaySeries.length > 0) {
+        actionDates.push(minActionDate);
+      }
+    }
+    const urgency = tomcast.thresholdCrossing.alreadyReachedBeforeForecast ? "urgent" : riskLevel === "high" ? "standard" : "advisory";
+    for (const td of selectedTomcast) {
+      diseaseRiskLevels[td] = riskLevel;
+      diseaseDailyRiskSignals[td] = signals;
+      diseaseRiskDays[td] = riskDays.length;
+      diseaseInsufficientDataDays[td] = incompleteDays;
+      allRiskDays.push({ diseaseName: td, riskDays });
+      unifiedDiseaseRisks[td] = {
+        disease: td,
+        sourceModel: "tomcast",
+        scientificTier: "validated_model",
+        infectionRiskLevel: riskLevel,
+        hasInsufficientData: incompleteDays > 0 || tomcast.qualitySummary.hasIncompleteAccumulation || tomcast.baselineUnknown,
+        insufficientDataDaysCount: incompleteDays,
+        riskDays,
+        recommendedActionDates: actionDates,
+        urgency,
+        suppressedByActiveProtection: false
+      };
+    }
+  }
+  const bSpot = otherDiseaseModels?.bacterialSpot;
+  if (inputs.selectedDiseases.includes("Xanthomonas campestris") && bSpot) {
+    const key = "Xanthomonas campestris";
+    const incompleteDays = bSpot.displaySeries.filter((d) => d.status === "incomplete").length;
+    const allDaysIncomplete = bSpot.displaySeries.length > 0 && incompleteDays === bSpot.displaySeries.length;
+    const riskLevel = allDaysIncomplete ? "unknown" : bSpot.thresholdReached ? "high" : bSpot.projectedCycleSE >= bSpot.activeThreshold * 0.65 ? "moderate" : "low";
+    const riskDays = [];
+    const signals = [];
+    for (const d of bSpot.displaySeries) {
+      const isIncompleteDay = d.status === "incomplete";
+      const pct = Math.min(100, Math.round(d.cycleAccumulatedSE / bSpot.activeThreshold * 100));
+      const dayLevel = isIncompleteDay ? "unknown" : d.cycleAccumulatedSE >= bSpot.activeThreshold ? "high" : pct >= 65 ? "moderate" : "low";
+      signals.push({
+        localDate: d.localDate,
+        infectionRiskLevel: dayLevel,
+        infectionRiskIndex: dayLevel === "unknown" ? null : pct
+      });
+      if (dayLevel === "high") {
+        riskDays.push({
+          date: toLegacyDate(d.localDate),
+          localDate: d.localDate,
+          favorableHours: d.leafWetnessHours ?? 0
+        });
+      }
+    }
+    const actionDates = [];
+    if (riskLevel === "high") {
+      const targetDate = bSpot.thresholdAlreadyReachedBeforeForecast ? minActionDate : bSpot.thresholdCrossingDate;
+      if (targetDate && compareDateStrings(targetDate, minActionDate) >= 0) {
+        actionDates.push(targetDate);
+      }
+    }
+    const urgency = bSpot.thresholdAlreadyReachedBeforeForecast ? "urgent" : riskLevel === "high" ? "standard" : "advisory";
+    diseaseRiskLevels[key] = riskLevel;
+    diseaseDailyRiskSignals[key] = signals;
+    diseaseRiskDays[key] = riskDays.length;
+    diseaseInsufficientDataDays[key] = incompleteDays;
+    allRiskDays.push({ diseaseName: key, riskDays });
+    unifiedDiseaseRisks[key] = {
+      disease: key,
+      sourceModel: "marcuzzo_2009",
+      scientificTier: "validated_model",
+      infectionRiskLevel: riskLevel,
+      hasInsufficientData: incompleteDays > 0 || bSpot.qualitySummary.hasIncompleteHistory,
+      insufficientDataDaysCount: incompleteDays,
+      riskDays,
+      recommendedActionDates: actionDates,
+      urgency,
+      suppressedByActiveProtection: false
+    };
+  }
+  const heuristicSpecs = [
+    {
+      disease: "Pseudomonas syringae pv. tomato",
+      sourceModel: "bacterial_speck_48h",
+      result: otherDiseaseModels?.bacterialSpeck
+    },
+    {
+      disease: "Botrytis cinerea",
+      sourceModel: "botrytis_48h",
+      result: otherDiseaseModels?.botrytis
+    },
+    {
+      disease: "Passalora fulva",
+      sourceModel: "leaf_mold_48h",
+      result: otherDiseaseModels?.leafMold
+    },
+    {
+      disease: "Leveillula taurica",
+      sourceModel: "powdery_mildew_48h",
+      result: otherDiseaseModels?.powderyMildew
+    }
+  ];
+  for (const spec of heuristicSpecs) {
+    if (!inputs.selectedDiseases.includes(spec.disease) || !spec.result) continue;
+    const { riskDays, signals, insufficientDaysCount } = buildDailyHeuristicSeries(
+      spec.disease,
+      requestedDaily,
+      hourly,
+      inputs
+    );
+    const allIncomplete = requestedDaily.length > 0 && insufficientDaysCount === requestedDaily.length;
+    const level = allIncomplete ? "unknown" : spec.result.projectedLevel === "elevated" || spec.result.currentLevel === "elevated" ? "high" : spec.result.projectedLevel === "moderate" || spec.result.currentLevel === "moderate" ? "moderate" : "low";
+    const actionDates = [];
+    if (level === "high") {
+      const firstActionableRisk = riskDays.find(
+        (rd) => rd.localDate && compareDateStrings(rd.localDate, minActionDate) >= 0
+      );
+      if (firstActionableRisk?.localDate) {
+        actionDates.push(firstActionableRisk.localDate);
+      } else if (requestedDaily.length > 0) {
+        const fallback = requestedDaily.find(
+          (d) => compareDateStrings(d.localDate, minActionDate) >= 0
+        );
+        if (fallback) actionDates.push(fallback.localDate);
+      }
+    }
+    diseaseRiskLevels[spec.disease] = level;
+    diseaseDailyRiskSignals[spec.disease] = signals;
+    diseaseRiskDays[spec.disease] = riskDays.length;
+    diseaseInsufficientDataDays[spec.disease] = insufficientDaysCount;
+    allRiskDays.push({ diseaseName: spec.disease, riskDays });
+    unifiedDiseaseRisks[spec.disease] = {
+      disease: spec.disease,
+      sourceModel: spec.sourceModel,
+      scientificTier: "heuristic_model",
+      infectionRiskLevel: level,
+      hasInsufficientData: insufficientDaysCount > 0 || spec.result.qualitySummary.hasIncompleteData,
+      insufficientDataDaysCount: insufficientDaysCount,
+      riskDays,
+      recommendedActionDates: actionDates,
+      urgency: spec.result.currentLevel === "elevated" ? "urgent" : level === "high" ? "standard" : "advisory",
+      suppressedByActiveProtection: false
+    };
+  }
+  return {
+    diseaseRiskLevels,
+    diseaseDailyRiskSignals,
+    unifiedDiseaseRisks,
+    allRiskDays,
+    diseaseRiskDays,
+    diseaseInsufficientDataDays
+  };
+}
+function hasSuitableSprayWindowOnDate(localDate, suitableHours) {
+  const formatted = formatCalendarDateDDMMYYYY(localDate);
+  const hours = suitableHours[formatted] ?? suitableHours[localDate] ?? [];
+  return hours.length > 0;
+}
+
+// shared/tomato-forecaster-core/services/fungicideProtectionEngine.ts
+var ACTIVE_GROWTH_STAGES = /* @__PURE__ */ new Set([
+  "vegetative",
+  "flowering"
+]);
+function clamp01(value) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+function roundTo10(value, decimals = 2) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+function parseApplicationHour(timeStr) {
+  if (!timeStr || typeof timeStr !== "string") {
+    return { hour: 0, isKnown: false };
+  }
+  const match2 = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+  if (!match2) {
+    return { hour: 0, isKnown: false };
+  }
+  const hh = Number(match2[1]);
+  const mm = Number(match2[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return { hour: 0, isKnown: false };
+  }
+  return { hour: hh + mm / 60, isKnown: true };
+}
+function migrateLegacyLastApplicationDate(legacyDate, selectedDiseases, existingJournal = []) {
+  const cleanedJournal = existingJournal.filter(
+    (entry) => entry && isValidDateString(entry.applicationDate)
+  );
+  if (!legacyDate || !isValidDateString(legacyDate.trim())) {
+    return { journal: cleanedJournal, migrated: false };
+  }
+  const normalizedDate = legacyDate.trim();
+  const alreadyPresent = cleanedJournal.some(
+    (entry) => entry.applicationDate === normalizedDate && (entry.parameterSource === "migrated_legacy_date" || entry.status === "executed")
+  );
+  if (alreadyPresent) {
+    return { journal: cleanedJournal, migrated: false };
+  }
+  const targetDiseases = selectedDiseases.length > 0 ? selectedDiseases : ["Phytophthora infestans"];
+  const migratedEntry = {
+    id: `legacy-migrated-${normalizedDate}`,
+    applicationDate: normalizedDate,
+    applicationTime: null,
+    productName: "",
+    activeIngredients: [],
+    targetDiseases,
+    mobility: "unknown",
+    expectedProtectionDays: null,
+    rainfastnessHours: null,
+    minRetreatmentIntervalDays: null,
+    preHarvestIntervalDays: null,
+    maxApplicationsPerSeason: null,
+    fracGroups: [],
+    status: "executed",
+    parameterSource: "migrated_legacy_date",
+    notes: "Migrated from legacy lastApplicationDate; label parameters not specified.",
+    experimentalHalfLifeDays: null,
+    experimentalR50Mm: null,
+    laiAtApplication: null
+  };
+  return {
+    journal: [...cleanedJournal, migratedEntry],
+    migrated: true
+  };
+}
+function calculateBasicProtectionStatus(daysSinceApplication, expectedProtectionDays) {
+  if (daysSinceApplication === null || daysSinceApplication < 0) {
+    return { status: "no_application", remainingDays: null };
+  }
+  if (expectedProtectionDays === null || !Number.isFinite(expectedProtectionDays) || expectedProtectionDays <= 0) {
+    return { status: "unknown_duration", remainingDays: null };
+  }
+  const remaining = roundTo10(expectedProtectionDays - daysSinceApplication, 1);
+  if (remaining <= 0) {
+    return { status: "expired", remainingDays: 0 };
+  }
+  const approachingWindow = Math.min(2, Math.max(1, Math.ceil(expectedProtectionDays * 0.25)));
+  if (remaining <= approachingWindow) {
+    return { status: "approaching_end", remainingDays: remaining };
+  }
+  return { status: "active", remainingDays: remaining };
+}
+function calculateAgeingFactorKt(daysSinceApplication, experimentalHalfLifeDays) {
+  if (daysSinceApplication === null || !Number.isFinite(daysSinceApplication) || daysSinceApplication < 0 || experimentalHalfLifeDays === null || experimentalHalfLifeDays === void 0 || !Number.isFinite(experimentalHalfLifeDays) || experimentalHalfLifeDays <= 0) {
+    return null;
+  }
+  return roundTo10(clamp01(Math.pow(2, -daysSinceApplication / experimentalHalfLifeDays)), 4);
+}
+function calculateRainfallFactorKr(accumulatedRainMm, experimentalR50Mm) {
+  if (accumulatedRainMm === null || !Number.isFinite(accumulatedRainMm) || accumulatedRainMm < 0 || experimentalR50Mm === null || experimentalR50Mm === void 0 || !Number.isFinite(experimentalR50Mm) || experimentalR50Mm <= 0) {
+    return null;
+  }
+  return roundTo10(clamp01(Math.pow(2, -accumulatedRainMm / experimentalR50Mm)), 4);
+}
+function calculateGrowthDilutionFactorKg(mobility, laiAtApplication, currentLai) {
+  const hasValidLai = laiAtApplication !== null && laiAtApplication !== void 0 && Number.isFinite(laiAtApplication) && laiAtApplication > 0 && currentLai !== null && currentLai !== void 0 && Number.isFinite(currentLai) && currentLai > 0;
+  if (!hasValidLai) {
+    return { kg: null, reasonCode: "missing_lai" };
+  }
+  if (mobility === "contact") {
+    return { kg: roundTo10(clamp01(Math.min(1, laiAtApplication / currentLai)), 4) };
+  }
+  return { kg: null, reasonCode: "non_contact_new_growth_unvalidated" };
+}
+function calculateExperimentalProtectionIndex(params) {
+  const missingParameters = [];
+  const kt = calculateAgeingFactorKt(params.daysSinceApplication, params.experimentalHalfLifeDays);
+  if (kt === null) {
+    missingParameters.push("experimentalHalfLifeDays");
+  }
+  const kr = calculateRainfallFactorKr(params.accumulatedRainMm, params.experimentalR50Mm);
+  if (kr === null) {
+    missingParameters.push("experimentalR50Mm");
+  }
+  const kgResult = calculateGrowthDilutionFactorKg(
+    params.mobility,
+    params.laiAtApplication,
+    params.currentLai
+  );
+  if (kgResult.kg === null) {
+    if (kgResult.reasonCode === "non_contact_new_growth_unvalidated") {
+      missingParameters.push("kgSystemicNewGrowthUnvalidated");
+    } else {
+      if (params.laiAtApplication === null || params.laiAtApplication === void 0 || !Number.isFinite(params.laiAtApplication) || params.laiAtApplication <= 0) {
+        missingParameters.push("laiAtApplication");
+      }
+      if (params.currentLai === null || params.currentLai === void 0 || !Number.isFinite(params.currentLai) || params.currentLai <= 0) {
+        missingParameters.push("currentLai");
+      }
+    }
+  }
+  const canComputeFullPI = kt !== null && kr !== null && kgResult.kg !== null;
+  const pi = canComputeFullPI ? roundTo10(100 * kt * kr * kgResult.kg, 1) : null;
+  return {
+    isExperimental: true,
+    canComputeFullPI,
+    pi,
+    kt,
+    kr,
+    kg: kgResult.kg,
+    missingParameters
+  };
+}
+function analyzePostApplicationWeather(application, hourly, evaluationEndDate, forecastStartDate) {
+  const { hour: appHourFloat, isKnown: isTimeKnown } = parseApplicationHour(
+    application.applicationTime
+  );
+  const appStartHourFloor = Math.floor(appHourFloat);
+  const sorted = [...hourly].sort((a, b) => a.timestampUtc - b.timestampUtc);
+  const postAppHours = sorted.filter((h2) => {
+    const cmpStart = compareDateStrings(h2.localDate, application.applicationDate);
+    if (cmpStart < 0) return false;
+    if (cmpStart === 0 && h2.localHour < appStartHourFloor) return false;
+    if (compareDateStrings(h2.localDate, evaluationEndDate) > 0) return false;
+    return true;
+  });
+  const rainfastnessHours = application.rainfastnessHours !== null && Number.isFinite(application.rainfastnessHours) && application.rainfastnessHours > 0 ? application.rainfastnessHours : null;
+  const anchorTimestampUtc = postAppHours.length > 0 ? postAppHours[0].timestampUtc : null;
+  let rainBefore = 0;
+  let rainAfter = 0;
+  let totalRain = 0;
+  let observedRain = 0;
+  let forecastRain = 0;
+  let maxIntensity = 0;
+  let rainEventCount = 0;
+  let inRainEvent = false;
+  let dryGapHours = 0;
+  let hasMissingRainHours = false;
+  let totalSolarWh = 0;
+  let observedSolarWh = 0;
+  let forecastSolarWh = 0;
+  let validRadiationHours = 0;
+  let missingRadiationHours = 0;
+  for (const h2 of postAppHours) {
+    const isForecastHour = h2.source === "forecast" || forecastStartDate !== null && compareDateStrings(h2.localDate, forecastStartDate) >= 0;
+    const hoursElapsed = anchorTimestampUtc !== null ? (h2.timestampUtc - anchorTimestampUtc) / 3600 : 0;
+    const rainVal = h2.precipitation !== null && Number.isFinite(h2.precipitation) ? h2.precipitation : h2.rain !== null && Number.isFinite(h2.rain) ? h2.rain : null;
+    if (rainVal === null) {
+      hasMissingRainHours = true;
+    } else {
+      const clampedRain = Math.max(0, rainVal);
+      totalRain += clampedRain;
+      if (isForecastHour) {
+        forecastRain += clampedRain;
+      } else {
+        observedRain += clampedRain;
+      }
+      if (clampedRain > maxIntensity) {
+        maxIntensity = clampedRain;
+      }
+      if (rainfastnessHours !== null) {
+        if (hoursElapsed < rainfastnessHours) {
+          rainBefore += clampedRain;
+        } else {
+          rainAfter += clampedRain;
+        }
+      }
+      if (clampedRain >= 0.1) {
+        if (!inRainEvent) {
+          rainEventCount++;
+          inRainEvent = true;
+        }
+        dryGapHours = 0;
+      } else if (inRainEvent) {
+        dryGapHours++;
+        if (dryGapHours >= 2) {
+          inRainEvent = false;
+        }
+      }
+    }
+    if (h2.shortwaveRadiation !== null && Number.isFinite(h2.shortwaveRadiation)) {
+      const rad = Math.max(0, h2.shortwaveRadiation);
+      totalSolarWh += rad;
+      if (isForecastHour) {
+        forecastSolarWh += rad;
+      } else {
+        observedSolarWh += rad;
+      }
+      validRadiationHours++;
+    } else {
+      missingRadiationHours++;
+    }
+  }
+  return {
+    rainAnalysis: {
+      rainBeforeRainfastnessMm: rainfastnessHours !== null ? roundTo10(rainBefore, 2) : null,
+      rainAfterRainfastnessMm: rainfastnessHours !== null ? roundTo10(rainAfter, 2) : null,
+      totalAccumulatedRainMm: roundTo10(totalRain, 2),
+      observedRainMm: roundTo10(observedRain, 2),
+      forecastRainMm: roundTo10(forecastRain, 2),
+      maxHourlyIntensityMmPerHr: roundTo10(maxIntensity, 2),
+      rainEventCount,
+      rainStartedBeforeRainfastness: rainfastnessHours !== null && rainBefore > 0,
+      hasMissingRainHours
+    },
+    solarAnalysis: {
+      accumulatedSolarWhPerM2: roundTo10(totalSolarWh, 1),
+      accumulatedSolarMjPerM2: roundTo10(totalSolarWh * 36e-4, 2),
+      observedSolarMjPerM2: roundTo10(observedSolarWh * 36e-4, 2),
+      forecastSolarMjPerM2: roundTo10(forecastSolarWh * 36e-4, 2),
+      validRadiationHours,
+      missingRadiationHours
+    },
+    timeAssumedStartOfDay: !isTimeKnown
+  };
+}
+function evaluateCompliance(lastExecuted, executedForDisease, allExecuted, referenceDate, plannedHarvestDate) {
+  const missingLabelFields = [];
+  if (!lastExecuted) {
+    return {
+      minIntervalDays: null,
+      daysUntilMinIntervalMet: null,
+      minIntervalViolatedIfSprayedNow: false,
+      preHarvestIntervalDays: null,
+      phiSafeIfSprayedNow: null,
+      seasonProductApplicationsCount: 0,
+      maxApplicationsPerSeason: null,
+      maxApplicationsReached: false,
+      recentFracGroups: [],
+      consecutiveSameFracWarning: false,
+      missingLabelFields: []
+    };
+  }
+  const daysSince = Math.max(0, diffCalendarDays(referenceDate, lastExecuted.applicationDate));
+  if (lastExecuted.expectedProtectionDays === null) {
+    missingLabelFields.push("expectedProtectionDays");
+  }
+  if (lastExecuted.rainfastnessHours === null) {
+    missingLabelFields.push("rainfastnessHours");
+  }
+  if (lastExecuted.minRetreatmentIntervalDays === null) {
+    missingLabelFields.push("minRetreatmentIntervalDays");
+  }
+  if (lastExecuted.preHarvestIntervalDays === null) {
+    missingLabelFields.push("preHarvestIntervalDays");
+  }
+  if (lastExecuted.fracGroups.length === 0) {
+    missingLabelFields.push("fracGroups");
+  }
+  const minIntervalDays = lastExecuted.minRetreatmentIntervalDays;
+  const daysUntilMinIntervalMet = minIntervalDays !== null ? Math.max(0, minIntervalDays - daysSince) : null;
+  const minIntervalViolatedIfSprayedNow = minIntervalDays !== null && daysSince < minIntervalDays;
+  const phiDays = lastExecuted.preHarvestIntervalDays;
+  let phiSafeIfSprayedNow = null;
+  if (phiDays !== null && plannedHarvestDate && isValidDateString(plannedHarvestDate)) {
+    const daysUntilHarvest = diffCalendarDays(plannedHarvestDate, referenceDate);
+    phiSafeIfSprayedNow = daysUntilHarvest >= phiDays;
+  }
+  const normalizedProduct = lastExecuted.productName.trim().toLowerCase();
+  const seasonProductApplicationsCount = normalizedProduct ? allExecuted.filter((e2) => e2.productName.trim().toLowerCase() === normalizedProduct).length : 1;
+  const maxApplicationsPerSeason = lastExecuted.maxApplicationsPerSeason ?? null;
+  const maxApplicationsReached = maxApplicationsPerSeason !== null && seasonProductApplicationsCount >= maxApplicationsPerSeason;
+  const recentFracGroups = lastExecuted.fracGroups.map((g) => g.trim().toUpperCase()).filter(Boolean);
+  let consecutiveSameFracWarning = false;
+  if (executedForDisease.length >= 2 && recentFracGroups.length > 0) {
+    const prev2 = executedForDisease[executedForDisease.length - 2];
+    const prevFracs = new Set(prev2.fracGroups.map((g) => g.trim().toUpperCase()).filter(Boolean));
+    consecutiveSameFracWarning = recentFracGroups.some((g) => prevFracs.has(g));
+  }
+  return {
+    minIntervalDays,
+    daysUntilMinIntervalMet,
+    minIntervalViolatedIfSprayedNow,
+    preHarvestIntervalDays: phiDays,
+    phiSafeIfSprayedNow,
+    seasonProductApplicationsCount,
+    maxApplicationsPerSeason,
+    maxApplicationsReached,
+    recentFracGroups,
+    consecutiveSameFracWarning,
+    missingLabelFields
+  };
+}
+function buildRecommendation(params) {
+  const reasonCodes = [];
+  const constraintWarningCodes = [];
+  if (params.compliance.minIntervalViolatedIfSprayedNow) {
+    constraintWarningCodes.push("PROTECTION_CONSTRAINT_MIN_INTERVAL");
+  }
+  if (params.compliance.phiSafeIfSprayedNow === false) {
+    constraintWarningCodes.push("PROTECTION_CONSTRAINT_PHI_EXCEEDED");
+  }
+  if (params.compliance.maxApplicationsReached) {
+    constraintWarningCodes.push("PROTECTION_CONSTRAINT_MAX_APPLICATIONS");
+  }
+  if (params.compliance.consecutiveSameFracWarning) {
+    constraintWarningCodes.push("PROTECTION_CONSTRAINT_FRAC_ROTATION");
+  }
+  if (params.hasMissingLabelInfo) {
+    constraintWarningCodes.push("PROTECTION_CONSTRAINT_MISSING_LABEL_DATA");
+  }
+  if (params.confirmedSymptomsPresent) {
+    reasonCodes.push("PROTECTION_REC_REASON_CONFIRMED_SYMPTOMS");
+    if (params.basicStatus === "active") {
+      reasonCodes.push("PROTECTION_REC_REASON_SYMPTOMS_DESPITE_PROTECTION");
+    }
+    return {
+      actionCode: "CONFIRMED_SYMPTOMS_URGENT_REVIEW",
+      severity: "critical",
+      infectionRiskLevel: params.infectionRiskLevel,
+      reasonCodes,
+      constraintWarningCodes,
+      confirmedSymptomsPresent: true
+    };
+  }
+  if (params.infectionRiskLevel === "unknown") {
+    reasonCodes.push("PROTECTION_REC_REASON_INCOMPLETE_RISK_DATA");
+    return {
+      actionCode: "INCOMPLETE_DATA_VERIFY",
+      severity: "caution",
+      infectionRiskLevel: "unknown",
+      reasonCodes,
+      constraintWarningCodes,
+      confirmedSymptomsPresent: false
+    };
+  }
+  const hasHardConstraintBlock = params.compliance.minIntervalViolatedIfSprayedNow || params.compliance.phiSafeIfSprayedNow === false || params.compliance.maxApplicationsReached;
+  const rainCompromised = Boolean(params.rainAnalysis?.rainStartedBeforeRainfastness);
+  if (params.infectionRiskLevel === "low") {
+    reasonCodes.push("PROTECTION_REC_REASON_LOW_INFECTION_RISK");
+    if (params.basicStatus === "expired" || params.basicStatus === "no_application") {
+      reasonCodes.push("PROTECTION_REC_REASON_NO_AUTO_SPRAY_ON_EXPIRY");
+    }
+    return {
+      actionCode: "LOW_RISK_NO_ACTION_NEEDED",
+      severity: "info",
+      infectionRiskLevel: "low",
+      reasonCodes,
+      constraintWarningCodes,
+      confirmedSymptomsPresent: false
+    };
+  }
+  if (params.infectionRiskLevel === "high") {
+    if (params.basicStatus === "active" && !rainCompromised) {
+      reasonCodes.push("PROTECTION_REC_REASON_HIGH_RISK_UNDER_ACTIVE_PROTECTION");
+      return {
+        actionCode: "PROTECTED_MONITOR",
+        severity: "caution",
+        infectionRiskLevel: "high",
+        reasonCodes,
+        constraintWarningCodes,
+        confirmedSymptomsPresent: false
+      };
+    }
+    if (rainCompromised) {
+      reasonCodes.push("PROTECTION_REC_REASON_RAIN_BEFORE_RAINFASTNESS");
+    }
+    if (hasHardConstraintBlock) {
+      reasonCodes.push("PROTECTION_REC_REASON_HIGH_RISK_CONSTRAINTS_ACTIVE");
+      return {
+        actionCode: "HIGH_RISK_CHECK_CONSTRAINTS",
+        severity: "warning",
+        infectionRiskLevel: "high",
+        reasonCodes,
+        constraintWarningCodes,
+        confirmedSymptomsPresent: false
+      };
+    }
+    if (params.basicStatus === "approaching_end") {
+      reasonCodes.push("PROTECTION_REC_REASON_HIGH_RISK_PROTECTION_ENDING");
+      return {
+        actionCode: "HIGH_RISK_PROTECTION_ENDING_EVALUATE",
+        severity: "warning",
+        infectionRiskLevel: "high",
+        reasonCodes,
+        constraintWarningCodes,
+        confirmedSymptomsPresent: false
+      };
+    }
+    reasonCodes.push("PROTECTION_REC_REASON_HIGH_RISK_UNPROTECTED");
+    return {
+      actionCode: "HIGH_RISK_UNPROTECTED_EVALUATE",
+      severity: "warning",
+      infectionRiskLevel: "high",
+      reasonCodes,
+      constraintWarningCodes,
+      confirmedSymptomsPresent: false
+    };
+  }
+  if (params.basicStatus === "active" && !rainCompromised) {
+    reasonCodes.push("PROTECTION_REC_REASON_MODERATE_RISK_PROTECTED");
+    return {
+      actionCode: "PROTECTED_MONITOR",
+      severity: "info",
+      infectionRiskLevel: "moderate",
+      reasonCodes,
+      constraintWarningCodes,
+      confirmedSymptomsPresent: false
+    };
+  }
+  reasonCodes.push("PROTECTION_REC_REASON_MODERATE_RISK_MONITOR");
+  if (rainCompromised) {
+    reasonCodes.push("PROTECTION_REC_REASON_RAIN_BEFORE_RAINFASTNESS");
+  }
+  return {
+    actionCode: "MODERATE_RISK_MONITOR",
+    severity: "caution",
+    infectionRiskLevel: "moderate",
+    reasonCodes,
+    constraintWarningCodes,
+    confirmedSymptomsPresent: false
+  };
+}
+function evaluateFungicideProtection(params) {
+  const evaluationMode = params.config?.evaluationMode === "experimental" ? "experimental" : "basic";
+  const fieldScopedJournal = filterFungicideJournalForField(params.journal, params.fieldId);
+  const { journal: effectiveJournal, migrated } = migrateLegacyLastApplicationDate(
+    params.legacyLastApplicationDate,
+    params.selectedDiseases,
+    fieldScopedJournal
+  );
+  const referenceDate = params.mode === "archive" ? params.requestedEndDate : compareDateStrings(params.fieldToday, params.requestedStartDate) >= 0 && compareDateStrings(params.fieldToday, params.requestedEndDate) <= 0 ? params.fieldToday : params.requestedStartDate;
+  const forecastStartDate = params.mode === "forecast" ? params.requestedStartDate : null;
+  const sortedAll = [...effectiveJournal].sort((a, b) => {
+    const dCmp = compareDateStrings(a.applicationDate, b.applicationDate);
+    if (dCmp !== 0) return dCmp;
+    return (a.applicationTime ?? "00:00").localeCompare(b.applicationTime ?? "00:00");
+  });
+  const allExecuted = sortedAll.filter(
+    (e2) => e2.status === "executed" && compareDateStrings(e2.applicationDate, referenceDate) <= 0
+  );
+  const allPlanned = sortedAll.filter((e2) => e2.status === "planned");
+  const plannedHarvestDate = params.config?.plannedHarvestDate && isValidDateString(params.config.plannedHarvestDate) ? params.config.plannedHarvestDate : params.requestedEndDate;
+  const dailyRainMap = /* @__PURE__ */ new Map();
+  for (const d of params.daily) {
+    dailyRainMap.set(d.localDate, d.precipitationSum ?? d.rain ?? 0);
+  }
+  const timelineDates = [];
+  let cursor = params.requestedStartDate;
+  let safety = 0;
+  while (compareDateStrings(cursor, params.requestedEndDate) <= 0 && safety < 180) {
+    timelineDates.push(cursor);
+    cursor = addCalendarDays(cursor, 1);
+    safety++;
+  }
+  const byDisease = {};
+  for (const disease of params.selectedDiseases) {
+    const executedForDisease = allExecuted.filter((e2) => e2.targetDiseases.includes(disease));
+    const plannedForDisease = allPlanned.filter((e2) => e2.targetDiseases.includes(disease));
+    const lastExecuted = executedForDisease.length > 0 ? executedForDisease[executedForDisease.length - 1] : null;
+    const nextPlanned = plannedForDisease.find((e2) => compareDateStrings(e2.applicationDate, referenceDate) >= 0) ?? null;
+    const daysSinceApplication = lastExecuted ? Math.max(0, diffCalendarDays(referenceDate, lastExecuted.applicationDate)) : null;
+    const expectedProtectionEndDate = lastExecuted && lastExecuted.expectedProtectionDays !== null && lastExecuted.expectedProtectionDays > 0 ? addCalendarDays(lastExecuted.applicationDate, Math.round(lastExecuted.expectedProtectionDays)) : null;
+    const basicCalc = calculateBasicProtectionStatus(
+      daysSinceApplication,
+      lastExecuted?.expectedProtectionDays ?? null
+    );
+    const warningCodes = [];
+    let rainAnalysis = null;
+    let solarAnalysis = null;
+    let experimentalIndex = null;
+    if (!lastExecuted) {
+      warningCodes.push("PROTECTION_WARN_NO_EXECUTED_APPLICATION");
+    } else {
+      const weatherStats = analyzePostApplicationWeather(
+        lastExecuted,
+        params.hourly,
+        referenceDate,
+        forecastStartDate
+      );
+      rainAnalysis = weatherStats.rainAnalysis;
+      solarAnalysis = weatherStats.solarAnalysis;
+      if (weatherStats.timeAssumedStartOfDay) {
+        warningCodes.push("PROTECTION_WARN_APPLICATION_TIME_UNKNOWN");
+      }
+      if (lastExecuted.parameterSource === "migrated_legacy_date") {
+        warningCodes.push("PROTECTION_WARN_MIGRATED_LEGACY_ENTRY");
+      }
+      if (basicCalc.status === "unknown_duration") {
+        warningCodes.push("PROTECTION_WARN_UNKNOWN_DURATION");
+      }
+      if (rainAnalysis.rainStartedBeforeRainfastness) {
+        warningCodes.push("PROTECTION_WARN_RAIN_BEFORE_RAINFASTNESS");
+      }
+      if (rainAnalysis.totalAccumulatedRainMm > 0 && !lastExecuted.experimentalR50Mm) {
+        warningCodes.push("PROTECTION_WARN_RAIN_QUALITATIVE_NO_R50");
+      }
+      if (rainAnalysis.hasMissingRainHours) {
+        warningCodes.push("PROTECTION_WARN_INCOMPLETE_RAIN_DATA");
+      }
+      const hasLaiData = lastExecuted.laiAtApplication !== null && lastExecuted.laiAtApplication !== void 0 && lastExecuted.laiAtApplication > 0 && params.config?.currentLai !== null && params.config?.currentLai !== void 0 && params.config.currentLai > 0;
+      if (!hasLaiData && params.cropStage && ACTIVE_GROWTH_STAGES.has(params.cropStage)) {
+        warningCodes.push("PROTECTION_WARN_ACTIVE_GROWTH_NO_LAI");
+      }
+      if (lastExecuted.mobility === "systemic_acropetal" || lastExecuted.mobility === "systemic_ambimobile" || lastExecuted.mobility === "translaminar") {
+        warningCodes.push("PROTECTION_WARN_SYSTEMIC_NEW_GROWTH_LIMITATION");
+      }
+      if (evaluationMode === "experimental") {
+        experimentalIndex = calculateExperimentalProtectionIndex({
+          daysSinceApplication,
+          accumulatedRainMm: rainAnalysis.observedRainMm,
+          mobility: lastExecuted.mobility,
+          experimentalHalfLifeDays: lastExecuted.experimentalHalfLifeDays,
+          experimentalR50Mm: lastExecuted.experimentalR50Mm,
+          laiAtApplication: lastExecuted.laiAtApplication,
+          currentLai: params.config?.currentLai ?? null
+        });
+        if (!experimentalIndex.canComputeFullPI) {
+          warningCodes.push("PROTECTION_WARN_EXPERIMENTAL_PI_INCOMPLETE");
+        }
+      }
+    }
+    if (nextPlanned) {
+      warningCodes.push("PROTECTION_INFO_PLANNED_FORECAST_ONLY");
+    }
+    const compliance = evaluateCompliance(
+      lastExecuted,
+      executedForDisease,
+      allExecuted,
+      referenceDate,
+      plannedHarvestDate
+    );
+    const infectionRiskLevel = params.diseaseRiskLevels[disease] ?? "unknown";
+    const confirmedSymptomsPresent = Boolean(params.config?.confirmedDiseaseSymptoms?.[disease]);
+    if (confirmedSymptomsPresent) {
+      warningCodes.push("PROTECTION_WARN_CONFIRMED_SYMPTOMS");
+    }
+    const recommendation = buildRecommendation({
+      infectionRiskLevel,
+      basicStatus: basicCalc.status,
+      rainAnalysis,
+      compliance,
+      confirmedSymptomsPresent,
+      hasMissingLabelInfo: compliance.missingLabelFields.length > 0
+    });
+    const parameterSource = lastExecuted?.parameterSource ?? "unknown";
+    const completenessLabel = !lastExecuted ? "unknown" : compliance.missingLabelFields.length === 0 ? "complete" : compliance.missingLabelFields.length >= 4 ? "unknown" : "partial";
+    const signalMap = /* @__PURE__ */ new Map();
+    for (const sig of params.diseaseDailyRiskSignals?.[disease] ?? []) {
+      signalMap.set(sig.localDate, sig);
+    }
+    const dailyTimeline = timelineDates.map((dStr) => {
+      const isForecastDay = params.mode === "forecast" && compareDateStrings(dStr, params.fieldToday) >= 0;
+      const activeExec = [...executedForDisease].reverse().find((e2) => compareDateStrings(e2.applicationDate, dStr) <= 0);
+      const actualDaysSince = activeExec ? diffCalendarDays(dStr, activeExec.applicationDate) : null;
+      const actualStatus = calculateBasicProtectionStatus(
+        actualDaysSince,
+        activeExec?.expectedProtectionDays ?? null
+      ).status;
+      const scenarioCandidates = isForecastDay ? [...executedForDisease, ...plannedForDisease].sort(
+        (a, b) => compareDateStrings(a.applicationDate, b.applicationDate)
+      ) : executedForDisease;
+      const activeScenario = [...scenarioCandidates].reverse().find((e2) => compareDateStrings(e2.applicationDate, dStr) <= 0);
+      const scenarioDaysSince = activeScenario ? diffCalendarDays(dStr, activeScenario.applicationDate) : null;
+      const scenarioStatus = calculateBasicProtectionStatus(
+        scenarioDaysSince,
+        activeScenario?.expectedProtectionDays ?? null
+      ).status;
+      const sig = signalMap.get(dStr);
+      const fallbackLevel = sig?.infectionRiskLevel ?? infectionRiskLevel;
+      const fallbackIndex = sig?.infectionRiskIndex !== void 0 ? sig.infectionRiskIndex : fallbackLevel === "high" ? 85 : fallbackLevel === "moderate" ? 50 : fallbackLevel === "low" ? 15 : null;
+      return {
+        localDate: dStr,
+        dataSource: isForecastDay ? "forecast" : "observed",
+        infectionRiskIndex: fallbackIndex,
+        infectionRiskLevel: fallbackLevel,
+        actualProtectionStatus: actualStatus,
+        plannedScenarioProtectionStatus: scenarioStatus,
+        actualActiveProtection: actualStatus === "active" || actualStatus === "approaching_end",
+        plannedScenarioActiveProtection: scenarioStatus === "active" || scenarioStatus === "approaching_end",
+        executedApplicationOnDay: executedForDisease.some((e2) => e2.applicationDate === dStr),
+        plannedApplicationOnDay: plannedForDisease.some((e2) => e2.applicationDate === dStr),
+        dailyRainMm: roundTo10(dailyRainMap.get(dStr) ?? 0, 1)
+      };
+    });
+    const forecastScenarioStatus = dailyTimeline.length > 0 ? dailyTimeline[dailyTimeline.length - 1].plannedScenarioProtectionStatus : basicCalc.status;
+    byDisease[disease] = {
+      disease,
+      infectionRiskLevel,
+      lastExecutedApplication: lastExecuted,
+      nextPlannedApplication: nextPlanned,
+      totalExecutedApplicationsForDisease: executedForDisease.length,
+      daysSinceApplication,
+      expectedProtectionEndDate,
+      remainingProtectionDays: basicCalc.remainingDays,
+      basicStatus: basicCalc.status,
+      forecastScenarioStatus,
+      rainAnalysis,
+      solarAnalysis,
+      experimentalIndex,
+      compliance,
+      recommendation,
+      warningCodes,
+      parameterReliability: {
+        source: parameterSource,
+        completenessLabel,
+        missingFields: compliance.missingLabelFields
+      },
+      dailyTimeline
+    };
+  }
+  return {
+    evaluationMode,
+    referenceDate,
+    journalEntriesCount: effectiveJournal.length,
+    executedCount: sortedAll.filter((e2) => e2.status === "executed").length,
+    plannedCount: allPlanned.length,
+    migratedFromLegacyDate: migrated,
+    byDisease
+  };
+}
+
+// shared/tomato-forecaster-core/index.ts
+var SHARED_CORE_UPSTREAM_COMMIT = "8b0f1a31a5dbd2e72b0eaec85e0e087c5b92e978";
+var ALL_TOMATO_FORECASTER_DISEASES = [
+  "Phytophthora infestans",
+  "Alternaria solani",
+  "Septoria lycopersici",
+  "Colletotrichum spp.",
+  "Xanthomonas campestris",
+  "Pseudomonas syringae pv. tomato",
+  "Botrytis cinerea",
+  "Passalora fulva",
+  "Leveillula taurica"
+];
+var MAX_SHARED_TOMCAST_HISTORY_DAYS = 180;
+var MAX_SHARED_FUNGICIDE_CONTEXT_DAYS = 45;
+var MAX_SHARED_FORECAST_HORIZON_DAYS = 16;
+function mapCropStageTextToGrowthStage(rawStage) {
+  if (!rawStage || typeof rawStage !== "string") return "vegetative";
+  const norm = rawStage.trim().toLowerCase();
+  if (!norm) return "vegetative";
+  if (/(цвітін|бутоніз|flower|bloom|blossom|floración|floração|floraison)/i.test(norm)) {
+    return "flowering";
+  }
+  if (/(плод|налив|дозріван|збір|урож|fruit|ripen|harvest|matur)/i.test(norm)) {
+    return "fruiting";
+  }
+  return "vegetative";
+}
+function resolveSharedContextStartDate(params) {
+  const candidates = [];
+  const validPlanting = params.plantingDate && isValidDateString(params.plantingDate) ? params.plantingDate : void 0;
+  const minAllowed180 = isValidDateString(params.requestedStartDate) ? addCalendarDays(params.requestedStartDate, -MAX_SHARED_TOMCAST_HISTORY_DAYS) : void 0;
+  const clamp180 = (d) => minAllowed180 && compareDateStrings(d, minAllowed180) < 0 ? minAllowed180 : d;
+  if (params.selectedDiseases.some((d) => TOMCAST_DISEASES.includes(d))) {
+    const tomCfg = normalizeAndValidateTomcastConfig({
+      strategy: params.tomcastStrategy ?? "intensive",
+      dayBoundary: params.tomcastDayBoundary ?? "midnight",
+      cropPlantingDate: validPlanting
+    });
+    const execTomcast = extractExecutedSprayDatesForDiseases(
+      params.fungicideJournal,
+      TOMCAST_DISEASES,
+      { fieldId: params.fieldId }
+    );
+    const tomCands = [];
+    if (tomCfg.cropPlantingDate) tomCands.push(tomCfg.cropPlantingDate);
+    if (tomCfg.lastTomcastApplicationDate) tomCands.push(tomCfg.lastTomcastApplicationDate);
+    tomCands.push(...execTomcast);
+    if (tomCands.length > 0) {
+      let earliest = tomCands.sort(compareDateStrings)[0];
+      if (tomCfg.dayBoundary === "cornell_11am") {
+        earliest = addCalendarDays(earliest, -1);
+      }
+      candidates.push(clamp180(earliest));
+    } else if (tomCfg.dayBoundary === "cornell_11am" && isValidDateString(params.requestedStartDate)) {
+      candidates.push(addCalendarDays(params.requestedStartDate, -1));
+    }
+  }
+  if (params.selectedDiseases.includes("Phytophthora infestans")) {
+    const anchor = validPlanting ?? params.requestedStartDate;
+    if (isValidDateString(anchor)) {
+      candidates.push(clamp180(addCalendarDays(anchor, -9)));
+    }
+  }
+  if (params.selectedDiseases.includes("Xanthomonas campestris")) {
+    const execBSpot = extractExecutedSprayDatesForDiseases(
+      params.fungicideJournal,
+      ["Xanthomonas campestris"],
+      { fieldId: params.fieldId }
+    );
+    const bspotCands = [validPlanting, ...execBSpot].filter(
+      (d) => Boolean(d && isValidDateString(d))
+    );
+    if (bspotCands.length > 0) {
+      candidates.push(clamp180(bspotCands.sort(compareDateStrings)[0]));
+    }
+  }
+  const fieldScoped = filterFungicideJournalForField(params.fungicideJournal, params.fieldId);
+  const journalExecDates = fieldScoped.filter((e2) => e2.status === "executed" && isValidDateString(e2.applicationDate)).map((e2) => e2.applicationDate);
+  if (journalExecDates.length > 0) {
+    let earliest = journalExecDates.sort(compareDateStrings)[0];
+    if (isValidDateString(params.requestedStartDate)) {
+      const minAllowed45 = addCalendarDays(params.requestedStartDate, -MAX_SHARED_FUNGICIDE_CONTEXT_DAYS);
+      if (compareDateStrings(earliest, minAllowed45) < 0) {
+        earliest = minAllowed45;
+      }
+    }
+    candidates.push(earliest);
+  }
+  if (candidates.length === 0) return void 0;
+  return candidates.sort(compareDateStrings)[0];
+}
+async function runSharedTomatoDiseaseCore(input) {
+  const selectedDiseases = input.selectedDiseases && input.selectedDiseases.length > 0 ? input.selectedDiseases : [...ALL_TOMATO_FORECASTER_DISEASES];
+  const validPlanting = input.plantingDate && isValidDateString(input.plantingDate) ? input.plantingDate : void 0;
+  const contextStartDate = resolveSharedContextStartDate({
+    fieldId: input.fieldId,
+    requestedStartDate: input.requestedStartDate,
+    plantingDate: validPlanting,
+    selectedDiseases,
+    tomcastStrategy: input.tomcastStrategy,
+    tomcastDayBoundary: input.tomcastDayBoundary,
+    fungicideJournal: input.fungicideJournal
+  });
+  const fetchEndDate = input.weatherEndDate && isValidDateString(input.weatherEndDate) && compareDateStrings(input.weatherEndDate, input.requestedEndDate) >= 0 ? input.weatherEndDate : input.requestedEndDate;
+  let weather;
+  if (input.preloadedWeather) {
+    weather = input.preloadedWeather;
+  } else {
+    const fetchOptions = {
+      mode: input.mode,
+      tomcastContextStartDate: contextStartDate,
+      leafWetnessConfig: input.leafWetnessConfig,
+      nowMs: input.nowMs,
+      fetchImpl: input.fetchImpl
+    };
+    weather = await fetchCombinedWeather(
+      input.latitude,
+      input.longitude,
+      input.requestedStartDate,
+      fetchEndDate,
+      fetchOptions
+    );
+  }
+  const timeZone = weather.meta.timezone && isValidTimeZone(weather.meta.timezone) ? weather.meta.timezone : input.timezone && isValidTimeZone(input.timezone) ? input.timezone : "UTC";
+  const fieldToday = weather.meta.fieldToday && isValidDateString(weather.meta.fieldToday) ? weather.meta.fieldToday : getTodayInTimezone(timeZone, input.nowMs ?? Date.now());
+  const cultivationContext = {
+    cultivationType: input.cultivationType === "greenhouse" ? "greenhouse" : "open_field",
+    cropStage: input.cropStage ?? "vegetative",
+    overheadIrrigation: Boolean(input.overheadIrrigation),
+    damagedTissuesPresent: Boolean(input.damagedTissuesPresent)
+  };
+  const executedTomcastDates = extractExecutedSprayDatesForDiseases(
+    input.fungicideJournal,
+    TOMCAST_DISEASES,
+    { fieldId: input.fieldId, cutoffDate: input.requestedEndDate }
+  );
+  const executedBacterialSpotDates = extractExecutedSprayDatesForDiseases(
+    input.fungicideJournal,
+    ["Xanthomonas campestris"],
+    { fieldId: input.fieldId, cutoffDate: input.requestedEndDate }
+  );
+  const hasTomcast = selectedDiseases.some((d) => TOMCAST_DISEASES.includes(d));
+  const tomcast = hasTomcast ? calculateTomcastForecast({
+    hourly: weather.hourly,
+    selectedDiseases,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    fieldTimeZone: timeZone,
+    fieldToday,
+    mode: input.mode,
+    config: normalizeAndValidateTomcastConfig({
+      strategy: input.tomcastStrategy ?? "intensive",
+      dayBoundary: input.tomcastDayBoundary ?? "midnight",
+      cropPlantingDate: validPlanting
+    }),
+    actualApplicationDates: executedTomcastDates
+  }) : null;
+  const blitecast = selectedDiseases.includes("Phytophthora infestans") ? calculateBlitecastForecast({
+    hourly: weather.hourly,
+    daily: weather.daily,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    fieldTimeZone: timeZone,
+    fieldToday,
+    mode: input.mode,
+    config: normalizeAndValidateBlitecastConfig({
+      vegetationStartDate: validPlanting,
+      confirmedLateBlightNearby: Boolean(input.confirmedLateBlightNearby)
+    })
+  }) : null;
+  const bacterialSpot = selectedDiseases.includes("Xanthomonas campestris") ? calculateBacterialSpotForecast({
+    daily: weather.daily,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    mode: input.mode,
+    config: normalizeAndValidateBacterialSpotConfig({
+      vegetationStartDate: validPlanting
+    }),
+    cultivationContext,
+    executedApplicationDates: executedBacterialSpotDates
+  }) : null;
+  const bacterialSpeck = selectedDiseases.includes("Pseudomonas syringae pv. tomato") ? calculateBacterialSpeckForecast({
+    hourly: weather.hourly,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    mode: input.mode,
+    cultivationContext
+  }) : null;
+  const botrytis = selectedDiseases.includes("Botrytis cinerea") ? calculateBotrytisForecast({
+    hourly: weather.hourly,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    mode: input.mode,
+    cultivationContext
+  }) : null;
+  const leafMold = selectedDiseases.includes("Passalora fulva") ? calculateLeafMoldForecast({
+    hourly: weather.hourly,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    mode: input.mode,
+    cultivationContext
+  }) : null;
+  const powderyMildew = selectedDiseases.includes("Leveillula taurica") ? calculatePowderyMildewForecast({
+    hourly: weather.hourly,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    mode: input.mode,
+    cultivationContext
+  }) : null;
+  const otherDiseaseModels = {
+    bacterialSpot,
+    bacterialSpeck,
+    botrytis,
+    leafMold,
+    powderyMildew
+  };
+  const requestedDaily = weather.daily.filter(
+    (d) => compareDateStrings(d.localDate, input.requestedStartDate) >= 0 && compareDateStrings(d.localDate, input.requestedEndDate) <= 0
+  );
+  const syntheticPredictionInput = {
+    fieldId: input.fieldId,
+    lat: input.latitude,
+    lon: input.longitude,
+    plantingDate: input.requestedStartDate,
+    harvestDate: input.requestedEndDate,
+    mode: input.mode,
+    selectedDiseases,
+    cultivationContext,
+    fungicideJournal: input.fungicideJournal,
+    tomcastConfig: {
+      strategy: input.tomcastStrategy ?? "intensive",
+      dayBoundary: input.tomcastDayBoundary ?? "midnight",
+      cropPlantingDate: validPlanting
+    },
+    blitecastConfig: {
+      vegetationStartDate: validPlanting,
+      confirmedLateBlightNearby: Boolean(input.confirmedLateBlightNearby)
+    },
+    bacterialSpotConfig: {
+      vegetationStartDate: validPlanting
+    }
+  };
+  const unifiedRisks = buildUnifiedDiseaseRiskAssessments({
+    inputs: syntheticPredictionInput,
+    requestedDaily,
+    hourly: weather.hourly,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    fieldToday,
+    tomcast,
+    blitecast,
+    otherDiseaseModels
+  });
+  const protectionInput = {
+    fieldId: input.fieldId,
+    journal: input.fungicideJournal,
+    selectedDiseases,
+    hourly: weather.hourly,
+    daily: weather.daily,
+    requestedStartDate: input.requestedStartDate,
+    requestedEndDate: input.requestedEndDate,
+    fieldToday,
+    mode: input.mode,
+    cropStage: cultivationContext.cropStage,
+    config: {
+      evaluationMode: "basic",
+      plannedHarvestDate: input.plannedHarvestDate ?? null
+    },
+    diseaseRiskLevels: unifiedRisks.diseaseRiskLevels,
+    diseaseDailyRiskSignals: unifiedRisks.diseaseDailyRiskSignals
+  };
+  const fungicideProtection = evaluateFungicideProtection(protectionInput);
+  const suitableSprayHours = extractSuitableSprayHours(weather.hourly);
+  return {
+    weather,
+    contextStartDate,
+    fieldToday,
+    timeZone,
+    tomcast,
+    blitecast,
+    bacterialSpot,
+    bacterialSpeck,
+    botrytis,
+    leafMold,
+    powderyMildew,
+    otherDiseaseModels,
+    unifiedRisks,
+    fungicideProtection,
+    suitableSprayHours,
+    isDateSprayable: (localDate) => hasSuitableSprayWindowOnDate(localDate, suitableSprayHours)
+  };
+}
+function getSuitableSprayHoursForIsoDate(localDateIso, suitableSprayHours) {
+  const ddmm = formatCalendarDateDDMMYYYY(localDateIso);
+  return suitableSprayHours[ddmm] ?? [];
+}
+
+// server/tomatoForecasterService.ts
+var ALLOWED_WEATHER_HOSTS = /* @__PURE__ */ new Set(["archive-api.open-meteo.com", "api.open-meteo.com"]);
+var WEATHER_CACHE_TTL_MS = 15 * 60 * 1e3;
+var weatherResponseCache = /* @__PURE__ */ new Map();
+function roundTo11(val2, decimals = 1) {
+  const factor = Math.pow(10, decimals);
+  return Math.round(val2 * factor) / factor;
+}
+function listIsoDates(startIso, endIso) {
+  const dates = [];
+  let cur = startIso;
+  let guard = 0;
+  while (compareDateStrings(cur, endIso) <= 0 && guard < 180) {
+    dates.push(cur);
+    cur = addCalendarDays(cur, 1);
+    guard += 1;
+  }
+  return dates;
+}
+var ssrfGuardedOpenMeteoFetch = async (input, init) => {
+  const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  const parsed = new URL(urlStr);
+  if (parsed.protocol !== "https:" || !ALLOWED_WEATHER_HOSTS.has(parsed.hostname)) {
+    throw new Error("\u041D\u0435\u0434\u043E\u0437\u0432\u043E\u043B\u0435\u043D\u0438\u0439 \u0445\u043E\u0441\u0442 \u043F\u043E\u0433\u043E\u0434\u043D\u043E\u0433\u043E \u0441\u0435\u0440\u0432\u0456\u0441\u0443.");
+  }
+  return globalThis.fetch(parsed.toString(), init);
+};
+function resolveProductTargetDiseases(product) {
+  if (product.applicationType === "soil") return [];
+  const catalogEntry = lookupHarvestFungicideCatalog(product.productName);
+  return mapCropProtectionSpectrumToDiseases({
+    controls: product.controls,
+    rotDetails: product.rotDetails,
+    catalogEntry,
+    productName: product.productName
+  });
+}
+function doesProductCoverTomatoDisease(product, disease) {
+  return resolveProductTargetDiseases(product).includes(disease);
+}
+function convertTreatmentsToSharedJournal(treatments, fieldId, seasonId) {
+  const entries = [];
+  const seenKeys = /* @__PURE__ */ new Set();
+  for (const tr of treatments) {
+    if (!tr || tr.isCancelled || !isValidDateString(tr.dateISO)) continue;
+    const isExecuted = tr.status === "executed" || tr.status === "executed_modified";
+    const mappedStatus = isExecuted ? "executed" : "planned";
+    tr.products.forEach((product, prodIdx) => {
+      if (!product || !product.productName || product.applicationType === "soil") return;
+      const targetDiseases = resolveProductTargetDiseases(product);
+      if (targetDiseases.length === 0) return;
+      const dedupeKey = `${tr.treatmentIndex}::${tr.dateISO}::${mappedStatus}::${product.productName.trim().toLowerCase()}::${prodIdx}`;
+      if (seenKeys.has(dedupeKey)) return;
+      seenKeys.add(dedupeKey);
+      const catalogEntry = lookupHarvestFungicideCatalog(product.productName);
+      const activeIngredients = catalogEntry ? [...catalogEntry.activeIngredients] : (product.activeIngredient || "").split(/[+,;/]+/).map((s2) => s2.trim()).filter(Boolean);
+      entries.push({
+        id: `cp_eval_${tr.treatmentIndex}_${tr.dateISO}_${prodIdx}`,
+        fieldId,
+        seasonId,
+        applicationDate: tr.dateISO,
+        applicationTime: null,
+        productName: product.productName,
+        activeIngredients,
+        targetDiseases,
+        mobility: inferMobilityFromCropProtectionProduct({
+          category: product.category,
+          catalogEntry
+        }),
+        expectedProtectionDays: catalogEntry ? catalogEntry.expectedProtectionDays : null,
+        rainfastnessHours: catalogEntry ? catalogEntry.rainfastnessHours : null,
+        minRetreatmentIntervalDays: catalogEntry ? catalogEntry.minRetreatmentIntervalDays : null,
+        preHarvestIntervalDays: catalogEntry ? catalogEntry.preHarvestIntervalDays : null,
+        maxApplicationsPerSeason: catalogEntry ? catalogEntry.maxApplicationsPerSeason : null,
+        fracGroups: catalogEntry ? [...catalogEntry.fracGroups] : [],
+        status: mappedStatus,
+        parameterSource: catalogEntry ? "harvest_consulting_catalog" : "manual_user",
+        entrySource: "crop_protection"
+      });
+    });
+  }
+  return entries;
+}
+function buildDailySprayWindowsFromCore(params) {
+  const { hourly, suitableSprayHours, windowStart, windowEnd, weekStart, weekEnd } = params;
+  const byDate = /* @__PURE__ */ new Map();
+  for (const h2 of hourly) {
+    if (compareDateStrings(h2.localDate, windowStart) < 0 || compareDateStrings(h2.localDate, windowEnd) > 0) {
+      continue;
+    }
+    const arr = byDate.get(h2.localDate) || [];
+    arr.push(h2);
+    byDate.set(h2.localDate, arr);
+  }
+  return listIsoDates(windowStart, windowEnd).map((localDate) => {
+    const hours = byDate.get(localDate) || [];
+    const suitableHours = getSuitableSprayHoursForIsoDate(localDate, suitableSprayHours);
+    let precipSum = 0;
+    let precipCount = 0;
+    let maxWind = null;
+    let minTemp = null;
+    let maxTemp = null;
+    let highWindHours = 0;
+    let rainHours = 0;
+    let tempOutOfRangeHours = 0;
+    for (const h2 of hours) {
+      if (h2.precipitation !== null) {
+        precipSum += h2.precipitation;
+        precipCount += 1;
+        if (h2.precipitation > 0) rainHours += 1;
+      }
+      if (h2.windspeed !== null) {
+        if (maxWind === null || h2.windspeed > maxWind) maxWind = h2.windspeed;
+        if (h2.windspeed > 15) highWindHours += 1;
+      }
+      if (h2.temperature !== null) {
+        if (minTemp === null || h2.temperature < minTemp) minTemp = h2.temperature;
+        if (maxTemp === null || h2.temperature > maxTemp) maxTemp = h2.temperature;
+        if (h2.temperature < 10 || h2.temperature > 28) tempOutOfRangeHours += 1;
+      }
+    }
+    const limitingReasonsUK = [];
+    if (rainHours >= 4 || precipSum >= 2) {
+      limitingReasonsUK.push(`\u043E\u043F\u0430\u0434\u0438 (${roundTo11(precipSum, 1)} \u043C\u043C)`);
+    }
+    if (maxWind !== null && maxWind > 15 && highWindHours >= 6) {
+      limitingReasonsUK.push(`\u0432\u0456\u0442\u0435\u0440 \u0434\u043E ${roundTo11(maxWind, 1)} \u043A\u043C/\u0433\u043E\u0434`);
+    }
+    if (tempOutOfRangeHours >= 14) {
+      limitingReasonsUK.push("\u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u043F\u043E\u0437\u0430 \u0434\u0456\u0430\u043F\u0430\u0437\u043E\u043D\u043E\u043C 10\u201328 \xB0C");
+    }
+    return {
+      localDate,
+      isWithinSelectedWeek: compareDateStrings(localDate, weekStart) >= 0 && compareDateStrings(localDate, weekEnd) <= 0,
+      suitableHours,
+      suitableHoursCount: suitableHours.length,
+      // Exact upstream `hasSuitableSprayWindowOnDate` criterion (> 0 suitable hours)
+      isSprayable: suitableHours.length > 0,
+      precipitationMm: precipCount > 0 ? roundTo11(precipSum, 1) : null,
+      maxWindKmh: maxWind !== null ? roundTo11(maxWind, 1) : null,
+      minTempC: minTemp !== null ? roundTo11(minTemp, 1) : null,
+      maxTempC: maxTemp !== null ? roundTo11(maxTemp, 1) : null,
+      limitingReasonsUK
+    };
+  });
+}
+function mapProtectionWarningCodeToUK(code, productName) {
+  switch (code) {
+    case "PROTECTION_WARN_UNKNOWN_DURATION":
+      return `\u0414\u043B\u044F \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u0443 \xAB${productName || "\u0444\u0443\u043D\u0433\u0456\u0446\u0438\u0434"}\xBB \u0432\u0456\u0434\u0441\u0443\u0442\u043D\u044F \u043F\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043D\u0430 \u0435\u0442\u0438\u043A\u0435\u0442\u043D\u0430 \u0442\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C \u0437\u0430\u0445\u0438\u0441\u043D\u043E\u0457 \u0434\u0456\u0457 \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0437\u0456.`;
+    case "PROTECTION_WARN_RAIN_BEFORE_RAINFASTNESS":
+      return `\u0417\u0430\u0444\u0456\u043A\u0441\u043E\u0432\u0430\u043D\u043E \u043E\u043F\u0430\u0434\u0438 \u043F\u0456\u0434 \u0447\u0430\u0441 \u043F\u0435\u0440\u0456\u043E\u0434\u0443 \u0434\u043E\u0449\u043E\u0441\u0442\u0456\u0439\u043A\u043E\u0441\u0442\u0456 \u043F\u0456\u0441\u043B\u044F \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u043E\u043C \xAB${productName || "\u0444\u0443\u043D\u0433\u0456\u0446\u0438\u0434"}\xBB \u2014 \u043C\u043E\u0436\u043B\u0438\u0432\u0435 \u0437\u043D\u0438\u0436\u0435\u043D\u043D\u044F \u0437\u0430\u043B\u0438\u0448\u043A\u043E\u0432\u043E\u0433\u043E \u0437\u0430\u0445\u0438\u0441\u0442\u0443.`;
+    case "PROTECTION_WARN_INCOMPLETE_RAIN_DATA":
+      return "\u0427\u0430\u0441\u0442\u043A\u043E\u0432\u043E \u0432\u0456\u0434\u0441\u0443\u0442\u043D\u0456 \u043F\u043E\u0433\u043E\u0434\u0438\u043D\u043D\u0456 \u0434\u0430\u043D\u0456 \u043E\u043F\u0430\u0434\u0456\u0432 \u043F\u0456\u0441\u043B\u044F \u043E\u0441\u0442\u0430\u043D\u043D\u044C\u043E\u0457 \u043E\u0431\u0440\u043E\u0431\u043A\u0438.";
+    default:
+      return null;
+  }
+}
+async function evaluateWeeklyScheduleWithTomatoForecaster(req, internalOptions) {
+  const nowMs = internalOptions?.nowMs ?? Date.now();
+  const evaluatedAt = new Date(nowMs).toISOString();
+  const initialTimeZone = req.timezone && isValidTimeZone(req.timezone.trim()) ? req.timezone.trim() : "Europe/Kyiv";
+  const initialFieldToday = getTodayInTimezone(initialTimeZone, nowMs);
+  const initialHorizonLimit = addCalendarDays(initialFieldToday, MAX_SHARED_FORECAST_HORIZON_DAYS);
+  const cultivationType = req.cultivationType === "greenhouse" ? "greenhouse" : "open_field";
+  const makeInsufficient = (reasons2, analysisMode2 = "forecast", tz = initialTimeZone, today = initialFieldToday) => ({
+    status: "insufficient_data",
+    statusLabelUK: "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043D\u044C\u043E \u0434\u0430\u043D\u0438\u0445 \u0434\u043B\u044F \u043E\u0446\u0456\u043D\u044E\u0432\u0430\u043D\u043D\u044F.",
+    analysisMode: analysisMode2,
+    modelSource: "Tomato Disease Forecaster (Harvest Consulting)",
+    sharedCoreCommit: SHARED_CORE_UPSTREAM_COMMIT,
+    evaluatedAt,
+    fieldToday: today,
+    timezone: tz,
+    weekStart: req.weekStart,
+    weekEnd: req.weekEnd,
+    lookbackStart: req.weekStart,
+    forecastHorizonLimitDate: addCalendarDays(today, MAX_SHARED_FORECAST_HORIZON_DAYS),
+    dataCompletenessPercent: 0,
+    weatherSummary: {
+      weekMinTempC: null,
+      weekMaxTempC: null,
+      weekPrecipMm: null,
+      weekWetHours: 0,
+      weekMaxWindKmh: null,
+      greenhouseOutdoorLimitation: cultivationType === "greenhouse"
+    },
+    diseaseRisks: [],
+    timingAssessment: [],
+    spectrumAssessment: [],
+    unprotectedSummary: {
+      totalUnprotectedDays: 0,
+      totalUnprotectedHours: 0,
+      affectedDiseases: [],
+      unprotectedDates: []
+    },
+    dailySprayWindows: [],
+    reasons: reasons2,
+    warnings: [],
+    modelMetrics: {
+      blitecastCumulativeSV: 0,
+      blitecastLast7DaysSV: 0,
+      blitecastHyreDays: 0,
+      blitecastFirstSignalReached: false,
+      tomcastAccumulatedDSV: 0,
+      tomcastThreshold: 15,
+      bacterialSpotCycleSE: 0,
+      bacterialSpotThreshold: 0.15
+    }
+  });
+  if (typeof req.latitude !== "number" || typeof req.longitude !== "number" || !Number.isFinite(req.latitude) || !Number.isFinite(req.longitude) || req.latitude < -90 || req.latitude > 90 || req.longitude < -180 || req.longitude > 180) {
+    return makeInsufficient([
+      "\u0423 \u043F\u0430\u0441\u043F\u043E\u0440\u0442\u0456 \u043F\u043E\u043B\u044F \u0432\u0456\u0434\u0441\u0443\u0442\u043D\u0456 \u0430\u0431\u043E \u043D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0456 \u0433\u0435\u043E\u0433\u0440\u0430\u0444\u0456\u0447\u043D\u0456 \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u0438 (\u0448\u0438\u0440\u043E\u0442\u0430/\u0434\u043E\u0432\u0433\u043E\u0442\u0430), \u043D\u0435\u043E\u0431\u0445\u0456\u0434\u043D\u0456 \u0434\u043B\u044F \u043F\u043E\u0433\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u043E\u0434\u0435\u043B\u044E\u0432\u0430\u043D\u043D\u044F."
+    ]);
+  }
+  if (!isValidDateString(req.weekStart) || !isValidDateString(req.weekEnd)) {
+    return makeInsufficient(["\u041D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0456 \u0434\u0430\u0442\u0438 \u043F\u043E\u0447\u0430\u0442\u043A\u0443 \u0430\u0431\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u044F \u0432\u0438\u0431\u0440\u0430\u043D\u043E\u0433\u043E \u0442\u0438\u0436\u043D\u044F."]);
+  }
+  if (compareDateStrings(req.weekEnd, req.weekStart) < 0 || diffCalendarDays(req.weekEnd, req.weekStart) > 14) {
+    return makeInsufficient(["\u041E\u0431\u0440\u0430\u043D\u0438\u0439 \u0434\u0456\u0430\u043F\u0430\u0437\u043E\u043D \u0442\u0438\u0436\u043D\u044F \u043C\u0430\u0454 \u043D\u0435\u043A\u043E\u0440\u0435\u043A\u0442\u043D\u0443 \u0442\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C."]);
+  }
+  const analysisMode = compareDateStrings(req.weekEnd, initialFieldToday) < 0 ? "retrospective" : "forecast";
+  const coreMode = analysisMode === "retrospective" ? "archive" : "forecast";
+  if (analysisMode === "forecast" && (compareDateStrings(req.weekStart, initialHorizonLimit) > 0 || compareDateStrings(req.weekEnd, initialHorizonLimit) > 0)) {
+    return makeInsufficient(
+      [
+        `\u0412\u0438\u0431\u0440\u0430\u043D\u0438\u0439 \u0442\u0438\u0436\u0434\u0435\u043D\u044C (${req.weekStart} \u2014 ${req.weekEnd}) \u0432\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0437\u0430 \u043C\u0435\u0436\u0456 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0433\u043E ${MAX_SHARED_FORECAST_HORIZON_DAYS}-\u0434\u0435\u043D\u043D\u043E\u0433\u043E \u043F\u043E\u0433\u043E\u0434\u043D\u043E\u0433\u043E \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u0443 (\u0434\u043E ${initialHorizonLimit}). \u0414\u043E\u0441\u0442\u043E\u0432\u0456\u0440\u043D\u0435 \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043D\u0435 \u043E\u0446\u0456\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u043D\u0435\u043C\u043E\u0436\u043B\u0438\u0432\u0435.`
+      ],
+      "forecast"
+    );
+  }
+  const allTreatments = [...req.treatmentHistory || [], ...req.plannedTreatments || []].filter(
+    (t2) => t2 && !t2.isCancelled && isValidDateString(t2.dateISO)
+  );
+  const fungicideJournal = convertTreatmentsToSharedJournal(
+    allTreatments,
+    req.fieldId,
+    req.seasonId
+  );
+  const desiredEndWithBuffer = addCalendarDays(req.weekEnd, 2);
+  const weatherFetchEnd = analysisMode === "forecast" && compareDateStrings(desiredEndWithBuffer, initialHorizonLimit) > 0 ? initialHorizonLimit : analysisMode === "retrospective" && compareDateStrings(desiredEndWithBuffer, initialFieldToday) > 0 ? initialFieldToday : desiredEndWithBuffer;
+  const validPlanting = req.plantingDate && isValidDateString(req.plantingDate) ? req.plantingDate : void 0;
+  const cacheKey = [
+    req.latitude.toFixed(4),
+    req.longitude.toFixed(4),
+    coreMode,
+    req.weekStart,
+    weatherFetchEnd,
+    validPlanting || "",
+    initialFieldToday
+  ].join("|");
+  let cachedWeather = internalOptions?.preloadedWeather;
+  if (!cachedWeather) {
+    const hit = weatherResponseCache.get(cacheKey);
+    if (hit && hit.expiresAt > nowMs) {
+      cachedWeather = hit.weather;
+    }
+  }
+  const core = await runSharedTomatoDiseaseCore({
+    fieldId: req.fieldId,
+    latitude: req.latitude,
+    longitude: req.longitude,
+    timezone: initialTimeZone,
+    mode: coreMode,
+    requestedStartDate: req.weekStart,
+    requestedEndDate: req.weekEnd,
+    weatherEndDate: weatherFetchEnd,
+    plantingDate: validPlanting,
+    cultivationType,
+    cropStage: mapCropStageTextToGrowthStage(req.cropStage),
+    overheadIrrigation: Boolean(req.overheadIrrigation),
+    selectedDiseases: [...ALL_TOMATO_FORECASTER_DISEASES],
+    tomcastStrategy: req.tomcastStrategy || "intensive",
+    confirmedLateBlightNearby: Boolean(req.confirmedLateBlightNearby),
+    fungicideJournal,
+    nowMs,
+    preloadedWeather: cachedWeather,
+    fetchImpl: ssrfGuardedOpenMeteoFetch
+  });
+  if (!internalOptions?.preloadedWeather && !cachedWeather) {
+    if (weatherResponseCache.size > 80) {
+      const oldest = weatherResponseCache.keys().next().value;
+      if (oldest) weatherResponseCache.delete(oldest);
+    }
+    weatherResponseCache.set(cacheKey, {
+      expiresAt: nowMs + WEATHER_CACHE_TTL_MS,
+      weather: core.weather
+    });
+  }
+  if (internalOptions?.onCoreResult) {
+    internalOptions.onCoreResult(core);
+  }
+  const timeZone = core.timeZone;
+  const fieldToday = core.fieldToday;
+  const forecastHorizonLimitDate = addCalendarDays(fieldToday, MAX_SHARED_FORECAST_HORIZON_DAYS);
+  if (analysisMode === "forecast" && (compareDateStrings(req.weekStart, forecastHorizonLimitDate) > 0 || compareDateStrings(req.weekEnd, forecastHorizonLimitDate) > 0)) {
+    return makeInsufficient(
+      [
+        `\u0412\u0438\u0431\u0440\u0430\u043D\u0438\u0439 \u0442\u0438\u0436\u0434\u0435\u043D\u044C (${req.weekStart} \u2014 ${req.weekEnd}) \u0432\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0437\u0430 \u043C\u0435\u0436\u0456 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0433\u043E ${MAX_SHARED_FORECAST_HORIZON_DAYS}-\u0434\u0435\u043D\u043D\u043E\u0433\u043E \u043F\u043E\u0433\u043E\u0434\u043D\u043E\u0433\u043E \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u0443 (\u0434\u043E ${forecastHorizonLimitDate}). \u0414\u043E\u0441\u0442\u043E\u0432\u0456\u0440\u043D\u0435 \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043D\u0435 \u043E\u0446\u0456\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u043D\u0435\u043C\u043E\u0436\u043B\u0438\u0432\u0435.`
+      ],
+      "forecast",
+      timeZone,
+      fieldToday
+    );
+  }
+  const weekDaily = core.weather.daily.filter(
+    (d) => compareDateStrings(d.localDate, req.weekStart) >= 0 && compareDateStrings(d.localDate, req.weekEnd) <= 0
+  );
+  const avgCompleteness = weekDaily.length > 0 ? roundTo11(
+    weekDaily.reduce((acc, d) => acc + d.completenessPercent, 0) / weekDaily.length,
+    1
+  ) : 0;
+  if (weekDaily.length === 0 || avgCompleteness < 60) {
+    return makeInsufficient(
+      [
+        `\u041E\u0442\u0440\u0438\u043C\u0430\u043D\u043E \u043D\u0435\u043F\u043E\u0432\u043D\u0456 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0456 \u0437\u0430 \u0432\u0438\u0431\u0440\u0430\u043D\u0438\u0439 \u0442\u0438\u0436\u0434\u0435\u043D\u044C (${avgCompleteness}% \u043F\u043E\u0432\u043D\u043E\u0442\u0438). \u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043D\u044C\u043E \u0434\u0430\u043D\u0438\u0445 \u0434\u043B\u044F \u0434\u043E\u0441\u0442\u043E\u0432\u0456\u0440\u043D\u043E\u0433\u043E \u043C\u043E\u0434\u0435\u043B\u044E\u0432\u0430\u043D\u043D\u044F.`
+      ],
+      analysisMode,
+      timeZone,
+      fieldToday
+    );
+  }
+  const weekTreatments = (req.plannedTreatments || []).filter(
+    (t2) => !t2.isCancelled && isValidDateString(t2.dateISO)
+  );
+  const effectiveWeekTreatments = analysisMode === "retrospective" ? weekTreatments.filter((t2) => t2.status === "executed" || t2.status === "executed_modified") : weekTreatments;
+  const weekDates = listIsoDates(req.weekStart, req.weekEnd);
+  const blitecast = core.blitecast;
+  const tomcast = core.tomcast;
+  const bacterialSpot = core.bacterialSpot;
+  const bacterialSpeck = core.bacterialSpeck;
+  const botrytis = core.botrytis;
+  const leafMold = core.leafMold;
+  const powderyMildew = core.powderyMildew;
+  const tomcastWeekDSV = roundTo11(
+    tomcast.displaySeries.reduce((s2, d) => s2 + d.dailyKnownDsvContribution, 0),
+    1
+  );
+  const buildMetricDescriptor = (disease) => {
+    switch (disease) {
+      case "Phytophthora infestans":
+        return {
+          metricLabelUK: "\u041D\u0430\u043A\u043E\u043F\u0438\u0447\u0435\u043D\u043E SV / 7-\u0434\u043D. SV / Hyre",
+          metricValue: `${blitecast.projectedCumulativeSV} SV (${blitecast.projectedLast7DaysSV} \u0437\u0430 7 \u0434\u043D.) \xB7 Hyre ${blitecast.projectedHyreFavorableDays} \u0434\u043D.`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433 1-\u0433\u043E \u0441\u0438\u0433\u043D\u0430\u043B\u0443: ${blitecast.wallinThresholdSV} SV \u0430\u0431\u043E ${blitecast.hyreThresholdDays} \u0434\u043D. Hyre`,
+          modelWarnings: blitecast.qualitySummary.hasIncompleteHistory ? ["\u0427\u0430\u0441\u0442\u043A\u043E\u0432\u043E \u043D\u0435\u043F\u043E\u0432\u043D\u0456 \u0456\u0441\u0442\u043E\u0440\u0438\u0447\u043D\u0456 \u0430\u0431\u043E \u043F\u043E\u0433\u043E\u0434\u0438\u043D\u043D\u0456 \u0434\u0430\u043D\u0456 \u0434\u043B\u044F BLITECAST."] : []
+        };
+      case "Alternaria solani":
+      case "Septoria lycopersici":
+      case "Colletotrichum spp.":
+        return {
+          metricLabelUK: "\u041D\u0430\u043A\u043E\u043F\u0438\u0447\u0435\u043D\u0438\u0439 DSV (\u0442\u0438\u0436\u0434\u0435\u043D\u044C)",
+          metricValue: `${tomcast.projectedTotalCycleDSV} DSV (+${tomcastWeekDSV} \u0437\u0430 \u0442\u0438\u0436.)`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433 TOM-CAST: ${tomcast.activeThreshold} DSV`,
+          modelWarnings: tomcast.baselineUnknown ? ["\u041D\u0435 \u0432\u043A\u0430\u0437\u0430\u043D\u043E \u0434\u0430\u0442\u0443 \u0432\u0438\u0441\u0430\u0434\u043A\u0438 \u0430\u0431\u043E \u043E\u0441\u0442\u0430\u043D\u043D\u044C\u043E\u0457 \u0432\u0438\u043A\u043E\u043D\u0430\u043D\u043E\u0457 \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u2014 \u0431\u0430\u0437\u043E\u0432\u0438\u0439 DSV \u0434\u043E \u043F\u043E\u0447\u0430\u0442\u043A\u0443 \u0442\u0438\u0436\u043D\u044F \u043D\u0435\u0432\u0456\u0434\u043E\u043C\u0438\u0439."] : []
+        };
+      case "Xanthomonas campestris":
+        return {
+          metricLabelUK: "\u041D\u0430\u043A\u043E\u043F\u0438\u0447\u0435\u043D\u0438\u0439 SE (Marcuzzo)",
+          metricValue: `${bacterialSpot.projectedCycleSE.toFixed(3)} SE`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433: ${bacterialSpot.activeThreshold.toFixed(2)} SE`,
+          modelWarnings: []
+        };
+      case "Pseudomonas syringae pv. tomato":
+        return {
+          metricLabelUK: "\u041F\u0456\u043A \u0441\u043F\u0440\u0438\u044F\u0442\u043B\u0438\u0432\u0438\u0445 \u0433\u043E\u0434\u0438\u043D (48 \u0433\u043E\u0434)",
+          metricValue: `${bacterialSpeck.projectedPeakFavorable48h} \u0433\u043E\u0434`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433: ${bacterialSpeck.warningThreshold48h} \u0433\u043E\u0434 / 48 \u0433\u043E\u0434`,
+          modelWarnings: cultivationType === "greenhouse" ? ["\u0422\u0435\u043F\u043B\u0438\u0446\u044F: \u043E\u0446\u0456\u043D\u043A\u0430 \u0431\u0430\u0437\u0443\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u0437\u043E\u0432\u043D\u0456\u0448\u043D\u0456\u0445 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0438\u0445 \u0431\u0435\u0437 \u0432\u043D\u0443\u0442\u0440\u0456\u0448\u043D\u0456\u0445 \u0441\u0435\u043D\u0441\u043E\u0440\u0456\u0432 \u043C\u0456\u043A\u0440\u043E\u043A\u043B\u0456\u043C\u0430\u0442\u0443."] : []
+        };
+      case "Botrytis cinerea":
+        return {
+          metricLabelUK: "\u041F\u0456\u043A \u0432\u043E\u043B\u043E\u0433\u043E\u0441\u0442\u0456 18\u201324 \xB0C (48 \u0433\u043E\u0434)",
+          metricValue: `${botrytis.projectedPeakWet18to24_48h} \u0433\u043E\u0434`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433: ${botrytis.warningThreshold48h} \u0433\u043E\u0434 / 48 \u0433\u043E\u0434`,
+          modelWarnings: cultivationType === "greenhouse" ? ["\u0422\u0435\u043F\u043B\u0438\u0446\u044F: \u043E\u0446\u0456\u043D\u043A\u0430 \u0431\u0430\u0437\u0443\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u0437\u043E\u0432\u043D\u0456\u0448\u043D\u0456\u0445 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0438\u0445 \u0431\u0435\u0437 \u0432\u043D\u0443\u0442\u0440\u0456\u0448\u043D\u0456\u0445 \u0441\u0435\u043D\u0441\u043E\u0440\u0456\u0432 \u043C\u0456\u043A\u0440\u043E\u043A\u043B\u0456\u043C\u0430\u0442\u0443."] : []
+        };
+      case "Passalora fulva":
+        return {
+          metricLabelUK: "\u041F\u0456\u043A RH \u2265 85%, 20\u201325 \xB0C (48 \u0433\u043E\u0434)",
+          metricValue: `${leafMold.projectedPeakFavorable48h} \u0433\u043E\u0434`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433: ${leafMold.warningThreshold48h} \u0433\u043E\u0434 / 48 \u0433\u043E\u0434`,
+          modelWarnings: cultivationType === "greenhouse" ? ["\u0422\u0435\u043F\u043B\u0438\u0446\u044F: \u043E\u0446\u0456\u043D\u043A\u0430 \u0431\u0430\u0437\u0443\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u0437\u043E\u0432\u043D\u0456\u0448\u043D\u0456\u0445 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0438\u0445 \u0431\u0435\u0437 \u0432\u043D\u0443\u0442\u0440\u0456\u0448\u043D\u0456\u0445 \u0441\u0435\u043D\u0441\u043E\u0440\u0456\u0432 \u043C\u0456\u043A\u0440\u043E\u043A\u043B\u0456\u043C\u0430\u0442\u0443."] : []
+        };
+      case "Leveillula taurica":
+        return {
+          metricLabelUK: "\u041F\u0456\u043A 15\u201330 \xB0C, RH 40\u201385% (48 \u0433\u043E\u0434)",
+          metricValue: `${powderyMildew.projectedPeakFavorable48h} \u0433\u043E\u0434`,
+          thresholdLabelUK: `\u041F\u043E\u0440\u0456\u0433: ${powderyMildew.warningThreshold48h} \u0433\u043E\u0434 / 48 \u0433\u043E\u0434`,
+          modelWarnings: cultivationType === "greenhouse" ? ["\u0422\u0435\u043F\u043B\u0438\u0446\u044F: \u043E\u0446\u0456\u043D\u043A\u0430 \u0431\u0430\u0437\u0443\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u0437\u043E\u0432\u043D\u0456\u0448\u043D\u0456\u0445 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0438\u0445 \u0431\u0435\u0437 \u0432\u043D\u0443\u0442\u0440\u0456\u0448\u043D\u0456\u0445 \u0441\u0435\u043D\u0441\u043E\u0440\u0456\u0432 \u043C\u0456\u043A\u0440\u043E\u043A\u043B\u0456\u043C\u0430\u0442\u0443."] : []
+        };
+    }
+  };
+  const diseaseRisks = TOMATO_FORECASTER_DISEASES.map((meta) => {
+    const disease = meta.key;
+    const riskLevel = core.unifiedRisks.diseaseRiskLevels[disease] ?? "low";
+    const dailySignals = core.unifiedRisks.diseaseDailyRiskSignals[disease] ?? [];
+    const unified = core.unifiedRisks.unifiedDiseaseRisks[disease];
+    const protection = core.fungicideProtection.byDisease[disease];
+    let riskIndex = null;
+    for (const sig of dailySignals) {
+      if (sig.infectionRiskIndex !== null) {
+        riskIndex = riskIndex === null ? sig.infectionRiskIndex : Math.max(riskIndex, sig.infectionRiskIndex);
+      }
+    }
+    if (riskIndex === null && riskLevel !== "unknown") {
+      riskIndex = riskLevel === "high" ? 85 : riskLevel === "moderate" ? 50 : 10;
+    }
+    const peakDates = (unified?.riskDays || []).map((r2) => r2.localDate).filter((d) => Boolean(d && isValidDateString(d))).sort(compareDateStrings);
+    const coveringPlannedDates = effectiveWeekTreatments.filter(
+      (tr) => !tr.isCancelled && tr.products.some((p) => doesProductCoverTomatoDisease(p, disease))
+    ).map((tr) => tr.dateISO).sort(compareDateStrings);
+    const coveredByPlannedWeek = coveringPlannedDates.length > 0;
+    const rainfastnessCompromised = Boolean(protection?.rainAnalysis?.rainStartedBeforeRainfastness);
+    const postSprayRainMm = protection?.rainAnalysis?.totalAccumulatedRainMm ?? null;
+    const residualStatus = protection?.basicStatus ?? "no_application";
+    const residualRemainingDaysAtWeekStart = protection?.remainingProtectionDays ?? null;
+    const lastCoveringApplicationDate = protection?.lastExecutedApplication?.applicationDate ?? null;
+    const lastCoveringProductName = protection?.lastExecutedApplication?.productName ?? null;
+    const protectionEndDate = protection?.expectedProtectionEndDate ?? null;
+    const unprotectedDaysInWeek = [];
+    const plannedSprayCoverageEnd = coveringPlannedDates.length > 0 ? addCalendarDays(coveringPlannedDates[0], 7) : null;
+    if (riskLevel === "high" || riskLevel === "moderate") {
+      const elevatedDates = new Set(
+        dailySignals.filter((s2) => s2.infectionRiskLevel === "high" || s2.infectionRiskLevel === "moderate").map((s2) => s2.localDate)
+      );
+      for (const day of weekDates) {
+        const coveredByPrior = !rainfastnessCompromised && protectionEndDate !== null && compareDateStrings(day, protectionEndDate) <= 0;
+        const coveredByThisWeek = coveringPlannedDates.length > 0 && compareDateStrings(day, coveringPlannedDates[0]) >= 0 && (plannedSprayCoverageEnd === null || compareDateStrings(day, plannedSprayCoverageEnd) <= 0);
+        if (!coveredByPrior && !coveredByThisWeek && (riskLevel === "high" || elevatedDates.has(day))) {
+          unprotectedDaysInWeek.push(day);
+        }
+      }
+    }
+    const descriptor = buildMetricDescriptor(disease);
+    const protWarnings = (protection?.warningCodes || []).map((c) => mapProtectionWarningCodeToUK(c, lastCoveringProductName)).filter((w) => Boolean(w));
+    if (postSprayRainMm !== null && postSprayRainMm >= 25 && lastCoveringApplicationDate) {
+      protWarnings.push(
+        `\u041F\u0456\u0441\u043B\u044F \u043E\u0431\u0440\u043E\u0431\u043A\u0438 ${lastCoveringApplicationDate} \u0432\u0438\u043F\u0430\u043B\u043E ${postSprayRainMm} \u043C\u043C \u043E\u043F\u0430\u0434\u0456\u0432 \u2014 \u043C\u043E\u0436\u043B\u0438\u0432\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0435\u043D\u0435 \u0437\u043C\u0438\u0432\u0430\u043D\u043D\u044F.`
+      );
+    }
+    return {
+      disease,
+      nameUK: meta.nameUK,
+      nameEN: meta.nameEN,
+      modelName: meta.modelName,
+      scientificTier: meta.scientificTier,
+      riskLevel,
+      riskIndex,
+      peakDates: peakDates.length > 0 ? peakDates : riskLevel === "high" ? [req.weekStart] : [],
+      metricLabelUK: descriptor.metricLabelUK,
+      metricValue: descriptor.metricValue,
+      thresholdLabelUK: descriptor.thresholdLabelUK,
+      residualStatus,
+      residualRemainingDaysAtWeekStart,
+      lastCoveringApplicationDate,
+      lastCoveringProductName,
+      rainfastnessCompromised,
+      postSprayRainMm,
+      coveredByPlannedWeek,
+      unprotectedDaysInWeek,
+      unprotectedHoursInWeek: unprotectedDaysInWeek.length * 24,
+      warnings: [...descriptor.modelWarnings, ...protWarnings]
+    };
+  });
+  const lookbackStart = core.contextStartDate || req.weekStart;
+  const sprayWindowStart = compareDateStrings(addCalendarDays(req.weekStart, -2), lookbackStart) >= 0 ? addCalendarDays(req.weekStart, -2) : lookbackStart;
+  const dailySprayWindows = buildDailySprayWindowsFromCore({
+    hourly: core.weather.hourly,
+    suitableSprayHours: core.suitableSprayHours,
+    windowStart: sprayWindowStart,
+    windowEnd: weatherFetchEnd,
+    weekStart: req.weekStart,
+    weekEnd: req.weekEnd
+  });
+  const sprayWindowMap = new Map(dailySprayWindows.map((w) => [w.localDate, w]));
+  const highRiskDiseases = diseaseRisks.filter((d) => d.riskLevel === "high");
+  const earliestHighPeakDate = highRiskDiseases.flatMap((d) => d.peakDates).sort(compareDateStrings)[0] || null;
+  const timingAssessment = weekTreatments.map((tr) => {
+    const win = sprayWindowMap.get(tr.dateISO);
+    const hasFungicides = tr.products.some((p) => resolveProductTargetDiseases(p).length > 0);
+    const isSprayableWeather = win ? win.isSprayable : false;
+    const suitableHoursCount = win ? win.suitableHoursCount : 0;
+    let timingVerdict = "optimal";
+    let noteUK = "\u0422\u0435\u0440\u043C\u0456\u043D \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0454 \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u0443 \u0442\u0430 \u043F\u043E\u0433\u043E\u0434\u043D\u0438\u043C \u0432\u0456\u043A\u043D\u0430\u043C \u043E\u0431\u043F\u0440\u0438\u0441\u043A\u0443\u0432\u0430\u043D\u043D\u044F.";
+    if (!hasFungicides) {
+      timingVerdict = "no_fungicides";
+      noteUK = "\u0423 \u0441\u043A\u043B\u0430\u0434\u0456 \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u0432\u0456\u0434\u0441\u0443\u0442\u043D\u0456 \u0444\u0443\u043D\u0433\u0456\u0446\u0438\u0434\u0438 \u0430\u0431\u043E \u0431\u0430\u043A\u0442\u0435\u0440\u0438\u0446\u0438\u0434\u0438 \u043F\u0440\u043E\u0442\u0438 \u043B\u0438\u0441\u0442\u043A\u043E\u0432\u0438\u0445 \u0445\u0432\u043E\u0440\u043E\u0431 \u0442\u043E\u043C\u0430\u0442\u0443.";
+    } else if (!isSprayableWeather) {
+      timingVerdict = "weather_unsuitable";
+      noteUK = `\u041F\u043E\u0433\u043E\u0434\u043D\u0456 \u0443\u043C\u043E\u0432\u0438 ${tr.dateISO} \u043D\u0435\u0441\u043F\u0440\u0438\u044F\u0442\u043B\u0438\u0432\u0456 \u0434\u043B\u044F \u043E\u0431\u043F\u0440\u0438\u0441\u043A\u0443\u0432\u0430\u043D\u043D\u044F (${win?.limitingReasonsUK.join(", ") || "\u043D\u0435\u043C\u0430\u0454 \u0432\u0456\u043A\u043D\u0430 10\u201328 \xB0C, \u0432\u0456\u0442\u0435\u0440 \u2264 15 \u043A\u043C/\u0433\u043E\u0434, \u0431\u0435\u0437 \u043E\u043F\u0430\u0434\u0456\u0432"}).`;
+    } else if (earliestHighPeakDate && compareDateStrings(tr.dateISO, earliestHighPeakDate) > 1 && highRiskDiseases.some(
+      (d) => d.unprotectedDaysInWeek.length >= 2 && d.unprotectedDaysInWeek.some((ud) => compareDateStrings(ud, tr.dateISO) < 0)
+    )) {
+      timingVerdict = "too_late";
+      noteUK = `\u0417\u0430\u043F\u043B\u0430\u043D\u043E\u0432\u0430\u043D\u0430 \u0434\u0430\u0442\u0430 ${tr.dateISO} \u043D\u0430\u0441\u0442\u0430\u0454 \u043F\u0456\u0441\u043B\u044F \u043F\u043E\u0447\u0430\u0442\u043A\u0443 \u043F\u0456\u043A\u043E\u0432\u043E\u0433\u043E \u0456\u043D\u0444\u0435\u043A\u0446\u0456\u0439\u043D\u043E\u0433\u043E \u0440\u0438\u0437\u0438\u043A\u0443 (${earliestHighPeakDate}); \u043C\u043E\u0436\u043B\u0438\u0432\u0438\u0439 \u043D\u0435\u0437\u0430\u0445\u0438\u0449\u0435\u043D\u0438\u0439 \u043F\u0440\u043E\u043C\u0456\u0436\u043E\u043A.`;
+    }
+    return {
+      treatmentIndex: tr.treatmentIndex,
+      treatmentNumber: tr.treatmentNumber,
+      dateISO: tr.dateISO,
+      status: tr.status,
+      isSprayableWeather,
+      suitableHoursCount,
+      timingVerdict,
+      noteUK
+    };
+  });
+  const spectrumAssessment = diseaseRisks.filter((d) => d.riskLevel === "high" || d.riskLevel === "moderate").map((d) => {
+    const coveringProducts = Array.from(
+      new Set(
+        effectiveWeekTreatments.flatMap(
+          (tr) => tr.products.filter((p) => doesProductCoverTomatoDisease(p, d.disease)).map((p) => p.productName)
+        )
+      )
+    );
+    const coveredByResidual = d.residualStatus === "active" && !d.rainfastnessCompromised && d.unprotectedDaysInWeek.length === 0;
+    const coveredByPlanned = coveringProducts.length > 0;
+    let gapNoteUK = null;
+    if (!coveredByResidual && !coveredByPlanned) {
+      gapNoteUK = `\u0412\u0438\u0441\u043E\u043A\u0438\u0439/\u043F\u043E\u043C\u0456\u0440\u043D\u0438\u0439 \u0440\u0438\u0437\u0438\u043A ${d.nameUK} \u043D\u0435 \u043F\u0435\u0440\u0435\u043A\u0440\u0438\u0442\u0438\u0439 \u043D\u0456 \u0437\u0430\u043B\u0438\u0448\u043A\u043E\u0432\u0438\u043C \u0437\u0430\u0445\u0438\u0441\u0442\u043E\u043C, \u043D\u0456 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442\u0430\u043C\u0438 \u0443 \u043F\u043B\u0430\u043D\u0456 \u0442\u0438\u0436\u043D\u044F.`;
+    } else if (d.unprotectedDaysInWeek.length > 0) {
+      gapNoteUK = `\u041D\u0435\u0437\u0430\u0445\u0438\u0449\u0435\u043D\u0438\u0439 \u043F\u0435\u0440\u0456\u043E\u0434 \u043F\u0440\u043E\u0442\u0438 ${d.nameUK}: ${d.unprotectedDaysInWeek.length} \u0434\u043D. (${d.unprotectedDaysInWeek[0]} \u2014 ${d.unprotectedDaysInWeek[d.unprotectedDaysInWeek.length - 1]}).`;
+    }
+    return {
+      disease: d.disease,
+      nameUK: d.nameUK,
+      riskLevel: d.riskLevel,
+      coveredByResidual,
+      coveredByPlanned,
+      coveringProducts,
+      gapNoteUK
+    };
+  });
+  const unprotectedDatesSet = /* @__PURE__ */ new Set();
+  const affectedDiseases = [];
+  for (const d of diseaseRisks) {
+    if (d.unprotectedDaysInWeek.length > 0) {
+      affectedDiseases.push(d.disease);
+      d.unprotectedDaysInWeek.forEach((dt) => unprotectedDatesSet.add(dt));
+    }
+  }
+  const unprotectedDates = Array.from(unprotectedDatesSet).sort(compareDateStrings);
+  const reasons = [];
+  const warnings = [];
+  if (cultivationType === "greenhouse") {
+    warnings.push(
+      "\u0414\u043B\u044F \u0437\u0430\u043A\u0440\u0438\u0442\u043E\u0433\u043E \u0491\u0440\u0443\u043D\u0442\u0443 (\u0442\u0435\u043F\u043B\u0438\u0446\u0456) \u043C\u043E\u0434\u0435\u043B\u0456 \u0432\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u0430\u043B\u0438 \u0437\u043E\u0432\u043D\u0456\u0448\u043D\u0456 \u043C\u0435\u0442\u0435\u043E\u0434\u0430\u043D\u0456. \u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0454\u0442\u044C\u0441\u044F \u0437\u0432\u0456\u0440\u044F\u0442\u0438 \u043E\u0446\u0456\u043D\u043A\u0443 \u0437 \u0444\u0430\u043A\u0442\u0438\u0447\u043D\u043E\u044E \u0432\u043E\u043B\u043E\u0433\u0456\u0441\u0442\u044E \u0442\u0430 \u043A\u043E\u043D\u0434\u0435\u043D\u0441\u0430\u0446\u0456\u0454\u044E \u0432\u0441\u0435\u0440\u0435\u0434\u0438\u043D\u0456 \u0442\u0435\u043F\u043B\u0438\u0446\u0456."
+    );
+  }
+  if (analysisMode === "retrospective") {
+    warnings.push(
+      "\u0420\u0435\u0436\u0438\u043C \u0440\u0435\u0442\u0440\u043E\u0441\u043F\u0435\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u043D\u0430\u043B\u0456\u0437\u0443: \u0432\u0438\u0431\u0440\u0430\u043D\u0438\u0439 \u0442\u0438\u0436\u0434\u0435\u043D\u044C \u0443\u0436\u0435 \u043C\u0438\u043D\u0443\u0432. \u0424\u0430\u043A\u0442\u0438\u0447\u043D\u043E \u0432\u0438\u043A\u043E\u043D\u0430\u043D\u0456 \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u0437\u0430\u043B\u0438\u0448\u0430\u044E\u0442\u044C\u0441\u044F \u043D\u0435\u0437\u043C\u0456\u043D\u043D\u0438\u043C\u0438."
+    );
+  }
+  let needsAdjustment = false;
+  const uncoveredHighDiseases = diseaseRisks.filter(
+    (d) => d.riskLevel === "high" && d.unprotectedDaysInWeek.length > 0
+  );
+  if (uncoveredHighDiseases.length > 0) {
+    needsAdjustment = true;
+    reasons.push(
+      `\u0412\u0438\u0441\u043E\u043A\u0438\u0439 \u0440\u0438\u0437\u0438\u043A \u0431\u0435\u0437 \u0441\u0443\u0446\u0456\u043B\u044C\u043D\u043E\u0433\u043E \u0437\u0430\u0445\u0438\u0441\u0442\u0443: ${uncoveredHighDiseases.map((d) => `${d.nameUK} (${d.unprotectedDaysInWeek.length} \u0434\u043D. \u0431\u0435\u0437 \u0437\u0430\u0445\u0438\u0441\u0442\u0443)`).join(", ")}.`
+    );
+  }
+  const rainfastAlerts = diseaseRisks.filter(
+    (d) => d.rainfastnessCompromised && d.riskLevel !== "low"
+  );
+  if (rainfastAlerts.length > 0) {
+    needsAdjustment = true;
+    reasons.push(
+      `\u0417\u0430\u0444\u0456\u043A\u0441\u043E\u0432\u0430\u043D\u043E \u0440\u0438\u0437\u0438\u043A \u0437\u043C\u0438\u0432\u0430\u043D\u043D\u044F \u043F\u043E\u043F\u0435\u0440\u0435\u0434\u043D\u044C\u043E\u0457 \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u043E\u043F\u0430\u0434\u0430\u043C\u0438 \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u044F \u043F\u0435\u0440\u0456\u043E\u0434\u0443 \u0434\u043E\u0449\u043E\u0441\u0442\u0456\u0439\u043A\u043E\u0441\u0442\u0456 (${rainfastAlerts[0].lastCoveringProductName || "\u043F\u043E\u043F\u0435\u0440\u0435\u0434\u043D\u0456\u0439 \u0444\u0443\u043D\u0433\u0456\u0446\u0438\u0434"}).`
+    );
+  }
+  const badWeatherTreatments = timingAssessment.filter(
+    (t2) => t2.timingVerdict === "weather_unsuitable" && t2.status !== "executed" && t2.status !== "executed_modified"
+  );
+  if (badWeatherTreatments.length > 0) {
+    needsAdjustment = true;
+    reasons.push(
+      `\u0417\u0430\u043F\u043B\u0430\u043D\u043E\u0432\u0430\u043D\u0430 \u043E\u0431\u0440\u043E\u0431\u043A\u0430 \u2116${badWeatherTreatments.map((t2) => t2.treatmentNumber).join(", ")} \u043F\u0440\u0438\u043F\u0430\u0434\u0430\u0454 \u043D\u0430 \u043D\u0435\u0441\u043F\u0440\u0438\u044F\u0442\u043B\u0438\u0432\u0456 \u043F\u043E\u0433\u043E\u0434\u043D\u0456 \u0443\u043C\u043E\u0432\u0438 \u0434\u043B\u044F \u043E\u0431\u043F\u0440\u0438\u0441\u043A\u0443\u0432\u0430\u043D\u043D\u044F.`
+    );
+  }
+  const lateTreatments = timingAssessment.filter(
+    (t2) => t2.timingVerdict === "too_late" && t2.status !== "executed" && t2.status !== "executed_modified"
+  );
+  if (lateTreatments.length > 0) {
+    needsAdjustment = true;
+    reasons.push(
+      `\u0422\u0435\u0440\u043C\u0456\u043D \u043E\u0431\u0440\u043E\u0431\u043A\u0438 \u2116${lateTreatments.map((t2) => t2.treatmentNumber).join(", ")} \u0437\u0430\u043F\u0456\u0437\u043D\u044E\u0454\u0442\u044C\u0441\u044F \u0432\u0456\u0434\u043D\u043E\u0441\u043D\u043E \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043E\u0432\u0430\u043D\u043E\u0433\u043E \u043F\u0456\u043A\u0443 \u0456\u043D\u0444\u0435\u043A\u0446\u0456\u0457.`
+    );
+  }
+  const uncoveredModerateWithNoCoverage = diseaseRisks.filter(
+    (d) => d.riskLevel === "moderate" && !d.coveredByPlannedWeek && d.residualStatus !== "active" && d.unprotectedDaysInWeek.length >= 4
+  );
+  if (uncoveredModerateWithNoCoverage.length > 0 && !needsAdjustment) {
+    needsAdjustment = true;
+    reasons.push(
+      `\u041F\u043E\u043C\u0456\u0440\u043D\u0438\u0439 \u0440\u0438\u0437\u0438\u043A \u0456\u0437 \u0442\u0440\u0438\u0432\u0430\u043B\u0438\u043C \u043D\u0435\u0437\u0430\u0445\u0438\u0449\u0435\u043D\u0438\u043C \u0432\u0456\u043A\u043D\u043E\u043C (\u22654 \u0434\u043D.): ${uncoveredModerateWithNoCoverage.map((d) => d.nameUK).join(", ")}.`
+    );
+  }
+  const unknownDurationAlerts = diseaseRisks.filter(
+    (d) => d.residualStatus === "unknown_duration" && d.riskLevel === "high"
+  );
+  if (unknownDurationAlerts.length > 0) {
+    warnings.push(
+      "\u0423 \u043F\u043E\u043F\u0435\u0440\u0435\u0434\u043D\u0456\u0439 \u0456\u0441\u0442\u043E\u0440\u0456\u0457 \u0454 \u043F\u0440\u0435\u043F\u0430\u0440\u0430\u0442 \u0431\u0435\u0437 \u043F\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043D\u043E\u0457 \u0442\u0440\u0438\u0432\u0430\u043B\u043E\u0441\u0442\u0456 \u0437\u0430\u0445\u0438\u0441\u043D\u043E\u0457 \u0434\u0456\u0457 \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0437\u0456 Tomato Disease Forecaster \u2014 \u0437\u0430\u043B\u0438\u0448\u043A\u043E\u0432\u0438\u0439 \u0437\u0430\u0445\u0438\u0441\u0442 \u043D\u0435 \u043F\u0440\u0438\u043F\u0443\u0441\u043A\u0430\u0432\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u043D\u043E."
+    );
+  }
+  const status = needsAdjustment ? "needs_adjustment" : "matches_forecast";
+  const statusLabelUK = status === "needs_adjustment" ? "\u0421\u0438\u0441\u0442\u0435\u043C\u0430 \u043F\u043E\u0442\u0440\u0435\u0431\u0443\u0454 \u043A\u043E\u0440\u0438\u0433\u0443\u0432\u0430\u043D\u043D\u044F." : "\u0421\u0438\u0441\u0442\u0435\u043C\u0430 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0454 \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u0443.";
+  if (reasons.length === 0) {
+    if (highRiskDiseases.length === 0 && spectrumAssessment.length === 0) {
+      reasons.push(
+        "\u041F\u0440\u043E\u0433\u043D\u043E\u0437\u043E\u0432\u0430\u043D\u0438\u0439 \u0456\u043D\u0444\u0435\u043A\u0446\u0456\u0439\u043D\u0438\u0439 \u0442\u0438\u0441\u043A \u043E\u0441\u043D\u043E\u0432\u043D\u0438\u0445 \u0445\u0432\u043E\u0440\u043E\u0431 \u0442\u043E\u043C\u0430\u0442\u0443 \u0443 \u0432\u0438\u0431\u0440\u0430\u043D\u043E\u043C\u0443 \u0442\u0438\u0436\u043D\u0456 \u043D\u0438\u0437\u044C\u043A\u0438\u0439; \u043F\u043E\u0442\u043E\u0447\u043D\u0438\u0439 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u043D\u0438\u0439 \u0433\u0440\u0430\u0444\u0456\u043A \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u0454 \u043F\u043E\u0433\u043E\u0434\u043D\u0456\u0439 \u0441\u0438\u0442\u0443\u0430\u0446\u0456\u0457."
+      );
+    } else {
+      reasons.push(
+        "\u0417\u0430\u043B\u0438\u0448\u043A\u043E\u0432\u0438\u0439 \u0437\u0430\u0445\u0438\u0441\u0442 \u043F\u043E\u043F\u0435\u0440\u0435\u0434\u043D\u0456\u0445 \u043E\u0431\u0440\u043E\u0431\u043E\u043A, \u0442\u0435\u0440\u043C\u0456\u043D\u0438 \u0442\u0430 \u0441\u043F\u0435\u043A\u0442\u0440 \u0437\u0430\u043F\u043B\u0430\u043D\u043E\u0432\u0430\u043D\u0438\u0445 \u0444\u0443\u043D\u0433\u0456\u0446\u0438\u0434\u0456\u0432 \u0443 \u0432\u0438\u0431\u0440\u0430\u043D\u043E\u043C\u0443 \u0442\u0438\u0436\u043D\u0456 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u0430\u044E\u0442\u044C \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043E\u0432\u0430\u043D\u043E\u043C\u0443 \u0440\u0456\u0432\u043D\u044E \u0440\u0438\u0437\u0438\u043A\u0443 \u0442\u0430 \u0432\u0456\u043A\u043D\u0430\u043C \u043E\u0431\u043F\u0440\u0438\u0441\u043A\u0443\u0432\u0430\u043D\u043D\u044F."
+      );
+    }
+  }
+  const weekMinTempC = weekDaily.reduce(
+    (acc, d) => d.minTemp === null ? acc : acc === null ? d.minTemp : Math.min(acc, d.minTemp),
+    null
+  );
+  const weekMaxTempC = weekDaily.reduce(
+    (acc, d) => d.maxTemp === null ? acc : acc === null ? d.maxTemp : Math.max(acc, d.maxTemp),
+    null
+  );
+  const weekPrecipMm = roundTo11(
+    weekDaily.reduce((acc, d) => acc + (d.precipitationSum ?? 0), 0),
+    1
+  );
+  const weekWetHours = weekDaily.reduce((acc, d) => acc + d.totalWetHours, 0);
+  const weekMaxWindKmh = core.weather.hourly.filter(
+    (h2) => compareDateStrings(h2.localDate, req.weekStart) >= 0 && compareDateStrings(h2.localDate, req.weekEnd) <= 0
+  ).reduce(
+    (acc, h2) => h2.windspeed === null ? acc : acc === null ? h2.windspeed : Math.max(acc, h2.windspeed),
+    null
+  );
+  return {
+    status,
+    statusLabelUK,
+    analysisMode,
+    modelSource: "Tomato Disease Forecaster (Harvest Consulting)",
+    sharedCoreCommit: SHARED_CORE_UPSTREAM_COMMIT,
+    evaluatedAt,
+    fieldToday,
+    timezone: timeZone,
+    weekStart: req.weekStart,
+    weekEnd: req.weekEnd,
+    lookbackStart,
+    forecastHorizonLimitDate,
+    dataCompletenessPercent: avgCompleteness,
+    weatherSummary: {
+      weekMinTempC: weekMinTempC !== null ? roundTo11(weekMinTempC, 1) : null,
+      weekMaxTempC: weekMaxTempC !== null ? roundTo11(weekMaxTempC, 1) : null,
+      weekPrecipMm,
+      weekWetHours,
+      weekMaxWindKmh: weekMaxWindKmh !== null ? roundTo11(weekMaxWindKmh, 1) : null,
+      greenhouseOutdoorLimitation: cultivationType === "greenhouse"
+    },
+    diseaseRisks,
+    timingAssessment,
+    spectrumAssessment,
+    unprotectedSummary: {
+      totalUnprotectedDays: unprotectedDates.length,
+      totalUnprotectedHours: unprotectedDates.length * 24,
+      affectedDiseases,
+      unprotectedDates
+    },
+    dailySprayWindows,
+    reasons,
+    warnings,
+    modelMetrics: {
+      blitecastCumulativeSV: blitecast.projectedCumulativeSV,
+      blitecastLast7DaysSV: blitecast.projectedLast7DaysSV,
+      blitecastHyreDays: blitecast.projectedHyreFavorableDays,
+      blitecastFirstSignalReached: blitecast.firstSignalReached,
+      tomcastAccumulatedDSV: tomcast.projectedTotalCycleDSV,
+      tomcastThreshold: tomcast.activeThreshold,
+      bacterialSpotCycleSE: bacterialSpot.projectedCycleSE,
+      bacterialSpotThreshold: bacterialSpot.activeThreshold
+    }
+  };
+}
+
 // server/apiRoutes.ts
 var RATE_WINDOW_MS = 6e4;
 var rateBuckets = /* @__PURE__ */ new Map();
@@ -61541,6 +68456,102 @@ async function dispatchApiRequest(params) {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0456\u044E \u0437 GBIF.";
+      return { status: 502, payload: { error: message } };
+    }
+  }
+  if (method === "POST" && path3 === "/api/forecaster/tomato/evaluate") {
+    try {
+      if (!checkRateLimit(clientIp, "tomato_forecaster", 20)) {
+        return {
+          status: 429,
+          payload: { error: "\u0417\u0430\u0431\u0430\u0433\u0430\u0442\u043E \u0437\u0430\u043F\u0438\u0442\u0456\u0432 \u0434\u043E \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043D\u043E\u0457 \u043C\u043E\u0434\u0435\u043B\u0456. \u0421\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u0445\u0432\u0438\u043B\u0438\u043D\u0443." }
+        };
+      }
+      const sanitizeProducts = (raw) => {
+        if (!Array.isArray(raw)) return [];
+        return raw.slice(0, 20).flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const rec = item;
+          const productName = typeof rec.productName === "string" ? rec.productName.trim().slice(0, 140) : "";
+          if (!productName) return [];
+          const controlsRaw = rec.controls && typeof rec.controls === "object" ? rec.controls : void 0;
+          const rotDetailsRaw = rec.rotDetails && typeof rec.rotDetails === "object" ? rec.rotDetails : void 0;
+          return [
+            {
+              productName,
+              activeIngredient: typeof rec.activeIngredient === "string" ? rec.activeIngredient.trim().slice(0, 160) : void 0,
+              activeIngredientEN: typeof rec.activeIngredientEN === "string" ? rec.activeIngredientEN.trim().slice(0, 160) : void 0,
+              category: typeof rec.category === "number" && Number.isFinite(rec.category) ? rec.category : void 0,
+              applicationType: rec.applicationType === "soil" ? "soil" : "foliar",
+              controls: controlsRaw ? {
+                phytophthora: Boolean(controlsRaw.phytophthora),
+                bacteriosis: Boolean(controlsRaw.bacteriosis),
+                rots: Boolean(controlsRaw.rots),
+                rootRots: Boolean(controlsRaw.rootRots)
+              } : void 0,
+              rotDetails: rotDetailsRaw ? {
+                alternaria: Boolean(rotDetailsRaw.alternaria),
+                septoria: Boolean(rotDetailsRaw.septoria),
+                anthracnose: Boolean(rotDetailsRaw.anthracnose),
+                grayMold: Boolean(rotDetailsRaw.grayMold),
+                cladosporium: Boolean(rotDetailsRaw.cladosporium),
+                powderyMildew: Boolean(rotDetailsRaw.powderyMildew)
+              } : void 0
+            }
+          ];
+        });
+      };
+      const sanitizeTreatments = (raw, maxCount) => {
+        if (!Array.isArray(raw)) return [];
+        const allowedStatuses = /* @__PURE__ */ new Set([
+          "planned",
+          "planned_modified",
+          "executed",
+          "executed_modified"
+        ]);
+        return raw.slice(0, maxCount).flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const rec = item;
+          const dateISO = typeof rec.dateISO === "string" ? rec.dateISO.trim().slice(0, 10) : "";
+          if (!dateISO) return [];
+          const rawStatus = typeof rec.status === "string" ? rec.status : "planned";
+          const status = allowedStatuses.has(rawStatus) ? rawStatus : "planned";
+          return [
+            {
+              treatmentIndex: typeof rec.treatmentIndex === "number" && Number.isFinite(rec.treatmentIndex) ? Math.max(0, Math.floor(rec.treatmentIndex)) : 0,
+              treatmentNumber: typeof rec.treatmentNumber === "number" && Number.isFinite(rec.treatmentNumber) ? Math.max(1, Math.floor(rec.treatmentNumber)) : 1,
+              dateISO,
+              status,
+              isCancelled: Boolean(rec.isCancelled),
+              products: sanitizeProducts(rec.products)
+            }
+          ];
+        });
+      };
+      const latitude = typeof body.latitude === "number" ? body.latitude : Number(body.latitude);
+      const longitude = typeof body.longitude === "number" ? body.longitude : Number(body.longitude);
+      const evalReq = {
+        farmId: typeof body.farmId === "string" ? body.farmId.trim().slice(0, 128) : void 0,
+        fieldId: typeof body.fieldId === "string" ? body.fieldId.trim().slice(0, 128) : void 0,
+        seasonId: typeof body.seasonId === "string" ? body.seasonId.trim().slice(0, 128) : void 0,
+        latitude,
+        longitude,
+        timezone: typeof body.timezone === "string" ? body.timezone.trim().slice(0, 64) : "Europe/Kyiv",
+        cultivationType: body.cultivationType === "greenhouse" ? "greenhouse" : "open_field",
+        cropStage: typeof body.cropStage === "string" ? body.cropStage.trim().slice(0, 120) : void 0,
+        plantingDate: typeof body.plantingDate === "string" ? body.plantingDate.trim().slice(0, 10) : void 0,
+        weekStart: typeof body.weekStart === "string" ? body.weekStart.trim().slice(0, 10) : "",
+        weekEnd: typeof body.weekEnd === "string" ? body.weekEnd.trim().slice(0, 10) : "",
+        plannedTreatments: sanitizeTreatments(body.plannedTreatments, 60),
+        treatmentHistory: sanitizeTreatments(body.treatmentHistory, 120),
+        tomcastStrategy: body.tomcastStrategy === "standard" || body.tomcastStrategy === "less_intensive" ? body.tomcastStrategy : "intensive",
+        confirmedLateBlightNearby: Boolean(body.confirmedLateBlightNearby),
+        overheadIrrigation: Boolean(body.overheadIrrigation)
+      };
+      const result = await evaluateWeeklyScheduleWithTomatoForecaster(evalReq);
+      return { status: 200, payload: result };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "\u041D\u0435 \u0432\u0434\u0430\u043B\u043E\u0441\u044F \u0432\u0438\u043A\u043E\u043D\u0430\u0442\u0438 \u043E\u0446\u0456\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u0447\u0435\u0440\u0435\u0437 Tomato Disease Forecaster.";
       return { status: 502, payload: { error: message } };
     }
   }

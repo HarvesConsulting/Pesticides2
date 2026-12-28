@@ -27,5 +27,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["index.tsx", "Pesticides2-main/**/*"]
+  "include": ["index.tsx", "Pesticides2-main/**/*", "shared/**/*"]
 }
