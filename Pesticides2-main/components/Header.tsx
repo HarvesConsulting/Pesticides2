@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { User } from 'firebase/auth';
 import { AppSection, FarmProfile, UserProfile } from '../types';
 import { ActiveBuilderDraftInfo } from './CollectiveAgronomistPage';
@@ -159,17 +160,166 @@ const Header: React.FC<HeaderProps> = ({
   const [isRenamingFarm, setIsRenamingFarm] = useState(false);
   const [renameFarmError, setRenameFarmError] = useState<string | null>(null);
   const [isGuideMenuOpen, setIsGuideMenuOpen] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [desktopFarmPos, setDesktopFarmPos] = useState<{ top: number; left: number } | null>(null);
+  const [dbDropdownPos, setDbDropdownPos] = useState<{ top: number; left: number } | null>(null);
+  const [chatBeaconPos, setChatBeaconPos] = useState<{ top: number; left: number } | null>(null);
+  const navScrollRef = useRef<HTMLElement | null>(null);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
+  const dbDropdownPortalRef = useRef<HTMLDivElement | null>(null);
   const dbDropdownCloseTimerRef = useRef<number | null>(null);
   const desktopFarmMenuRef = useRef<HTMLDivElement | null>(null);
+  const desktopFarmPortalRef = useRef<HTMLDivElement | null>(null);
   const mobileFarmMenuRef = useRef<HTMLDivElement | null>(null);
+  const chatButtonWrapRef = useRef<HTMLDivElement | null>(null);
   const guideMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const computePortalMenuPos = useCallback(
+    (triggerEl: HTMLElement | null, menuWidth: number): { top: number; left: number } | null => {
+      if (!triggerEl) return null;
+      const rect = triggerEl.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return null;
+      const navEl = navScrollRef.current;
+      if (navEl) {
+        const navRect = navEl.getBoundingClientRect();
+        if (rect.right <= navRect.left + 4 || rect.left >= navRect.right - 4) {
+          return null;
+        }
+      }
+      const margin = 12;
+      const maxLeft = Math.max(margin, window.innerWidth - menuWidth - margin);
+      const left = Math.min(Math.max(margin, rect.left), maxLeft);
+      return { top: rect.bottom, left };
+    },
+    []
+  );
+
+  const updateNavScrollState = useCallback(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(maxScrollLeft - el.scrollLeft > 2);
+  }, []);
+
+  const updateFloatingPositions = useCallback(() => {
+    if (isFarmMenuOpen) {
+      setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320));
+    }
+    if (isDbDropdownOpen) {
+      setDbDropdownPos(computePortalMenuPos(dbDropdownRef.current, 288));
+    }
+    if (showChatIntroBeacon && chatButtonWrapRef.current) {
+      const rect = chatButtonWrapRef.current.getBoundingClientRect();
+      const navEl = navScrollRef.current;
+      if (rect.width > 0 && rect.height > 0 && navEl) {
+        const navRect = navEl.getBoundingClientRect();
+        if (rect.right > navRect.left + 8 && rect.left < navRect.right - 8) {
+          setChatBeaconPos({ top: rect.top + 3, left: rect.left + rect.width / 2 });
+        } else {
+          setChatBeaconPos(null);
+        }
+      } else {
+        setChatBeaconPos(null);
+      }
+    }
+  }, [computePortalMenuPos, isDbDropdownOpen, isFarmMenuOpen, showChatIntroBeacon]);
+
+  const scrollNavBy = useCallback((direction: 'left' | 'right') => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    const step = Math.max(180, Math.round(el.clientWidth * 0.6));
+    el.scrollBy({
+      left: direction === 'left' ? -step : step,
+      behavior: 'smooth',
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+
+    updateNavScrollState();
+
+    const handleScroll = () => {
+      updateNavScrollState();
+      updateFloatingPositions();
+    };
+
+    const handleWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && event.deltaY !== 0) {
+        event.preventDefault();
+        el.scrollLeft += event.deltaY;
+      }
+    };
+
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('resize', handleScroll);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(handleScroll);
+      resizeObserver.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('scroll', handleScroll);
+      el.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('resize', handleScroll);
+      resizeObserver?.disconnect();
+    };
+  }, [
+    updateNavScrollState,
+    updateFloatingPositions,
+    language,
+    activeFarmProfile?.farmName,
+    fieldsCount,
+    savedPlansCount,
+    activeSection,
+    onOpenFields,
+  ]);
+
+  useEffect(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    const activeEl = el.querySelector<HTMLElement>('[data-active-nav="true"]');
+    if (!activeEl) return;
+    const elRect = el.getBoundingClientRect();
+    const itemRect = activeEl.getBoundingClientRect();
+    const edgePadding = 40;
+    if (itemRect.left < elRect.left + edgePadding) {
+      el.scrollBy({ left: itemRect.left - elRect.left - edgePadding, behavior: 'smooth' });
+    } else if (itemRect.right > elRect.right - edgePadding) {
+      el.scrollBy({ left: itemRect.right - elRect.right + edgePadding, behavior: 'smooth' });
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (!isFarmMenuOpen && !isDbDropdownOpen && !showChatIntroBeacon) {
+      setDesktopFarmPos(null);
+      setDbDropdownPos(null);
+      setChatBeaconPos(null);
+      return;
+    }
+    updateFloatingPositions();
+    const handleViewportChange = () => updateFloatingPositions();
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [isFarmMenuOpen, isDbDropdownOpen, showChatIntroBeacon, updateFloatingPositions]);
 
   const openDbDropdownOnHover = () => {
     if (dbDropdownCloseTimerRef.current !== null) {
       window.clearTimeout(dbDropdownCloseTimerRef.current);
       dbDropdownCloseTimerRef.current = null;
     }
+    setDbDropdownPos(computePortalMenuPos(dbDropdownRef.current, 288));
     setIsDbDropdownOpen(true);
   };
 
@@ -194,16 +344,21 @@ const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     if (!isDbDropdownOpen && !isFarmMenuOpen && !isGuideMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
-      if (dbDropdownRef.current && !dbDropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const clickedInsideDb =
+        (dbDropdownRef.current && dbDropdownRef.current.contains(target)) ||
+        (dbDropdownPortalRef.current && dbDropdownPortalRef.current.contains(target));
+      if (!clickedInsideDb) {
         setIsDbDropdownOpen(false);
       }
       const clickedInsideFarmMenu =
-        (desktopFarmMenuRef.current && desktopFarmMenuRef.current.contains(event.target as Node)) ||
-        (mobileFarmMenuRef.current && mobileFarmMenuRef.current.contains(event.target as Node));
+        (desktopFarmMenuRef.current && desktopFarmMenuRef.current.contains(target)) ||
+        (desktopFarmPortalRef.current && desktopFarmPortalRef.current.contains(target)) ||
+        (mobileFarmMenuRef.current && mobileFarmMenuRef.current.contains(target));
       if (!clickedInsideFarmMenu) {
         setIsFarmMenuOpen(false);
       }
-      if (guideMenuRef.current && !guideMenuRef.current.contains(event.target as Node)) {
+      if (guideMenuRef.current && !guideMenuRef.current.contains(target)) {
         setIsGuideMenuOpen(false);
       }
     };
@@ -854,286 +1009,276 @@ const Header: React.FC<HeaderProps> = ({
 
         {/* ROW 2: Primary Section Navigation Tabs (Desktop & Tablet) */}
         <div className="hidden md:block border-b border-emerald-200/90 dark:border-emerald-900/70 bg-emerald-50/95 dark:bg-[#0b1917]/95">
-          <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            <nav
-              aria-label={t('navGroupMain')}
-              className="flex items-center gap-2.5 lg:gap-4 xl:gap-5 min-w-0"
-            >
-              <button
-                type="button"
-                onClick={onHomeClick}
-                className={navTabCls(activeSection === 'landing')}
-                aria-current={activeSection === 'landing' ? 'page' : undefined}
-              >
-                {t('menuHome')}
-              </button>
-
-              {(activeFarmProfile || onOpenFarmManager) && (
-                <div ref={desktopFarmMenuRef} className="relative shrink-0 flex items-center">
+          <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="relative flex-1 min-w-0 flex items-center">
+              {canScrollLeft && (
+                <div className="pointer-events-none absolute left-0 top-0 bottom-0 z-10 flex items-center pr-6 bg-gradient-to-r from-emerald-50 via-emerald-50/95 to-transparent dark:from-[#0b1917] dark:via-[#0b1917]/95">
                   <button
                     type="button"
-                    onClick={() => setIsFarmMenuOpen((prev) => !prev)}
-                    aria-expanded={isFarmMenuOpen}
-                    aria-haspopup="menu"
-                    title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
-                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                      isFarmMenuOpen
-                        ? 'border-emerald-400 dark:border-emerald-500/45 bg-white dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
-                        : 'border-emerald-200/90 dark:border-emerald-800/70 bg-white/90 dark:bg-[#132623] hover:bg-white dark:hover:bg-[#19322d] hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-800 dark:text-slate-100'
-                    }`}
+                    onClick={() => scrollNavBy('left')}
+                    aria-label={language === 'uk' ? 'Прокрутити меню ліворуч' : 'Scroll menu left'}
+                    title={language === 'uk' ? 'Прокрутити меню ліворуч' : 'Scroll menu left'}
+                    className="pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md border border-emerald-200/90 dark:border-emerald-800/80 bg-white/95 dark:bg-[#132623] text-slate-600 dark:text-slate-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 hover:text-emerald-900 dark:hover:text-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                      className="w-3.5 h-3.5"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="2.4"
                       aria-hidden="true"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
-                      />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </svg>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[130px] lg:max-w-[175px] truncate">
-                      {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
-                    </span>
+                  </button>
+                </div>
+              )}
+
+              <nav
+                ref={navScrollRef}
+                aria-label={t('navGroupMain')}
+                className="agro-nav-scroll flex items-center gap-3 lg:gap-4 xl:gap-5 w-full min-w-0 overflow-x-auto"
+              >
+                <button
+                  type="button"
+                  onClick={onHomeClick}
+                  className={navTabCls(activeSection === 'landing')}
+                  aria-current={activeSection === 'landing' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'landing' ? 'true' : undefined}
+                >
+                  {t('menuHome')}
+                </button>
+
+                {(activeFarmProfile || onOpenFarmManager) && (
+                  <div ref={desktopFarmMenuRef} className="relative shrink-0 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320));
+                        setIsFarmMenuOpen((prev) => !prev);
+                      }}
+                      aria-expanded={isFarmMenuOpen}
+                      aria-haspopup="menu"
+                      title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
+                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                        isFarmMenuOpen
+                          ? 'border-emerald-400 dark:border-emerald-500/45 bg-white dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                          : 'border-emerald-200/90 dark:border-emerald-800/70 bg-white/90 dark:bg-[#132623] hover:bg-white dark:hover:bg-[#19322d] hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
+                        />
+                      </svg>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[130px] lg:max-w-[175px] truncate">
+                        {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                      </span>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
+                          isFarmMenuOpen ? 'rotate-180 text-emerald-700 dark:text-emerald-400' : ''
+                        }`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+                {onOpenFields && (
+                  <button
+                    type="button"
+                    onClick={onOpenFields}
+                    title={`${language === 'uk' ? 'Паспорти полів' : 'Field Passports'} · ${fieldsCount}`}
+                    aria-current={activeSection === 'fields' ? 'page' : undefined}
+                    data-active-nav={activeSection === 'fields' ? 'true' : undefined}
+                    className={`${navTabCls(activeSection === 'fields')} gap-1.5 tabular-nums`}
+                  >
+                    <span>{language === 'uk' ? 'Поля' : 'Fields'}</span>
+                    {fieldsCount > 0 && (
+                      <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        {fieldsCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenCrops}
+                  className={navTabCls(activeSection === 'crops')}
+                  aria-current={activeSection === 'crops' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'crops' ? 'true' : undefined}
+                >
+                  {language === 'uk' ? 'Культури' : 'Crops'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenBuilder}
+                  className={`${navTabCls(activeSection === 'builder')} gap-1.5`}
+                  aria-current={activeSection === 'builder' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'builder' ? 'true' : undefined}
+                  title={
+                    activeBuilderDraft && activeSection !== 'builder'
+                      ? t('activeDraftTabTooltip', { crop: t(activeBuilderDraft.cropType) })
+                      : undefined
+                  }
+                >
+                  <span>{t('navBuilder')}</span>
+                  {activeBuilderDraft && activeSection !== 'builder' && (
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        activeBuilderDraft.isUnsaved ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenSchedules}
+                  className={navTabCls(isInSchedules)}
+                  aria-current={isInSchedules ? 'page' : undefined}
+                  data-active-nav={isInSchedules ? 'true' : undefined}
+                >
+                  {t('navSchedules')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAnalytics}
+                  className={navTabCls(activeSection === 'systemsAnalytics')}
+                  aria-current={activeSection === 'systemsAnalytics' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'systemsAnalytics' ? 'true' : undefined}
+                >
+                  {t('navAnalytics')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenTemplates}
+                  className={navTabCls(activeSection === 'templates')}
+                  aria-current={activeSection === 'templates' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'templates' ? 'true' : undefined}
+                >
+                  {t('landingBtnTemplates')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenSavedPlans}
+                  title={`${t('navSaved')} · ${savedPlansCount}`}
+                  aria-label={`${t('navSaved')} (${savedPlansCount})`}
+                  aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'savedSystems' ? 'true' : undefined}
+                  className={`${navTabCls(activeSection === 'savedSystems')} gap-1.5 tabular-nums`}
+                >
+                  <span>{t('navSaved')}</span>
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    {savedPlansCount}
+                  </span>
+                </button>
+
+                <div
+                  ref={dbDropdownRef}
+                  className="relative shrink-0"
+                  onMouseEnter={openDbDropdownOnHover}
+                  onMouseLeave={closeDbDropdownWithDelay}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDbDropdownPos(computePortalMenuPos(dbDropdownRef.current, 288));
+                      setIsDbDropdownOpen((prev) => !prev);
+                    }}
+                    aria-expanded={isDbDropdownOpen}
+                    aria-haspopup="menu"
+                    data-active-nav={isInDatabase ? 'true' : undefined}
+                    className={`${navTabCls(isInDatabase)} gap-1.5`}
+                  >
+                    <span>{t('databasesMenuTitle')}</span>
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
-                        isFarmMenuOpen ? 'rotate-180 text-emerald-700 dark:text-emerald-400' : ''
+                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                        isDbDropdownOpen ? 'rotate-180 text-emerald-700' : 'text-slate-400'
                       }`}
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
                       strokeWidth="2.2"
-                      aria-hidden="true"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                   </button>
-
-                  {isFarmMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-label={t('farmProfilesTitle')}
-                      className="absolute left-0 top-full mt-1.5 w-80 rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/80 shadow-lg dark:shadow-2xl p-1.5 z-50"
-                    >
-                      {renderFarmDropdownContent()}
-                    </div>
-                  )}
                 </div>
-              )}
-              {onOpenFields && (
-                <button
-                  type="button"
-                  onClick={onOpenFields}
-                  title={`${language === 'uk' ? 'Паспорти полів' : 'Field Passports'} · ${fieldsCount}`}
-                  aria-current={activeSection === 'fields' ? 'page' : undefined}
-                  className={`${navTabCls(activeSection === 'fields')} gap-1.5 tabular-nums`}
-                >
-                  <span>{language === 'uk' ? 'Поля' : 'Fields'}</span>
-                  {fieldsCount > 0 && (
-                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                      {fieldsCount}
-                    </span>
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenCrops}
-                className={navTabCls(activeSection === 'crops')}
-                aria-current={activeSection === 'crops' ? 'page' : undefined}
-              >
-                {language === 'uk' ? 'Культури' : 'Crops'}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenBuilder}
-                className={`${navTabCls(activeSection === 'builder')} gap-1.5`}
-                aria-current={activeSection === 'builder' ? 'page' : undefined}
-                title={
-                  activeBuilderDraft && activeSection !== 'builder'
-                    ? t('activeDraftTabTooltip', { crop: t(activeBuilderDraft.cropType) })
-                    : undefined
-                }
-              >
-                <span>{t('navBuilder')}</span>
-                {activeBuilderDraft && activeSection !== 'builder' && (
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      activeBuilderDraft.isUnsaved ? 'bg-amber-500' : 'bg-emerald-500'
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenSchedules}
-                className={navTabCls(isInSchedules)}
-                aria-current={isInSchedules ? 'page' : undefined}
-              >
-                {t('navSchedules')}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAnalytics}
-                className={navTabCls(activeSection === 'systemsAnalytics')}
-                aria-current={activeSection === 'systemsAnalytics' ? 'page' : undefined}
-              >
-                {t('navAnalytics')}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenTemplates}
-                className={navTabCls(activeSection === 'templates')}
-                aria-current={activeSection === 'templates' ? 'page' : undefined}
-              >
-                {t('landingBtnTemplates')}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenSavedPlans}
-                title={`${t('navSaved')} · ${savedPlansCount}`}
-                aria-label={`${t('navSaved')} (${savedPlansCount})`}
-                aria-current={activeSection === 'savedSystems' ? 'page' : undefined}
-                className={`${navTabCls(activeSection === 'savedSystems')} gap-1.5 tabular-nums`}
-              >
-                <span>{t('navSaved')}</span>
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                  {savedPlansCount}
-                </span>
-              </button>
 
-              <div
-                ref={dbDropdownRef}
-                className="relative"
-                onMouseEnter={openDbDropdownOnHover}
-                onMouseLeave={closeDbDropdownWithDelay}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsDbDropdownOpen((prev) => !prev)}
-                  aria-expanded={isDbDropdownOpen}
-                  aria-haspopup="menu"
-                  className={`${navTabCls(isInDatabase)} gap-1.5`}
-                >
-                  <span>{t('databasesMenuTitle')}</span>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                      isDbDropdownOpen ? 'rotate-180 text-emerald-700' : 'text-slate-400'
-                    }`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-
-                {isDbDropdownOpen && (
-                  <div className="absolute left-0 top-full pt-1.5 w-72 z-50">
-                    <div
-                      role="menu"
-                      aria-label={t('databasesMenuTitle')}
-                      className="rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/80 shadow-lg dark:shadow-2xl p-1.5"
-                    >
-                      {dbItems.map((item) => {
-                        const active = activeSection === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setIsDbDropdownOpen(false);
-                              item.onClick();
-                            }}
-                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm transition-colors ${
-                              active
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold'
-                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-medium'
-                            }`}
-                          >
-                            <span className="truncate">{item.label}</span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                              {item.count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="relative flex items-center">
-                {showChatIntroBeacon && (
+                <div ref={chatButtonWrapRef} className="relative shrink-0 flex items-center">
                   <button
                     type="button"
                     onClick={onOpenChat}
-                    aria-label={
-                      language === 'uk'
-                        ? 'Відкрити спільний чат агрономів'
-                        : 'Open Agronomist Community Chat'
-                    }
-                    className="agro-chat-beacon-float absolute bottom-[calc(100%-3px)] left-1/2 z-50 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-md whitespace-nowrap cursor-pointer transition-colors"
+                    className={`${navTabCls(activeSection === 'chat')} gap-1.5 ${
+                      showChatIntroBeacon && activeSection !== 'chat' ? 'text-emerald-700 font-semibold' : ''
+                    }`}
+                    aria-current={activeSection === 'chat' ? 'page' : undefined}
+                    data-active-nav={activeSection === 'chat' ? 'true' : undefined}
+                  >
+                    <span>{t('menuChat')}</span>
+                    {showChatIntroBeacon && (
+                      <span className="relative inline-flex w-2 h-2 shrink-0" aria-hidden="true">
+                        <span className="agro-chat-beacon-ring absolute inset-0 rounded-full bg-emerald-500" />
+                        <span className="relative inline-flex rounded-full w-2 h-2 bg-emerald-600" />
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenAbout}
+                  className={navTabCls(activeSection === 'about')}
+                  aria-current={activeSection === 'about' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'about' ? 'true' : undefined}
+                >
+                  {t('menuAbout')}
+                </button>
+              </nav>
+
+              {canScrollRight && (
+                <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 flex items-center pl-6 bg-gradient-to-l from-emerald-50 via-emerald-50/95 to-transparent dark:from-[#0b1917] dark:via-[#0b1917]/95">
+                  <button
+                    type="button"
+                    onClick={() => scrollNavBy('right')}
+                    aria-label={language === 'uk' ? 'Прокрутити меню праворуч' : 'Scroll menu right'}
+                    title={language === 'uk' ? 'Прокрутити меню праворуч' : 'Scroll menu right'}
+                    className="pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md border border-emerald-200/90 dark:border-emerald-800/80 bg-white/95 dark:bg-[#132623] text-slate-600 dark:text-slate-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 hover:text-emerald-900 dark:hover:text-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      className="w-3 h-3 shrink-0"
+                      className="w-3.5 h-3.5"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
-                      strokeWidth="2.3"
+                      strokeWidth="2.4"
                       aria-hidden="true"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                      />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
-                    <span>{language === 'uk' ? 'Запитати колег' : 'Ask peers'}</span>
-                    <span
-                      className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-emerald-600"
-                      aria-hidden="true"
-                    />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onOpenChat}
-                  className={`${navTabCls(activeSection === 'chat')} gap-1.5 ${
-                    showChatIntroBeacon && activeSection !== 'chat' ? 'text-emerald-700 font-semibold' : ''
-                  }`}
-                  aria-current={activeSection === 'chat' ? 'page' : undefined}
-                >
-                  <span>{t('menuChat')}</span>
-                  {showChatIntroBeacon && (
-                    <span className="relative inline-flex w-2 h-2 shrink-0" aria-hidden="true">
-                      <span className="agro-chat-beacon-ring absolute inset-0 rounded-full bg-emerald-500" />
-                      <span className="relative inline-flex rounded-full w-2 h-2 bg-emerald-600" />
-                    </span>
-                  )}
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={onOpenAbout}
-                className={navTabCls(activeSection === 'about')}
-                aria-current={activeSection === 'about' ? 'page' : undefined}
-              >
-                {t('menuAbout')}
-              </button>
-            </nav>
+                </div>
+              )}
+            </div>
             {onStartOnboardingGuide && (
               <div ref={guideMenuRef} className="relative shrink-0">
                 <button
@@ -1326,6 +1471,113 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
+
+      {/* Portaled Desktop Farm Switcher Dropdown (escapes horizontal scroll overflow) */}
+      {isFarmMenuOpen &&
+        desktopFarmPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={desktopFarmPortalRef}
+            role="menu"
+            aria-label={t('farmProfilesTitle')}
+            style={{ top: desktopFarmPos.top + 6, left: desktopFarmPos.left }}
+            className="fixed w-80 rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/80 shadow-lg dark:shadow-2xl p-1.5 z-50"
+          >
+            {renderFarmDropdownContent()}
+          </div>,
+          document.body
+        )}
+
+      {/* Portaled Desktop Databases Dropdown (escapes horizontal scroll overflow) */}
+      {isDbDropdownOpen &&
+        dbDropdownPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={dbDropdownPortalRef}
+            onMouseEnter={openDbDropdownOnHover}
+            onMouseLeave={closeDbDropdownWithDelay}
+            style={{ top: dbDropdownPos.top, left: dbDropdownPos.left }}
+            className="fixed pt-1.5 w-72 z-50"
+          >
+            <div
+              role="menu"
+              aria-label={t('databasesMenuTitle')}
+              className="rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/80 shadow-lg dark:shadow-2xl p-1.5"
+            >
+              {dbItems.map((item) => {
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsDbDropdownOpen(false);
+                      item.onClick();
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[40px] rounded-lg text-left text-sm transition-colors ${
+                      active
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-medium'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Portaled Floating Chat Beacon (escapes horizontal scroll overflow) */}
+      {showChatIntroBeacon &&
+        chatBeaconPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            style={{ top: chatBeaconPos.top, left: chatBeaconPos.left }}
+            className="hidden md:block fixed z-50 pointer-events-none"
+          >
+            <button
+              type="button"
+              onClick={onOpenChat}
+              aria-label={
+                language === 'uk'
+                  ? 'Відкрити спільний чат агрономів'
+                  : 'Open Agronomist Community Chat'
+              }
+              className="pointer-events-auto agro-chat-beacon-float absolute bottom-0 left-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-md whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-3 h-3 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                />
+              </svg>
+              <span>{language === 'uk' ? 'Запитати колег' : 'Ask peers'}</span>
+              <span
+                className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-emerald-600"
+                aria-hidden="true"
+              />
+            </button>
+          </div>,
+          document.body
+        )}
     </>
   );
 };
