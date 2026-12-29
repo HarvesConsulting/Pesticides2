@@ -43,6 +43,7 @@ interface AuthGateScreenProps {
   onSignInGoogleIdToken: (idToken: string, bindLocalProfileId?: string) => Promise<User | null>;
   onRemoveRememberedAccount: (email: string) => void;
   onLogout: () => void;
+  onEnterDemoMode?: () => void;
 }
 
 function getSafeAvatarUrl(url?: string): string | null {
@@ -113,6 +114,7 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
   onSignInGoogleIdToken,
   onRemoveRememberedAccount,
   onLogout,
+  onEnterDemoMode,
 }) => {
   const { language, setLanguage } = useTranslation();
   const isUk = language === 'uk';
@@ -628,6 +630,22 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               )}
             </div>
 
+            {onEnterDemoMode && (
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={onEnterDemoMode}
+                  className="w-full py-2.5 px-4 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 transition-colors flex items-center justify-center gap-2"
+                >
+                  <span>
+                    {isUk
+                      ? 'Переглянути демо-версію без входу'
+                      : 'Explore demo without signing in'}
+                  </span>
+                </button>
+              </div>
+            )}
+
             <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1 border-t border-slate-100 dark:border-slate-800">
               {isUk
                 ? 'Потрібно зробити лише 1 раз — після входу браузер запам’ятає ваш профіль автоматично.'
@@ -1077,6 +1095,21 @@ const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                       </span>
                     </>
                   )}
+                </button>
+              )}
+
+              {onEnterDemoMode && !isUnverifiedAccount && (
+                <button
+                  type="button"
+                  onClick={onEnterDemoMode}
+                  disabled={isGoogleSigningIn}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 disabled:opacity-60 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                >
+                  <span>
+                    {isUk
+                      ? 'Переглянути демо-версію без входу'
+                      : 'Explore demo without signing in'}
+                  </span>
                 </button>
               )}
 

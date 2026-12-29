@@ -171,7 +171,14 @@ import {
   clearExplicitLogoutInSession,
   detectInAppBrowser,
   markExplicitLogoutInSession,
+  wasExplicitLogoutInSession,
 } from './utils/inAppBrowser';
+import {
+  DEMO_LOCAL_PROFILE_ID,
+  createDemoUserProfile,
+  ensureDemoWorkspaceSeeded,
+  resetDemoWorkspaceStorage,
+} from './data/demoWorkspaceSeed';
 import {
   BrowserSavedAccount,
   buildBindableLocalProfileAccounts,
@@ -314,8 +321,25 @@ const App: React.FC = () => {
   const [isDbLoading, setIsDbLoading] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
+  const [showAuthGate, setShowAuthGate] = useState<boolean>(() => {
+    if (wasExplicitLogoutInSession()) return true;
+    try {
+      return new URLSearchParams(window.location.search).get('auto_auth') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [demoResetTick, setDemoResetTick] = useState(0);
+  const [demoResetNotice, setDemoResetNotice] = useState(false);
+
   const cloudUserUid = firebaseUser && firebaseUser.emailVerified ? firebaseUser.uid : null;
   const isCloudAuthenticated = Boolean(cloudUserUid);
+  const isUnverifiedCloudAccount = Boolean(firebaseUser && !firebaseUser.emailVerified);
+  const isDemoMode =
+    isAuthReady && !isCloudAuthenticated && !isUnverifiedCloudAccount && !showAuthGate;
+  const effectiveLocalProfileId = isCloudAuthenticated
+    ? activeLocalProfileId
+    : DEMO_LOCAL_PROFILE_ID;
   const isFirstVisitHintOpen = false;
   const [firestoreQuotaExceeded, setFirestoreQuotaExceeded] = useState(false);
   const [isQuotaBannerDismissed, setIsQuotaBannerDismissed] = useState(false);
@@ -492,15 +516,19 @@ const App: React.FC = () => {
   const unsavedGuardRef = useRef<UnsavedChangesGuard | null>(null);
   const builderNavControlsRef = useRef<BuilderNavControls | null>(null);
 
+  const { language, t } = useTranslation();
+
   const activeLocalProfile = useMemo(
     () => localProfiles.find((p) => p.uid === activeLocalProfileId) || localProfiles[0] || null,
     [localProfiles, activeLocalProfileId]
   );
 
-  const activeUserProfile = isCloudAuthenticated ? userProfile : activeLocalProfile;
+  const demoUserProfile = useMemo(() => createDemoUserProfile(language), [language]);
+
+  const activeUserProfile = isCloudAuthenticated ? userProfile : demoUserProfile;
 
   const farmStorageScopeKey =
-    isCloudAuthenticated && cloudUserUid ? cloudUserUid : activeLocalProfileId;
+    isCloudAuthenticated && cloudUserUid ? cloudUserUid : effectiveLocalProfileId;
 
   useEffect(() => {
     setActiveFarmId(getStoredActiveFarmId(farmStorageScopeKey));
@@ -568,14 +596,18 @@ const App: React.FC = () => {
       const localRecord: ForecastAdjustmentRecord = {
         ...input,
         id: `fadj_local_${nowMs}_${Math.random().toString(36).slice(2, 8)}`,
-        ownerId: activeLocalProfileId || 'local',
+        ownerId: effectiveLocalProfileId || 'local',
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
       };
+      const storageKey =
+        effectiveLocalProfileId === DEMO_LOCAL_PROFILE_ID
+          ? 'agro_forecast_adjustments_demo_v1'
+          : 'agro_forecast_adjustments_v1';
       setAllForecastAdjustments((prev) => {
         const next = [localRecord, ...prev].slice(0, 100);
         try {
-          localStorage.setItem('agro_forecast_adjustments_v1', JSON.stringify(next));
+          localStorage.setItem(storageKey, JSON.stringify(next));
         } catch {
           // ignore storage quota errors
         }
@@ -583,7 +615,7 @@ const App: React.FC = () => {
       });
       return localRecord;
     },
-    [isCloudAuthenticated, cloudUserUid, activeLocalProfileId]
+    [isCloudAuthenticated, cloudUserUid, effectiveLocalProfileId]
   );
 
   const activeFarmFieldSeasons = useMemo(() => {
@@ -653,8 +685,6 @@ const App: React.FC = () => {
     }
     action();
   }, []);
-  
-  const { language, t } = useTranslation();
 
   // Smartphone horizontal (landscape) viewing state
   const [isLandscapeMode, setIsLandscapeMode] = useState(false);
@@ -782,6 +812,8 @@ const App: React.FC = () => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       if (user && user.emailVerified) {
+        clearExplicitLogoutInSession();
+        setShowAuthGate(false);
         syncRememberedBrowserAccount(user, userProfileRef.current);
       }
       setIsAuthReady(true);
@@ -847,26 +879,30 @@ const App: React.FC = () => {
     }
   }, [isAuthReady, isAdminUser, currentPage, loadAdminUsersStats]);
 
-  // Hydrate workspace from active browser-local profile whenever not signed in with Google
+  // Hydrate workspace from isolated Demo profile (or local profile) whenever not signed in with Google
   useEffect(() => {
-    if (isCloudAuthenticated) {
+    if (!isAuthReady || isCloudAuthenticated) {
       hydratedLocalProfileIdRef.current = null;
       return;
     }
-    if (hydratedLocalProfileIdRef.current === activeLocalProfileId) {
+    const hydrationKey = `${effectiveLocalProfileId}:${demoResetTick}`;
+    if (hydratedLocalProfileIdRef.current === hydrationKey) {
       return;
     }
-    const localData = loadLocalWorkspaceData(activeLocalProfileId);
-    hydratedLocalProfileIdRef.current = activeLocalProfileId;
+    if (effectiveLocalProfileId === DEMO_LOCAL_PROFILE_ID) {
+      ensureDemoWorkspaceSeeded();
+    }
+    const localData = loadLocalWorkspaceData(effectiveLocalProfileId);
+    hydratedLocalProfileIdRef.current = hydrationKey;
     setLocalFarmProfiles(
-      getLocalFarmProfiles(activeLocalProfileId, {
-        farmName: activeLocalProfile?.farmName,
-        region: activeLocalProfile?.region,
-        defaultPlotType: activeLocalProfile?.defaultPlotType,
-        defaultAreaUnit: activeLocalProfile?.defaultAreaUnit,
+      getLocalFarmProfiles(effectiveLocalProfileId, {
+        farmName: activeUserProfile?.farmName,
+        region: activeUserProfile?.region,
+        defaultPlotType: activeUserProfile?.defaultPlotType,
+        defaultAreaUnit: activeUserProfile?.defaultAreaUnit,
       })
     );
-    setActiveFarmId(getStoredActiveFarmId(activeLocalProfileId));
+    setActiveFarmId(getStoredActiveFarmId(effectiveLocalProfileId));
     setAllSavedPlans(localData.savedPlans);
     setLocalTemplates(
       localData.savedTemplates.map((tpl) => ({
@@ -882,8 +918,19 @@ const App: React.FC = () => {
     setCustomProducts(localData.customProducts);
     setAllOperationalPlans(localData.operationalPlans);
     setAllProcurementRequests(localData.procurementRequests);
-    setAllFields(getLocalFieldPassports(activeLocalProfileId));
-    setAllFieldSeasons(getLocalFieldSeasons(activeLocalProfileId));
+    setAllFields(getLocalFieldPassports(effectiveLocalProfileId));
+    setAllFieldSeasons(getLocalFieldSeasons(effectiveLocalProfileId));
+    try {
+      const fadjKey =
+        effectiveLocalProfileId === DEMO_LOCAL_PROFILE_ID
+          ? 'agro_forecast_adjustments_demo_v1'
+          : 'agro_forecast_adjustments_v1';
+      const rawFadj = localStorage.getItem(fadjKey);
+      const parsedFadj = rawFadj ? JSON.parse(rawFadj) : [];
+      setAllForecastAdjustments(Array.isArray(parsedFadj) ? parsedFadj : []);
+    } catch {
+      setAllForecastAdjustments([]);
+    }
     setIsFieldsLoading(false);
     setFieldsError(null);
     setIsDbLoading(false);
@@ -902,16 +949,17 @@ const App: React.FC = () => {
     setProcurementError(null);
     setHasLoadedBasePlans(true);
     setHasLoadedOperationalPlans(true);
-  }, [isCloudAuthenticated, activeLocalProfileId, activeLocalProfile]);
+  }, [isAuthReady, isCloudAuthenticated, effectiveLocalProfileId, demoResetTick, activeUserProfile]);
 
-  // Persist workspace mutations to active browser-local profile when offline/guest
+  // Persist workspace mutations to isolated Demo / local profile when not signed in with Google
   useEffect(() => {
-    if (isCloudAuthenticated) {
+    if (!isAuthReady || isCloudAuthenticated) {
       setLocalStorageQuotaWarning(null);
       return;
     }
-    if (hydratedLocalProfileIdRef.current !== activeLocalProfileId) return;
-    const result = saveLocalWorkspaceData(activeLocalProfileId, {
+    const hydrationKey = `${effectiveLocalProfileId}:${demoResetTick}`;
+    if (hydratedLocalProfileIdRef.current !== hydrationKey) return;
+    const result = saveLocalWorkspaceData(effectiveLocalProfileId, {
       savedPlans: allSavedPlans,
       savedTemplates: localTemplates,
       compatibilityRules,
@@ -933,8 +981,10 @@ const App: React.FC = () => {
       setLocalStorageQuotaWarning(null);
     }
   }, [
+    isAuthReady,
     isCloudAuthenticated,
-    activeLocalProfileId,
+    effectiveLocalProfileId,
+    demoResetTick,
     allSavedPlans,
     localTemplates,
     compatibilityRules,
@@ -1009,8 +1059,6 @@ const App: React.FC = () => {
     if (!cloudUserUid) {
       setUserProfile(null);
       setCloudFarmProfiles([]);
-      setAllFields([]);
-      setAllFieldSeasons([]);
       setIsFieldsLoading(false);
       setFieldsError(null);
       ensuredProfileUidRef.current = null;
@@ -1409,6 +1457,7 @@ const App: React.FC = () => {
   const completeCloudSignInBinding = useCallback(
     async (user: User, preferredLocalProfileId?: string): Promise<void> => {
       clearExplicitLogoutInSession();
+      setShowAuthGate(false);
       setFirebaseUser(user);
       if (!user.emailVerified) return;
 
@@ -1565,6 +1614,48 @@ const App: React.FC = () => {
     setRememberedGoogleAccounts(removeRememberedGoogleAccount(email));
   }, []);
 
+  const handleEnterDemoMode = useCallback(() => {
+    clearExplicitLogoutInSession();
+    setGoogleAuthError(null);
+    setShowAuthGate(false);
+  }, []);
+
+  const handleResetDemoWorkspace = useCallback(() => {
+    runWithUnsavedGuard(() => {
+      resetDemoWorkspaceStorage();
+      try {
+        localStorage.removeItem('agro_forecast_adjustments_demo_v1');
+      } catch {
+        // ignore storage errors
+      }
+      hydratedLocalProfileIdRef.current = null;
+      setAllForecastAdjustments([]);
+      setLoadPlanRequest(null);
+      setFarmSwitchRevision((prev) => prev + 1);
+      setDemoResetTick((prev) => prev + 1);
+      setDemoResetNotice(true);
+      window.setTimeout(() => {
+        setDemoResetNotice(false);
+      }, 2600);
+    });
+  }, [runWithUnsavedGuard]);
+
+  const handleRequestGoogleSignIn = useCallback(
+    async (options?: {
+      forceAccountPicker?: boolean;
+      loginHint?: string;
+      silentIfBlocked?: boolean;
+      bindLocalProfileId?: string;
+    }): Promise<User | null> => {
+      if (!isCloudAuthenticated && detectInAppBrowser().isInAppBrowser) {
+        setShowAuthGate(true);
+        return null;
+      }
+      return handleSignInWithGoogle(options);
+    },
+    [isCloudAuthenticated, handleSignInWithGoogle]
+  );
+
   const handleSaveUserProfile = useCallback(
     async (input: UpdateUserProfileInput): Promise<void> => {
       const trimmedFarmName = input.farmName?.trim().slice(0, 140) || '';
@@ -1628,6 +1719,10 @@ const App: React.FC = () => {
         return;
       }
 
+      if (effectiveLocalProfileId === DEMO_LOCAL_PROFILE_ID) {
+        return;
+      }
+
       const previousLocalFarmName = activeLocalProfile?.farmName?.trim() || '';
       const updated = updateLocalProfile(activeLocalProfileId, input);
       setLocalProfiles(getLocalProfiles());
@@ -1661,6 +1756,7 @@ const App: React.FC = () => {
     [
       firebaseUser,
       activeLocalProfileId,
+      effectiveLocalProfileId,
       userProfile,
       cloudFarmProfiles,
       activeLocalProfile,
@@ -1689,8 +1785,11 @@ const App: React.FC = () => {
   }, []);
 
   const handleExportLocalBackup = useCallback(() => {
-    const profileToExport = activeLocalProfile || getLocalProfiles()[0];
-    const workspace = loadLocalWorkspaceData(activeLocalProfileId);
+    const profileToExport =
+      effectiveLocalProfileId === DEMO_LOCAL_PROFILE_ID
+        ? demoUserProfile
+        : activeLocalProfile || getLocalProfiles()[0];
+    const workspace = loadLocalWorkspaceData(effectiveLocalProfileId);
     const bundle = buildLocalProfileExportBundle(profileToExport, workspace);
     const blob = new Blob([JSON.stringify(bundle, null, 2)], {
       type: 'application/json;charset=utf-8',
@@ -1704,7 +1803,7 @@ const App: React.FC = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [activeLocalProfile, activeLocalProfileId]);
+  }, [activeLocalProfile, demoUserProfile, effectiveLocalProfileId]);
 
   const handleImportLocalBackup = useCallback(async (file: File) => {
     const rawJson = await file.text();
@@ -1798,15 +1897,15 @@ const App: React.FC = () => {
         return created;
       }
 
-      const created = createLocalFarmProfile(activeLocalProfileId, input);
-      setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
+      const created = createLocalFarmProfile(effectiveLocalProfileId, input);
+      setLocalFarmProfiles(getLocalFarmProfiles(effectiveLocalProfileId));
       setActiveFarmId(created.id);
-      setStoredActiveFarmId(activeLocalProfileId, created.id);
+      setStoredActiveFarmId(effectiveLocalProfileId, created.id);
       setLoadPlanRequest(null);
       setFarmSwitchRevision((prev) => prev + 1);
       return created;
     },
-    [firebaseUser, cloudFarmProfiles.length, userProfile, activeLocalProfileId]
+    [firebaseUser, cloudFarmProfiles.length, userProfile, effectiveLocalProfileId]
   );
 
   const handleUpdateFarmProfile = useCallback(
@@ -1865,13 +1964,18 @@ const App: React.FC = () => {
 
       const existingLocal = localFarmProfiles.find((f) => f.id === farmId);
       const isDefaultLocal = Boolean(existingLocal?.isDefault) || farmId === 'local_farm_default';
-      updateLocalFarmProfile(activeLocalProfileId, farmId, {
+      updateLocalFarmProfile(effectiveLocalProfileId, farmId, {
         ...input,
         farmName: trimmedName,
       });
-      setLocalFarmProfiles(getLocalFarmProfiles(activeLocalProfileId));
+      setLocalFarmProfiles(getLocalFarmProfiles(effectiveLocalProfileId));
 
-      if (isDefaultLocal && activeLocalProfile && activeLocalProfile.farmName !== trimmedName) {
+      if (
+        effectiveLocalProfileId !== DEMO_LOCAL_PROFILE_ID &&
+        isDefaultLocal &&
+        activeLocalProfile &&
+        activeLocalProfile.farmName !== trimmedName
+      ) {
         updateLocalProfile(activeLocalProfileId, {
           displayName: activeLocalProfile.displayName,
           farmName: trimmedName,
@@ -1884,7 +1988,15 @@ const App: React.FC = () => {
         setLocalProfiles(getLocalProfiles());
       }
     },
-    [firebaseUser, cloudFarmProfiles, userProfile, localFarmProfiles, activeLocalProfileId, activeLocalProfile]
+    [
+      firebaseUser,
+      cloudFarmProfiles,
+      userProfile,
+      localFarmProfiles,
+      activeLocalProfileId,
+      effectiveLocalProfileId,
+      activeLocalProfile,
+    ]
   );
 
   const handleRenameFarmProfile = useCallback(
@@ -1977,7 +2089,7 @@ const App: React.FC = () => {
           prev.filter((s) => !doesRecordBelongToFarm(s.farmId, targetFarm))
         );
       } else {
-        const updatedLocalFarms = deleteLocalFarmProfile(activeLocalProfileId, farmId);
+        const updatedLocalFarms = deleteLocalFarmProfile(effectiveLocalProfileId, farmId);
         setLocalFarmProfiles(updatedLocalFarms);
         setAllOperationalPlans((prev) =>
           prev.filter(
@@ -2014,7 +2126,7 @@ const App: React.FC = () => {
       allProductPrices,
       activeFarmProfile,
       firebaseUser,
-      activeLocalProfileId,
+      effectiveLocalProfileId,
       farmStorageScopeKey,
       t,
     ]
@@ -2031,6 +2143,7 @@ const App: React.FC = () => {
           console.error('Sign out error:', e);
         }
         markExplicitLogoutInSession();
+        setShowAuthGate(true);
         setFirebaseUser(null);
         setUserProfile(null);
         setCloudFarmProfiles([]);
@@ -2205,7 +2318,7 @@ const App: React.FC = () => {
         setActiveFieldId(created.id);
         return created;
       }
-      const created = createLocalFieldPassport(activeLocalProfileId, scopedInput);
+      const created = createLocalFieldPassport(effectiveLocalProfileId, scopedInput);
       setAllFields((prev) => [...prev, created]);
       setStoredActiveFieldId(targetScopeKey, created.id);
       setActiveFieldId(created.id);
@@ -2214,7 +2327,7 @@ const App: React.FC = () => {
     [
       firebaseUser,
       activeFarmScopeId,
-      activeLocalProfileId,
+      effectiveLocalProfileId,
       farmStorageScopeKey,
       cloudFarmProfiles.length,
       activeFarmProfile,
@@ -2238,7 +2351,7 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !fieldId.startsWith('local_field_')) {
         updated = await updateFieldPassport(activeUser.uid, fieldId, scopedInput);
       } else {
-        updated = updateLocalFieldPassport(activeLocalProfileId, fieldId, scopedInput);
+        updated = updateLocalFieldPassport(effectiveLocalProfileId, fieldId, scopedInput);
         setAllFields((prev) => prev.map((f) => (f.id === fieldId ? updated : f)));
       }
 
@@ -2339,7 +2452,7 @@ const App: React.FC = () => {
 
       return updated;
     },
-    [firebaseUser, activeFarmScopeId, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+    [firebaseUser, activeFarmScopeId, effectiveLocalProfileId, allSavedPlans, allOperationalPlans]
   );
 
   const handleDeleteField = useCallback(
@@ -2363,7 +2476,7 @@ const App: React.FC = () => {
         ]);
         await deleteFieldPassport(fieldId);
       } else {
-        deleteLocalFieldPassport(activeLocalProfileId, fieldId);
+        deleteLocalFieldPassport(effectiveLocalProfileId, fieldId);
         setAllFields((prev) => prev.filter((f) => f.id !== fieldId));
         setAllFieldSeasons((prev) => prev.filter((s) => s.fieldId !== fieldId));
       }
@@ -2397,7 +2510,7 @@ const App: React.FC = () => {
     },
     [
       firebaseUser,
-      activeLocalProfileId,
+      effectiveLocalProfileId,
       activeFieldId,
       activeFieldStorageScopeKey,
       allFieldSeasons,
@@ -2412,11 +2525,11 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !input.fieldId.startsWith('local_field_')) {
         return createFieldSeason(activeUser.uid, input);
       }
-      const created = createLocalFieldSeason(activeLocalProfileId, input);
+      const created = createLocalFieldSeason(effectiveLocalProfileId, input);
       setAllFieldSeasons((prev) => [created, ...prev]);
       return created;
     },
-    [firebaseUser, activeLocalProfileId]
+    [firebaseUser, effectiveLocalProfileId]
   );
 
   const handleUpdateSeason = useCallback(
@@ -2430,7 +2543,7 @@ const App: React.FC = () => {
       if (activeUser && activeUser.emailVerified && !seasonId.startsWith('local_season_')) {
         updated = await updateFieldSeason(activeUser.uid, seasonId, input);
       } else {
-        updated = updateLocalFieldSeason(activeLocalProfileId, seasonId, input);
+        updated = updateLocalFieldSeason(effectiveLocalProfileId, seasonId, input);
         setAllFieldSeasons((prev) => prev.map((s) => (s.seasonId === seasonId ? updated : s)));
       }
 
@@ -2533,7 +2646,7 @@ const App: React.FC = () => {
 
       return updated;
     },
-    [firebaseUser, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+    [firebaseUser, effectiveLocalProfileId, allSavedPlans, allOperationalPlans]
   );
 
   const handleDeleteSeason = useCallback(
@@ -2553,7 +2666,7 @@ const App: React.FC = () => {
         ]);
         await deleteFieldSeason(seasonId);
       } else {
-        deleteLocalFieldSeason(activeLocalProfileId, seasonId);
+        deleteLocalFieldSeason(effectiveLocalProfileId, seasonId);
         setAllFieldSeasons((prev) => prev.filter((s) => s.seasonId !== seasonId));
       }
 
@@ -2578,7 +2691,7 @@ const App: React.FC = () => {
         );
       }
     },
-    [firebaseUser, activeLocalProfileId, allSavedPlans, allOperationalPlans]
+    [firebaseUser, effectiveLocalProfileId, allSavedPlans, allOperationalPlans]
   );
 
   const handleLinkBasePlanToFieldSeason = useCallback(
@@ -4313,7 +4426,7 @@ const App: React.FC = () => {
               firebaseUser={firebaseUser}
               isDbLoading={isDbLoading}
               dbError={dbError}
-              onSignInGoogle={handleSignInWithGoogle}
+              onSignInGoogle={handleRequestGoogleSignIn}
               compatibilityDb={compatibilityDb}
               isCompatLoading={isCompatLoading}
               compatError={compatError}
@@ -4441,7 +4554,7 @@ const App: React.FC = () => {
             activeFarmProfile={activeFarmProfile}
             isCloudAuthenticated={isCloudAuthenticated}
             isGoogleSigningIn={isGoogleSigningIn}
-            onSignInGoogle={handleSignInWithGoogle}
+            onSignInGoogle={handleRequestGoogleSignIn}
             onQuotaExceeded={() => setFirestoreQuotaExceeded(true)}
           />
         )}
@@ -4521,6 +4634,7 @@ const App: React.FC = () => {
   const effectiveActiveGuide: OnboardingGuideMode | null = useMemo(() => {
     if (!canShowOnboardingOverlay) return null;
     if (manualActiveGuide) return manualActiveGuide;
+    if (isDemoMode) return null;
     if (currentPage === 'builder' && builderOnboardingStage === 'schedules') {
       return onboardingDone.schedules ? null : 'schedules';
     }
@@ -4542,6 +4656,7 @@ const App: React.FC = () => {
   }, [
     canShowOnboardingOverlay,
     manualActiveGuide,
+    isDemoMode,
     currentPage,
     builderOnboardingStage,
     onboardingDone,
@@ -4549,7 +4664,7 @@ const App: React.FC = () => {
 
   const isAnyGuideShowing = effectiveActiveGuide !== null;
 
-  if (!isAuthReady || !isCloudAuthenticated) {
+  if (!isAuthReady || (!isCloudAuthenticated && (showAuthGate || isUnverifiedCloudAccount))) {
     return (
       <AuthGateScreen
         isAuthReady={isAuthReady}
@@ -4565,6 +4680,7 @@ const App: React.FC = () => {
         onSignInGoogleIdToken={handleSignInWithGoogleIdToken}
         onRemoveRememberedAccount={handleRemoveRememberedAccount}
         onLogout={handleLogout}
+        onEnterDemoMode={!isUnverifiedCloudAccount ? handleEnterDemoMode : undefined}
       />
     );
   }
@@ -4630,7 +4746,7 @@ const App: React.FC = () => {
           !hasVisitedChat && activeSection !== 'chat' && !isAnyGuideShowing
         }
         onOpenAbout={() => handleNavigation('about')}
-        onSignInGoogle={handleSignInWithGoogle}
+        onSignInGoogle={handleRequestGoogleSignIn}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
         onMenuClick={() => setIsSidebarOpen(true)}
@@ -4697,7 +4813,7 @@ const App: React.FC = () => {
         onShowAbout={() => handleNavigation('about')}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
-        onSignInGoogle={handleSignInWithGoogle}
+        onSignInGoogle={handleRequestGoogleSignIn}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
         isLandscapeMode={isLandscapeMode}
@@ -4708,6 +4824,97 @@ const App: React.FC = () => {
         onStartOnboardingGuide={handleRestartOnboardingGuide}
       />
       <main className="flex-grow">
+        {isDemoMode && (
+          <div className="bg-emerald-50/90 dark:bg-emerald-950/35 border-b border-emerald-200/80 dark:border-emerald-800/60 transition-colors">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm min-w-0">
+                <span className="font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                  {language === 'uk' ? 'Демо-версія' : 'Demo mode'}
+                </span>
+                <span className="text-emerald-400 dark:text-emerald-600" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-slate-700 dark:text-slate-300">
+                  {language === 'uk'
+                    ? 'Перегляд без входу в Google — відкрито тестові поля, системи захисту, графіки та ціни.'
+                    : 'Browsing without Google sign-in — sample fields, protection plans, schedules, and prices are loaded.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResetDemoWorkspace}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-lg border border-emerald-300/90 dark:border-emerald-700/80 bg-white dark:bg-[#111b2e] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-200 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-3.5 h-3.5 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                    />
+                  </svg>
+                  <span>
+                    {demoResetNotice
+                      ? language === 'uk'
+                        ? 'Оновлено ✓'
+                        : 'Reset ✓'
+                      : language === 'uk'
+                        ? 'Скинути демо'
+                        : 'Reset demo'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRequestGoogleSignIn()}
+                  disabled={isGoogleSigningIn}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-xs font-semibold text-white shadow-xs transition-colors whitespace-nowrap shrink-0"
+                >
+                  {isGoogleSigningIn ? (
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin shrink-0" />
+                  ) : (
+                    <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <svg className="w-3 h-3" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.29 14.29A7.22 7.22 0 014.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"
+                        />
+                      </svg>
+                    </span>
+                  )}
+                  <span>
+                    {isGoogleSigningIn
+                      ? language === 'uk'
+                        ? 'Вхід…'
+                        : 'Signing in…'
+                      : language === 'uk'
+                        ? 'Увійти через Google'
+                        : 'Sign in with Google'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {activeBuilderDraft && activeSection !== 'builder' && (
           <div
             className={`border-b transition-colors ${
@@ -4903,7 +5110,7 @@ const App: React.FC = () => {
         isCloudAuthenticated={isCloudAuthenticated}
         isGoogleSigningIn={isGoogleSigningIn}
         googleAuthError={googleAuthError}
-        onSignInGoogle={handleSignInWithGoogle}
+        onSignInGoogle={handleRequestGoogleSignIn}
         onSaveProfile={handleSaveUserProfile}
         onLogout={handleLogout}
         localProfiles={localProfiles}
@@ -4913,7 +5120,7 @@ const App: React.FC = () => {
         onDeleteLocalProfile={handleDeleteLocalProfile}
         onExportLocalBackup={handleExportLocalBackup}
         onImportLocalBackup={handleImportLocalBackup}
-        localMigrationCount={localMigrationCount}
+        localMigrationCount={isDemoMode ? 0 : localMigrationCount}
         onMigrateLocalToCloud={handleMigrateLocalToCloud}
         farmCount={farmProfiles.length}
         onOpenFarmManager={() => setIsFarmModalOpen(true)}
@@ -4946,7 +5153,7 @@ const App: React.FC = () => {
         isOpen={isFirstVisitHintOpen}
         isGoogleSigningIn={isGoogleSigningIn}
         googleAuthError={googleAuthError}
-        onSignInGoogle={handleSignInWithGoogle}
+        onSignInGoogle={handleRequestGoogleSignIn}
         onDismiss={handleDismissFirstVisitHint}
       />
       <OnboardingGuideOverlay

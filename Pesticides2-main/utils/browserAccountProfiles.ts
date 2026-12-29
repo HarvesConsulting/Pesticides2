@@ -259,6 +259,9 @@ export function buildBindableLocalProfileAccounts(
   const results: BrowserSavedAccount[] = [];
 
   for (const profile of localProfiles) {
+    if (profile.uid === 'demo_preview_profile') {
+      continue;
+    }
     const localFarms = getLocalFarmProfiles(profile.uid);
     const defaultFarm = localFarms.find((f) => f.isDefault) || localFarms[0];
     const farmNameFromFarms = isMeaningfulFarmName(defaultFarm?.farmName)
