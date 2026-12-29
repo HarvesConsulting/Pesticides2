@@ -4563,6 +4563,8 @@ const App: React.FC = () => {
             onStartBuilder={handleStartBuilderFromLanding}
             onOpenSystemsAnalytics={handleOpenSystemsAnalytics}
             onOpenWeeklySchedules={handleOpenOperationalLevelFromSidebar}
+            onOpenCrops={() => handleNavigation('crops')}
+            onOpenChat={() => handleNavigation('chat')}
             onOpenStockDb={handleOpenStockDbFromSidebar}
             onOpenCompatibilityDb={handleOpenCompatibilityDbFromSidebar}
             onOpenPriceDb={handleOpenPriceDbFromSidebar}

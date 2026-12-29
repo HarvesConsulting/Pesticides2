@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { MenuIcon } from './icons/MenuIcon';
+import { CROP_REFERENCE_PROFILES } from '../data/cropsReferenceData';
 
 interface LandingPageProps {
   onStartBuilder: () => void;
   onOpenSystemsAnalytics: () => void;
   onOpenWeeklySchedules: () => void;
+  onOpenCrops: () => void;
+  onOpenChat: () => void;
   onOpenStockDb: () => void;
   onOpenCompatibilityDb: () => void;
   onOpenPriceDb: () => void;
@@ -35,6 +38,8 @@ const LandingPage: React.FC<LandingPageProps> = ({
   onStartBuilder,
   onOpenSystemsAnalytics,
   onOpenWeeklySchedules,
+  onOpenCrops,
+  onOpenChat,
   onOpenStockDb,
   onOpenCompatibilityDb,
   onOpenPriceDb,
@@ -150,8 +155,8 @@ const LandingPage: React.FC<LandingPageProps> = ({
     <div className="w-full">
       {/* Main Start Workspace */}
       <div className="agro-safe-x agro-landscape-compact-section max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 pb-16 space-y-5">
-        {/* 4 Main Action Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 6 Main Action Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* 1. Build Protection System (Primary CTA) */}
           <button
             type="button"
@@ -292,7 +297,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <div
                 role="menu"
                 aria-label={t('databasesMenuTitle')}
-                className="agro-modal-panel absolute right-0 top-full mt-2 z-30 w-full min-w-[260px] rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/90 shadow-lg p-1.5 space-y-1 max-h-[60dvh] overflow-y-auto"
+                className="agro-modal-panel absolute left-0 sm:left-auto sm:right-0 lg:right-auto lg:left-0 top-full mt-2 z-30 w-full min-w-[260px] rounded-xl bg-white dark:bg-[#11192b] border border-slate-200 dark:border-slate-700/90 shadow-lg p-1.5 space-y-1 max-h-[60dvh] overflow-y-auto"
               >
                 {databaseItems.map((db) => (
                   <button
@@ -321,6 +326,69 @@ const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             )}
           </div>
+
+          {/* 5. Crops Reference */}
+          <button
+            type="button"
+            onClick={onOpenCrops}
+            className="agro-landscape-compact-card group text-left p-5 rounded-xl bg-white dark:bg-[#11192b] hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-[#152036] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 transition-all duration-150 flex flex-col justify-between min-h-[144px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-lime-500/15 text-emerald-700 dark:text-lime-400 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 21v-9m0 0c0-4.5-3.5-7.5-8-7.5 0 4.5 3.5 7.5 8 7.5zm0 0c0-4.5 3.5-7.5 8-7.5 0 4.5-3.5 7.5-8 7.5z" />
+                </svg>
+              </div>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+                {CROP_REFERENCE_PROFILES.length}
+              </span>
+            </div>
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">
+                  {language === 'uk' ? 'Культури' : 'Crops'}
+                </span>
+                <span aria-hidden="true" className="text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all shrink-0">
+                  →
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                {language === 'uk'
+                  ? 'Довідник культур, фаз і загроз.'
+                  : 'Crop guide, growth stages, and threats.'}
+              </p>
+            </div>
+          </button>
+
+          {/* 6. Community Chat */}
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="agro-landscape-compact-card group text-left p-5 rounded-xl bg-white dark:bg-[#11192b] hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-[#152036] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 transition-all duration-150 flex flex-col justify-between min-h-[144px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h8m-8 4h5m-9 6l1.8-3.6A8 8 0 1120 12a8 8 0 01-8 8 8.3 8.3 0 01-3.4-.7L4 20z" />
+                </svg>
+              </div>
+            </div>
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">
+                  {t('menuChat')}
+                </span>
+                <span aria-hidden="true" className="text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all shrink-0">
+                  →
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                {language === 'uk'
+                  ? 'Спілкування агрономів і фото з поля.'
+                  : 'Agronomist Q&A and field photos.'}
+              </p>
+            </div>
+          </button>
         </div>
 
         {/* Companion App Strip: Frai Nutrition Calculator */}
