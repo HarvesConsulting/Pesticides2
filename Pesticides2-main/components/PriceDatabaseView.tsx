@@ -813,26 +813,6 @@ const PriceDatabaseView: React.FC<PriceDatabaseViewProps> = ({
           </div>
         </div>
 
-        {!firebaseUser && (
-          <CollapsibleInfo
-            variant="banner"
-            tone="amber"
-            className="mt-4"
-            title={t('dbAuthRequiredTitle')}
-            actionSlot={
-              <button
-                type="button"
-                onClick={() => void onSignInGoogle().catch(() => {})}
-                className="px-3 py-1.5 rounded-md bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100 text-xs whitespace-nowrap"
-              >
-                {isUk ? 'Увійти через Google' : 'Sign in with Google'}
-              </button>
-            }
-          >
-            <span className="text-xs text-amber-900">{t('priceDbAuthNotice')}</span>
-          </CollapsibleInfo>
-        )}
-
         {dbError && (
           <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
             {dbError}

@@ -1166,18 +1166,6 @@ const OperationalLevelView: React.FC<OperationalLevelViewProps> = ({
             </div>
           </div>
 
-          {!firebaseUser && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isSigningIn}
-                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-              >
-                {isSigningIn ? t('signingIn') : t('connectGoogleDb')}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Sub-tab navigation */}

@@ -27,7 +27,7 @@ import { setStoredActiveFarmId } from '../services/farmProfileDbService';
 export const DEMO_LOCAL_PROFILE_ID = 'demo_preview_profile';
 export const DEMO_FARM_ID = 'demo_farm_agro_start';
 const DEMO_SEED_VERSION_KEY = 'agro_demo_workspace_seed_version_v1';
-const DEMO_SEED_VERSION = '2026-12-demo-v1';
+const DEMO_SEED_VERSION = '2026-12-demo-v2';
 const LOCAL_FARMS_STORAGE_PREFIX = 'agro_local_farms_v1_';
 
 function formatIsoDateLocal(date: Date): string {
@@ -84,7 +84,7 @@ export function createDemoUserProfile(language: 'uk' | 'en' = 'uk'): UserProfile
     uid: DEMO_LOCAL_PROFILE_ID,
     email: '',
     displayName: language === 'uk' ? 'Демо-агроном' : 'Demo Agronomist',
-    farmName: language === 'uk' ? 'Демо-господарство «Агро-Старт»' : 'Demo Farm "Agro-Start"',
+    farmName: language === 'uk' ? 'АгроСвітанок' : 'AgroSvitanok',
     roleTitle: language === 'uk' ? 'Ознайомчий доступ' : 'Preview access',
     region: language === 'uk' ? 'Київська обл.' : 'Kyiv region',
     defaultAreaUnit: 'га',
@@ -100,12 +100,12 @@ export function createDemoFarmProfiles(): FarmProfile[] {
   return [
     {
       id: DEMO_FARM_ID,
-      farmName: 'Демо-господарство «Агро-Старт»',
+      farmName: 'АгроСвітанок',
       region: 'Київська обл.',
       totalAreaHa: 20,
       defaultPlotType: 'field',
       defaultAreaUnit: 'га',
-      notes: 'Ознайомче господарство з прикладами полів, систем захисту, тижневих графіків, складу та цін.',
+      notes: 'Демонстраційне господарство з прикладами полів, систем захисту, тижневих графіків, складу та цін.',
       isDefault: true,
       createdAtMs: now,
       updatedAtMs: now,

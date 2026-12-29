@@ -423,27 +423,6 @@ const StockDatabaseView: React.FC<StockDatabaseViewProps> = ({
           )}
         </div>
 
-        {/* Cloud Auth Notice */}
-        {!firebaseUser && (
-          <CollapsibleInfo
-            variant="banner"
-            tone="amber"
-            className="mt-4"
-            title={t('dbAuthRequiredTitle')}
-            actionSlot={
-              <button
-                type="button"
-                onClick={() => void onSignInGoogle().catch(() => {})}
-                className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
-              >
-                {t('signInWithGoogle')}
-              </button>
-            }
-          >
-            <p className="text-xs sm:text-sm text-amber-900">{t('stockDbAuthNotice')}</p>
-          </CollapsibleInfo>
-        )}
-
         {dbError && (
           <div className="mt-3 p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700 font-semibold">
             {dbError}

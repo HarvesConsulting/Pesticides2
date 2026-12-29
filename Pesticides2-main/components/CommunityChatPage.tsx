@@ -1454,56 +1454,15 @@ const CommunityChatPage: React.FC<CommunityChatPageProps> = ({
               )}
             </form>
           ) : (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-1">
-              <div className="text-sm text-slate-700">
-                <span className="font-semibold text-slate-900">
-                  {isUk
-                    ? 'Хочете надіслати запитання або прикріпити фото ураженої рослини?'
-                    : 'Want to ask a question or attach photos of affected plants?'}
-                </span>{' '}
-                <span className="text-slate-600">
-                  {isUk
-                    ? `Увійдіть через Google, щоб писати в спільному чаті та прикріплювати до ${MAX_CHAT_PHOTOS} фото з поля чи камери.`
-                    : `Sign in with Google to post messages and attach up to ${MAX_CHAT_PHOTOS} field or camera photos.`}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={isGoogleSigningIn}
-                  onClick={() => void onSignInGoogle().catch(() => {})}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4 shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  <span>{isUk ? 'Прикріпити фото' : 'Attach photo'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isGoogleSigningIn}
-                  onClick={() => void onSignInGoogle().catch(() => {})}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>
-                    {isGoogleSigningIn
-                      ? t('authSigningIn')
-                      : t('headerSignInGoogleFull')}
-                  </span>
-                </button>
-              </div>
+            <div className="py-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {isUk ? 'Режим перегляду.' : 'Read-only mode.'}
+              </span>{' '}
+              <span>
+                {isUk
+                  ? `Щоб писати в чаті та прикріплювати до ${MAX_CHAT_PHOTOS} фото, скористайтеся кнопкою «Увійти через Google» у верхній панелі.`
+                  : `To post messages and attach up to ${MAX_CHAT_PHOTOS} photos, use «Sign in with Google» in the top bar.`}
+              </span>
             </div>
           )}
         </div>

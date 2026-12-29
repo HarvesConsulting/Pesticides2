@@ -4742,9 +4742,7 @@ const App: React.FC = () => {
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}
-        showChatIntroBeacon={
-          !hasVisitedChat && activeSection !== 'chat' && !isAnyGuideShowing
-        }
+        showChatIntroBeacon={false}
         onOpenAbout={() => handleNavigation('about')}
         onSignInGoogle={handleRequestGoogleSignIn}
         onOpenProfile={() => setIsProfileModalOpen(true)}
@@ -4807,9 +4805,7 @@ const App: React.FC = () => {
         onOpenStateRegistryDb={handleOpenStateRegistryDbFromSidebar}
         onOpenEuRegistryDb={handleOpenEuRegistryDbFromSidebar}
         onOpenChat={() => handleNavigation('chat')}
-        showChatIntroBeacon={
-          !hasVisitedChat && activeSection !== 'chat' && !isAnyGuideShowing
-        }
+        showChatIntroBeacon={false}
         onShowAbout={() => handleNavigation('about')}
         onShowHelp={() => setIsAskModalOpen(true)}
         onShowSupport={() => setIsSupportModalOpen(true)}
@@ -4824,97 +4820,6 @@ const App: React.FC = () => {
         onStartOnboardingGuide={handleRestartOnboardingGuide}
       />
       <main className="flex-grow">
-        {isDemoMode && (
-          <div className="bg-emerald-50/90 dark:bg-emerald-950/35 border-b border-emerald-200/80 dark:border-emerald-800/60 transition-colors">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm min-w-0">
-                <span className="font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
-                  {language === 'uk' ? 'Демо-версія' : 'Demo mode'}
-                </span>
-                <span className="text-emerald-400 dark:text-emerald-600" aria-hidden="true">
-                  ·
-                </span>
-                <span className="text-slate-700 dark:text-slate-300">
-                  {language === 'uk'
-                    ? 'Перегляд без входу в Google — відкрито тестові поля, системи захисту, графіки та ціни.'
-                    : 'Browsing without Google sign-in — sample fields, protection plans, schedules, and prices are loaded.'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleResetDemoWorkspace}
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-lg border border-emerald-300/90 dark:border-emerald-700/80 bg-white dark:bg-[#111b2e] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-200 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-3.5 h-3.5 shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                    />
-                  </svg>
-                  <span>
-                    {demoResetNotice
-                      ? language === 'uk'
-                        ? 'Оновлено ✓'
-                        : 'Reset ✓'
-                      : language === 'uk'
-                        ? 'Скинути демо'
-                        : 'Reset demo'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleRequestGoogleSignIn()}
-                  disabled={isGoogleSigningIn}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-xs font-semibold text-white shadow-xs transition-colors whitespace-nowrap shrink-0"
-                >
-                  {isGoogleSigningIn ? (
-                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin shrink-0" />
-                  ) : (
-                    <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
-                      <svg className="w-3 h-3" viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          fill="#4285F4"
-                          d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.29 14.29A7.22 7.22 0 014.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"
-                        />
-                      </svg>
-                    </span>
-                  )}
-                  <span>
-                    {isGoogleSigningIn
-                      ? language === 'uk'
-                        ? 'Вхід…'
-                        : 'Signing in…'
-                      : language === 'uk'
-                        ? 'Увійти через Google'
-                        : 'Sign in with Google'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         {activeBuilderDraft && activeSection !== 'builder' && (
           <div
             className={`border-b transition-colors ${
@@ -5125,6 +5030,8 @@ const App: React.FC = () => {
         farmCount={farmProfiles.length}
         onOpenFarmManager={() => setIsFarmModalOpen(true)}
         onOpenMoreTools={() => setIsSidebarOpen(true)}
+        onResetDemoWorkspace={handleResetDemoWorkspace}
+        demoResetNotice={demoResetNotice}
         stats={{
           savedPlansCount: savedPlans.length,
           operationalPlansCount: activeOperationalPlans.length,

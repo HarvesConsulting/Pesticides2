@@ -1301,31 +1301,6 @@ const ProductDatabaseView: React.FC<ProductDatabaseViewProps> = ({
           </div>
         </div>
 
-        {/* Auth Sync Notice */}
-        {!firebaseUser && (
-          <CollapsibleInfo
-            variant="banner"
-            tone="neutral"
-            className="mt-4"
-            title={t('dbAuthRequiredTitle')}
-            actionSlot={
-              <button
-                type="button"
-                onClick={() => void onSignInGoogle().catch(() => {})}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                {isUk ? 'Увійти через Google' : 'Sign in with Google'}
-              </button>
-            }
-          >
-            <p className="text-xs text-slate-600">
-              {isUk
-                ? 'Ви працюєте у локальній сесії. Увійдіть через Google, щоб нові та спарсені препарати зберігалися у хмарній базі Firestore постійно.'
-                : 'Working in local session. Sign in with Google to persist custom and parsed products in Firestore.'}
-            </p>
-          </CollapsibleInfo>
-        )}
-
         {dbError && (
           <div className="mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
             {dbError}

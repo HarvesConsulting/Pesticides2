@@ -363,7 +363,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                     {t('farmSwitcherLabel')}
                   </div>
                   <div className="text-sm font-bold text-slate-900 truncate">
-                    {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                    {(() => {
+                      const base = activeFarmProfile?.farmName || t('farmSwitcherLabel');
+                      if (isCloudAuthenticated || /\((демо|demo)\)/i.test(base)) return base;
+                      return `${base} (${language === 'uk' ? 'Демо' : 'Demo'})`;
+                    })()}
                   </div>
                   {(activeFarmProfile?.region || typeof activeFarmProfile?.totalAreaHa === 'number') && (
                     <div className="text-[11px] text-slate-600 truncate">
@@ -808,11 +812,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                       </svg>
                       <span className="truncate text-left">{t('menuChat')}</span>
                     </span>
-                    {showChatIntroBeacon && (
-                      <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
-                        {language === 'uk' ? 'Нове' : 'New'}
-                      </span>
-                    )}
                   </button>
                 </li>
               )}
@@ -1117,8 +1116,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                   </button>
                 </li>
               )}
-              <li className="pt-1">
-                {isCloudAuthenticated ? (
+              {isCloudAuthenticated && (
+                <li className="pt-1">
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -1127,27 +1126,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <LogoutIcon className="w-5 h-5 mr-3 shrink-0" />
                     <span>{t('profileMenuSignOut')}</span>
                   </button>
-                ) : (
-                  onSignInGoogle && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void onSignInGoogle().catch(() => {});
-                        onClose();
-                      }}
-                      className="w-full flex items-center px-3 py-2.5 min-h-[42px] rounded-lg text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
-                    >
-                      <svg className="w-5 h-5 mr-3 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.19 7.21 24 12 24z" />
-                        <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.04C.38 7.5 0 8.99 0 10.68s.38 3.18 1.04 4.5l3.99-1.14z" />
-                        <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.04 6.82l3.99 3.14c.98-2.94 3.73-5.21 6.97-5.21z" />
-                      </svg>
-                      <span>{t('headerSignInGoogleFull')}</span>
-                    </button>
-                  )
-                )}
-              </li>
+                </li>
+              )}
             </ul>
           </div>
         </nav>

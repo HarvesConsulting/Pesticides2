@@ -697,25 +697,16 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {firebaseUser ? (
+          {firebaseUser && (
+            <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 <span>
                   {t('dbConnectedAs')}: {firebaseUser.email}
                 </span>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isSigningIn}
-                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
-              >
-                {isSigningIn ? t('signingIn') : t('connectGoogleDb')}
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Summary Metrics */}
@@ -756,27 +747,6 @@ const CompatibilityDatabaseView: React.FC<CompatibilityDatabaseViewProps> = ({
             </div>
           </div>
         </div>
-
-        {!firebaseUser && (
-          <CollapsibleInfo
-            variant="banner"
-            tone="amber"
-            className="mt-4"
-            title={t('dbAuthRequiredTitle')}
-            actionSlot={
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isSigningIn}
-                className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
-              >
-                {isSigningIn ? t('signingIn') : t('signInWithGoogle')}
-              </button>
-            }
-          >
-            <span className="text-xs sm:text-sm text-amber-900">{t('compatDbAuthDesc')}</span>
-          </CollapsibleInfo>
-        )}
 
         {dbError && (
           <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">

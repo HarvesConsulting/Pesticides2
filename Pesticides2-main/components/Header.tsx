@@ -164,7 +164,6 @@ const Header: React.FC<HeaderProps> = ({
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [desktopFarmPos, setDesktopFarmPos] = useState<{ top: number; left: number } | null>(null);
   const [dbDropdownPos, setDbDropdownPos] = useState<{ top: number; left: number } | null>(null);
-  const [chatBeaconPos, setChatBeaconPos] = useState<{ top: number; left: number } | null>(null);
   const navScrollRef = useRef<HTMLElement | null>(null);
   const dbDropdownRef = useRef<HTMLDivElement | null>(null);
   const dbDropdownPortalRef = useRef<HTMLDivElement | null>(null);
@@ -172,19 +171,34 @@ const Header: React.FC<HeaderProps> = ({
   const desktopFarmMenuRef = useRef<HTMLDivElement | null>(null);
   const desktopFarmPortalRef = useRef<HTMLDivElement | null>(null);
   const mobileFarmMenuRef = useRef<HTMLDivElement | null>(null);
-  const chatButtonWrapRef = useRef<HTMLDivElement | null>(null);
   const guideMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const formatFarmDisplayName = useCallback(
+    (rawName?: string | null): string => {
+      const base = (rawName || '').trim() || t('farmSwitcherLabel');
+      if (isCloudAuthenticated) return base;
+      if (/\((демо|demo)\)/i.test(base)) return base;
+      return `${base} (${language === 'uk' ? 'Демо' : 'Demo'})`;
+    },
+    [isCloudAuthenticated, language, t]
+  );
+
   const computePortalMenuPos = useCallback(
-    (triggerEl: HTMLElement | null, menuWidth: number): { top: number; left: number } | null => {
+    (
+      triggerEl: HTMLElement | null,
+      menuWidth: number,
+      checkNavBounds = true
+    ): { top: number; left: number } | null => {
       if (!triggerEl) return null;
       const rect = triggerEl.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return null;
-      const navEl = navScrollRef.current;
-      if (navEl) {
-        const navRect = navEl.getBoundingClientRect();
-        if (rect.right <= navRect.left + 4 || rect.left >= navRect.right - 4) {
-          return null;
+      if (checkNavBounds) {
+        const navEl = navScrollRef.current;
+        if (navEl) {
+          const navRect = navEl.getBoundingClientRect();
+          if (rect.right <= navRect.left + 4 || rect.left >= navRect.right - 4) {
+            return null;
+          }
         }
       }
       const margin = 12;
@@ -205,26 +219,12 @@ const Header: React.FC<HeaderProps> = ({
 
   const updateFloatingPositions = useCallback(() => {
     if (isFarmMenuOpen) {
-      setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320));
+      setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320, false));
     }
     if (isDbDropdownOpen) {
-      setDbDropdownPos(computePortalMenuPos(dbDropdownRef.current, 288));
+      setDbDropdownPos(computePortalMenuPos(dbDropdownRef.current, 288, true));
     }
-    if (showChatIntroBeacon && chatButtonWrapRef.current) {
-      const rect = chatButtonWrapRef.current.getBoundingClientRect();
-      const navEl = navScrollRef.current;
-      if (rect.width > 0 && rect.height > 0 && navEl) {
-        const navRect = navEl.getBoundingClientRect();
-        if (rect.right > navRect.left + 8 && rect.left < navRect.right - 8) {
-          setChatBeaconPos({ top: rect.top + 3, left: rect.left + rect.width / 2 });
-        } else {
-          setChatBeaconPos(null);
-        }
-      } else {
-        setChatBeaconPos(null);
-      }
-    }
-  }, [computePortalMenuPos, isDbDropdownOpen, isFarmMenuOpen, showChatIntroBeacon]);
+  }, [computePortalMenuPos, isDbDropdownOpen, isFarmMenuOpen]);
 
   const scrollNavBy = useCallback((direction: 'left' | 'right') => {
     const el = navScrollRef.current;
@@ -298,10 +298,9 @@ const Header: React.FC<HeaderProps> = ({
   }, [activeSection]);
 
   useEffect(() => {
-    if (!isFarmMenuOpen && !isDbDropdownOpen && !showChatIntroBeacon) {
+    if (!isFarmMenuOpen && !isDbDropdownOpen) {
       setDesktopFarmPos(null);
       setDbDropdownPos(null);
-      setChatBeaconPos(null);
       return;
     }
     updateFloatingPositions();
@@ -312,7 +311,7 @@ const Header: React.FC<HeaderProps> = ({
       window.removeEventListener('scroll', handleViewportChange, true);
       window.removeEventListener('resize', handleViewportChange);
     };
-  }, [isFarmMenuOpen, isDbDropdownOpen, showChatIntroBeacon, updateFloatingPositions]);
+  }, [isFarmMenuOpen, isDbDropdownOpen, updateFloatingPositions]);
 
   const openDbDropdownOnHover = () => {
     if (dbDropdownCloseTimerRef.current !== null) {
@@ -539,7 +538,7 @@ const Header: React.FC<HeaderProps> = ({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="truncate">{farm.farmName}</div>
+                  <div className="truncate">{formatFarmDisplayName(farm.farmName)}</div>
                   {(farm.region || typeof farm.totalAreaHa === 'number') && (
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {[
@@ -632,7 +631,7 @@ const Header: React.FC<HeaderProps> = ({
   const isInSchedules = activeSection === 'operational' || activeSection === 'weeklySchedules';
 
   const navTabCls = (isActive: boolean) =>
-    `inline-flex items-center h-11 px-0.5 text-[13.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+    `inline-flex items-center h-10 px-0.5 text-[13px] lg:text-[13.5px] whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
       isActive
         ? 'border-emerald-700 dark:border-emerald-400 text-emerald-900 dark:text-emerald-300 font-semibold'
         : 'border-transparent text-slate-700 dark:text-slate-300 hover:text-emerald-950 dark:hover:text-white font-medium'
@@ -756,8 +755,60 @@ const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {/* Right: Admin Users | Settings (includes Cloud) | Theme Toggle | Language (+ Mobile Menu) */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Right: Farm Selector (md+) | Admin Users | Auth (Google) | Settings | Theme | Language | Mobile Menu */}
+            <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
+              {(activeFarmProfile || onOpenFarmManager) && (
+                <div ref={desktopFarmMenuRef} className="hidden md:flex relative shrink-0 items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320, false));
+                      setIsFarmMenuOpen((prev) => !prev);
+                    }}
+                    aria-expanded={isFarmMenuOpen}
+                    aria-haspopup="menu"
+                    title={`${t('farmSwitcherLabel')}: ${formatFarmDisplayName(activeFarmProfile?.farmName)}`}
+                    className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 rounded-lg border text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      isFarmMenuOpen
+                        ? 'border-emerald-400 dark:border-emerald-500/50 bg-white dark:bg-[#162033] text-emerald-900 dark:text-emerald-200'
+                        : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#162033] hover:bg-slate-50 dark:hover:bg-[#1e2a42] text-slate-800 dark:text-slate-100'
+                    }`}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
+                      />
+                    </svg>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[140px] lg:max-w-[185px] truncate">
+                      {formatFarmDisplayName(activeFarmProfile?.farmName)}
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
+                        isFarmMenuOpen ? 'rotate-180 text-emerald-700 dark:text-emerald-400' : ''
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                </div>
+              )}
+
               {isAdmin && (
                 <button
                   type="button"
@@ -830,7 +881,7 @@ const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={() => void onSignInGoogle()}
                   disabled={isGoogleSigningIn}
-                  className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 lg:px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   {isGoogleSigningIn ? (
                     <span className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin shrink-0" />
@@ -856,7 +907,7 @@ const Header: React.FC<HeaderProps> = ({
                       </svg>
                     </span>
                   )}
-                  <span className="md:hidden">
+                  <span className="lg:hidden">
                     {isGoogleSigningIn
                       ? language === 'uk'
                         ? 'Вхід…'
@@ -865,7 +916,7 @@ const Header: React.FC<HeaderProps> = ({
                         ? 'Увійти'
                         : 'Sign in'}
                   </span>
-                  <span className="hidden md:inline">
+                  <span className="hidden lg:inline">
                     {isGoogleSigningIn
                       ? language === 'uk'
                         ? 'Вхід…'
@@ -883,7 +934,7 @@ const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenProfile}
                 title={t('headerSettingsLabel')}
                 aria-label={t('headerSettingsLabel')}
-                className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#162033] hover:bg-slate-50 dark:hover:bg-[#1e2a42] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex items-center justify-center gap-1.5 h-8 w-8 lg:w-auto sm:h-9 sm:w-9 lg:px-3 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#162033] hover:bg-slate-50 dark:hover:bg-[#1e2a42] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -901,7 +952,7 @@ const Header: React.FC<HeaderProps> = ({
                   />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                <span className="hidden sm:inline">{t('headerSettingsLabel')}</span>
+                <span className="hidden lg:inline">{t('headerSettingsLabel')}</span>
               </button>
 
               {/* Night / Light Theme Toggle (matching Frai placement directly left of LanguageSwitcher) */}
@@ -972,81 +1023,6 @@ const Header: React.FC<HeaderProps> = ({
 
               <LanguageSwitcher />
 
-              {onToggleLandscapeMode && (
-                <button
-                  type="button"
-                  onClick={onToggleLandscapeMode}
-                  aria-pressed={isLandscapeMode}
-                  aria-label={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
-                  title={isLandscapeMode ? t('landscapeModeExit') : t('landscapeModeEnable')}
-                  className={`md:hidden inline-flex items-center justify-center h-8 w-8 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                    isLandscapeMode
-                      ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1e2a42] hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4 shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    {isLandscapeMode ? (
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm5 14h.01"
-                      />
-                    ) : (
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2zm14 5h.01"
-                      />
-                    )}
-                  </svg>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenChat}
-                aria-label={t('menuChat')}
-                title={t('menuChat')}
-                className={`md:hidden relative inline-flex items-center justify-center h-8 w-8 rounded-lg border transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                  activeSection === 'chat'
-                    ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : showChatIntroBeacon
-                      ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1e2a42] hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {showChatIntroBeacon && (
-                  <span
-                    className="agro-chat-beacon-ring pointer-events-none absolute inset-0 rounded-lg border-2 border-emerald-500"
-                    aria-hidden="true"
-                  />
-                )}
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="w-4 h-4 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                  />
-                </svg>
-              </button>
-
               <button
                 type="button"
                 onClick={onMenuClick}
@@ -1090,7 +1066,7 @@ const Header: React.FC<HeaderProps> = ({
               <nav
                 ref={navScrollRef}
                 aria-label={t('navGroupMain')}
-                className="agro-nav-scroll flex items-center gap-3 lg:gap-4 xl:gap-5 w-full min-w-0 overflow-x-auto"
+                className="agro-nav-scroll flex items-center gap-2.5 lg:gap-3.5 xl:gap-4 w-full min-w-0 overflow-x-auto"
               >
                 <button
                   type="button"
@@ -1101,58 +1077,6 @@ const Header: React.FC<HeaderProps> = ({
                 >
                   {t('menuHome')}
                 </button>
-
-                {(activeFarmProfile || onOpenFarmManager) && (
-                  <div ref={desktopFarmMenuRef} className="relative shrink-0 flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDesktopFarmPos(computePortalMenuPos(desktopFarmMenuRef.current, 320));
-                        setIsFarmMenuOpen((prev) => !prev);
-                      }}
-                      aria-expanded={isFarmMenuOpen}
-                      aria-haspopup="menu"
-                      title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
-                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                        isFarmMenuOpen
-                          ? 'border-emerald-400 dark:border-emerald-500/45 bg-white dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
-                          : 'border-emerald-200/90 dark:border-emerald-800/70 bg-white/90 dark:bg-[#132623] hover:bg-white dark:hover:bg-[#19322d] hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-800 dark:text-slate-100'
-                      }`}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
-                        />
-                      </svg>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[130px] lg:max-w-[175px] truncate">
-                        {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
-                      </span>
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
-                          isFarmMenuOpen ? 'rotate-180 text-emerald-700 dark:text-emerald-400' : ''
-                        }`}
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        aria-hidden="true"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                  </div>
-                )}
                 {onOpenFields && (
                   <button
                     type="button"
@@ -1276,25 +1200,15 @@ const Header: React.FC<HeaderProps> = ({
                   </button>
                 </div>
 
-                <div ref={chatButtonWrapRef} className="relative shrink-0 flex items-center">
-                  <button
-                    type="button"
-                    onClick={onOpenChat}
-                    className={`${navTabCls(activeSection === 'chat')} gap-1.5 ${
-                      showChatIntroBeacon && activeSection !== 'chat' ? 'text-emerald-700 font-semibold' : ''
-                    }`}
-                    aria-current={activeSection === 'chat' ? 'page' : undefined}
-                    data-active-nav={activeSection === 'chat' ? 'true' : undefined}
-                  >
-                    <span>{t('menuChat')}</span>
-                    {showChatIntroBeacon && (
-                      <span className="relative inline-flex w-2 h-2 shrink-0" aria-hidden="true">
-                        <span className="agro-chat-beacon-ring absolute inset-0 rounded-full bg-emerald-500" />
-                        <span className="relative inline-flex rounded-full w-2 h-2 bg-emerald-600" />
-                      </span>
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={onOpenChat}
+                  className={navTabCls(activeSection === 'chat')}
+                  aria-current={activeSection === 'chat' ? 'page' : undefined}
+                  data-active-nav={activeSection === 'chat' ? 'true' : undefined}
+                >
+                  {t('menuChat')}
+                </button>
 
                 <button
                   type="button"
@@ -1471,7 +1385,7 @@ const Header: React.FC<HeaderProps> = ({
                 onClick={() => setIsFarmMenuOpen((prev) => !prev)}
                 aria-expanded={isFarmMenuOpen}
                 aria-haspopup="menu"
-                title={`${t('farmSwitcherLabel')}: ${activeFarmProfile?.farmName || t('farmSwitcherLabel')}`}
+                title={`${t('farmSwitcherLabel')}: ${formatFarmDisplayName(activeFarmProfile?.farmName)}`}
                 className="inline-flex items-center gap-1.5 h-8 px-1.5 -ml-1.5 rounded-md hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <svg
@@ -1489,11 +1403,8 @@ const Header: React.FC<HeaderProps> = ({
                     d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"
                   />
                 </svg>
-                <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  {t('farmSwitcherLabel')}:
-                </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[155px] sm:max-w-[200px] truncate">
-                  {activeFarmProfile?.farmName || t('farmSwitcherLabel')}
+                <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[230px] truncate">
+                  {formatFarmDisplayName(activeFarmProfile?.farmName)}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1583,50 +1494,6 @@ const Header: React.FC<HeaderProps> = ({
                 );
               })}
             </div>
-          </div>,
-          document.body
-        )}
-
-      {/* Portaled Floating Chat Beacon (escapes horizontal scroll overflow) */}
-      {showChatIntroBeacon &&
-        chatBeaconPos &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            style={{ top: chatBeaconPos.top, left: chatBeaconPos.left }}
-            className="hidden md:block fixed z-50 pointer-events-none"
-          >
-            <button
-              type="button"
-              onClick={onOpenChat}
-              aria-label={
-                language === 'uk'
-                  ? 'Відкрити спільний чат агрономів'
-                  : 'Open Agronomist Community Chat'
-              }
-              className="pointer-events-auto agro-chat-beacon-float absolute bottom-0 left-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-md whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-3 h-3 shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2.3"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                />
-              </svg>
-              <span>{language === 'uk' ? 'Запитати колег' : 'Ask peers'}</span>
-              <span
-                className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-emerald-600"
-                aria-hidden="true"
-              />
-            </button>
           </div>,
           document.body
         )}
